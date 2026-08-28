@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control System 240 · Mi Negocio</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f4f7fc;
+            min-height: 100vh;
+            padding: 24px;
+        }
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 40px;
+            box-shadow: 0 20px 60px rgba(0, 20, 40, 0.12);
+            overflow: hidden;
+        }
+        .app-header {
+            background: linear-gradient(135deg, #0b2b44 0%, #1a4b6d 100%);
+            padding: 20px 32px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            border-bottom: 2px solid #ffb347;
+        }
+        .logo-icon { font-size: 2.2rem; color: #ffb347; }
+        .brand-name {
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand-name span {
+            background: #ffb347;
+            color: #0b2b44;
+            padding: 0 14px;
+            border-radius: 100px;
+            font-size: 1.4rem;
+            font-weight: 800;
+        }
+        .header-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .badge {
+            background: rgba(255,255,255,0.15);
+            color: white;
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-weight: 500;
+            font-size: 0.85rem;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .badge i { color: #ffb347; margin-right: 6px; }
+        .btn-outline {
+            background: transparent;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .btn-outline:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: #ffb347;
+        }
+        .panel {
+            padding: 30px 32px 40px;
+        }
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: #f0f4fa;
+            border-radius: 16px;
+            padding: 4px;
+            margin-bottom: 24px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 12px;
+            font-weight: 600;
+            color: #4a5b6e;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 0.95rem;
+        }
+        .tab-btn i { color: #6a7b8e; }
+        .tab-btn:hover { background: rgba(255,179,71,0.1); }
+        .tab-btn.active {
+            background: white;
+            color: #0b2b44;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+        .tab-btn.active i { color: #ffb347; }
+        .tab-content {
+            display: none;
+            animation: fadeUp 0.25s ease;
+        }
+        .tab-content.active { display: block; }
+        @keyframes fadeUp {
+            0% { opacity: 0.3; transform: translateY(6px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #0b2b44;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        h2 i { color: #ffb347; }
+        .subhead {
+            color: #4a5b6e;
+            margin-bottom: 20px;
+            border-left: 4px solid #ffb347;
+            padding-left: 16px;
+            background: #f8fafc;
+            border-radius: 0 12px 12px 0;
+            padding: 10px 16px;
+            font-size: 0.95rem;
+        }
+        .subhead i { color: #ffb347; }
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 24px;
+            border: 1px solid #eef2f6;
+            margin-top: 12px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            background: white;
+        }
+        th {
+            background: #f0f4fa;
+            color: #1e3a5f;
+            font-weight: 600;
+            padding: 14px 12px;
+            text-align: left;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eef2f6;
+            color: #1e2f44;
+        }
+        tr:last-child td { border-bottom: none; }
+        .empty-state {
+            padding: 60px 20px;
+            text-align: center;
+            color: #7a8b9e;
+        }
+        .empty-state i { font-size: 3.5rem; color: #d0dbe8; margin-bottom: 16px; }
+        .stats-grid {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin: 16px 0;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 24px;
+            padding: 16px 28px;
+            border: 1px solid #eef2f6;
+            flex: 1 0 auto;
+            min-width: 120px;
+        }
+        .stat-card .num { font-size: 2rem; font-weight: 700; color: #0b2b44; }
+        .stat-card .label { color: #5f738c; font-size: 0.8rem; letter-spacing: 0.3px; }
+        .db-info {
+            background: #e8f0fe;
+            padding: 12px 20px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            color: #1e3a5f;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .db-info i { color: #ffb347; }
+        .db-info .path {
+            font-family: monospace;
+            background: rgba(0,0,0,0.05);
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            word-break: break-all;
+        }
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            gap: 16px;
+            color: #4a5b6e;
+        }
+        .loading i {
+            font-size: 2rem;
+            color: #ffb347;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @media (max-width: 700px) {
+            .app-header { flex-direction: column; align-items: start; }
+            .header-actions { margin-left: 0; width: 100%; }
+            .panel { padding: 20px 16px; }
+            .tabs { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <header class="app-header">
+        <i class="fas fa-cubes logo-icon"></i>
+        <div class="brand-name">Control System <span>240</span></div>
+        <div class="header-actions">
+            <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
+            <button class="btn-outline" id="btnCerrarSesion"><i class="fas fa-sign-out-alt"></i> Salir</button>
+        </div>
+    </header>
+
+    <div class="panel">
+        <!-- Info de conexión a la base de datos en la nube -->
+        <div class="db-info" id="dbInfo">
+            <i class="fas fa-cloud"></i>
+            <span>Conectado a: <strong id="dbTypeLabel">Supabase</strong></span>
+            <span class="path" id="dbPathLabel">https://xyzcompany.supabase.co/...</span>
+            <span id="dbStatus" style="color:#28a745;"><i class="fas fa-circle"></i> Conectado</span>
+        </div>
+
+        <!-- Tabs: Inventario y Balance -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="tabInventario">
+                <i class="fas fa-boxes"></i> Inventario
+            </button>
+            <button class="tab-btn" data-tab="tabBalance">
+                <i class="fas fa-chart-line"></i> Balance de Ventas
+            </button>
+        </div>
+
+        <!-- TAB INVENTARIO -->
+        <div class="tab-content active" id="tabInventario">
+            <div class="flex-between">
+                <h2><i class="fas fa-boxes"></i> Inventario</h2>
+                <span id="productCount" class="badge" style="background:#ffb34720;color:#8a5a1a;">0 productos</span>
+            </div>
+            <div class="subhead">
+                <i class="fas fa-file-import"></i> Datos leídos desde la base de datos en la nube
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card"><div class="num" id="totalItems">0</div><div class="label">Total productos</div></div>
+                <div class="stat-card"><div class="num" id="totalValue">0 €</div><div class="label">Valor inventario</div></div>
+            </div>
+            <div id="inventarioContainer">
+                <div class="loading">
+                    <i class="fas fa-spinner"></i>
+                    <span>Cargando datos desde la nube...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB BALANCE -->
+        <div class="tab-content" id="tabBalance">
+            <div class="flex-between">
+                <h2><i class="fas fa-chart-line"></i> Balance de Ventas</h2>
+                <span id="ventasCount" class="badge" style="background:#ffb34720;color:#8a5a1a;">0 ventas</span>
+            </div>
+            <div class="subhead">
+                <i class="fas fa-clock"></i> Evolución temporal de las ventas
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card"><div class="num" id="totalVentas">0 €</div><div class="label">Total ventas</div></div>
+                <div class="stat-card"><div class="num" id="numTransacciones">0</div><div class="label">Transacciones</div></div>
+                <div class="stat-card"><div class="num" id="promedioVenta">0 €</div><div class="label">Promedio por venta</div></div>
+            </div>
+            <div id="ventasContainer">
+                <div class="loading">
+                    <i class="fas fa-spinner"></i>
+                    <span>Cargando datos desde la nube...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ================================================================
+        // LECTOR DE BASE DE DATOS EXTERNA EN LA NUBE
+        // Microsoft Access almacenado en la nube (Supabase, Firebase, etc.)
+        // ================================================================
+        
+        // Verificar sesión
+        const sesionData = localStorage.getItem('controlSystem240_sesion');
+        if (!sesionData) {
+            window.location.href = 'index.html';
+            return;
+        }
+
+        let sesion;
+        try {
+            sesion = JSON.parse(sesionData);
+        } catch(e) {
+            window.location.href = 'index.html';
+            return;
+        }
+
+        const nombreNegocio = sesion.negocio || 'Sin negocio';
+        const dbConfig = sesion.dbConfig || { type: 'local', url: 'local' };
+
+        // Mostrar info en el header
+        document.getElementById('negocioBadge').innerHTML = `<i class="fas fa-store"></i> ${nombreNegocio}`;
+        document.getElementById('dbTypeLabel').textContent = dbConfig.type || 'local';
+        document.getElementById('dbPathLabel').textContent = dbConfig.url || 'Conexión local';
+
+        // ================================================================
+        // CONEXIÓN A LA BASE DE DATOS EN LA NUBE
+        // ================================================================
+        async function conectarBaseDatosNube() {
+            try {
+                // ============================================================
+                // SIMULACIÓN DE CONEXIÓN A SUPABASE / FIREBASE / OTRA NUBE
+                // En producción, aquí usarías fetch() para obtener los datos
+                // desde tu endpoint en la nube.
+                // ============================================================
+                
+                // Obtener datos del negocio desde localStorage (simula la nube)
+                const stored = localStorage.getItem('controlSystem240_negocios');
+                if (!stored) throw new Error('No se encontraron datos locales');
+
+                const negocios = JSON.parse(stored);
+                const negocio = negocios.find(n => n.nombre === nombreNegocio);
+                
+                if (!negocio) throw new Error(`No se encontró el negocio "${nombreNegocio}"`);
+
+                // ============================================================
+                // Aquí se simula la conexión a la nube.
+                // En realidad, harías algo como:
+                // 
+                // const response = await fetch(dbConfig.url, {
+                //     headers: {
+                //         'apikey': dbConfig.apiKey,
+                //         'Authorization': `Bearer ${dbConfig.apiKey}`
+                //     }
+                // });
+                // const data = await response.json();
+                // ============================================================
+
+                return {
+                    inventario: negocio.inventario || [],
+                    ventas: negocio.ventas || []
+                };
+
+            } catch (error) {
+                console.error('Error conectando a la base de datos:', error);
+                return null;
+            }
+        }
+
+        // ================================================================
+        // RENDERIZAR INVENTARIO
+        // ================================================================
+        function renderInventario(inventario) {
+            const container = document.getElementById('inventarioContainer');
+            const productCount = document.getElementById('productCount');
+            
+            if (!inventario || inventario.length === 0) {
+                container.innerHTML = `<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay productos en el inventario.</p></div>`;
+                productCount.textContent = '0 productos';
+                document.getElementById('totalItems').textContent = '0';
+                document.getElementById('totalValue').textContent = '0 €';
+                return;
+            }
+
+            const totalItems = inventario.reduce((sum, item) => sum + (item.cantidad || 0), 0);
+            const totalValue = inventario.reduce((sum, item) => sum + ((item.cantidad || 0) * (item.precio || 0)), 0);
+
+            document.getElementById('totalItems').textContent = totalItems;
+            document.getElementById('totalValue').textContent = totalValue.toFixed(2) + ' €';
+            productCount.textContent = `${inventario.length} productos`;
+
+            let html = `<div class="table-wrap"><table><thead><tr>
+                <th>Producto</th><th>Cantidad</th><th>Precio (€)</th>
+            </tr></thead><tbody>`;
+            
+            inventario.forEach(item => {
+                html += `<tr>
+                    <td><i class="fas fa-tag" style="color:#ffb347;"></i> ${item.producto || 'Sin nombre'}</td>
+                    <td>${item.cantidad || 0}</td>
+                    <td>${(item.precio || 0).toFixed(2)}</td>
+                </tr>`;
+            });
+            html += `</tbody></table></div>`;
+            container.innerHTML = html;
+        }
+
+        // ================================================================
+        // RENDERIZAR BALANCE DE VENTAS
+        // ================================================================
+        function renderBalance(ventas) {
+            const container = document.getElementById('ventasContainer');
+            const ventasCount = document.getElementById('ventasCount');
+
+            if (!ventas || ventas.length === 0) {
+                container.innerHTML = `<div class="empty-state"><i class="fas fa-chart-simple"></i><p>No hay registros de ventas.</p></div>`;
+                ventasCount.textContent = '0 ventas';
+                document.getElementById('totalVentas').textContent = '0 €';
+                document.getElementById('numTransacciones').textContent = '0';
+                document.getElementById('promedioVenta').textContent = '0 €';
+                return;
+            }
+
+            const total = ventas.reduce((sum, v) => sum + (v.total || 0), 0);
+            const count = ventas.length;
+            const promedio = count > 0 ? total / count : 0;
+
+            document.getElementById('totalVentas').textContent = total.toFixed(2) + ' €';
+            document.getElementById('numTransacciones').textContent = count;
+            document.getElementById('promedioVenta').textContent = promedio.toFixed(2) + ' €';
+            ventasCount.textContent = `${count} ventas`;
+
+            // Ordenar por fecha (más reciente primero)
+            const sorted = [...ventas].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+            let html = `<div class="table-wrap"><table><thead><tr>
+                <th>Fecha</th><th>Total (€)</th>
+            </tr></thead><tbody>`;
+            
+            sorted.forEach(v => {
+                html += `<tr>
+                    <td><i class="far fa-calendar-alt" style="color:#ffb347;"></i> ${v.fecha || 'Sin fecha'}</td>
+                    <td>${(v.total || 0).toFixed(2)}</td>
+                </tr>`;
+            });
+            html += `</tbody></table></div>`;
+            container.innerHTML = html;
+        }
+
+        // ================================================================
+        // CARGA DE DATOS DESDE LA NUBE
+        // ================================================================
+        async function cargarDatosDesdeNube() {
+            // Mostrar loading
+            document.getElementById('inventarioContainer').innerHTML = 
+                `<div class="loading"><i class="fas fa-spinner"></i><span>Cargando inventario desde la nube...</span></div>`;
+            document.getElementById('ventasContainer').innerHTML = 
+                `<div class="loading"><i class="fas fa-spinner"></i><span>Cargando ventas desde la nube...</span></div>`;
+
+            const data = await conectarBaseDatosNube();
+            
+            if (!data) {
+                document.getElementById('inventarioContainer').innerHTML = 
+                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: No se pudo conectar a la base de datos en la nube.</p></div>`;
+                document.getElementById('ventasContainer').innerHTML = 
+                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: No se pudo conectar a la base de datos en la nube.</p></div>`;
+                document.getElementById('dbStatus').innerHTML = '<i class="fas fa-circle" style="color:#dc3545;"></i> Error de conexión';
+                return;
+            }
+
+            document.getElementById('dbStatus').innerHTML = '<i class="fas fa-circle" style="color:#28a745;"></i> Conectado';
+
+            renderInventario(data.inventario);
+            renderBalance(data.ventas);
+        }
+
+        // ================================================================
+        // TABS
+        // ================================================================
+        const tabs = document.querySelectorAll('.tab-btn');
+        const contents = {
+            tabInventario: document.getElementById('tabInventario'),
+            tabBalance: document.getElementById('tabBalance')
+        };
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                const tabId = this.dataset.tab;
+                tabs.forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                Object.keys(contents).forEach(key => {
+                    contents[key].classList.remove('active');
+                });
+                contents[tabId].classList.add('active');
+            });
+        });
+
+        // ================================================================
+        // CERRAR SESIÓN
+        // ================================================================
+        document.getElementById('btnCerrarSesion').addEventListener('click', function() {
+            localStorage.removeItem('controlSystem240_sesion');
+            window.location.href = 'index.html';
+        });
+
+        // ================================================================
+        // INICIALIZAR
+        // ================================================================
+        cargarDatosDesdeNube();
+
+        // Exponer para debug
+        window.miNegocio = { 
+            sesion, 
+            dbConfig,
+            conectarBaseDatosNube,
+            cargarDatosDesdeNube
+        };
+    })();
+</script>
+</body>
+</html>

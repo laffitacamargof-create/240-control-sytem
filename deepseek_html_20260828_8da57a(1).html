@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control System 240 · Acceso</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f0f5fc;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+        .login-container {
+            max-width: 480px;
+            width: 100%;
+            background: white;
+            border-radius: 48px;
+            box-shadow: 0 25px 60px rgba(11, 43, 68, 0.14);
+            padding: 40px 36px 48px;
+            border: 1px solid rgba(255, 179, 71, 0.2);
+        }
+        .login-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+        .logo-icon {
+            font-size: 2.6rem;
+            color: #ffb347;
+            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08));
+        }
+        .brand-name {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b44;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand-name span {
+            background: #ffb347;
+            color: #0b2b44;
+            padding: 0 16px;
+            border-radius: 100px;
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+        .subhead {
+            color: #4a5b6e;
+            font-size: 0.95rem;
+            border-left: 4px solid #ffb347;
+            padding-left: 16px;
+            background: #f8fafc;
+            border-radius: 0 16px 16px 0;
+            padding: 12px 16px;
+            margin-bottom: 32px;
+        }
+        .form-group {
+            margin-bottom: 22px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        .form-group label i {
+            color: #ffb347;
+            width: 22px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 14px 18px;
+            border: 1px solid #dce3ec;
+            border-radius: 30px;
+            font-size: 1rem;
+            background: white;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: #ffb347;
+            box-shadow: 0 0 0 5px #ffb34730;
+        }
+        .btn-primary {
+            background: #0b2b44;
+            color: white;
+            border: none;
+            padding: 15px 28px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            border: 1px solid #1a4b6d;
+            margin-top: 8px;
+        }
+        .btn-primary:hover {
+            background: #1a4b6d;
+            transform: scale(1.01);
+            box-shadow: 0 10px 24px rgba(11,43,68,0.25);
+        }
+        .message-box {
+            margin: 20px 0 0;
+            padding: 14px 20px;
+            border-radius: 60px;
+            background: #e8f0fe;
+            color: #0b2b44;
+            font-size: 0.95rem;
+            border-left: 5px solid #ffb347;
+            display: none;
+            align-items: center;
+            gap: 12px;
+        }
+        .message-box i { font-size: 1.2rem; color: #ffb347; }
+        .message-box.error { background: #fee9e7; border-left-color: #d9534f; color: #a13d3a; }
+        .message-box.error i { color: #d9534f; }
+        .message-box.success { background: #e3f5ec; border-left-color: #28a745; color: #1a6e3a; }
+        .message-box.success i { color: #28a745; }
+        .footer-note {
+            margin-top: 28px;
+            text-align: center;
+            color: #7a8b9e;
+            font-size: 0.8rem;
+            border-top: 1px solid #eef2f6;
+            padding-top: 24px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .badge-mini {
+            background: #0b2b44;
+            color: #ffb347;
+            border-radius: 40px;
+            padding: 2px 16px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+        @media (max-width: 500px) {
+            .login-container { padding: 28px 20px 32px; border-radius: 32px; }
+            .brand-name { font-size: 1.6rem; }
+            .brand-name span { font-size: 1.2rem; padding: 0 12px; }
+        }
+    </style>
+</head>
+<body>
+<div class="login-container">
+    <div class="login-header">
+        <i class="fas fa-cubes logo-icon"></i>
+        <div class="brand-name">Control System <span>240</span></div>
+    </div>
+    <div class="subhead">
+        <i class="fas fa-store-alt" style="color:#ffb347; margin-right:8px;"></i> 
+        Accede a tu negocio · Base de datos externa
+    </div>
+
+    <form id="loginForm" autocomplete="off">
+        <div class="form-group">
+            <label><i class="fas fa-store"></i> Nombre del negocio</label>
+            <input type="text" id="inputNegocio" placeholder="Ej: Mi Tienda" required>
+        </div>
+        <div class="form-group">
+            <label><i class="fas fa-lock"></i> Contraseña</label>
+            <input type="password" id="inputPassword" placeholder="Contraseña" required>
+        </div>
+        <button type="submit" class="btn-primary">
+            <i class="fas fa-arrow-right"></i> Acceder
+        </button>
+    </form>
+
+    <div id="messageBox" class="message-box">
+        <i class="fas fa-info-circle"></i>
+        <span id="messageText">Mensaje</span>
+    </div>
+
+    <div class="footer-note">
+        <span><i class="fas fa-database"></i> Base de datos local</span>
+        <span><i class="fas fa-file-excel"></i> Simulación Access</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ============================================================
+        // BASE DE DATOS INTERNA (simula la configuración de cada negocio)
+        // Cada negocio tiene: nombre, password y la ruta/identificador
+        // de su base de datos externa (Access)
+        // ============================================================
+        let negocios = [];
+
+        function cargarDatos() {
+            const stored = localStorage.getItem('controlSystem240_negocios');
+            if (stored) {
+                try { 
+                    negocios = JSON.parse(stored); 
+                } catch(e) { 
+                    negocios = [];
+                }
+            } else {
+                // Datos de ejemplo con conexión a bases de datos externas (simuladas)
+                negocios = [
+                    { 
+                        nombre: "Mi Tienda", 
+                        password: "123",
+                        // En la vida real, esto sería la cadena de conexión a Access
+                        dbConnection: "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=C:/Bases/MiTienda.accdb",
+                        dbType: "Access",
+                        // Simulación de datos para demostración
+                        inventario: [
+                            { producto: "Laptop", cantidad: 12, precio: 850 },
+                            { producto: "Mouse", cantidad: 45, precio: 25 }
+                        ],
+                        ventas: [
+                            { fecha: "2026-01-15", total: 1200 },
+                            { fecha: "2026-02-10", total: 2300 }
+                        ]
+                    },
+                    { 
+                        nombre: "Cafetería Central", 
+                        password: "cafe",
+                        dbConnection: "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=C:/Bases/Cafeteria.accdb",
+                        dbType: "Access",
+                        inventario: [
+                            { producto: "Café molido", cantidad: 8, precio: 15 },
+                            { producto: "Leche", cantidad: 20, precio: 4 }
+                        ],
+                        ventas: [
+                            { fecha: "2026-02-01", total: 450 },
+                            { fecha: "2026-03-15", total: 780 }
+                        ]
+                    },
+                    { 
+                        nombre: "Librería Central", 
+                        password: "libros",
+                        dbConnection: "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=C:/Bases/Libreria.accdb",
+                        dbType: "Access",
+                        inventario: [
+                            { producto: "Libros", cantidad: 200, precio: 25 },
+                            { producto: "Cuadernos", cantidad: 150, precio: 5 }
+                        ],
+                        ventas: [
+                            { fecha: "2026-01-20", total: 680 },
+                            { fecha: "2026-02-25", total: 920 }
+                        ]
+                    }
+                ];
+                guardarDatos();
+            }
+        }
+
+        function guardarDatos() {
+            localStorage.setItem('controlSystem240_negocios', JSON.stringify(negocios));
+        }
+
+        const form = document.getElementById('loginForm');
+        const inputNegocio = document.getElementById('inputNegocio');
+        const inputPassword = document.getElementById('inputPassword');
+        const messageBox = document.getElementById('messageBox');
+        const messageText = document.getElementById('messageText');
+
+        function mostrarMensaje(texto, tipo = 'error') {
+            messageBox.style.display = 'flex';
+            messageText.textContent = texto;
+            messageBox.className = 'message-box';
+            if (tipo === 'error') messageBox.classList.add('error');
+            else if (tipo === 'success') messageBox.classList.add('success');
+        }
+
+        function ocultarMensaje() {
+            messageBox.style.display = 'none';
+        }
+
+        function accederNegocio(event) {
+            event.preventDefault();
+            const nombre = inputNegocio.value.trim();
+            const pass = inputPassword.value.trim();
+
+            if (!nombre || !pass) {
+                mostrarMensaje('Completa ambos campos.', 'error');
+                return;
+            }
+
+            // Buscar el negocio por nombre (NO se muestran todos)
+            const negocio = negocios.find(n => n.nombre === nombre);
+            if (!negocio) {
+                mostrarMensaje(`No existe un negocio con el nombre "${nombre}".`, 'error');
+                return;
+            }
+
+            if (negocio.password !== pass) {
+                mostrarMensaje('Contraseña incorrecta.', 'error');
+                return;
+            }
+
+            // ============================================================
+            // GUARDAR SESIÓN con la información de conexión a la BD externa
+            // ============================================================
+            localStorage.setItem('controlSystem240_sesion', JSON.stringify({
+                negocio: nombre,
+                dbConnection: negocio.dbConnection,
+                dbType: negocio.dbType,
+                timestamp: Date.now()
+            }));
+
+            mostrarMensaje(`✅ Bienvenido a "${nombre}" · Conectando a ${negocio.dbType}...`, 'success');
+
+            // Redirigir a mi-negocio.html para leer la base de datos externa
+            setTimeout(() => {
+                window.location.href = 'mi-negocio.html';
+            }, 800);
+        }
+
+        cargarDatos();
+        form.addEventListener('submit', accederNegocio);
+        inputNegocio.addEventListener('input', ocultarMensaje);
+        inputPassword.addEventListener('input', ocultarMensaje);
+
+        window.debug = { negocios, guardarDatos };
+    })();
+</script>
+</body>
+</html>
