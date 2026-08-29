@@ -6,10 +6,7 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <script src="public/supabase-client.js"></script>
-    <script src="public/sync-manager.js"></script>
     <style>
-        /* ===== ESTILOS COMPLETOS ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
@@ -71,7 +68,6 @@
         .badge-success { background: rgba(40, 167, 69, 0.3); color: #28a745; }
         .badge-warning { background: rgba(255, 193, 7, 0.3); color: #ffc107; }
         .badge-danger { background: rgba(220, 53, 69, 0.3); color: #dc3545; }
-        .badge-info { background: rgba(23, 162, 184, 0.3); color: #17a2b8; }
         .btn-outline {
             background: transparent;
             color: white;
@@ -90,82 +86,6 @@
         .btn-outline:hover {
             background: rgba(255,255,255,0.1);
             border-color: #ffb347;
-        }
-        .btn-primary {
-            background: #ffb347;
-            color: #0b2b44;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-primary:hover {
-            background: #ffa726;
-            transform: scale(1.02);
-        }
-        .btn-success {
-            background: #28a745;
-            color: white;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-success:hover {
-            background: #218838;
-            transform: scale(1.02);
-        }
-        .btn-danger {
-            background: #dc3545;
-            color: white;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-danger:hover {
-            background: #c82333;
-            transform: scale(1.02);
-        }
-        .btn-info {
-            background: #17a2b8;
-            color: white;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-info:hover {
-            background: #138496;
-            transform: scale(1.02);
         }
         .panel {
             padding: 30px 32px 40px;
@@ -329,12 +249,6 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        .action-bar {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin: 12px 0;
-        }
         .config-info {
             background: #f8fafc;
             border-radius: 16px;
@@ -361,41 +275,9 @@
             flex-wrap: wrap;
             border-left: 4px solid #28a745;
         }
-        .servidor-status .error {
+        .servidor-status.error {
             background: #fbe9e7;
             border-left-color: #dc3545;
-        }
-        .upload-zone {
-            border: 2px dashed #dce3ec;
-            border-radius: 30px;
-            padding: 20px 30px;
-            text-align: center;
-            margin: 12px 0;
-            transition: 0.2s;
-            background: #fafcfe;
-        }
-        .upload-zone:hover {
-            border-color: #ffb347;
-            background: #fff8f0;
-        }
-        .upload-zone i { font-size: 2rem; color: #b0c4db; margin-bottom: 8px; }
-        .upload-zone input[type="file"] { display: none; }
-        .upload-zone label {
-            background: #0b2b44;
-            color: white;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 600;
-            cursor: pointer;
-            display: inline-block;
-            transition: 0.2s;
-            font-size: 0.85rem;
-        }
-        .upload-zone label:hover { background: #1a4b6d; }
-        .upload-zone .file-info {
-            margin-top: 8px;
-            font-size: 0.8rem;
-            color: #6a7b8e;
         }
         .env-badge {
             display: inline-block;
@@ -406,6 +288,35 @@
             font-size: 0.7rem;
             font-weight: 600;
         }
+        .refresh-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+        }
+        .refresh-btn:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: #ffb347;
+        }
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            padding: 4px 14px;
+            border-radius: 20px;
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+        .sync-status i { color: #28a745; }
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
@@ -420,9 +331,10 @@
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
         <div class="header-actions">
-            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.7rem;">GitHub Pages</span>
+            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.7rem;">Lector Access</span>
             <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
-            <span class="badge" id="syncBadge"><i class="fas fa-sync"></i> Local</span>
+            <span class="sync-status" id="syncStatus"><i class="fas fa-check-circle"></i> Sincronizado</span>
+            <button class="refresh-btn" id="btnRefrescar"><i class="fas fa-sync-alt"></i> Refrescar</button>
             <button class="btn-outline" id="btnCerrarSesion"><i class="fas fa-sign-out-alt"></i> Salir</button>
         </div>
     </header>
@@ -431,7 +343,7 @@
         <!-- Status del servidor -->
         <div class="servidor-status" id="servidorStatus">
             <i class="fas fa-server"></i>
-            <span><strong>Backend:</strong> <span id="servidorUrl">Conectando...</span></span>
+            <span><strong>Servidor:</strong> <span id="servidorUrl">Conectando...</span></span>
             <span id="servidorEstado" class="badge badge-warning" style="background:#ffc10730;color:#ffc107;">
                 <i class="fas fa-spinner fa-spin"></i> Conectando...
             </span>
@@ -439,27 +351,10 @@
 
         <!-- Info de configuración -->
         <div class="config-info" id="configInfo">
-            <div class="item"><i class="fas fa-folder-open"></i> <strong>Local:</strong> <span id="rutaLocal">Cargando...</span></div>
-            <div class="item"><i class="fas fa-cloud"></i> <strong>Nube:</strong> <span id="nubeUrl">Cargando...</span></div>
+            <div class="item"><i class="fas fa-folder-open"></i> <strong>Archivo Access:</strong> <span id="rutaLocal">Cargando...</span></div>
+            <div class="item"><i class="fas fa-cloud"></i> <strong>Almacenado en:</strong> <span id="nubeUrl">Supabase</span></div>
             <div class="item"><i class="fas fa-building"></i> <strong>Tipo:</strong> <span id="tipoNegocio">Cargando...</span></div>
-            <div class="item"><i class="fas fa-sync"></i> <strong>Sincronización:</strong> <span id="syncEstado">Cargando...</span></div>
-            <div class="item"><i class="fas fa-clock"></i> <strong>Última sincronización:</strong> <span id="ultimaSync">Nunca</span></div>
-        </div>
-
-        <!-- Acciones rápidas -->
-        <div class="action-bar">
-            <button class="btn-primary" id="btnLeerAccess"><i class="fas fa-file-import"></i> Leer desde Access</button>
-            <button class="btn-success" id="btnSincronizarNube"><i class="fas fa-cloud-upload-alt"></i> Sincronizar ahora</button>
-            <button class="btn-info" id="btnDescargarNube"><i class="fas fa-cloud-download-alt"></i> Descargar desde nube</button>
-        </div>
-
-        <!-- Subida de archivos -->
-        <div class="upload-zone">
-            <i class="fas fa-upload"></i>
-            <p style="margin-bottom:8px; color:#4a5b6e;">Subir archivo Access (.mdb) al servidor</p>
-            <input type="file" id="fileUpload" accept=".mdb">
-            <label for="fileUpload"><i class="fas fa-file-excel"></i> Seleccionar .mdb</label>
-            <div class="file-info" id="fileInfo">Ningún archivo seleccionado</div>
+            <div class="item"><i class="fas fa-clock"></i> <strong>Última lectura:</strong> <span id="ultimaLectura">Nunca</span></div>
         </div>
 
         <!-- Tabs -->
@@ -488,7 +383,7 @@
             <div id="inventarioContainer">
                 <div class="empty-state">
                     <i class="fas fa-box-open"></i>
-                    <p>No hay datos cargados. Haz clic en "Leer desde Access".</p>
+                    <p>Cargando datos desde Access...</p>
                 </div>
             </div>
         </div>
@@ -513,7 +408,7 @@
             <div id="ventasContainer">
                 <div class="empty-state">
                     <i class="fas fa-chart-simple"></i>
-                    <p>No hay datos de ventas cargados.</p>
+                    <p>Cargando datos desde Access...</p>
                 </div>
             </div>
         </div>
@@ -525,9 +420,8 @@
     // CONFIGURACIÓN
     // ================================================================
     
-    // URL del backend en Render
+    // URL del servidor en Replit
     const SERVER_URL = 'https://control-system-240.onrender.com';
-    // Para desarrollo local: http://localhost:3000
     
     let CONFIG_NEGOCIOS = [];
 
@@ -545,22 +439,25 @@
                 nombre: "mi primer negocio",
                 password: "123",
                 tipo: "piso",
+                archivos: {
+                    inventario: "inventario.mdb",
+                    ventas: "ventas.mdb"
+                },
                 supabase: {
                     url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-                    publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
-                    secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
-                    tablas: { inventario: "inventario", ventas: "ventas" }
+                    bucket: "archivos-access"
                 }
             },
             "otro-negocio": {
                 nombre: "otro negocio",
                 password: "456",
                 tipo: "almacen",
+                archivos: {
+                    inventario: "inventario.mdb"
+                },
                 supabase: {
                     url: "https://otro.supabase.co/rest/v1/",
-                    publishableKey: "otra_llave_publishable",
-                    secretKey: "otra_llave_secret",
-                    tablas: { inventario: "inventario", ventas: "ventas" }
+                    bucket: "archivos-access"
                 }
             }
         };
@@ -594,19 +491,18 @@
 
     const config = CONFIG_NEGOCIOS[configKey];
     const esPiso = config.tipo === 'piso';
-    const tieneVentas = esPiso;
+    const tieneVentas = esPiso && config.archivos.ventas;
 
     // ================================================================
     // MOSTRAR INFORMACIÓN
     // ================================================================
     document.getElementById('servidorUrl').textContent = SERVER_URL;
     document.getElementById('negocioBadge').innerHTML = `<i class="fas fa-store"></i> ${nombreNegocio}`;
-    document.getElementById('rutaLocal').textContent = `/server/negocios/${configKey}/`;
-    document.getElementById('archivoInventario').textContent = 'inventario.mdb';
-    document.getElementById('archivoVentas').textContent = tieneVentas ? 'ventas.mdb' : 'No disponible';
-    document.getElementById('nubeUrl').textContent = config.supabase?.url || 'No configurada';
+    document.getElementById('rutaLocal').textContent = config.archivos.inventario;
+    document.getElementById('archivoInventario').textContent = config.archivos.inventario;
+    document.getElementById('archivoVentas').textContent = tieneVentas ? config.archivos.ventas : 'No disponible';
+    document.getElementById('nubeUrl').textContent = 'Supabase';
     document.getElementById('tipoNegocio').textContent = esPiso ? '🏢 Piso (con ventas)' : '📦 Almacén (solo inventario)';
-    document.getElementById('syncEstado').textContent = 'Bidireccional';
 
     if (!tieneVentas) {
         document.getElementById('tabVentasBtn').style.display = 'none';
@@ -625,12 +521,14 @@
                 document.getElementById('servidorEstado').innerHTML = 
                     `<i class="fas fa-check-circle"></i> Conectado (${data.negocios.join(', ')})`;
                 document.getElementById('servidorEstado').className = 'badge badge-success';
+                document.getElementById('servidorStatus').className = 'servidor-status';
                 return true;
             }
         } catch(e) {
             document.getElementById('servidorEstado').innerHTML = 
                 `<i class="fas fa-times-circle"></i> Error de conexión`;
             document.getElementById('servidorEstado').className = 'badge badge-danger';
+            document.getElementById('servidorStatus').className = 'servidor-status error';
             return false;
         }
         return false;
@@ -639,62 +537,55 @@
     verificarServidor();
 
     // ================================================================
-    // CLIENTE SUPABASE
+    // LEER DESDE ACCESS (VÍA SERVIDOR)
     // ================================================================
-    let supabaseClient = null;
-    if (config.supabase) {
-        supabaseClient = new SupabaseClient({
-            url: config.supabase.url,
-            publishableKey: config.supabase.publishableKey,
-            secretKey: config.supabase.secretKey,
-            tablas: config.supabase.tablas
-        });
-    }
-
-    // ================================================================
-    // SYNC MANAGER
-    // ================================================================
-    let syncManager = null;
-    let datosActuales = { inventario: [], ventas: [] };
-
-    if (supabaseClient) {
-        syncManager = new SyncManager({ ...config, key: configKey }, supabaseClient);
+    async function leerDesdeAccess() {
+        const inventarioContainer = document.getElementById('inventarioContainer');
+        const ventasContainer = document.getElementById('ventasContainer');
         
-        syncManager.suscribir('datos_actualizados', (data) => {
-            datosActuales = data;
-            renderInventario(data.inventario);
-            if (tieneVentas) renderBalance(data.ventas);
-            actualizarBadgeSync('success', 'Sincronizado');
-        });
+        inventarioContainer.innerHTML = 
+            `<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo inventario desde Access...</span></div>`;
+        if (tieneVentas) {
+            ventasContainer.innerHTML = 
+                `<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo ventas desde Access...</span></div>`;
+        }
 
-        syncManager.suscribir('sincronizando', () => actualizarBadgeSync('warning', 'Sincronizando...'));
-        syncManager.suscribir('sincronizacion_completa', (data) => {
-            document.getElementById('ultimaSync').textContent = new Date(data.timestamp).toLocaleString();
-            actualizarBadgeSync('success', 'En nube');
-        });
-        syncManager.suscribir('sincronizacion_error', () => actualizarBadgeSync('danger', 'Error'));
+        try {
+            // Leer inventario
+            const invResponse = await fetch(`${SERVER_URL}/api/inventario/${configKey}`);
+            const invData = await invResponse.json();
 
-        syncManager.iniciarDeteccionCambios();
-        syncManager.iniciarSincronizacionPeriodica(30000);
-    }
+            if (invData.success) {
+                renderInventario(invData.data || []);
+            } else {
+                console.error('Error inventario:', invData.error);
+                inventarioContainer.innerHTML = 
+                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ${invData.error}</p></div>`;
+            }
 
-    // ================================================================
-    // FUNCIONES UI
-    // ================================================================
-    function actualizarBadgeSync(tipo, texto) {
-        const badge = document.getElementById('syncBadge');
-        badge.className = 'badge';
-        if (tipo === 'success') {
-            badge.classList.add('badge-success');
-            badge.innerHTML = `<i class="fas fa-cloud-upload-alt"></i> ${texto}`;
-        } else if (tipo === 'warning') {
-            badge.classList.add('badge-warning');
-            badge.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${texto}`;
-        } else if (tipo === 'danger') {
-            badge.classList.add('badge-danger');
-            badge.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${texto}`;
-        } else {
-            badge.innerHTML = `<i class="fas fa-sync"></i> ${texto}`;
+            // Leer ventas (solo si tiene)
+            if (tieneVentas) {
+                const venResponse = await fetch(`${SERVER_URL}/api/ventas/${configKey}`);
+                const venData = await venResponse.json();
+                if (venData.success) {
+                    renderBalance(venData.data || []);
+                } else {
+                    console.error('Error ventas:', venData.error);
+                    ventasContainer.innerHTML = 
+                        `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ${venData.error}</p></div>`;
+                }
+            }
+
+            document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
+
+        } catch (error) {
+            console.error('Error:', error);
+            inventarioContainer.innerHTML = 
+                `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con el servidor: ${error.message}</p></div>`;
+            if (tieneVentas) {
+                ventasContainer.innerHTML = 
+                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con el servidor</p></div>`;
+            }
         }
     }
 
@@ -725,11 +616,15 @@
         </tr></thead><tbody>`;
         
         inventario.forEach(item => {
+            const id = item.id || item.ID || '-';
+            const producto = item.producto || item.Producto || 'Sin nombre';
+            const cantidad = item.cantidad || item.Cantidad || 0;
+            const precio = item.precio || item.Precio || 0;
             html += `<tr>
-                <td>${item.id || '-'}</td>
-                <td><i class="fas fa-tag" style="color:#ffb347;"></i> ${item.producto || 'Sin nombre'}</td>
-                <td>${item.cantidad || 0}</td>
-                <td>${(item.precio || 0).toFixed(2)}</td>
+                <td>${id}</td>
+                <td><i class="fas fa-tag" style="color:#ffb347;"></i> ${producto}</td>
+                <td>${cantidad}</td>
+                <td>${parseFloat(precio).toFixed(2)}</td>
             </tr>`;
         });
         html += `</tbody></table></div>`;
@@ -749,7 +644,7 @@
             return;
         }
 
-        const total = ventas.reduce((sum, v) => sum + (v.total || 0), 0);
+        const total = ventas.reduce((sum, v) => sum + (v.total || v.Total || 0), 0);
         const count = ventas.length;
         const promedio = count > 0 ? total / count : 0;
 
@@ -758,117 +653,29 @@
         document.getElementById('promedioVenta').textContent = promedio.toFixed(2) + ' €';
         ventasCount.textContent = `${count} ventas`;
 
-        const sorted = [...ventas].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+        const sorted = [...ventas].sort((a, b) => {
+            const fechaA = a.fecha || a.Fecha || '';
+            const fechaB = b.fecha || b.Fecha || '';
+            return new Date(fechaB) - new Date(fechaA);
+        });
 
         let html = `<div class="table-wrap"><table><thead><tr>
             <th>ID</th><th>Fecha</th><th>Total (€)</th>
         </tr></thead><tbody>`;
         
         sorted.forEach(v => {
-            const fecha = v.fecha || 'Sin fecha';
+            const id = v.id || v.ID || '-';
+            const fecha = v.fecha || v.Fecha || 'Sin fecha';
+            const totalVal = v.total || v.Total || 0;
             html += `<tr>
-                <td>${v.id || '-'}</td>
+                <td>${id}</td>
                 <td><i class="far fa-calendar-alt" style="color:#ffb347;"></i> ${fecha}</td>
-                <td>${(v.total || 0).toFixed(2)}</td>
+                <td>${parseFloat(totalVal).toFixed(2)}</td>
             </tr>`;
         });
         html += `</tbody></table></div>`;
         container.innerHTML = html;
     }
-
-    // ================================================================
-    // LEER DESDE ACCESS
-    // ================================================================
-    async function leerDesdeAccess() {
-        const inventarioContainer = document.getElementById('inventarioContainer');
-        const ventasContainer = document.getElementById('ventasContainer');
-        
-        inventarioContainer.innerHTML = 
-            `<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo inventario desde Access...</span></div>`;
-        if (tieneVentas) {
-            ventasContainer.innerHTML = 
-                `<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo ventas desde Access...</span></div>`;
-        }
-
-        try {
-            const invResponse = await fetch(`${SERVER_URL}/api/inventario/${configKey}`);
-            const invData = await invResponse.json();
-
-            if (invData.success) {
-                datosActuales.inventario = invData.data || [];
-            } else {
-                console.error('Error inventario:', invData.error);
-                datosActuales.inventario = [];
-            }
-
-            if (tieneVentas) {
-                const venResponse = await fetch(`${SERVER_URL}/api/ventas/${configKey}`);
-                const venData = await venResponse.json();
-                if (venData.success) {
-                    datosActuales.ventas = venData.data || [];
-                } else {
-                    datosActuales.ventas = [];
-                }
-            } else {
-                datosActuales.ventas = [];
-            }
-
-            if (syncManager) {
-                syncManager.guardarDatosLocales(datosActuales.inventario, datosActuales.ventas);
-                await syncManager.sincronizarAutomatico();
-            } else {
-                const key = `controlSystem240_datos_${configKey}`;
-                localStorage.setItem(key, JSON.stringify({
-                    inventario: datosActuales.inventario,
-                    ventas: datosActuales.ventas,
-                    ultimaActualizacion: new Date().toISOString()
-                }));
-            }
-
-            renderInventario(datosActuales.inventario);
-            if (tieneVentas) renderBalance(datosActuales.ventas);
-            actualizarBadgeSync('success', 'Datos cargados');
-            document.getElementById('ultimaSync').textContent = new Date().toLocaleString();
-
-        } catch (error) {
-            console.error('Error:', error);
-            inventarioContainer.innerHTML = 
-                `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al leer Access: ${error.message}</p></div>`;
-            actualizarBadgeSync('danger', 'Error');
-        }
-    }
-
-    // ================================================================
-    // SUBIR ARCHIVO
-    // ================================================================
-    document.getElementById('fileUpload').addEventListener('change', async function(e) {
-        const file = this.files[0];
-        if (!file) return;
-
-        document.getElementById('fileInfo').textContent = `📄 ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
-        
-        const formData = new FormData();
-        formData.append('archivo', file);
-
-        try {
-            const tipo = file.name.includes('ventas') ? 'ventas' : 'inventario';
-            const response = await fetch(`${SERVER_URL}/api/upload/${configKey}/${tipo}`, {
-                method: 'POST',
-                body: formData
-            });
-            
-            const data = await response.json();
-            if (data.success) {
-                alert(`✅ ${file.name} subido correctamente`);
-                await leerDesdeAccess();
-            } else {
-                alert('❌ Error al subir: ' + data.error);
-            }
-        } catch (error) {
-            alert('❌ Error de conexión: ' + error.message);
-        }
-        this.value = '';
-    });
 
     // ================================================================
     // TABS
@@ -894,57 +701,20 @@
     // ================================================================
     // EVENTOS
     // ================================================================
-    document.getElementById('btnLeerAccess').addEventListener('click', leerDesdeAccess);
+    document.getElementById('btnRefrescar').addEventListener('click', leerDesdeAccess);
     
-    document.getElementById('btnSincronizarNube').addEventListener('click', async function() {
-        if (syncManager) {
-            actualizarBadgeSync('warning', 'Sincronizando...');
-            await syncManager.sincronizarManual();
-        } else {
-            alert('No hay configuración de nube para este negocio.');
-        }
-    });
-
-    document.getElementById('btnDescargarNube').addEventListener('click', async function() {
-        if (syncManager) {
-            actualizarBadgeSync('warning', 'Descargando...');
-            const resultado = await syncManager.descargarDesdeNube();
-            if (resultado.success) {
-                actualizarBadgeSync('success', 'Descargado');
-                renderInventario(resultado.datos.inventario);
-                if (tieneVentas) renderBalance(resultado.datos.ventas);
-                alert('✅ Datos descargados desde la nube correctamente.');
-            } else {
-                actualizarBadgeSync('danger', 'Error');
-                alert('❌ Error al descargar: ' + resultado.error);
-            }
-        } else {
-            alert('No hay configuración de nube para este negocio.');
-        }
-    });
-
     document.getElementById('btnCerrarSesion').addEventListener('click', function() {
-        if (syncManager) syncManager.detenerSincronizacion();
         localStorage.removeItem('controlSystem240_sesion');
         window.location.href = 'index.html';
     });
 
     // ================================================================
-    // CARGAR DATOS INICIALES
+    // INICIALIZAR - CARGAR DATOS
     // ================================================================
-    const localKey = `controlSystem240_datos_${configKey}`;
-    const localStored = localStorage.getItem(localKey);
-    if (localStored) {
-        try {
-            const data = JSON.parse(localStored);
-            datosActuales = {
-                inventario: data.inventario || [],
-                ventas: data.ventas || []
-            };
-            renderInventario(datosActuales.inventario);
-            if (tieneVentas) renderBalance(datosActuales.ventas);
-        } catch(e) {}
-    }
+    leerDesdeAccess();
+
+    // Cargar cada 60 segundos (actualización automática)
+    setInterval(leerDesdeAccess, 60000);
 
     // ================================================================
     // DEBUG
@@ -952,20 +722,17 @@
     window.miNegocio = {
         config,
         configKey,
-        datosActuales,
-        supabaseClient,
-        syncManager,
         leerDesdeAccess,
         SERVER_URL,
         esPiso,
         tieneVentas
     };
 
-    console.log('✅ Control System 240 - Frontend en GitHub Pages');
+    console.log('✅ Control System 240 - Lector de Access');
     console.log('📁 Negocio:', nombreNegocio);
     console.log('🏢 Tipo:', esPiso ? 'Piso (con ventas)' : 'Almacén (solo inventario)');
-    console.log('🔗 Backend:', SERVER_URL);
-    console.log('🔄 Sync Manager:', syncManager ? 'Activo' : 'Inactivo');
+    console.log('🔗 Servidor:', SERVER_URL);
+    console.log('🔄 Actualización automática cada 60 segundos');
 </script>
 </body>
 </html>
