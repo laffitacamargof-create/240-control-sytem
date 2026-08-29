@@ -6,10 +6,10 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <script src="supabase-client.js"></script>
-    <script src="sync-manager.js"></script>
+    <script src="public/supabase-client.js"></script>
+    <script src="public/sync-manager.js"></script>
     <style>
-        /* ... estilos iguales a la versión anterior ... */
+        /* ===== ESTILOS COMPLETOS ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
@@ -22,7 +22,7 @@
             margin: 0 auto;
             background: white;
             border-radius: 40px;
-            box-shadow: 0 20px 60px rgba(0, 20, 40, 0.12);
+            box-shadow: 0 20px 60px rgba(11, 43, 68, 0.12);
             overflow: hidden;
         }
         .app-header {
@@ -397,6 +397,15 @@
             font-size: 0.8rem;
             color: #6a7b8e;
         }
+        .env-badge {
+            display: inline-block;
+            background: #17a2b8;
+            color: white;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
@@ -411,6 +420,7 @@
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
         <div class="header-actions">
+            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.7rem;">GitHub Pages</span>
             <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
             <span class="badge" id="syncBadge"><i class="fas fa-sync"></i> Local</span>
             <button class="btn-outline" id="btnCerrarSesion"><i class="fas fa-sign-out-alt"></i> Salir</button>
@@ -421,7 +431,7 @@
         <!-- Status del servidor -->
         <div class="servidor-status" id="servidorStatus">
             <i class="fas fa-server"></i>
-            <span><strong>Servidor:</strong> <span id="servidorUrl">Conectando...</span></span>
+            <span><strong>Backend:</strong> <span id="servidorUrl">Conectando...</span></span>
             <span id="servidorEstado" class="badge badge-warning" style="background:#ffc10730;color:#ffc107;">
                 <i class="fas fa-spinner fa-spin"></i> Conectando...
             </span>
@@ -446,7 +456,7 @@
         <!-- Subida de archivos -->
         <div class="upload-zone">
             <i class="fas fa-upload"></i>
-            <p style="margin-bottom:8px; color:#4a5b6e;">Subir archivo Access (.mdb)</p>
+            <p style="margin-bottom:8px; color:#4a5b6e;">Subir archivo Access (.mdb) al servidor</p>
             <input type="file" id="fileUpload" accept=".mdb">
             <label for="fileUpload"><i class="fas fa-file-excel"></i> Seleccionar .mdb</label>
             <div class="file-info" id="fileInfo">Ningún archivo seleccionado</div>
@@ -515,7 +525,10 @@
     // CONFIGURACIÓN
     // ================================================================
     
-    const SERVER_URL = window.location.origin || 'https://control-system-240.onrender.com';
+    // URL del backend en Render
+    const SERVER_URL = 'https://control-system-240.onrender.com';
+    // Para desarrollo local: http://localhost:3000
+    
     let CONFIG_NEGOCIOS = [];
 
     function cargarConfiguracion() {
@@ -948,10 +961,10 @@
         tieneVentas
     };
 
-    console.log('✅ Control System 240 - Negocio cargado:', nombreNegocio);
-    console.log('📁 Configuración:', config);
+    console.log('✅ Control System 240 - Frontend en GitHub Pages');
+    console.log('📁 Negocio:', nombreNegocio);
     console.log('🏢 Tipo:', esPiso ? 'Piso (con ventas)' : 'Almacén (solo inventario)');
-    console.log('🔗 Servidor:', SERVER_URL);
+    console.log('🔗 Backend:', SERVER_URL);
     console.log('🔄 Sync Manager:', syncManager ? 'Activo' : 'Inactivo');
 </script>
 </body>
