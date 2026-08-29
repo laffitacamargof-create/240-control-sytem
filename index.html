@@ -6,7 +6,7 @@
     <title>Control System 240 · Acceso</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <script src="config-db.js"></script>
+    <script src="public/config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -154,6 +154,15 @@
             font-weight: 600;
             font-size: 0.7rem;
         }
+        .env-badge {
+            display: inline-block;
+            background: #17a2b8;
+            color: white;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
         @media (max-width: 500px) {
             .login-container { padding: 28px 20px 32px; border-radius: 32px; }
             .brand-name { font-size: 1.6rem; }
@@ -166,10 +175,11 @@
     <div class="login-header">
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
+        <span class="env-badge" style="margin-left:auto;">GitHub Pages</span>
     </div>
     <div class="subhead">
         <i class="fas fa-server" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio · Servidor en Render
+        Accede a tu negocio · Frontend en GitHub Pages
     </div>
 
     <form id="loginForm" autocomplete="off">
@@ -193,13 +203,66 @@
 
     <div class="footer-note">
         <span><i class="fas fa-database"></i> Access + Supabase</span>
-        <span><i class="fas fa-cloud"></i> Render.com</span>
+        <span><i class="fab fa-github"></i> GitHub Pages</span>
+        <span><i class="fas fa-cloud"></i> Render (Backend)</span>
     </div>
 </div>
 
 <script>
     // ================================================================
-    // LOGIN - Verifica contra config-db.js
+    // CONFIGURACIÓN - Usar archivo config-db.js
+    // ================================================================
+    
+    // Cargar configuración desde localStorage o archivo
+    let CONFIG_NEGOCIOS = [];
+
+    function cargarConfiguracion() {
+        const stored = localStorage.getItem('controlSystem240_config_negocios');
+        if (stored) {
+            try {
+                CONFIG_NEGOCIOS = JSON.parse(stored);
+                return;
+            } catch(e) {}
+        }
+        
+        // Configuración por defecto (sincronizada con el servidor)
+        CONFIG_NEGOCIOS = {
+            "mi-primer-negocio": {
+                nombre: "mi primer negocio",
+                password: "123",
+                tipo: "piso",
+                supabase: {
+                    url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
+                    publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+                    secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
+                    tablas: {
+                        inventario: "inventario",
+                        ventas: "ventas"
+                    }
+                }
+            },
+            "otro-negocio": {
+                nombre: "otro negocio",
+                password: "456",
+                tipo: "almacen",
+                supabase: {
+                    url: "https://otro.supabase.co/rest/v1/",
+                    publishableKey: "otra_llave_publishable",
+                    secretKey: "otra_llave_secret",
+                    tablas: {
+                        inventario: "inventario",
+                        ventas: "ventas"
+                    }
+                }
+            }
+        };
+        localStorage.setItem('controlSystem240_config_negocios', JSON.stringify(CONFIG_NEGOCIOS));
+    }
+
+    cargarConfiguracion();
+
+    // ================================================================
+    // LOGIN
     // ================================================================
     const form = document.getElementById('loginForm');
     const inputNegocio = document.getElementById('inputNegocio');
@@ -229,13 +292,12 @@
             return;
         }
 
-        // Buscar el negocio en CONFIG_NEGOCIOS
         const configKey = Object.keys(CONFIG_NEGOCIOS).find(key => 
             CONFIG_NEGOCIOS[key].nombre.toLowerCase() === nombre.toLowerCase()
         );
 
         if (!configKey) {
-            mostrarMensaje(`No existe "${nombre}" en config-db.js`, 'error');
+            mostrarMensaje(`No existe "${nombre}" en la configuración.`, 'error');
             return;
         }
 
@@ -246,7 +308,6 @@
             return;
         }
 
-        // Guardar sesión
         localStorage.setItem('controlSystem240_sesion', JSON.stringify({
             negocio: nombre,
             configKey: configKey,
@@ -254,7 +315,7 @@
             timestamp: Date.now()
         }));
 
-        mostrarMensaje(`✅ Bienvenido a "${nombre}" · Cargando datos...`, 'success');
+        mostrarMensaje(`✅ Bienvenido a "${nombre}"`, 'success');
 
         setTimeout(() => {
             window.location.href = 'mi-negocio.html';
@@ -265,8 +326,9 @@
     inputNegocio.addEventListener('input', ocultarMensaje);
     inputPassword.addEventListener('input', ocultarMensaje);
 
-    console.log('✅ Control System 240 - Configuración cargada');
+    console.log('✅ Control System 240 - Frontend en GitHub Pages');
     console.log('📁 Negocios disponibles:', Object.values(CONFIG_NEGOCIOS).map(n => n.nombre));
+    console.log('🔗 Servidor backend en Render: https://control-system-240.onrender.com');
 </script>
 </body>
 </html>
