@@ -6,7 +6,6 @@
     <title>Control System 240 · Acceso</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <!-- Cargar configuración -->
     <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -169,8 +168,8 @@
         <div class="brand-name">Control System <span>240</span></div>
     </div>
     <div class="subhead">
-        <i class="fas fa-folder-open" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio · Lee configuración desde config-db.js
+        <i class="fas fa-server" style="color:#ffb347; margin-right:8px;"></i> 
+        Accede a tu negocio · Servidor en Render
     </div>
 
     <form id="loginForm" autocomplete="off">
@@ -193,25 +192,12 @@
     </div>
 
     <div class="footer-note">
-        <span><i class="fas fa-database"></i> config-db.js</span>
-        <span><i class="fas fa-cloud"></i> Supabase</span>
+        <span><i class="fas fa-database"></i> Access + Supabase</span>
+        <span><i class="fas fa-cloud"></i> Render.com</span>
     </div>
 </div>
 
 <script>
-    // ================================================================
-    // VERIFICAR CONFIGURACIÓN DESDE config-db.js
-    // ================================================================
-    
-    // La variable CONFIG_NEGOCIOS viene de config-db.js
-    // Verificar que esté cargada
-    if (typeof CONFIG_NEGOCIOS === 'undefined') {
-        console.error('ERROR: config-db.js no cargado correctamente');
-        document.querySelector('.subhead').innerHTML = 
-            '<i class="fas fa-exclamation-triangle" style="color:#dc3545;"></i> ' +
-            'Error: No se pudo cargar config-db.js. Verifica que el archivo existe.';
-    }
-
     // ================================================================
     // LOGIN - Verifica contra config-db.js
     // ================================================================
@@ -260,9 +246,7 @@
             return;
         }
 
-        // ============================================================
-        // GUARDAR SESIÓN COMPLETA
-        // ============================================================
+        // Guardar sesión
         localStorage.setItem('controlSystem240_sesion', JSON.stringify({
             negocio: nombre,
             configKey: configKey,
@@ -270,30 +254,19 @@
             timestamp: Date.now()
         }));
 
-        // Mostrar información de la configuración
-        const localPath = config.sincronizacion?.local?.ruta || 'No especificada';
-        const nubeUrl = config.sincronizacion?.nube?.url || 'No especificada';
-        
-        mostrarMensaje(
-            `✅ Bienvenido a "${nombre}"\n` +
-            `📁 Local: ${localPath}\n` +
-            `☁️ Nube: ${nubeUrl}`,
-            'success'
-        );
+        mostrarMensaje(`✅ Bienvenido a "${nombre}" · Cargando datos...`, 'success');
 
         setTimeout(() => {
             window.location.href = 'mi-negocio.html';
-        }, 1500);
+        }, 1000);
     }
 
     form.addEventListener('submit', accederNegocio);
     inputNegocio.addEventListener('input', ocultarMensaje);
     inputPassword.addEventListener('input', ocultarMensaje);
 
-    // Mostrar negocios disponibles en consola (debug)
-    console.log('Negocios disponibles:', Object.values(CONFIG_NEGOCIOS).map(n => n.nombre));
-
-    window.debug = { CONFIG_NEGOCIOS };
+    console.log('✅ Control System 240 - Configuración cargada');
+    console.log('📁 Negocios disponibles:', Object.values(CONFIG_NEGOCIOS).map(n => n.nombre));
 </script>
 </body>
 </html>

@@ -11,9 +11,6 @@ class SupabaseClient {
         this.tablas = config.tablas || { inventario: "inventario", ventas: "ventas" };
     }
 
-    // ============================================================
-    // OBTENER HEADERS DE AUTENTICACIÓN
-    // ============================================================
     getHeaders() {
         return {
             'apikey': this.publishableKey,
@@ -22,16 +19,12 @@ class SupabaseClient {
         };
     }
 
-    // ============================================================
-    // LEER DATOS DESDE SUPABASE
-    // ============================================================
     async obtenerInventario() {
         try {
             const response = await fetch(`${this.url}${this.tablas.inventario}?select=*`, {
                 headers: this.getHeaders()
             });
-            
-            if (!response.ok) throw new Error(`Error ${response.status}: ${response.statusText}`);
+            if (!response.ok) throw new Error(`Error ${response.status}`);
             return await response.json();
         } catch (error) {
             console.error('Error obteniendo inventario:', error);
@@ -44,8 +37,7 @@ class SupabaseClient {
             const response = await fetch(`${this.url}${this.tablas.ventas}?select=*&order=fecha.desc`, {
                 headers: this.getHeaders()
             });
-            
-            if (!response.ok) throw new Error(`Error ${response.status}: ${response.statusText}`);
+            if (!response.ok) throw new Error(`Error ${response.status}`);
             return await response.json();
         } catch (error) {
             console.error('Error obteniendo ventas:', error);
@@ -53,18 +45,13 @@ class SupabaseClient {
         }
     }
 
-    // ============================================================
-    // GUARDAR DATOS EN SUPABASE (UPSERT)
-    // ============================================================
     async guardarInventario(inventario) {
         try {
-            // Primero eliminar todos los registros existentes
             await fetch(`${this.url}${this.tablas.inventario}?id=eq.*`, {
                 method: 'DELETE',
                 headers: this.getHeaders()
             });
 
-            // Insertar los nuevos registros
             if (inventario && inventario.length > 0) {
                 const response = await fetch(`${this.url}${this.tablas.inventario}`, {
                     method: 'POST',
@@ -74,10 +61,8 @@ class SupabaseClient {
                     },
                     body: JSON.stringify(inventario)
                 });
-
-                if (!response.ok) throw new Error(`Error ${response.status}: ${response.statusText}`);
+                if (!response.ok) throw new Error(`Error ${response.status}`);
             }
-            
             return { success: true };
         } catch (error) {
             console.error('Error guardando inventario:', error);
@@ -87,13 +72,11 @@ class SupabaseClient {
 
     async guardarVentas(ventas) {
         try {
-            // Primero eliminar todos los registros existentes
             await fetch(`${this.url}${this.tablas.ventas}?id=eq.*`, {
                 method: 'DELETE',
                 headers: this.getHeaders()
             });
 
-            // Insertar los nuevos registros
             if (ventas && ventas.length > 0) {
                 const response = await fetch(`${this.url}${this.tablas.ventas}`, {
                     method: 'POST',
@@ -103,10 +86,8 @@ class SupabaseClient {
                     },
                     body: JSON.stringify(ventas)
                 });
-
-                if (!response.ok) throw new Error(`Error ${response.status}: ${response.statusText}`);
+                if (!response.ok) throw new Error(`Error ${response.status}`);
             }
-            
             return { success: true };
         } catch (error) {
             console.error('Error guardando ventas:', error);
@@ -114,9 +95,6 @@ class SupabaseClient {
         }
     }
 
-    // ============================================================
-    // SINCRONIZAR DATOS COMPLETOS
-    // ============================================================
     async sincronizar(inventarioLocal, ventasLocal) {
         const resultados = {
             inventario: { success: false },
@@ -126,17 +104,12 @@ class SupabaseClient {
         if (inventarioLocal) {
             resultados.inventario = await this.guardarInventario(inventarioLocal);
         }
-
         if (ventasLocal) {
             resultados.ventas = await this.guardarVentas(ventasLocal);
         }
-
         return resultados;
     }
 
-    // ============================================================
-    // VERIFICAR CONEXIÓN
-    // ============================================================
     async verificarConexion() {
         try {
             const response = await fetch(`${this.url}${this.tablas.inventario}?limit=1`, {
@@ -149,7 +122,6 @@ class SupabaseClient {
     }
 }
 
-// Exportar
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = { SupabaseClient };
 }
