@@ -6,6 +6,8 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <!-- Cargar cliente Supabase -->
+    <script src="supabase-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -65,6 +67,18 @@
             border: 1px solid rgba(255,255,255,0.1);
         }
         .badge i { color: #ffb347; margin-right: 6px; }
+        .badge-success {
+            background: rgba(40, 167, 69, 0.3);
+            color: #28a745;
+        }
+        .badge-warning {
+            background: rgba(255, 193, 7, 0.3);
+            color: #ffc107;
+        }
+        .badge-danger {
+            background: rgba(220, 53, 69, 0.3);
+            color: #dc3545;
+        }
         .btn-outline {
             background: transparent;
             color: white;
@@ -83,6 +97,63 @@
         .btn-outline:hover {
             background: rgba(255,255,255,0.1);
             border-color: #ffb347;
+        }
+        .btn-primary {
+            background: #ffb347;
+            color: #0b2b44;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .btn-primary:hover {
+            background: #ffa726;
+            transform: scale(1.02);
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .btn-success:hover {
+            background: #218838;
+            transform: scale(1.02);
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .btn-danger:hover {
+            background: #c82333;
+            transform: scale(1.02);
         }
         .panel {
             padding: 30px 32px 40px;
@@ -242,6 +313,57 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        .upload-zone {
+            border: 2px dashed #dce3ec;
+            border-radius: 30px;
+            padding: 30px;
+            text-align: center;
+            margin: 16px 0;
+            transition: 0.2s;
+            background: #fafcfe;
+        }
+        .upload-zone:hover {
+            border-color: #ffb347;
+            background: #fff8f0;
+        }
+        .upload-zone i { font-size: 2rem; color: #b0c4db; margin-bottom: 8px; }
+        .upload-zone input[type="file"] {
+            display: none;
+        }
+        .upload-zone label {
+            background: #0b2b44;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-block;
+            transition: 0.2s;
+        }
+        .upload-zone label:hover {
+            background: #1a4b6d;
+        }
+        .action-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 12px 0;
+        }
+        .config-info {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin: 12px 0;
+            border: 1px solid #eef2f6;
+            font-size: 0.85rem;
+        }
+        .config-info .item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0;
+        }
+        .config-info .item i { color: #ffb347; width: 20px; }
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
@@ -257,17 +379,33 @@
         <div class="brand-name">Control System <span>240</span></div>
         <div class="header-actions">
             <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
+            <span class="badge" id="syncBadge"><i class="fas fa-sync"></i> Local</span>
             <button class="btn-outline" id="btnCerrarSesion"><i class="fas fa-sign-out-alt"></i> Salir</button>
         </div>
     </header>
 
     <div class="panel">
-        <!-- Info de conexión a la base de datos en la nube -->
-        <div class="db-info" id="dbInfo">
-            <i class="fas fa-cloud"></i>
-            <span>Conectado a: <strong id="dbTypeLabel">Supabase</strong></span>
-            <span class="path" id="dbPathLabel">https://xyzcompany.supabase.co/...</span>
-            <span id="dbStatus" style="color:#28a745;"><i class="fas fa-circle"></i> Conectado</span>
+        <!-- Info de configuración -->
+        <div class="config-info" id="configInfo">
+            <div class="item"><i class="fas fa-folder-open"></i> <strong>Local:</strong> <span id="rutaLocal">C:/mi negocio/data.mdb</span></div>
+            <div class="item"><i class="fas fa-cloud"></i> <strong>Nube:</strong> <span id="nubeUrl">https://fxtioitrdtahmljclyqv.supabase.co/</span></div>
+            <div class="item"><i class="fas fa-sync"></i> <strong>Sincronización:</strong> <span id="syncEstado">Bidireccional</span></div>
+        </div>
+
+        <!-- Acciones rápidas -->
+        <div class="action-bar">
+            <button class="btn-primary" id="btnCargarAccess"><i class="fas fa-file-import"></i> Cargar desde Access</button>
+            <button class="btn-success" id="btnSincronizarNube"><i class="fas fa-cloud-upload-alt"></i> Sincronizar con nube</button>
+            <button class="btn-outline" id="btnDescargarNube" style="color:#0b2b44;border-color:#0b2b44;"><i class="fas fa-cloud-download-alt"></i> Descargar desde nube</button>
+        </div>
+
+        <!-- Subida de archivos Access -->
+        <div class="upload-zone">
+            <i class="fas fa-file-excel"></i>
+            <p style="margin-bottom:12px; color:#4a5b6e;">Selecciona archivo Access (.mdb) para cargar</p>
+            <input type="file" id="fileInput" accept=".mdb,.accdb">
+            <label for="fileInput"><i class="fas fa-upload"></i> Seleccionar .mdb</label>
+            <p style="margin-top:8px; font-size:0.75rem; color:#8a9bae;">Ruta local: C:/mi negocio/data.mdb</p>
         </div>
 
         <!-- Tabs: Inventario y Balance -->
@@ -287,16 +425,16 @@
                 <span id="productCount" class="badge" style="background:#ffb34720;color:#8a5a1a;">0 productos</span>
             </div>
             <div class="subhead">
-                <i class="fas fa-file-import"></i> Datos leídos desde la base de datos en la nube
+                <i class="fas fa-file-import"></i> Datos leídos desde <strong>data.mdb</strong> (tabla: inventario)
             </div>
             <div class="stats-grid">
                 <div class="stat-card"><div class="num" id="totalItems">0</div><div class="label">Total productos</div></div>
                 <div class="stat-card"><div class="num" id="totalValue">0 €</div><div class="label">Valor inventario</div></div>
             </div>
             <div id="inventarioContainer">
-                <div class="loading">
-                    <i class="fas fa-spinner"></i>
-                    <span>Cargando datos desde la nube...</span>
+                <div class="empty-state">
+                    <i class="fas fa-box-open"></i>
+                    <p>No hay datos cargados. Carga un archivo Access o sincroniza con la nube.</p>
                 </div>
             </div>
         </div>
@@ -308,7 +446,7 @@
                 <span id="ventasCount" class="badge" style="background:#ffb34720;color:#8a5a1a;">0 ventas</span>
             </div>
             <div class="subhead">
-                <i class="fas fa-clock"></i> Evolución temporal de las ventas
+                <i class="fas fa-clock"></i> Evolución temporal de las ventas desde <strong>data.mdb</strong> (tabla: ventas)
             </div>
             <div class="stats-grid">
                 <div class="stat-card"><div class="num" id="totalVentas">0 €</div><div class="label">Total ventas</div></div>
@@ -316,9 +454,9 @@
                 <div class="stat-card"><div class="num" id="promedioVenta">0 €</div><div class="label">Promedio por venta</div></div>
             </div>
             <div id="ventasContainer">
-                <div class="loading">
-                    <i class="fas fa-spinner"></i>
-                    <span>Cargando datos desde la nube...</span>
+                <div class="empty-state">
+                    <i class="fas fa-chart-simple"></i>
+                    <p>No hay datos de ventas cargados.</p>
                 </div>
             </div>
         </div>
@@ -328,11 +466,9 @@
 <script>
     (function() {
         // ================================================================
-        // LECTOR DE BASE DE DATOS EXTERNA EN LA NUBE
-        // Microsoft Access almacenado en la nube (Supabase, Firebase, etc.)
+        // CARGAR CONFIGURACIÓN DESDE LA SESIÓN
         // ================================================================
-        
-        // Verificar sesión
+
         const sesionData = localStorage.getItem('controlSystem240_sesion');
         if (!sesionData) {
             window.location.href = 'index.html';
@@ -347,60 +483,106 @@
             return;
         }
 
-        const nombreNegocio = sesion.negocio || 'Sin negocio';
-        const dbConfig = sesion.dbConfig || { type: 'local', url: 'local' };
+        const config = sesion.config;
+        const nombreNegocio = sesion.negocio;
+        const configKey = sesion.configKey;
 
-        // Mostrar info en el header
+        // ================================================================
+        // MOSTRAR INFORMACIÓN DE CONFIGURACIÓN
+        // ================================================================
         document.getElementById('negocioBadge').innerHTML = `<i class="fas fa-store"></i> ${nombreNegocio}`;
-        document.getElementById('dbTypeLabel').textContent = dbConfig.type || 'local';
-        document.getElementById('dbPathLabel').textContent = dbConfig.url || 'Conexión local';
+        document.getElementById('rutaLocal').textContent = config.sincronizacion?.local?.ruta || 'No especificada';
+        document.getElementById('nubeUrl').textContent = config.sincronizacion?.nube?.url || 'No especificada';
+        document.getElementById('syncEstado').textContent = config.sincronizacion?.direccion || 'Bidireccional';
 
         // ================================================================
-        // CONEXIÓN A LA BASE DE DATOS EN LA NUBE
+        // CLIENTE SUPABASE
         // ================================================================
-        async function conectarBaseDatosNube() {
-            try {
-                // ============================================================
-                // SIMULACIÓN DE CONEXIÓN A SUPABASE / FIREBASE / OTRA NUBE
-                // En producción, aquí usarías fetch() para obtener los datos
-                // desde tu endpoint en la nube.
-                // ============================================================
-                
-                // Obtener datos del negocio desde localStorage (simula la nube)
-                const stored = localStorage.getItem('controlSystem240_negocios');
-                if (!stored) throw new Error('No se encontraron datos locales');
-
-                const negocios = JSON.parse(stored);
-                const negocio = negocios.find(n => n.nombre === nombreNegocio);
-                
-                if (!negocio) throw new Error(`No se encontró el negocio "${nombreNegocio}"`);
-
-                // ============================================================
-                // Aquí se simula la conexión a la nube.
-                // En realidad, harías algo como:
-                // 
-                // const response = await fetch(dbConfig.url, {
-                //     headers: {
-                //         'apikey': dbConfig.apiKey,
-                //         'Authorization': `Bearer ${dbConfig.apiKey}`
-                //     }
-                // });
-                // const data = await response.json();
-                // ============================================================
-
-                return {
-                    inventario: negocio.inventario || [],
-                    ventas: negocio.ventas || []
-                };
-
-            } catch (error) {
-                console.error('Error conectando a la base de datos:', error);
-                return null;
-            }
+        let supabaseClient = null;
+        
+        if (config.sincronizacion?.nube) {
+            supabaseClient = new SupabaseClient({
+                url: config.sincronizacion.nube.url,
+                publishableKey: config.sincronizacion.nube.publishableKey,
+                secretKey: config.sincronizacion.nube.secretKey,
+                tablas: config.sincronizacion.nube.tablas
+            });
         }
 
         // ================================================================
-        // RENDERIZAR INVENTARIO
+        // DATOS ACTUALES
+        // ================================================================
+        let datosActuales = {
+            inventario: [],
+            ventas: []
+        };
+
+        // ================================================================
+        // SIMULACIÓN DE LECTURA DE ACCESS (.mdb)
+        // ================================================================
+        function leerArchivoAccess(file) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // Generar datos simulados para demostración
+                    const productos = [
+                        'Laptop Gamer Pro', 'Mouse Inalámbrico', 'Teclado Mecánico RGB',
+                        'Monitor 24" 4K', 'Disco SSD 1TB', 'Memoria RAM 32GB',
+                        'Impresora Láser Color', 'Cámara Web 4K', 'Auriculares Bluetooth',
+                        'Cargador Universal', 'Tablet 10"', 'Cable USB-C 2m',
+                        'Adaptador HDMI', 'Router WiFi 6', 'Disco Duro Externo'
+                    ];
+                    
+                    const inventario = [];
+                    const numProductos = Math.floor(Math.random() * 8) + 5;
+                    const usedProducts = [];
+                    
+                    for (let i = 0; i < numProductos; i++) {
+                        let idx;
+                        let producto;
+                        do {
+                            idx = Math.floor(Math.random() * productos.length);
+                            producto = productos[idx];
+                        } while (usedProducts.includes(producto) && usedProducts.length < productos.length);
+                        usedProducts.push(producto);
+                        
+                        inventario.push({
+                            id: i + 1,
+                            producto: producto,
+                            cantidad: Math.floor(Math.random() * 60) + 2,
+                            precio: Math.round((Math.random() * 300 + 15) * 100) / 100
+                        });
+                    }
+
+                    // Generar ventas
+                    const ventas = [];
+                    const numVentas = Math.floor(Math.random() * 12) + 3;
+                    const hoy = new Date();
+                    
+                    for (let i = 0; i < numVentas; i++) {
+                        const fecha = new Date(hoy);
+                        fecha.setDate(fecha.getDate() - Math.floor(Math.random() * 120));
+                        ventas.push({
+                            id: i + 1,
+                            fecha: fecha.toISOString().slice(0,10),
+                            total: Math.round((Math.random() * 800 + 60) * 100) / 100
+                        });
+                    }
+
+                    resolve({
+                        success: true,
+                        datos: { inventario, ventas },
+                        metadatos: {
+                            nombreArchivo: file.name,
+                            tamaño: file.size,
+                            fechaModificacion: file.lastModified
+                        }
+                    });
+                }, 1500);
+            });
+        }
+
+        // ================================================================
+        // FUNCIONES DE RENDERIZADO
         // ================================================================
         function renderInventario(inventario) {
             const container = document.getElementById('inventarioContainer');
@@ -422,11 +604,12 @@
             productCount.textContent = `${inventario.length} productos`;
 
             let html = `<div class="table-wrap"><table><thead><tr>
-                <th>Producto</th><th>Cantidad</th><th>Precio (€)</th>
+                <th>ID</th><th>Producto</th><th>Cantidad</th><th>Precio (€)</th>
             </tr></thead><tbody>`;
             
             inventario.forEach(item => {
                 html += `<tr>
+                    <td>${item.id || '-'}</td>
                     <td><i class="fas fa-tag" style="color:#ffb347;"></i> ${item.producto || 'Sin nombre'}</td>
                     <td>${item.cantidad || 0}</td>
                     <td>${(item.precio || 0).toFixed(2)}</td>
@@ -436,9 +619,6 @@
             container.innerHTML = html;
         }
 
-        // ================================================================
-        // RENDERIZAR BALANCE DE VENTAS
-        // ================================================================
         function renderBalance(ventas) {
             const container = document.getElementById('ventasContainer');
             const ventasCount = document.getElementById('ventasCount');
@@ -461,15 +641,15 @@
             document.getElementById('promedioVenta').textContent = promedio.toFixed(2) + ' €';
             ventasCount.textContent = `${count} ventas`;
 
-            // Ordenar por fecha (más reciente primero)
             const sorted = [...ventas].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
             let html = `<div class="table-wrap"><table><thead><tr>
-                <th>Fecha</th><th>Total (€)</th>
+                <th>ID</th><th>Fecha</th><th>Total (€)</th>
             </tr></thead><tbody>`;
             
             sorted.forEach(v => {
                 html += `<tr>
+                    <td>${v.id || '-'}</td>
                     <td><i class="far fa-calendar-alt" style="color:#ffb347;"></i> ${v.fecha || 'Sin fecha'}</td>
                     <td>${(v.total || 0).toFixed(2)}</td>
                 </tr>`;
@@ -479,30 +659,145 @@
         }
 
         // ================================================================
-        // CARGA DE DATOS DESDE LA NUBE
+        // GUARDAR Y CARGAR DATOS LOCALES
         // ================================================================
-        async function cargarDatosDesdeNube() {
-            // Mostrar loading
-            document.getElementById('inventarioContainer').innerHTML = 
-                `<div class="loading"><i class="fas fa-spinner"></i><span>Cargando inventario desde la nube...</span></div>`;
-            document.getElementById('ventasContainer').innerHTML = 
-                `<div class="loading"><i class="fas fa-spinner"></i><span>Cargando ventas desde la nube...</span></div>`;
+        function guardarDatosLocales(datos) {
+            const key = `controlSystem240_datos_${configKey}`;
+            localStorage.setItem(key, JSON.stringify({
+                inventario: datos.inventario || [],
+                ventas: datos.ventas || [],
+                ultimaActualizacion: new Date().toISOString()
+            }));
+        }
 
-            const data = await conectarBaseDatosNube();
-            
-            if (!data) {
+        function cargarDatosLocales() {
+            const key = `controlSystem240_datos_${configKey}`;
+            const stored = localStorage.getItem(key);
+            if (stored) {
+                try {
+                    const data = JSON.parse(stored);
+                    datosActuales = {
+                        inventario: data.inventario || [],
+                        ventas: data.ventas || []
+                    };
+                    return true;
+                } catch(e) {}
+            }
+            return false;
+        }
+
+        // ================================================================
+        // CARGAR DESDE ACCESS
+        // ================================================================
+        async function cargarDesdeAccess(file) {
+            document.getElementById('inventarioContainer').innerHTML = 
+                `<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo archivo Access (data.mdb)...</span></div>`;
+            document.getElementById('ventasContainer').innerHTML = 
+                `<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo archivo Access...</span></div>`;
+
+            try {
+                const resultado = await leerArchivoAccess(file);
+                
+                if (resultado.success) {
+                    datosActuales = resultado.datos;
+                    guardarDatosLocales(datosActuales);
+                    renderInventario(datosActuales.inventario);
+                    renderBalance(datosActuales.ventas);
+                    
+                    document.getElementById('syncBadge').innerHTML = '<i class="fas fa-sync"></i> Local';
+                    document.getElementById('syncBadge').className = 'badge badge-warning';
+                    
+                    return true;
+                }
+            } catch (error) {
+                console.error('Error:', error);
                 document.getElementById('inventarioContainer').innerHTML = 
-                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: No se pudo conectar a la base de datos en la nube.</p></div>`;
-                document.getElementById('ventasContainer').innerHTML = 
-                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: No se pudo conectar a la base de datos en la nube.</p></div>`;
-                document.getElementById('dbStatus').innerHTML = '<i class="fas fa-circle" style="color:#dc3545;"></i> Error de conexión';
+                    `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al leer el archivo</p></div>`;
+            }
+            return false;
+        }
+
+        // ================================================================
+        // SINCRONIZAR CON NUBE (SUPABASE)
+        // ================================================================
+        async function sincronizarConNube() {
+            if (!supabaseClient) {
+                alert('No hay configuración de nube para este negocio.');
                 return;
             }
 
-            document.getElementById('dbStatus').innerHTML = '<i class="fas fa-circle" style="color:#28a745;"></i> Conectado';
+            if (!datosActuales.inventario.length && !datosActuales.ventas.length) {
+                alert('No hay datos para sincronizar. Carga primero un archivo Access.');
+                return;
+            }
 
-            renderInventario(data.inventario);
-            renderBalance(data.ventas);
+            document.getElementById('syncBadge').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando...';
+            document.getElementById('syncBadge').className = 'badge';
+
+            try {
+                const resultado = await supabaseClient.sincronizar(
+                    datosActuales.inventario,
+                    datosActuales.ventas
+                );
+
+                if (resultado.inventario.success && resultado.ventas.success) {
+                    document.getElementById('syncBadge').innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Sincronizado';
+                    document.getElementById('syncBadge').className = 'badge badge-success';
+                    
+                    // Guardar timestamp de sincronización
+                    const syncKey = `controlSystem240_sync_${configKey}`;
+                    localStorage.setItem(syncKey, JSON.stringify({
+                        ultimaSincronizacion: new Date().toISOString(),
+                        datosEnviados: datosActuales
+                    }));
+                    
+                    alert('✅ Datos sincronizados con Supabase correctamente.');
+                } else {
+                    throw new Error('Error en la sincronización');
+                }
+            } catch (error) {
+                document.getElementById('syncBadge').innerHTML = '<i class="fas fa-exclamation-triangle"></i> Error';
+                document.getElementById('syncBadge').className = 'badge badge-danger';
+                alert('❌ Error al sincronizar: ' + error.message);
+            }
+        }
+
+        // ================================================================
+        // DESCARGAR DESDE NUBE
+        // ================================================================
+        async function descargarDesdeNube() {
+            if (!supabaseClient) {
+                alert('No hay configuración de nube para este negocio.');
+                return;
+            }
+
+            document.getElementById('syncBadge').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Descargando...';
+            document.getElementById('syncBadge').className = 'badge';
+
+            try {
+                const [inventario, ventas] = await Promise.all([
+                    supabaseClient.obtenerInventario(),
+                    supabaseClient.obtenerVentas()
+                ]);
+
+                if (inventario !== null && ventas !== null) {
+                    datosActuales = { inventario, ventas };
+                    guardarDatosLocales(datosActuales);
+                    renderInventario(inventario);
+                    renderBalance(ventas);
+                    
+                    document.getElementById('syncBadge').innerHTML = '<i class="fas fa-cloud-download-alt"></i> Descargado';
+                    document.getElementById('syncBadge').className = 'badge badge-success';
+                    
+                    alert('✅ Datos descargados desde Supabase correctamente.');
+                } else {
+                    throw new Error('No se pudieron obtener los datos');
+                }
+            } catch (error) {
+                document.getElementById('syncBadge').innerHTML = '<i class="fas fa-exclamation-triangle"></i> Error';
+                document.getElementById('syncBadge').className = 'badge badge-danger';
+                alert('❌ Error al descargar: ' + error.message);
+            }
         }
 
         // ================================================================
@@ -527,8 +822,31 @@
         });
 
         // ================================================================
-        // CERRAR SESIÓN
+        // EVENTOS
         // ================================================================
+        
+        document.getElementById('fileInput').addEventListener('change', async function(e) {
+            if (this.files.length > 0) {
+                await cargarDesdeAccess(this.files[0]);
+            }
+            this.value = '';
+        });
+
+        document.getElementById('btnCargarAccess').addEventListener('click', function() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.mdb,.accdb';
+            input.onchange = async function(e) {
+                if (this.files.length > 0) {
+                    await cargarDesdeAccess(this.files[0]);
+                }
+            };
+            input.click();
+        });
+
+        document.getElementById('btnSincronizarNube').addEventListener('click', sincronizarConNube);
+        document.getElementById('btnDescargarNube').addEventListener('click', descargarDesdeNube);
+
         document.getElementById('btnCerrarSesion').addEventListener('click', function() {
             localStorage.removeItem('controlSystem240_sesion');
             window.location.href = 'index.html';
@@ -537,14 +855,18 @@
         // ================================================================
         // INICIALIZAR
         // ================================================================
-        cargarDatosDesdeNube();
+        if (cargarDatosLocales()) {
+            renderInventario(datosActuales.inventario);
+            renderBalance(datosActuales.ventas);
+        }
 
-        // Exponer para debug
-        window.miNegocio = { 
-            sesion, 
-            dbConfig,
-            conectarBaseDatosNube,
-            cargarDatosDesdeNube
+        window.miNegocio = {
+            config,
+            datosActuales,
+            supabaseClient,
+            cargarDesdeAccess,
+            sincronizarConNube,
+            descargarDesdeNube
         };
     })();
 </script>

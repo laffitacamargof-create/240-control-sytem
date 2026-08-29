@@ -6,6 +6,8 @@
     <title>Control System 240 · Acceso</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <!-- Cargar configuración -->
+    <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -167,14 +169,14 @@
         <div class="brand-name">Control System <span>240</span></div>
     </div>
     <div class="subhead">
-        <i class="fas fa-store-alt" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio · Base de datos externa
+        <i class="fas fa-folder-open" style="color:#ffb347; margin-right:8px;"></i> 
+        Accede a tu negocio · Lee configuración desde config-db.js
     </div>
 
     <form id="loginForm" autocomplete="off">
         <div class="form-group">
             <label><i class="fas fa-store"></i> Nombre del negocio</label>
-            <input type="text" id="inputNegocio" placeholder="Ej: Mi Tienda" required>
+            <input type="text" id="inputNegocio" placeholder="Ej: mi primer negocio" required>
         </div>
         <div class="form-group">
             <label><i class="fas fa-lock"></i> Contraseña</label>
@@ -191,149 +193,107 @@
     </div>
 
     <div class="footer-note">
-        <span><i class="fas fa-database"></i> Base de datos local</span>
-        <span><i class="fas fa-file-excel"></i> Simulación Access</span>
+        <span><i class="fas fa-database"></i> config-db.js</span>
+        <span><i class="fas fa-cloud"></i> Supabase</span>
     </div>
 </div>
 
 <script>
-    (function() {
+    // ================================================================
+    // VERIFICAR CONFIGURACIÓN DESDE config-db.js
+    // ================================================================
+    
+    // La variable CONFIG_NEGOCIOS viene de config-db.js
+    // Verificar que esté cargada
+    if (typeof CONFIG_NEGOCIOS === 'undefined') {
+        console.error('ERROR: config-db.js no cargado correctamente');
+        document.querySelector('.subhead').innerHTML = 
+            '<i class="fas fa-exclamation-triangle" style="color:#dc3545;"></i> ' +
+            'Error: No se pudo cargar config-db.js. Verifica que el archivo existe.';
+    }
+
+    // ================================================================
+    // LOGIN - Verifica contra config-db.js
+    // ================================================================
+    const form = document.getElementById('loginForm');
+    const inputNegocio = document.getElementById('inputNegocio');
+    const inputPassword = document.getElementById('inputPassword');
+    const messageBox = document.getElementById('messageBox');
+    const messageText = document.getElementById('messageText');
+
+    function mostrarMensaje(texto, tipo = 'error') {
+        messageBox.style.display = 'flex';
+        messageText.textContent = texto;
+        messageBox.className = 'message-box';
+        if (tipo === 'error') messageBox.classList.add('error');
+        else if (tipo === 'success') messageBox.classList.add('success');
+    }
+
+    function ocultarMensaje() {
+        messageBox.style.display = 'none';
+    }
+
+    function accederNegocio(event) {
+        event.preventDefault();
+        const nombre = inputNegocio.value.trim();
+        const pass = inputPassword.value.trim();
+
+        if (!nombre || !pass) {
+            mostrarMensaje('Completa ambos campos.', 'error');
+            return;
+        }
+
+        // Buscar el negocio en CONFIG_NEGOCIOS
+        const configKey = Object.keys(CONFIG_NEGOCIOS).find(key => 
+            CONFIG_NEGOCIOS[key].nombre.toLowerCase() === nombre.toLowerCase()
+        );
+
+        if (!configKey) {
+            mostrarMensaje(`No existe "${nombre}" en config-db.js`, 'error');
+            return;
+        }
+
+        const config = CONFIG_NEGOCIOS[configKey];
+
+        if (config.password !== pass) {
+            mostrarMensaje('Contraseña incorrecta.', 'error');
+            return;
+        }
+
         // ============================================================
-        // BASE DE DATOS INTERNA (simula la configuración de cada negocio)
-        // Cada negocio tiene: nombre, password y la ruta/identificador
-        // de su base de datos externa (Access)
+        // GUARDAR SESIÓN COMPLETA
         // ============================================================
-        let negocios = [];
+        localStorage.setItem('controlSystem240_sesion', JSON.stringify({
+            negocio: nombre,
+            configKey: configKey,
+            config: config,
+            timestamp: Date.now()
+        }));
 
-        function cargarDatos() {
-            const stored = localStorage.getItem('controlSystem240_negocios');
-            if (stored) {
-                try { 
-                    negocios = JSON.parse(stored); 
-                } catch(e) { 
-                    negocios = [];
-                }
-            } else {
-                // Datos de ejemplo con conexión a bases de datos externas (simuladas)
-                negocios = [
-                    { 
-                        nombre: "Mi Tienda", 
-                        password: "123",
-                        // En la vida real, esto sería la cadena de conexión a Access
-                        dbConnection: "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=C:/Bases/MiTienda.accdb",
-                        dbType: "Access",
-                        // Simulación de datos para demostración
-                        inventario: [
-                            { producto: "Laptop", cantidad: 12, precio: 850 },
-                            { producto: "Mouse", cantidad: 45, precio: 25 }
-                        ],
-                        ventas: [
-                            { fecha: "2026-01-15", total: 1200 },
-                            { fecha: "2026-02-10", total: 2300 }
-                        ]
-                    },
-                    { 
-                        nombre: "Cafetería Central", 
-                        password: "cafe",
-                        dbConnection: "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=C:/Bases/Cafeteria.accdb",
-                        dbType: "Access",
-                        inventario: [
-                            { producto: "Café molido", cantidad: 8, precio: 15 },
-                            { producto: "Leche", cantidad: 20, precio: 4 }
-                        ],
-                        ventas: [
-                            { fecha: "2026-02-01", total: 450 },
-                            { fecha: "2026-03-15", total: 780 }
-                        ]
-                    },
-                    { 
-                        nombre: "Librería Central", 
-                        password: "libros",
-                        dbConnection: "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=C:/Bases/Libreria.accdb",
-                        dbType: "Access",
-                        inventario: [
-                            { producto: "Libros", cantidad: 200, precio: 25 },
-                            { producto: "Cuadernos", cantidad: 150, precio: 5 }
-                        ],
-                        ventas: [
-                            { fecha: "2026-01-20", total: 680 },
-                            { fecha: "2026-02-25", total: 920 }
-                        ]
-                    }
-                ];
-                guardarDatos();
-            }
-        }
+        // Mostrar información de la configuración
+        const localPath = config.sincronizacion?.local?.ruta || 'No especificada';
+        const nubeUrl = config.sincronizacion?.nube?.url || 'No especificada';
+        
+        mostrarMensaje(
+            `✅ Bienvenido a "${nombre}"\n` +
+            `📁 Local: ${localPath}\n` +
+            `☁️ Nube: ${nubeUrl}`,
+            'success'
+        );
 
-        function guardarDatos() {
-            localStorage.setItem('controlSystem240_negocios', JSON.stringify(negocios));
-        }
+        setTimeout(() => {
+            window.location.href = 'mi-negocio.html';
+        }, 1500);
+    }
 
-        const form = document.getElementById('loginForm');
-        const inputNegocio = document.getElementById('inputNegocio');
-        const inputPassword = document.getElementById('inputPassword');
-        const messageBox = document.getElementById('messageBox');
-        const messageText = document.getElementById('messageText');
+    form.addEventListener('submit', accederNegocio);
+    inputNegocio.addEventListener('input', ocultarMensaje);
+    inputPassword.addEventListener('input', ocultarMensaje);
 
-        function mostrarMensaje(texto, tipo = 'error') {
-            messageBox.style.display = 'flex';
-            messageText.textContent = texto;
-            messageBox.className = 'message-box';
-            if (tipo === 'error') messageBox.classList.add('error');
-            else if (tipo === 'success') messageBox.classList.add('success');
-        }
+    // Mostrar negocios disponibles en consola (debug)
+    console.log('Negocios disponibles:', Object.values(CONFIG_NEGOCIOS).map(n => n.nombre));
 
-        function ocultarMensaje() {
-            messageBox.style.display = 'none';
-        }
-
-        function accederNegocio(event) {
-            event.preventDefault();
-            const nombre = inputNegocio.value.trim();
-            const pass = inputPassword.value.trim();
-
-            if (!nombre || !pass) {
-                mostrarMensaje('Completa ambos campos.', 'error');
-                return;
-            }
-
-            // Buscar el negocio por nombre (NO se muestran todos)
-            const negocio = negocios.find(n => n.nombre === nombre);
-            if (!negocio) {
-                mostrarMensaje(`No existe un negocio con el nombre "${nombre}".`, 'error');
-                return;
-            }
-
-            if (negocio.password !== pass) {
-                mostrarMensaje('Contraseña incorrecta.', 'error');
-                return;
-            }
-
-            // ============================================================
-            // GUARDAR SESIÓN con la información de conexión a la BD externa
-            // ============================================================
-            localStorage.setItem('controlSystem240_sesion', JSON.stringify({
-                negocio: nombre,
-                dbConnection: negocio.dbConnection,
-                dbType: negocio.dbType,
-                timestamp: Date.now()
-            }));
-
-            mostrarMensaje(`✅ Bienvenido a "${nombre}" · Conectando a ${negocio.dbType}...`, 'success');
-
-            // Redirigir a mi-negocio.html para leer la base de datos externa
-            setTimeout(() => {
-                window.location.href = 'mi-negocio.html';
-            }, 800);
-        }
-
-        cargarDatos();
-        form.addEventListener('submit', accederNegocio);
-        inputNegocio.addEventListener('input', ocultarMensaje);
-        inputPassword.addEventListener('input', ocultarMensaje);
-
-        window.debug = { negocios, guardarDatos };
-    })();
+    window.debug = { CONFIG_NEGOCIOS };
 </script>
 </body>
 </html>
