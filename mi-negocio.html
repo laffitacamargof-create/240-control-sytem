@@ -6,7 +6,6 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -16,7 +15,7 @@
             padding: 24px;
         }
         .app-container {
-            max-width: 1200px;
+            max-width: 1400px;
             margin: 0 auto;
             background: white;
             border-radius: 40px;
@@ -25,16 +24,16 @@
         }
         .app-header {
             background: linear-gradient(135deg, #0b2b44 0%, #1a4b6d 100%);
-            padding: 20px 32px;
+            padding: 16px 32px;
             display: flex;
             align-items: center;
             gap: 14px;
             flex-wrap: wrap;
             border-bottom: 2px solid #ffb347;
         }
-        .logo-icon { font-size: 2.2rem; color: #ffb347; }
+        .logo-icon { font-size: 2rem; color: #ffb347; }
         .brand-name {
-            font-size: 1.9rem;
+            font-size: 1.6rem;
             font-weight: 700;
             color: white;
             display: flex;
@@ -46,7 +45,7 @@
             color: #0b2b44;
             padding: 0 14px;
             border-radius: 100px;
-            font-size: 1.4rem;
+            font-size: 1.3rem;
             font-weight: 800;
         }
         .header-actions {
@@ -66,9 +65,6 @@
             border: 1px solid rgba(255,255,255,0.1);
         }
         .badge i { color: #ffb347; margin-right: 6px; }
-        .badge-success { background: rgba(40, 167, 69, 0.3); color: #28a745; }
-        .badge-warning { background: rgba(255, 193, 7, 0.3); color: #ffc107; }
-        .badge-danger { background: rgba(220, 53, 69, 0.3); color: #dc3545; }
         .btn-outline {
             background: transparent;
             color: white;
@@ -89,19 +85,21 @@
             border-color: #ffb347;
         }
         .panel {
-            padding: 30px 32px 40px;
+            padding: 24px 32px 32px;
         }
-        .tabs {
+        .tabs-container {
             display: flex;
+            flex-wrap: wrap;
             gap: 4px;
             background: #f0f4fa;
             border-radius: 16px;
-            padding: 4px;
-            margin-bottom: 24px;
+            padding: 6px;
+            margin-bottom: 20px;
+            max-height: 200px;
+            overflow-y: auto;
         }
         .tab-btn {
-            flex: 1;
-            padding: 12px 20px;
+            padding: 10px 18px;
             border: none;
             background: transparent;
             border-radius: 12px;
@@ -112,11 +110,11 @@
             font-family: 'Inter', sans-serif;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 10px;
-            font-size: 0.95rem;
+            gap: 8px;
+            font-size: 0.85rem;
+            white-space: nowrap;
         }
-        .tab-btn i { color: #6a7b8e; }
+        .tab-btn i { color: #6a7b8e; font-size: 0.9rem; }
         .tab-btn:hover { background: rgba(255,179,71,0.1); }
         .tab-btn.active {
             background: white;
@@ -129,10 +127,6 @@
             animation: fadeUp 0.25s ease;
         }
         .tab-content.active { display: block; }
-        .tab-content.ventas-disabled {
-            opacity: 0.5;
-            pointer-events: none;
-        }
         @keyframes fadeUp {
             0% { opacity: 0.3; transform: translateY(6px); }
             100% { opacity: 1; transform: translateY(0); }
@@ -143,96 +137,54 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 12px;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
         }
         h2 {
-            font-size: 1.6rem;
+            font-size: 1.3rem;
             font-weight: 600;
             color: #0b2b44;
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
         }
         h2 i { color: #ffb347; }
-        .subhead {
-            color: #4a5b6e;
-            margin-bottom: 20px;
-            border-left: 4px solid #ffb347;
-            padding-left: 16px;
-            background: #f8fafc;
-            border-radius: 0 12px 12px 0;
-            padding: 10px 16px;
-            font-size: 0.95rem;
-        }
-        .subhead i { color: #ffb347; }
         .table-wrap {
             overflow-x: auto;
-            border-radius: 24px;
+            border-radius: 20px;
             border: 1px solid #eef2f6;
-            margin-top: 12px;
+            margin-top: 8px;
         }
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             background: white;
         }
         th {
             background: #f0f4fa;
             color: #1e3a5f;
             font-weight: 600;
-            padding: 14px 12px;
+            padding: 10px 12px;
             text-align: left;
+            position: sticky;
+            top: 0;
         }
         td {
-            padding: 12px;
+            padding: 9px 12px;
             border-bottom: 1px solid #eef2f6;
             color: #1e2f44;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         tr:last-child td { border-bottom: none; }
         .empty-state {
-            padding: 60px 20px;
+            padding: 40px 20px;
             text-align: center;
             color: #7a8b9e;
         }
-        .empty-state i { font-size: 3.5rem; color: #d0dbe8; margin-bottom: 16px; }
-        .stats-grid {
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
-            margin: 16px 0;
-        }
-        .stat-card {
-            background: white;
-            border-radius: 24px;
-            padding: 16px 28px;
-            border: 1px solid #eef2f6;
-            flex: 1 0 auto;
-            min-width: 120px;
-        }
-        .stat-card .num { font-size: 2rem; font-weight: 700; color: #0b2b44; }
-        .stat-card .label { color: #5f738c; font-size: 0.8rem; letter-spacing: 0.3px; }
-        .db-info {
-            background: #e8f0fe;
-            padding: 12px 20px;
-            border-radius: 40px;
-            font-size: 0.85rem;
-            color: #1e3a5f;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-bottom: 20px;
-        }
-        .db-info i { color: #ffb347; }
-        .db-info .path {
-            font-family: monospace;
-            background: rgba(0,0,0,0.05);
-            padding: 2px 12px;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            word-break: break-all;
-        }
+        .empty-state i { font-size: 2.5rem; color: #d0dbe8; margin-bottom: 12px; }
         .loading {
             display: flex;
             justify-content: center;
@@ -250,30 +202,17 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        .action-bar {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin: 12px 0;
+        .badge-count {
+            background: #ffb34720;
+            color: #8a5a1a;
+            padding: 2px 12px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            font-weight: 600;
         }
-        .config-info {
-            background: #f8fafc;
-            border-radius: 16px;
-            padding: 16px 20px;
-            margin: 12px 0;
-            border: 1px solid #eef2f6;
-            font-size: 0.85rem;
-        }
-        .config-info .item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 4px 0;
-        }
-        .config-info .item i { color: #ffb347; width: 20px; }
         .servidor-status {
             background: #e8f5e9;
-            padding: 12px 20px;
+            padding: 10px 18px;
             border-radius: 12px;
             margin-bottom: 16px;
             display: flex;
@@ -281,18 +220,21 @@
             gap: 12px;
             flex-wrap: wrap;
             border-left: 4px solid #28a745;
+            font-size: 0.85rem;
+            color: #1e3a5f;
         }
         .servidor-status.error {
             background: #fbe9e7;
             border-left-color: #dc3545;
         }
+        .servidor-status i { color: #ffb347; }
         .env-badge {
             display: inline-block;
             background: #17a2b8;
             color: white;
             padding: 2px 12px;
             border-radius: 20px;
-            font-size: 0.7rem;
+            font-size: 0.65rem;
             font-weight: 600;
         }
         .refresh-btn {
@@ -303,7 +245,7 @@
             border-radius: 40px;
             cursor: pointer;
             font-family: 'Inter', sans-serif;
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             display: flex;
             align-items: center;
             gap: 8px;
@@ -337,8 +279,11 @@
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
-            .panel { padding: 20px 16px; }
-            .tabs { flex-direction: column; }
+            .panel { padding: 16px; }
+            .tabs-container { max-height: 150px; }
+            .tab-btn { font-size: 0.75rem; padding: 8px 12px; }
+            table { font-size: 0.75rem; }
+            th, td { padding: 6px 8px; }
         }
     </style>
 </head>
@@ -348,7 +293,7 @@
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
         <div class="header-actions">
-            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.7rem;">Supabase</span>
+            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.65rem;">Supabase</span>
             <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
             <span class="sync-status" id="syncStatus"><i class="fas fa-check-circle"></i> Conectado</span>
             <button class="refresh-btn" id="btnRefrescar"><i class="fas fa-sync-alt"></i> Refrescar</button>
@@ -359,270 +304,81 @@
     <div class="panel">
         <div class="servidor-status" id="servidorStatus">
             <i class="fas fa-database"></i>
-            <span><strong>Base de datos:</strong> <span id="servidorUrl">Supabase</span></span>
-            <span id="servidorEstado" class="badge badge-success">
-                <i class="fas fa-check-circle"></i> Conectado
-            </span>
+            <span id="estadoConexion">Conectando a Supabase...</span>
         </div>
 
-        <div class="config-info" id="configInfo">
-            <div class="item"><i class="fas fa-store"></i> <strong>Negocio:</strong> <span id="nombreNegocio">Cargando...</span></div>
-            <div class="item"><i class="fas fa-building"></i> <strong>Tipo:</strong> <span id="tipoNegocio">Cargando...</span></div>
-            <div class="item"><i class="fas fa-cloud"></i> <strong>Base de datos:</strong> <span id="bdUrl">Cargando...</span></div>
-            <div class="item"><i class="fas fa-clock"></i> <strong>Última lectura:</strong> <span id="ultimaLectura">Nunca</span></div>
+        <!-- Contenedor de tabs dinámicos -->
+        <div class="tabs-container" id="tabsContainer">
+            <div class="loading" style="width:100%;"><i class="fas fa-spinner"></i> Cargando tablas...</div>
         </div>
 
-        <div class="tabs">
-            <button class="tab-btn active" data-tab="tabInventario">
-                <i class="fas fa-boxes"></i> Inventario
-            </button>
-            <button class="tab-btn" data-tab="tabBalance" id="tabVentasBtn">
-                <i class="fas fa-chart-line"></i> Balance de Ventas
-            </button>
-        </div>
-
-        <div class="tab-content active" id="tabInventario">
-            <div class="flex-between">
-                <h2><i class="fas fa-boxes"></i> Inventario</h2>
-                <span id="productCount" class="badge" style="background:#ffb34720;color:#8a5a1a;">0 productos</span>
-            </div>
-            <div class="subhead">
-                <i class="fas fa-file-import"></i> Datos leídos desde <strong id="tablaInventario">inventario</strong>
-            </div>
-            <div class="stats-grid">
-                <div class="stat-card"><div class="num" id="totalItems">0</div><div class="label">Total productos</div></div>
-                <div class="stat-card"><div class="num" id="totalValue">0 €</div><div class="label">Valor inventario</div></div>
-            </div>
-            <div id="inventarioContainer">
-                <div class="loading">
-                    <i class="fas fa-spinner"></i>
-                    <span>Cargando datos desde Supabase...</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="tab-content" id="tabBalance">
-            <div class="flex-between">
-                <h2><i class="fas fa-chart-line"></i> Balance de Ventas</h2>
-                <span id="ventasCount" class="badge" style="background:#ffb34720;color:#8a5a1a;">0 ventas</span>
-            </div>
-            <div class="subhead">
-                <i class="fas fa-clock"></i> Evolución temporal de las ventas desde <strong id="tablaVentas">ventas</strong>
-                <span id="ventasDisabledMsg" style="display:none; color:#dc3545; margin-left:12px;">
-                    <i class="fas fa-exclamation-triangle"></i> Este negocio no tiene ventas (tipo almacén)
-                </span>
-            </div>
-            <div class="stats-grid">
-                <div class="stat-card"><div class="num" id="totalVentas">0 €</div><div class="label">Total ventas</div></div>
-                <div class="stat-card"><div class="num" id="numTransacciones">0</div><div class="label">Transacciones</div></div>
-                <div class="stat-card"><div class="num" id="promedioVenta">0 €</div><div class="label">Promedio por venta</div></div>
-            </div>
-            <div id="ventasContainer">
-                <div class="loading">
-                    <i class="fas fa-spinner"></i>
-                    <span>Cargando datos desde Supabase...</span>
-                </div>
-            </div>
+        <!-- Contenedor de contenido de tabs -->
+        <div id="tabContentContainer">
+            <div class="loading"><i class="fas fa-spinner"></i> Cargando datos...</div>
         </div>
     </div>
 </div>
 
 <script>
-    (function() {
-        'use strict';
+    // ================================================================
+    // CONFIGURACIÓN
+    // ================================================================
+    
+    // 1. CARGAR SESIÓN
+    var sesionData = localStorage.getItem('controlSystem240_sesion');
+    if (!sesionData) {
+        window.location.href = 'index.html';
+        return;
+    }
 
-        // ================================================================
-        // 1. CARGAR SESIÓN
-        // ================================================================
-        var sesionData = localStorage.getItem('controlSystem240_sesion');
-        if (!sesionData) {
-            window.location.href = 'index.html';
-            return;
+    var sesion;
+    try {
+        sesion = JSON.parse(sesionData);
+    } catch(e) {
+        window.location.href = 'index.html';
+        return;
+    }
+
+    var nombreNegocio = sesion.negocio;
+    var configNegocio = sesion.config;
+
+    // Obtener configuración de Supabase
+    var supabaseConfig = configNegocio.supabase;
+    if (!supabaseConfig) {
+        alert('Error: No hay configuración de Supabase para "' + nombreNegocio + '"');
+        window.location.href = 'index.html';
+        return;
+    }
+
+    var SUPABASE_URL = supabaseConfig.url;
+    var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
+
+    // ================================================================
+    // FUNCIONES UI
+    // ================================================================
+    function actualizarSyncStatus(tipo, texto) {
+        var status = document.getElementById('syncStatus');
+        status.className = 'sync-status';
+        if (tipo === 'success') {
+            status.innerHTML = '<i class="fas fa-check-circle"></i> ' + texto;
+        } else if (tipo === 'warning') {
+            status.classList.add('sync-warning');
+            status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + texto;
+        } else if (tipo === 'error') {
+            status.classList.add('sync-error');
+            status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + texto;
+        } else {
+            status.innerHTML = '<i class="fas fa-sync"></i> ' + texto;
         }
+    }
 
-        var sesion;
-        try {
-            sesion = JSON.parse(sesionData);
-        } catch(e) {
-            window.location.href = 'index.html';
-            return;
-        }
-
-        var nombreNegocio = sesion.negocio;
-        var configNegocio = sesion.config;
-        var configKey = sesion.key;
-
-        // ================================================================
-        // 2. OBTENER CONFIGURACIÓN DE SUPABASE
-        // ================================================================
-        var supabaseConfig = configNegocio.supabase;
-
-        if (!supabaseConfig) {
-            alert('Error: No hay configuración de Supabase para "' + nombreNegocio + '"');
-            window.location.href = 'index.html';
-            return;
-        }
-
-        var SUPABASE_URL = supabaseConfig.url;
-        var SUPABASE_KEY = supabaseConfig.anonKey;
-        var tablaInventario = supabaseConfig.tablas.inventario || 'inventario';
-        var tablaVentas = supabaseConfig.tablas.ventas || 'ventas';
-        var esPiso = (configNegocio.tipo === 'piso');
-        var tieneVentas = esPiso;
-
-        // ================================================================
-        // 3. MOSTRAR INFORMACIÓN
-        // ================================================================
-        document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
-        document.getElementById('nombreNegocio').textContent = nombreNegocio;
-        document.getElementById('tipoNegocio').textContent = esPiso ? '🏢 Piso (con ventas)' : '📦 Almacén (solo inventario)';
-        document.getElementById('bdUrl').textContent = SUPABASE_URL;
-        document.getElementById('tablaInventario').textContent = tablaInventario;
-        document.getElementById('tablaVentas').textContent = tablaVentas;
-
-        if (!tieneVentas) {
-            document.getElementById('tabVentasBtn').style.display = 'none';
-            document.getElementById('ventasDisabledMsg').style.display = 'inline';
-            document.getElementById('tabBalance').classList.add('ventas-disabled');
-        }
-
-        // ================================================================
-        // 4. FUNCIONES UI
-        // ================================================================
-        function actualizarSyncStatus(tipo, texto) {
-            var status = document.getElementById('syncStatus');
-            status.className = 'sync-status';
-            if (tipo === 'success') {
-                status.innerHTML = '<i class="fas fa-check-circle"></i> ' + texto;
-            } else if (tipo === 'warning') {
-                status.classList.add('sync-warning');
-                status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + texto;
-            } else if (tipo === 'error') {
-                status.classList.add('sync-error');
-                status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + texto;
-            } else {
-                status.innerHTML = '<i class="fas fa-sync"></i> ' + texto;
-            }
-        }
-
-        function renderInventario(inventario) {
-            var container = document.getElementById('inventarioContainer');
-            var productCount = document.getElementById('productCount');
-            
-            if (!inventario || inventario.length === 0) {
-                container.innerHTML = '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay productos en el inventario.</p></div>';
-                productCount.textContent = '0 productos';
-                document.getElementById('totalItems').textContent = '0';
-                document.getElementById('totalValue').textContent = '0 €';
-                return;
-            }
-
-            var totalItems = 0;
-            var totalValue = 0;
-            for (var i = 0; i < inventario.length; i++) {
-                var item = inventario[i];
-                totalItems = totalItems + (item.cantidad || 0);
-                totalValue = totalValue + ((item.cantidad || 0) * (item.precio || 0));
-            }
-
-            document.getElementById('totalItems').textContent = totalItems;
-            document.getElementById('totalValue').textContent = totalValue.toFixed(2) + ' €';
-            productCount.textContent = inventario.length + ' productos';
-
-            var html = '<div class="table-wrap"><table><thead><tr>' +
-                '<th>ID</th><th>Producto</th><th>Cantidad</th><th>Precio (€)</th>' +
-                '</tr></thead><tbody>';
-            
-            for (var j = 0; j < inventario.length; j++) {
-                var item2 = inventario[j];
-                var id = item2.id || item2.ID || '-';
-                var producto = item2.producto || item2.Producto || 'Sin nombre';
-                var cantidad = item2.cantidad || item2.Cantidad || 0;
-                var precio = item2.precio || item2.Precio || 0;
-                html = html + '<tr>' +
-                    '<td>' + id + '</td>' +
-                    '<td><i class="fas fa-tag" style="color:#ffb347;"></i> ' + producto + '</td>' +
-                    '<td>' + cantidad + '</td>' +
-                    '<td>' + parseFloat(precio).toFixed(2) + '</td>' +
-                    '</tr>';
-            }
-            html = html + '</tbody></table></div>';
-            container.innerHTML = html;
-        }
-
-        function renderBalance(ventas) {
-            var container = document.getElementById('ventasContainer');
-            var ventasCount = document.getElementById('ventasCount');
-
-            if (!ventas || ventas.length === 0) {
-                container.innerHTML = '<div class="empty-state"><i class="fas fa-chart-simple"></i><p>No hay registros de ventas.</p></div>';
-                ventasCount.textContent = '0 ventas';
-                document.getElementById('totalVentas').textContent = '0 €';
-                document.getElementById('numTransacciones').textContent = '0';
-                document.getElementById('promedioVenta').textContent = '0 €';
-                return;
-            }
-
-            var total = 0;
-            for (var i = 0; i < ventas.length; i++) {
-                total = total + (ventas[i].total || ventas[i].Total || 0);
-            }
-            var count = ventas.length;
-            var promedio = 0;
-            if (count > 0) {
-                promedio = total / count;
-            }
-
-            document.getElementById('totalVentas').textContent = total.toFixed(2) + ' €';
-            document.getElementById('numTransacciones').textContent = count;
-            document.getElementById('promedioVenta').textContent = promedio.toFixed(2) + ' €';
-            ventasCount.textContent = count + ' ventas';
-
-            var sorted = ventas.slice().sort(function(a, b) {
-                var fechaA = a.fecha || a.Fecha || '';
-                var fechaB = b.fecha || b.Fecha || '';
-                if (fechaA < fechaB) return 1;
-                if (fechaA > fechaB) return -1;
-                return 0;
-            });
-
-            var html = '<div class="table-wrap"><table><thead><tr>' +
-                '<th>ID</th><th>Fecha</th><th>Total (€)</th>' +
-                '</tr></thead><tbody>';
-            
-            for (var j = 0; j < sorted.length; j++) {
-                var v = sorted[j];
-                var id = v.id || v.ID || '-';
-                var fecha = v.fecha || v.Fecha || 'Sin fecha';
-                var totalVal = v.total || v.Total || 0;
-                html = html + '<tr>' +
-                    '<td>' + id + '</td>' +
-                    '<td><i class="far fa-calendar-alt" style="color:#ffb347;"></i> ' + fecha + '</td>' +
-                    '<td>' + parseFloat(totalVal).toFixed(2) + '</td>' +
-                    '</tr>';
-            }
-            html = html + '</tbody></table></div>';
-            container.innerHTML = html;
-        }
-
-        // ================================================================
-        // 5. LEER DESDE SUPABASE
-        // ================================================================
-        function leerDesdeSupabase() {
-            var inventarioContainer = document.getElementById('inventarioContainer');
-            var ventasContainer = document.getElementById('ventasContainer');
-            
-            inventarioContainer.innerHTML = 
-                '<div class="loading"><i class="fas fa-spinner"></i><span>Conectando a Supabase...</span></div>';
-            if (tieneVentas) {
-                ventasContainer.innerHTML = 
-                    '<div class="loading"><i class="fas fa-spinner"></i><span>Conectando a Supabase...</span></div>';
-            }
-
-            actualizarSyncStatus('warning', 'Conectando a Supabase...');
-
-            // LEER INVENTARIO
-            fetch(SUPABASE_URL + tablaInventario + '?select=*', {
+    // ================================================================
+    // FUNCIÓN PARA OBTENER TODAS LAS TABLAS DE SUPABASE
+    // ================================================================
+    function obtenerTablas() {
+        return new Promise(function(resolve, reject) {
+            // Usar el endpoint raíz para obtener el esquema
+            fetch(SUPABASE_URL, {
                 headers: {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY
@@ -630,116 +386,251 @@
             })
             .then(function(response) {
                 if (!response.ok) {
-                    throw new Error('HTTP Error ' + response.status + ': ' + response.statusText);
+                    throw new Error('Error ' + response.status + ': ' + response.statusText);
                 }
                 return response.json();
             })
             .then(function(data) {
-                console.log('📊 Datos recibidos de Supabase:', data);
-                
-                if (data && data.length > 0) {
-                    renderInventario(data);
-                    document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
-                    actualizarSyncStatus('success', '✅ Conectado a Supabase');
-                } else {
-                    inventarioContainer.innerHTML = 
-                        '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay datos en Supabase.</p></div>';
-                    actualizarSyncStatus('warning', '⚠️ Sin datos en Supabase');
-                }
-            })
-            .catch(function(error) {
-                console.error('❌ Error al leer inventario:', error);
-                inventarioContainer.innerHTML = 
-                    '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con Supabase: ' + error.message + '</p></div>';
-                actualizarSyncStatus('error', '❌ Error de conexión');
-            });
-
-            // LEER VENTAS
-            if (tieneVentas) {
-                fetch(SUPABASE_URL + tablaVentas + '?select=*&order=fecha.desc', {
-                    headers: {
-                        'apikey': SUPABASE_KEY,
-                        'Authorization': 'Bearer ' + SUPABASE_KEY
-                    }
-                })
-                .then(function(response) {
-                    if (!response.ok) {
-                        throw new Error('HTTP Error ' + response.status + ': ' + response.statusText);
-                    }
-                    return response.json();
-                })
-                .then(function(data) {
-                    console.log('📊 Ventas recibidas de Supabase:', data);
-                    if (data && data.length > 0) {
-                        renderBalance(data);
-                    } else {
-                        ventasContainer.innerHTML = 
-                            '<div class="empty-state"><i class="fas fa-chart-simple"></i><p>No hay registros de ventas.</p></div>';
-                    }
-                })
-                .catch(function(error) {
-                    console.error('❌ Error al leer ventas:', error);
-                    ventasContainer.innerHTML = 
-                        '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al leer ventas: ' + error.message + '</p></div>';
-                });
-            }
-        }
-
-        // ================================================================
-        // 6. TABS
-        // ================================================================
-        var tabs = document.querySelectorAll('.tab-btn');
-        var contents = {
-            tabInventario: document.getElementById('tabInventario'),
-            tabBalance: document.getElementById('tabBalance')
-        };
-
-        for (var i = 0; i < tabs.length; i++) {
-            (function(tab) {
-                tab.addEventListener('click', function() {
-                    var tabId = this.dataset.tab;
-                    for (var j = 0; j < tabs.length; j++) {
-                        tabs[j].classList.remove('active');
-                    }
-                    this.classList.add('active');
-                    for (var key in contents) {
-                        if (contents.hasOwnProperty(key)) {
-                            contents[key].classList.remove('active');
+                // Extraer nombres de tablas del esquema OpenAPI
+                var tablas = [];
+                if (data && data.definitions) {
+                    var defs = data.definitions;
+                    for (var key in defs) {
+                        if (defs.hasOwnProperty(key)) {
+                            // Verificar que sea una tabla (tiene "properties")
+                            if (defs[key].properties) {
+                                tablas.push(key);
+                            }
                         }
                     }
-                    if (contents[tabId]) {
-                        contents[tabId].classList.add('active');
-                    }
-                });
-            })(tabs[i]);
+                }
+                resolve(tablas);
+            })
+            .catch(function(error) {
+                // Si falla, intentar obtener tablas desde la lista conocida
+                console.warn('Error obteniendo esquema:', error);
+                // Usar lista de tablas desde config.json como fallback
+                var tablasConocidas = configNegocio.tablas || [];
+                if (tablasConocidas.length > 0) {
+                    resolve(tablasConocidas);
+                } else {
+                    reject(error);
+                }
+            });
+        });
+    }
+
+    // ================================================================
+    // FUNCIÓN PARA LEER DATOS DE UNA TABLA
+    // ================================================================
+    function leerTabla(tabla) {
+        return fetch(SUPABASE_URL + tabla + '?select=*', {
+            headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_KEY
+            }
+        })
+        .then(function(response) {
+            if (!response.ok) {
+                throw new Error('Error ' + response.status + ': ' + response.statusText);
+            }
+            return response.json();
+        });
+    }
+
+    // ================================================================
+    // FUNCIÓN PARA RENDERIZAR UNA TABLA EN HTML
+    // ================================================================
+    function renderizarTablaHTML(tabla, datos) {
+        if (!datos || datos.length === 0) {
+            return '<div class="empty-state"><i class="fas fa-table"></i><p>La tabla <strong>' + tabla + '</strong> está vacía</p></div>';
         }
 
-        // ================================================================
-        // 7. EVENTOS
-        // ================================================================
-        document.getElementById('btnRefrescar').addEventListener('click', function() {
-            leerDesdeSupabase();
-        });
+        // Obtener columnas del primer registro
+        var columnas = Object.keys(datos[0]);
         
-        document.getElementById('btnCerrarSesion').addEventListener('click', function() {
-            localStorage.removeItem('controlSystem240_sesion');
-            window.location.href = 'index.html';
+        var html = '<div class="table-wrap"><table><thead><tr>';
+        for (var c = 0; c < columnas.length; c++) {
+            html += '<th>' + columnas[c] + '</th>';
+        }
+        html += '</tr></thead><tbody>';
+
+        for (var r = 0; r < datos.length; r++) {
+            var fila = datos[r];
+            html += '<tr>';
+            for (var c2 = 0; c2 < columnas.length; c2++) {
+                var col = columnas[c2];
+                var valor = fila[col];
+                if (valor === null || valor === undefined) {
+                    valor = '';
+                } else if (typeof valor === 'object') {
+                    valor = JSON.stringify(valor);
+                } else if (typeof valor === 'boolean') {
+                    valor = valor ? '✅ Sí' : '❌ No';
+                }
+                html += '<td>' + valor + '</td>';
+            }
+            html += '</tr>';
+        }
+        html += '</tbody></table></div>';
+        return html;
+    }
+
+    // ================================================================
+    // FUNCIÓN PRINCIPAL: CARGAR TODAS LAS TABLAS
+    // ================================================================
+    function cargarTodasLasTablas() {
+        var tabsContainer = document.getElementById('tabsContainer');
+        var contentContainer = document.getElementById('tabContentContainer');
+        
+        // Mostrar loading
+        tabsContainer.innerHTML = '<div class="loading" style="width:100%;"><i class="fas fa-spinner"></i> Cargando tablas...</div>';
+        contentContainer.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando datos...</div>';
+        actualizarSyncStatus('warning', 'Cargando...');
+
+        // Verificar conexión a Supabase
+        fetch(SUPABASE_URL + '?limit=1', {
+            headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_KEY
+            }
+        })
+        .then(function(response) {
+            if (!response.ok) {
+                throw new Error('Error de conexión: ' + response.status);
+            }
+            document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
+            document.getElementById('servidorStatus').className = 'servidor-status';
+            return obtenerTablas();
+        })
+        .then(function(tablas) {
+            if (!tablas || tablas.length === 0) {
+                throw new Error('No se encontraron tablas en Supabase');
+            }
+
+            // Crear tabs
+            tabsContainer.innerHTML = '';
+            var primerTab = tablas[0];
+            var tabActiva = null;
+
+            for (var i = 0; i < tablas.length; i++) {
+                var tabla = tablas[i];
+                var btn = document.createElement('button');
+                btn.className = 'tab-btn';
+                if (i === 0) {
+                    btn.classList.add('active');
+                    tabActiva = tabla;
+                }
+                btn.dataset.tab = tabla;
+                btn.innerHTML = '<i class="fas fa-table"></i> ' + tabla;
+                btn.addEventListener('click', function() {
+                    var tabId = this.dataset.tab;
+                    // Activar tab
+                    var todosBtns = document.querySelectorAll('.tab-btn');
+                    for (var b = 0; b < todosBtns.length; b++) {
+                        todosBtns[b].classList.remove('active');
+                    }
+                    this.classList.add('active');
+                    // Mostrar contenido
+                    var contenidos = document.querySelectorAll('.tab-content');
+                    for (var c = 0; c < contenidos.length; c++) {
+                        contenidos[c].classList.remove('active');
+                    }
+                    var contenidoActivo = document.getElementById('tab-content-' + tabId);
+                    if (contenidoActivo) {
+                        contenidoActivo.classList.add('active');
+                    }
+                });
+                tabsContainer.appendChild(btn);
+            }
+
+            // Cargar datos de cada tabla
+            contentContainer.innerHTML = '';
+            var promesas = [];
+            for (var t = 0; t < tablas.length; t++) {
+                var tablaNombre = tablas[t];
+                var div = document.createElement('div');
+                div.id = 'tab-content-' + tablaNombre;
+                div.className = 'tab-content';
+                if (t === 0) {
+                    div.classList.add('active');
+                }
+                
+                // Mostrar loading en la pestaña
+                div.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando ' + tablaNombre + '...</div>';
+                contentContainer.appendChild(div);
+
+                // Cargar datos
+                (function(tabla) {
+                    promesas.push(
+                        leerTabla(tabla)
+                        .then(function(datos) {
+                            var divContenido = document.getElementById('tab-content-' + tabla);
+                            if (divContenido) {
+                                var html = '<div class="flex-between">' +
+                                    '<h2><i class="fas fa-table"></i> ' + tabla + '</h2>' +
+                                    '<span class="badge-count">' + (datos ? datos.length : 0) + ' registros</span>' +
+                                    '</div>';
+                                html += renderizarTablaHTML(tabla, datos);
+                                divContenido.innerHTML = html;
+                            }
+                        })
+                        .catch(function(error) {
+                            var divContenido = document.getElementById('tab-content-' + tabla);
+                            if (divContenido) {
+                                divContenido.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al cargar ' + tabla + ': ' + error.message + '</p></div>';
+                            }
+                        })
+                    );
+                })(tablaNombre);
+            }
+
+            // Esperar a que todas las tablas se carguen
+            Promise.all(promesas)
+                .then(function() {
+                    actualizarSyncStatus('success', 'Datos cargados');
+                })
+                .catch(function() {
+                    actualizarSyncStatus('success', 'Datos cargados');
+                });
+
+        })
+        .catch(function(error) {
+            console.error('Error:', error);
+            tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + error.message + '</p></div>';
+            contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al cargar los datos</p></div>';
+            document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Error: ' + error.message;
+            document.getElementById('servidorStatus').className = 'servidor-status error';
+            actualizarSyncStatus('error', 'Error de conexión');
         });
+    }
 
-        // ================================================================
-        // 8. INICIALIZAR
-        // ================================================================
-        leerDesdeSupabase();
-        setInterval(leerDesdeSupabase, 60000);
+    // ================================================================
+    // EVENTOS
+    // ================================================================
+    document.getElementById('btnRefrescar').addEventListener('click', function() {
+        cargarTodasLasTablas();
+    });
 
-        console.log('✅ Control System 240');
-        console.log('📁 Negocio:', nombreNegocio);
-        console.log('🏢 Tipo:', esPiso ? 'Piso (con ventas)' : 'Almacén (solo inventario)');
-        console.log('🔗 Supabase:', SUPABASE_URL);
-        console.log('📊 Tabla inventario:', tablaInventario);
-        console.log('📊 Tabla ventas:', tablaVentas);
+    document.getElementById('btnCerrarSesion').addEventListener('click', function() {
+        localStorage.removeItem('controlSystem240_sesion');
+        window.location.href = 'index.html';
+    });
 
-    })();
+    // ================================================================
+    // INICIALIZAR
+    // ================================================================
+    document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
+    cargarTodasLasTablas();
+
+    // Recargar cada 60 segundos
+    setInterval(function() {
+        cargarTodasLasTablas();
+    }, 60000);
+
+    console.log('✅ Control System 240 - Mi Negocio (Dinámico)');
+    console.log('📁 Negocio:', nombreNegocio);
+    console.log('🔗 Supabase:', SUPABASE_URL);
 </script>
 </body>
 </html>
