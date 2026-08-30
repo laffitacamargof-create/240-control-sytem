@@ -6,7 +6,8 @@
     <title>Control System 240 · Acceso</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <script src="public/config-db.js"></script>
+    <!-- CONFIGURACIÓN AHORA EN LA RAÍZ -->
+    <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -213,53 +214,19 @@
     // CONFIGURACIÓN - Usar archivo config-db.js
     // ================================================================
     
-    // Cargar configuración desde localStorage o archivo
-    let CONFIG_NEGOCIOS = [];
-
-    function cargarConfiguracion() {
+    // La variable CONFIG_NEGOCIOS viene de config-db.js
+    // Verificar que esté cargada
+    if (typeof CONFIG_NEGOCIOS === 'undefined') {
+        console.error('ERROR: config-db.js no cargado correctamente');
+        // Intentar cargar configuración desde localStorage
         const stored = localStorage.getItem('controlSystem240_config_negocios');
         if (stored) {
             try {
-                CONFIG_NEGOCIOS = JSON.parse(stored);
-                return;
+                window.CONFIG_NEGOCIOS = JSON.parse(stored);
+                console.log('✅ Configuración cargada desde localStorage');
             } catch(e) {}
         }
-        
-        // Configuración por defecto (sincronizada con el servidor)
-        CONFIG_NEGOCIOS = {
-            "mi-primer-negocio": {
-                nombre: "mi primer negocio",
-                password: "123",
-                tipo: "piso",
-                supabase: {
-                    url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-                    publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
-                    secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
-                    tablas: {
-                        inventario: "inventario",
-                        ventas: "ventas"
-                    }
-                }
-            },
-            "otro-negocio": {
-                nombre: "otro negocio",
-                password: "456",
-                tipo: "almacen",
-                supabase: {
-                    url: "https://otro.supabase.co/rest/v1/",
-                    publishableKey: "otra_llave_publishable",
-                    secretKey: "otra_llave_secret",
-                    tablas: {
-                        inventario: "inventario",
-                        ventas: "ventas"
-                    }
-                }
-            }
-        };
-        localStorage.setItem('controlSystem240_config_negocios', JSON.stringify(CONFIG_NEGOCIOS));
     }
-
-    cargarConfiguracion();
 
     // ================================================================
     // LOGIN
@@ -292,8 +259,21 @@
             return;
         }
 
-        const configKey = Object.keys(CONFIG_NEGOCIOS).find(key => 
-            CONFIG_NEGOCIOS[key].nombre.toLowerCase() === nombre.toLowerCase()
+        // Obtener la configuración
+        let configNegocios = window.CONFIG_NEGOCIOS || {};
+        
+        // Si no está cargada, intentar desde localStorage
+        if (Object.keys(configNegocios).length === 0) {
+            const stored = localStorage.getItem('controlSystem240_config_negocios');
+            if (stored) {
+                try {
+                    configNegocios = JSON.parse(stored);
+                } catch(e) {}
+            }
+        }
+
+        const configKey = Object.keys(configNegocios).find(key => 
+            configNegocios[key].nombre.toLowerCase() === nombre.toLowerCase()
         );
 
         if (!configKey) {
@@ -301,7 +281,7 @@
             return;
         }
 
-        const config = CONFIG_NEGOCIOS[configKey];
+        const config = configNegocios[configKey];
 
         if (config.password !== pass) {
             mostrarMensaje('Contraseña incorrecta.', 'error');
@@ -327,7 +307,7 @@
     inputPassword.addEventListener('input', ocultarMensaje);
 
     console.log('✅ Control System 240 - Frontend en GitHub Pages');
-    console.log('📁 Negocios disponibles:', Object.values(CONFIG_NEGOCIOS).map(n => n.nombre));
+    console.log('📁 Negocios disponibles:', Object.values(window.CONFIG_NEGOCIOS || {}).map(n => n.nombre));
     console.log('🔗 Servidor backend en Render: https://control-system-240.onrender.com');
 </script>
 </body>

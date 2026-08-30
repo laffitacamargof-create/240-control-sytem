@@ -11,13 +11,13 @@ class SyncManager {
         this.intervaloTiempo = 30000; // 30 segundos
         this.cambiosPendientes = false;
         this.sincronizando = false;
+        this.listeners = {};
         
-        // Cargar datos locales si existen
         this.cargarDatosLocales();
     }
 
     // ============================================================
-    // CARGAR DATOS LOCALES
+    // CARGAR DATOS LOCALES (localStorage)
     // ============================================================
     cargarDatosLocales() {
         const key = `controlSystem240_datos_${this.config.key}`;
@@ -49,7 +49,6 @@ class SyncManager {
             ultimaActualizacion: new Date().toISOString()
         }));
         
-        // Marcar que hay cambios pendientes
         this.cambiosPendientes = true;
         this.notificarCambio('datos_actualizados', this.datosActuales);
     }
@@ -58,7 +57,6 @@ class SyncManager {
     // DETECTAR CAMBIOS EN LOCALSTORAGE
     // ============================================================
     iniciarDeteccionCambios() {
-        // Escuchar cambios en localStorage (para detectar cambios desde otras pestañas)
         window.addEventListener('storage', (event) => {
             if (event.key === `controlSystem240_datos_${this.config.key}`) {
                 this.cargarDatosLocales();
@@ -68,8 +66,7 @@ class SyncManager {
             }
         });
 
-        // También escuchar cambios en la misma pestaña
-        // (override de métodos de almacenamiento)
+        // Sobrescribir setItem para detectar cambios en la misma pestaña
         const originalSetItem = localStorage.setItem;
         localStorage.setItem = (key, value) => {
             originalSetItem.call(localStorage, key, value);
@@ -83,7 +80,7 @@ class SyncManager {
     }
 
     // ============================================================
-    // SINCRONIZAR AUTOMÁTICAMENTE
+    // SINCRONIZAR AUTOMÁTICAMENTE CON SUPABASE
     // ============================================================
     async sincronizarAutomatico() {
         if (this.sincronizando) return;
@@ -99,14 +96,16 @@ class SyncManager {
                 this.datosActuales.ventas
             );
 
-            if (resultado.inventario.success && resultado.ventas.success) {
+            const invOk = resultado.inventario.success;
+            const venOk = resultado.ventas.success;
+
+            if (invOk && venOk) {
                 this.cambiosPendientes = false;
                 this.notificarCambio('sincronizacion_completa', { 
                     estado: 'completo',
                     timestamp: new Date().toISOString()
                 });
                 
-                // Guardar timestamp de última sincronización
                 const syncKey = `controlSystem240_sync_${this.config.key}`;
                 localStorage.setItem(syncKey, JSON.stringify({
                     ultimaSincronizacion: new Date().toISOString(),
@@ -115,7 +114,8 @@ class SyncManager {
             } else {
                 this.notificarCambio('sincronizacion_error', { 
                     estado: 'error',
-                    error: resultado.inventario.error || resultado.ventas.error
+                    inventario: resultado.inventario,
+                    ventas: resultado.ventas
                 });
             }
         } catch (error) {
@@ -133,17 +133,11 @@ class SyncManager {
     // ============================================================
     iniciarSincronizacionPeriodica(intervaloMs = 30000) {
         this.intervaloTiempo = intervaloMs;
-        
-        if (this.intervalo) {
-            clearInterval(this.intervalo);
-        }
-
+        if (this.intervalo) clearInterval(this.intervalo);
         this.intervalo = setInterval(() => {
             this.sincronizarAutomatico();
         }, this.intervaloTiempo);
-
-        // También sincronizar al cargar
-        setTimeout(() => this.sincronizarAutomatico(), 2000);
+        setTimeout(() => this.sincronizarAutomatico(), 3000);
     }
 
     // ============================================================
@@ -157,7 +151,7 @@ class SyncManager {
     }
 
     // ============================================================
-    // SINCRONIZAR MANUALMENTE (FORZADO)
+    // SINCRONIZAR MANUALMENTE
     // ============================================================
     async sincronizarManual() {
         this.cambiosPendientes = true;
@@ -165,7 +159,7 @@ class SyncManager {
     }
 
     // ============================================================
-    // DESCARGAR DATOS DESDE NUBE
+    // DESCARGAR DATOS DESDE SUPABASE (Sobrescribe local)
     // ============================================================
     async descargarDesdeNube() {
         try {
@@ -191,21 +185,14 @@ class SyncManager {
     }
 
     // ============================================================
-    // SISTEMA DE NOTIFICACIONES (para UI)
+    // SISTEMA DE NOTIFICACIONES
     // ============================================================
-    constructor() {
-        this.listeners = {};
-        // ... continuar con el resto del constructor
-    }
-
-    // Notificar cambios a los listeners
     notificarCambio(evento, data) {
         if (this.listeners[evento]) {
             this.listeners[evento].forEach(callback => callback(data));
         }
     }
 
-    // Suscribirse a eventos
     suscribir(evento, callback) {
         if (!this.listeners[evento]) {
             this.listeners[evento] = [];
@@ -213,7 +200,6 @@ class SyncManager {
         this.listeners[evento].push(callback);
     }
 
-    // Desuscribirse
     desuscribir(evento, callback) {
         if (this.listeners[evento]) {
             this.listeners[evento] = this.listeners[evento].filter(cb => cb !== callback);

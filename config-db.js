@@ -1,16 +1,25 @@
 // ================================================================
-// CONFIGURACIÓN GENERAL - CONEXIÓN AL SERVIDOR
+// CONFIGURACIÓN GENERAL - CADA NEGOCIO CON SU PROPIA SUPABASE
 // ================================================================
 
-// URL del servidor (se ajusta automáticamente en Render)
-const SERVER_URL = window.location.origin || 'https://control-system-240.onrender.com';
-
-// Configuración de negocios (sincronizada con el servidor)
 const CONFIG_NEGOCIOS = {
+    // ============================================================
+    // NEGOCIO 1: MI PRIMER NEGOCIO
+    // ============================================================
     "mi-primer-negocio": {
         nombre: "mi primer negocio",
         password: "123",
-        tipo: "piso", // piso = inventario + ventas
+        tipo: "piso", // piso = inventario + ventas | almacen = solo inventario
+        
+        // Configuración de archivos locales
+        archivos: {
+            inventario: "inventario.mdb",
+            ventas: "ventas.mdb"
+        },
+        
+        // ============================================================
+        // CONFIGURACIÓN DE SUPABASE - NUBE INDEPENDIENTE
+        // ============================================================
         supabase: {
             url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
             publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
@@ -19,12 +28,26 @@ const CONFIG_NEGOCIOS = {
                 inventario: "inventario",
                 ventas: "ventas"
             }
+        },
+        
+        // Estado de sincronización
+        sincronizacion: {
+            ultimaSincronizacion: null,
+            cambiosPendientes: false,
+            direccion: "bidireccional" // local ↔ nube
         }
     },
+
+    // ============================================================
+    // NEGOCIO 2: OTRO NEGOCIO (EJEMPLO)
+    // ============================================================
     "otro-negocio": {
         nombre: "otro negocio",
         password: "456",
         tipo: "almacen", // solo inventario
+        archivos: {
+            inventario: "inventario.mdb"
+        },
         supabase: {
             url: "https://otro.supabase.co/rest/v1/",
             publishableKey: "otra_llave_publishable",
@@ -33,6 +56,11 @@ const CONFIG_NEGOCIOS = {
                 inventario: "inventario",
                 ventas: "ventas"
             }
+        },
+        sincronizacion: {
+            ultimaSincronizacion: null,
+            cambiosPendientes: false,
+            direccion: "bidireccional"
         }
     }
 };
@@ -45,7 +73,32 @@ function obtenerConfigNegocio(nombreNegocio) {
     return key ? { ...CONFIG_NEGOCIOS[key], key } : null;
 }
 
+// Función para agregar un nuevo negocio dinámicamente
+function agregarNegocio(nuevoNegocio) {
+    const key = nuevoNegocio.key || nuevoNegocio.nombre.toLowerCase().replace(/\s+/g, '-');
+    
+    if (CONFIG_NEGOCIOS[key]) {
+        return { success: false, error: 'El negocio ya existe' };
+    }
+    
+    CONFIG_NEGOCIOS[key] = {
+        nombre: nuevoNegocio.nombre,
+        password: nuevoNegocio.password,
+        tipo: nuevoNegocio.tipo || 'almacen',
+        archivos: nuevoNegocio.archivos || { inventario: 'inventario.mdb' },
+        supabase: nuevoNegocio.supabase,
+        sincronizacion: {
+            ultimaSincronizacion: null,
+            cambiosPendientes: false,
+            direccion: 'bidireccional'
+        }
+    };
+    
+    localStorage.setItem('controlSystem240_config_negocios', JSON.stringify(CONFIG_NEGOCIOS));
+    return { success: true };
+}
+
 // Exportar
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { CONFIG_NEGOCIOS, obtenerConfigNegocio, SERVER_URL };
+    module.exports = { CONFIG_NEGOCIOS, obtenerConfigNegocio, agregarNegocio };
 }
