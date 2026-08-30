@@ -6,7 +6,6 @@
     <title>Control System 240 · Acceso</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <!-- CONFIGURACIÓN AHORA EN LA RAÍZ -->
     <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -147,14 +146,6 @@
             gap: 20px;
             flex-wrap: wrap;
         }
-        .badge-mini {
-            background: #0b2b44;
-            color: #ffb347;
-            border-radius: 40px;
-            padding: 2px 16px;
-            font-weight: 600;
-            font-size: 0.7rem;
-        }
         .env-badge {
             display: inline-block;
             background: #17a2b8;
@@ -176,11 +167,11 @@
     <div class="login-header">
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
-        <span class="env-badge" style="margin-left:auto;">GitHub Pages</span>
+        <span class="env-badge" style="margin-left:auto;">Supabase</span>
     </div>
     <div class="subhead">
-        <i class="fas fa-server" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio · Frontend en GitHub Pages
+        <i class="fas fa-database" style="color:#ffb347; margin-right:8px;"></i> 
+        Accede a tu negocio · Configuración General
     </div>
 
     <form id="loginForm" autocomplete="off">
@@ -203,46 +194,30 @@
     </div>
 
     <div class="footer-note">
-        <span><i class="fas fa-database"></i> Access + Supabase</span>
-        <span><i class="fab fa-github"></i> GitHub Pages</span>
-        <span><i class="fas fa-cloud"></i> Render (Backend)</span>
+        <span><i class="fas fa-database"></i> Supabase Cloud</span>
+        <span><i class="fas fa-store"></i> Cada negocio = BD independiente</span>
     </div>
 </div>
 
 <script>
     // ================================================================
-    // CONFIGURACIÓN - Usar archivo config-db.js
+    // LOGIN - Verifica contra config-db.js
     // ================================================================
-    
-    // La variable CONFIG_NEGOCIOS viene de config-db.js
-    // Verificar que esté cargada
-    if (typeof CONFIG_NEGOCIOS === 'undefined') {
-        console.error('ERROR: config-db.js no cargado correctamente');
-        // Intentar cargar configuración desde localStorage
-        const stored = localStorage.getItem('controlSystem240_config_negocios');
-        if (stored) {
-            try {
-                window.CONFIG_NEGOCIOS = JSON.parse(stored);
-                console.log('✅ Configuración cargada desde localStorage');
-            } catch(e) {}
-        }
-    }
+    var form = document.getElementById('loginForm');
+    var inputNegocio = document.getElementById('inputNegocio');
+    var inputPassword = document.getElementById('inputPassword');
+    var messageBox = document.getElementById('messageBox');
+    var messageText = document.getElementById('messageText');
 
-    // ================================================================
-    // LOGIN
-    // ================================================================
-    const form = document.getElementById('loginForm');
-    const inputNegocio = document.getElementById('inputNegocio');
-    const inputPassword = document.getElementById('inputPassword');
-    const messageBox = document.getElementById('messageBox');
-    const messageText = document.getElementById('messageText');
-
-    function mostrarMensaje(texto, tipo = 'error') {
+    function mostrarMensaje(texto, tipo) {
         messageBox.style.display = 'flex';
         messageText.textContent = texto;
         messageBox.className = 'message-box';
-        if (tipo === 'error') messageBox.classList.add('error');
-        else if (tipo === 'success') messageBox.classList.add('success');
+        if (tipo === 'error') {
+            messageBox.classList.add('error');
+        } else if (tipo === 'success') {
+            messageBox.classList.add('success');
+        }
     }
 
     function ocultarMensaje() {
@@ -251,53 +226,49 @@
 
     function accederNegocio(event) {
         event.preventDefault();
-        const nombre = inputNegocio.value.trim();
-        const pass = inputPassword.value.trim();
+
+        var nombre = inputNegocio.value.trim();
+        var pass = inputPassword.value.trim();
 
         if (!nombre || !pass) {
             mostrarMensaje('Completa ambos campos.', 'error');
             return;
         }
 
-        // Obtener la configuración
-        let configNegocios = window.CONFIG_NEGOCIOS || {};
-        
-        // Si no está cargada, intentar desde localStorage
-        if (Object.keys(configNegocios).length === 0) {
-            const stored = localStorage.getItem('controlSystem240_config_negocios');
-            if (stored) {
-                try {
-                    configNegocios = JSON.parse(stored);
-                } catch(e) {}
-            }
-        }
+        // ============================================================
+        // 1. BUSCAR EN CONFIGURACIÓN GENERAL
+        // ============================================================
+        var resultado = obtenerConfigNegocio(nombre);
 
-        const configKey = Object.keys(configNegocios).find(key => 
-            configNegocios[key].nombre.toLowerCase() === nombre.toLowerCase()
-        );
-
-        if (!configKey) {
-            mostrarMensaje(`No existe "${nombre}" en la configuración.`, 'error');
+        if (!resultado) {
+            mostrarMensaje('❌ No existe "' + nombre + '" en la configuración.', 'error');
             return;
         }
 
-        const config = configNegocios[configKey];
-
-        if (config.password !== pass) {
-            mostrarMensaje('Contraseña incorrecta.', 'error');
+        // ============================================================
+        // 2. VERIFICAR CONTRASEÑA
+        // ============================================================
+        if (resultado.config.password !== pass) {
+            mostrarMensaje('❌ Contraseña incorrecta.', 'error');
             return;
         }
 
+        // ============================================================
+        // 3. GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
+        // ============================================================
         localStorage.setItem('controlSystem240_sesion', JSON.stringify({
             negocio: nombre,
-            configKey: configKey,
-            config: config,
+            key: resultado.key,
+            config: resultado.config,
             timestamp: Date.now()
         }));
 
-        mostrarMensaje(`✅ Bienvenido a "${nombre}"`, 'success');
+        mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
 
-        setTimeout(() => {
+        // ============================================================
+        // 4. REDIRIGIR A MI NEGOCIO
+        // ============================================================
+        setTimeout(function() {
             window.location.href = 'mi-negocio.html';
         }, 1000);
     }
@@ -306,9 +277,8 @@
     inputNegocio.addEventListener('input', ocultarMensaje);
     inputPassword.addEventListener('input', ocultarMensaje);
 
-    console.log('✅ Control System 240 - Frontend en GitHub Pages');
-    console.log('📁 Negocios disponibles:', Object.values(window.CONFIG_NEGOCIOS || {}).map(n => n.nombre));
-    console.log('🔗 Servidor backend en Render: https://control-system-240.onrender.com');
+    console.log('✅ Control System 240 - Configuración General');
+    console.log('📁 Negocios disponibles:', obtenerNombresNegocios());
 </script>
 </body>
 </html>

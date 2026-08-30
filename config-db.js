@@ -1,5 +1,5 @@
 // ================================================================
-// CONFIGURACIÓN GENERAL - CADA NEGOCIO CON SU PROPIA SUPABASE
+// CONFIGURACIÓN GENERAL - TODOS LOS NEGOCIOS
 // ================================================================
 
 const CONFIG_NEGOCIOS = {
@@ -9,32 +9,18 @@ const CONFIG_NEGOCIOS = {
     "mi-primer-negocio": {
         nombre: "mi primer negocio",
         password: "123",
-        tipo: "piso", // piso = inventario + ventas | almacen = solo inventario
-        
-        // Configuración de archivos locales
-        archivos: {
-            inventario: "inventario.mdb",
-            ventas: "ventas.mdb"
-        },
-        
-        // ============================================================
-        // CONFIGURACIÓN DE SUPABASE - NUBE INDEPENDIENTE
-        // ============================================================
+        tipo: "piso", // piso = inventario + ventas
+        // ========================================================
+        // CONEXIÓN DIRECTA A SUPABASE PARA ESTE NEGOCIO
+        // ========================================================
         supabase: {
             url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-            publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
-            secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
+            anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+            serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
             tablas: {
                 inventario: "inventario",
                 ventas: "ventas"
             }
-        },
-        
-        // Estado de sincronización
-        sincronizacion: {
-            ultimaSincronizacion: null,
-            cambiosPendientes: false,
-            direccion: "bidireccional" // local ↔ nube
         }
     },
 
@@ -45,60 +31,73 @@ const CONFIG_NEGOCIOS = {
         nombre: "otro negocio",
         password: "456",
         tipo: "almacen", // solo inventario
-        archivos: {
-            inventario: "inventario.mdb"
-        },
         supabase: {
-            url: "https://otro.supabase.co/rest/v1/",
-            publishableKey: "otra_llave_publishable",
-            secretKey: "otra_llave_secret",
+            url: "https://otroproyecto.supabase.co/rest/v1/",
+            anonKey: "otra_llave_anon",
+            serviceKey: "otra_llave_service",
             tablas: {
                 inventario: "inventario",
                 ventas: "ventas"
             }
-        },
-        sincronizacion: {
-            ultimaSincronizacion: null,
-            cambiosPendientes: false,
-            direccion: "bidireccional"
+        }
+    },
+
+    // ============================================================
+    // NEGOCIO 3: TIENDA ONLINE (EJEMPLO)
+    // ============================================================
+    "tienda-online": {
+        nombre: "tienda online",
+        password: "789",
+        tipo: "piso",
+        supabase: {
+            url: "https://tiendita.supabase.co/rest/v1/",
+            anonKey: "llave_anon_tienda",
+            serviceKey: "llave_service_tienda",
+            tablas: {
+                inventario: "productos",
+                ventas: "pedidos"
+            }
         }
     }
 };
 
-// Función para obtener configuración de un negocio
+// ================================================================
+// FUNCIONES PARA ACCEDER A LA CONFIGURACIÓN
+// ================================================================
+
+// Obtener configuración de un negocio por nombre
 function obtenerConfigNegocio(nombreNegocio) {
-    const key = Object.keys(CONFIG_NEGOCIOS).find(k => 
-        CONFIG_NEGOCIOS[k].nombre.toLowerCase() === nombreNegocio.toLowerCase()
-    );
-    return key ? { ...CONFIG_NEGOCIOS[key], key } : null;
-}
-
-// Función para agregar un nuevo negocio dinámicamente
-function agregarNegocio(nuevoNegocio) {
-    const key = nuevoNegocio.key || nuevoNegocio.nombre.toLowerCase().replace(/\s+/g, '-');
-    
-    if (CONFIG_NEGOCIOS[key]) {
-        return { success: false, error: 'El negocio ya existe' };
-    }
-    
-    CONFIG_NEGOCIOS[key] = {
-        nombre: nuevoNegocio.nombre,
-        password: nuevoNegocio.password,
-        tipo: nuevoNegocio.tipo || 'almacen',
-        archivos: nuevoNegocio.archivos || { inventario: 'inventario.mdb' },
-        supabase: nuevoNegocio.supabase,
-        sincronizacion: {
-            ultimaSincronizacion: null,
-            cambiosPendientes: false,
-            direccion: 'bidireccional'
+    var keys = Object.keys(CONFIG_NEGOCIOS);
+    for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        if (CONFIG_NEGOCIOS[key].nombre.toLowerCase() === nombreNegocio.toLowerCase()) {
+            return {
+                key: key,
+                config: CONFIG_NEGOCIOS[key]
+            };
         }
-    };
-    
-    localStorage.setItem('controlSystem240_config_negocios', JSON.stringify(CONFIG_NEGOCIOS));
-    return { success: true };
+    }
+    return null;
 }
 
-// Exportar
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { CONFIG_NEGOCIOS, obtenerConfigNegocio, agregarNegocio };
+// Obtener todos los nombres de negocios
+function obtenerNombresNegocios() {
+    var nombres = [];
+    var keys = Object.keys(CONFIG_NEGOCIOS);
+    for (var i = 0; i < keys.length; i++) {
+        nombres.push(CONFIG_NEGOCIOS[keys[i]].nombre);
+    }
+    return nombres;
+}
+
+// Verificar si un negocio existe
+function existeNegocio(nombreNegocio) {
+    return obtenerConfigNegocio(nombreNegocio) !== null;
+}
+
+// Verificar contraseña
+function verificarPassword(nombreNegocio, password) {
+    var resultado = obtenerConfigNegocio(nombreNegocio);
+    if (!resultado) return false;
+    return resultado.config.password === password;
 }
