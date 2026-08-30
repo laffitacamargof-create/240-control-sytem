@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
     <script src="config-db.js"></script>
     <style>
+        /* ===== ESTILOS COMPLETOS ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
@@ -604,7 +605,7 @@
     }
 
     // ================================================================
-    // 5. LEER DESDE SUPABASE (CONFIGURACIÓN DEL NEGOCIO)
+    // 5. LEER DESDE SUPABASE (VERSIÓN CORREGIDA)
     // ================================================================
     function leerDesdeSupabase() {
         var inventarioContainer = document.getElementById('inventarioContainer');
@@ -617,10 +618,10 @@
                 '<div class="loading"><i class="fas fa-spinner"></i><span>Conectando a Supabase...</span></div>';
         }
 
-        actualizarSyncStatus('warning', 'Cargando...');
+        actualizarSyncStatus('warning', 'Conectando a Supabase...');
 
         // ============================================================
-        // LEER INVENTARIO
+        // LEER INVENTARIO DESDE SUPABASE
         // ============================================================
         fetch(SUPABASE_URL + tablaInventario + '?select=*', {
             headers: {
@@ -629,35 +630,30 @@
             }
         })
         .then(function(response) { 
-            if (!response.ok) throw new Error('Error ' + response.status);
+            if (!response.ok) {
+                throw new Error('HTTP Error ' + response.status + ': ' + response.statusText);
+            }
             return response.json(); 
         })
         .then(function(data) {
+            console.log('📊 Datos recibidos de Supabase:', data);
+            
             if (data && data.length > 0) {
                 renderInventario(data);
                 document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
-                actualizarSyncStatus('success', 'Conectado a Supabase');
+                actualizarSyncStatus('success', '✅ Conectado a Supabase');
             } else {
-                var datosEjemplo = [
-                    { id: 1, producto: "Laptop Gamer Pro", cantidad: 12, precio: 850 },
-                    { id: 2, producto: "Mouse Inalámbrico", cantidad: 45, precio: 25.50 },
-                    { id: 3, producto: "Teclado Mecánico RGB", cantidad: 30, precio: 75 }
-                ];
-                renderInventario(datosEjemplo);
-                actualizarSyncStatus('warning', 'Usando datos de ejemplo');
-                document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
+                // Si no hay datos, mostrar mensaje
+                inventarioContainer.innerHTML = 
+                    '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay datos en Supabase. Importa tu archivo .mdb primero.</p></div>';
+                actualizarSyncStatus('warning', '⚠️ Sin datos en Supabase');
             }
         })
         .catch(function(error) {
-            console.error('Error:', error);
-            var datosEjemplo = [
-                { id: 1, producto: "Laptop Gamer Pro", cantidad: 12, precio: 850 },
-                { id: 2, producto: "Mouse Inalámbrico", cantidad: 45, precio: 25.50 },
-                { id: 3, producto: "Teclado Mecánico RGB", cantidad: 30, precio: 75 }
-            ];
-            renderInventario(datosEjemplo);
-            actualizarSyncStatus('warning', 'Modo offline - datos de ejemplo');
-            document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
+            console.error('❌ Error al leer inventario:', error);
+            inventarioContainer.innerHTML = 
+                '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con Supabase: ' + error.message + '</p></div>';
+            actualizarSyncStatus('error', '❌ Error de conexión');
         });
 
         // ============================================================
@@ -671,27 +667,24 @@
                 }
             })
             .then(function(response) { 
-                if (!response.ok) throw new Error('Error ' + response.status);
+                if (!response.ok) {
+                    throw new Error('HTTP Error ' + response.status + ': ' + response.statusText);
+                }
                 return response.json(); 
             })
             .then(function(data) {
+                console.log('📊 Ventas recibidas de Supabase:', data);
                 if (data && data.length > 0) {
                     renderBalance(data);
                 } else {
-                    var datosEjemplo = [
-                        { id: 1, fecha: "2026-01-15", total: 1200 },
-                        { id: 2, fecha: "2026-02-10", total: 2300 }
-                    ];
-                    renderBalance(datosEjemplo);
+                    ventasContainer.innerHTML = 
+                        '<div class="empty-state"><i class="fas fa-chart-simple"></i><p>No hay registros de ventas.</p></div>';
                 }
             })
             .catch(function(error) {
-                console.error('Error al leer ventas:', error);
-                var datosEjemplo = [
-                    { id: 1, fecha: "2026-01-15", total: 1200 },
-                    { id: 2, fecha: "2026-02-10", total: 2300 }
-                ];
-                renderBalance(datosEjemplo);
+                console.error('❌ Error al leer ventas:', error);
+                ventasContainer.innerHTML = 
+                    '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al leer ventas: ' + error.message + '</p></div>';
             });
         }
     }
