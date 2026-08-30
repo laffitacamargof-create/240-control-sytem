@@ -68,7 +68,6 @@
         .badge-success { background: rgba(40, 167, 69, 0.3); color: #28a745; }
         .badge-warning { background: rgba(255, 193, 7, 0.3); color: #ffc107; }
         .badge-danger { background: rgba(220, 53, 69, 0.3); color: #dc3545; }
-        .badge-info { background: rgba(23, 162, 184, 0.3); color: #17a2b8; }
         .btn-outline {
             background: transparent;
             color: white;
@@ -105,63 +104,6 @@
         }
         .btn-primary:hover {
             background: #ffa726;
-            transform: scale(1.02);
-        }
-        .btn-success {
-            background: #28a745;
-            color: white;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-success:hover {
-            background: #218838;
-            transform: scale(1.02);
-        }
-        .btn-danger {
-            background: #dc3545;
-            color: white;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-danger:hover {
-            background: #c82333;
-            transform: scale(1.02);
-        }
-        .btn-info {
-            background: #17a2b8;
-            color: white;
-            border: none;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-        .btn-info:hover {
-            background: #138496;
             transform: scale(1.02);
         }
         .panel {
@@ -326,12 +268,6 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        .action-bar {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin: 12px 0;
-        }
         .config-info {
             background: #f8fafc;
             border-radius: 16px;
@@ -361,38 +297,6 @@
         .servidor-status.error {
             background: #fbe9e7;
             border-left-color: #dc3545;
-        }
-        .upload-zone {
-            border: 2px dashed #dce3ec;
-            border-radius: 30px;
-            padding: 20px 30px;
-            text-align: center;
-            margin: 12px 0;
-            transition: 0.2s;
-            background: #fafcfe;
-        }
-        .upload-zone:hover {
-            border-color: #ffb347;
-            background: #fff8f0;
-        }
-        .upload-zone i { font-size: 2rem; color: #b0c4db; margin-bottom: 8px; }
-        .upload-zone input[type="file"] { display: none; }
-        .upload-zone label {
-            background: #0b2b44;
-            color: white;
-            padding: 8px 20px;
-            border-radius: 40px;
-            font-weight: 600;
-            cursor: pointer;
-            display: inline-block;
-            transition: 0.2s;
-            font-size: 0.85rem;
-        }
-        .upload-zone label:hover { background: #1a4b6d; }
-        .upload-zone .file-info {
-            margin-top: 8px;
-            font-size: 0.8rem;
-            color: #6a7b8e;
         }
         .env-badge {
             display: inline-block;
@@ -465,7 +369,6 @@
     </header>
 
     <div class="panel">
-        <!-- Status del servidor -->
         <div class="servidor-status" id="servidorStatus">
             <i class="fas fa-server"></i>
             <span><strong>Servidor:</strong> <span id="servidorUrl">Conectando...</span></span>
@@ -474,7 +377,6 @@
             </span>
         </div>
 
-        <!-- Info de configuración -->
         <div class="config-info" id="configInfo">
             <div class="item"><i class="fas fa-folder-open"></i> <strong>Archivo Access:</strong> <span id="rutaLocal">Cargando...</span></div>
             <div class="item"><i class="fas fa-cloud"></i> <strong>Almacenado en:</strong> <span id="nubeUrl">Supabase</span></div>
@@ -482,7 +384,6 @@
             <div class="item"><i class="fas fa-clock"></i> <strong>Última lectura:</strong> <span id="ultimaLectura">Nunca</span></div>
         </div>
 
-        <!-- Tabs -->
         <div class="tabs">
             <button class="tab-btn active" data-tab="tabInventario">
                 <i class="fas fa-boxes"></i> Inventario
@@ -492,7 +393,6 @@
             </button>
         </div>
 
-        <!-- TAB INVENTARIO -->
         <div class="tab-content active" id="tabInventario">
             <div class="flex-between">
                 <h2><i class="fas fa-boxes"></i> Inventario</h2>
@@ -513,7 +413,6 @@
             </div>
         </div>
 
-        <!-- TAB BALANCE -->
         <div class="tab-content" id="tabBalance">
             <div class="flex-between">
                 <h2><i class="fas fa-chart-line"></i> Balance de Ventas</h2>
@@ -541,619 +440,407 @@
 </div>
 
 <script>
-    // ================================================================
-    // CONFIGURACIÓN
-    // ================================================================
-    
-    // URL del servidor en Replit
-    const SERVER_URL = 'https://control-system-240.onrender.com';
-    
-    // Configuración por defecto
-    const CONFIG_NEGOCIOS = {
-        "mi-primer-negocio": {
-            nombre: "mi primer negocio",
-            password: "123",
-            tipo: "piso",
-            archivos: {
-                inventario: "inventario.mdb",
-                ventas: "ventas.mdb"
-            },
-            supabase: {
-                url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-                publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
-                secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
-                tablas: {
-                    inventario: "inventario",
-                    ventas: "ventas"
-                }
-            }
-        },
-        "otro-negocio": {
-            nombre: "otro negocio",
-            password: "456",
-            tipo: "almacen",
-            archivos: {
-                inventario: "inventario.mdb"
-            },
-            supabase: {
-                url: "https://otro.supabase.co/rest/v1/",
-                publishableKey: "otra_llave_publishable",
-                secretKey: "otra_llave_secret",
-                tablas: {
-                    inventario: "inventario",
-                    ventas: "ventas"
-                }
-            }
-        }
-    };
+    (function() {
+        'use strict';
 
-    // Guardar en localStorage
-    localStorage.setItem('controlSystem240_config_negocios', JSON.stringify(CONFIG_NEGOCIOS));
-
-    // ================================================================
-    // CARGAR SESIÓN
-    // ================================================================
-    const sesionData = localStorage.getItem('controlSystem240_sesion');
-    if (!sesionData) {
-        window.location.href = 'index.html';
-        return;
-    }
-
-    let sesion;
-    try {
-        sesion = JSON.parse(sesionData);
-    } catch(e) {
-        window.location.href = 'index.html';
-        return;
-    }
-
-    const nombreNegocio = sesion.negocio;
-    const configKey = Object.keys(CONFIG_NEGOCIOS).find(function(k) {
-        return CONFIG_NEGOCIOS[k].nombre.toLowerCase() === nombreNegocio.toLowerCase();
-    });
-    
-    if (!configKey) {
-        alert('Configuración no encontrada para: ' + nombreNegocio);
-        window.location.href = 'index.html';
-        return;
-    }
-
-    var config = CONFIG_NEGOCIOS[configKey];
-    var esPiso = config.tipo === 'piso';
-    var tieneVentas = esPiso && config.archivos && config.archivos.ventas;
-
-    // ================================================================
-    // MOSTRAR INFORMACIÓN
-    // ================================================================
-    document.getElementById('servidorUrl').textContent = SERVER_URL;
-    document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
-    document.getElementById('rutaLocal').textContent = config.archivos.inventario || 'inventario.mdb';
-    document.getElementById('archivoInventario').textContent = config.archivos.inventario || 'inventario.mdb';
-    document.getElementById('archivoVentas').textContent = tieneVentas ? config.archivos.ventas : 'No disponible';
-    document.getElementById('nubeUrl').textContent = 'Supabase';
-    document.getElementById('tipoNegocio').textContent = esPiso ? '🏢 Piso (con ventas)' : '📦 Almacén (solo inventario)';
-
-    if (!tieneVentas) {
-        document.getElementById('tabVentasBtn').style.display = 'none';
-        document.getElementById('ventasDisabledMsg').style.display = 'inline';
-        document.getElementById('tabBalance').classList.add('ventas-disabled');
-    }
-
-    // ================================================================
-    // VERIFICAR SERVIDOR
-    // ================================================================
-    function verificarServidor() {
-        fetch(SERVER_URL + '/api/status')
-            .then(function(response) {
-                if (response.ok) {
-                    return response.json();
-                } else {
-                    throw new Error('Error de conexión');
-                }
-            })
-            .then(function(data) {
-                document.getElementById('servidorEstado').innerHTML = 
-                    '<i class="fas fa-check-circle"></i> Conectado (' + data.negocios.join(', ') + ')';
-                document.getElementById('servidorEstado').className = 'badge badge-success';
-                document.getElementById('servidorStatus').className = 'servidor-status';
-            })
-            .catch(function(error) {
-                document.getElementById('servidorEstado').innerHTML = 
-                    '<i class="fas fa-times-circle"></i> Error de conexión';
-                document.getElementById('servidorEstado').className = 'badge badge-danger';
-                document.getElementById('servidorStatus').className = 'servidor-status error';
-                console.error('Error al conectar con el servidor:', error);
-            });
-    }
-
-    verificarServidor();
-
-    // ================================================================
-    // CLIENTE SUPABASE
-    // ================================================================
-    // Definir clase SupabaseClient si no existe
-    if (typeof SupabaseClient === 'undefined') {
-        window.SupabaseClient = function(config) {
-            this.config = config;
-            this.url = config.url;
-            this.publishableKey = config.publishableKey;
-            this.secretKey = config.secretKey;
-            this.tablas = config.tablas || { inventario: "inventario", ventas: "ventas" };
-        };
+        // ================================================================
+        // CONFIGURACIÓN
+        // ================================================================
         
-        SupabaseClient.prototype.getHeaders = function() {
-            return {
-                'apikey': this.publishableKey,
-                'Authorization': 'Bearer ' + this.secretKey,
-                'Content-Type': 'application/json'
-            };
-        };
+        var SERVER_URL = 'https://control-system-240.onrender.com';
         
-        SupabaseClient.prototype.obtenerInventario = function() {
-            var self = this;
-            return fetch(self.url + self.tablas.inventario + '?select=*', {
-                headers: self.getHeaders()
-            })
-            .then(function(response) {
-                if (!response.ok) throw new Error('Error ' + response.status);
-                return response.json();
-            })
-            .catch(function(error) {
-                console.error('Error obteniendo inventario:', error);
-                return null;
-            });
-        };
-        
-        SupabaseClient.prototype.obtenerVentas = function() {
-            var self = this;
-            return fetch(self.url + self.tablas.ventas + '?select=*&order=fecha.desc', {
-                headers: self.getHeaders()
-            })
-            .then(function(response) {
-                if (!response.ok) throw new Error('Error ' + response.status);
-                return response.json();
-            })
-            .catch(function(error) {
-                console.error('Error obteniendo ventas:', error);
-                return null;
-            });
-        };
-    }
-
-    var supabaseClient = null;
-    var syncManager = null;
-    var datosActuales = { inventario: [], ventas: [] };
-
-    if (config.supabase) {
-        supabaseClient = new SupabaseClient({
-            url: config.supabase.url,
-            publishableKey: config.supabase.publishableKey,
-            secretKey: config.supabase.secretKey,
-            tablas: config.supabase.tablas
-        });
-    }
-
-    // ================================================================
-    // FUNCIONES UI
-    // ================================================================
-    function actualizarSyncStatus(tipo, texto) {
-        var status = document.getElementById('syncStatus');
-        status.className = 'sync-status';
-        if (tipo === 'success') {
-            status.innerHTML = '<i class="fas fa-check-circle"></i> ' + texto;
-        } else if (tipo === 'warning') {
-            status.classList.add('sync-warning');
-            status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + texto;
-        } else if (tipo === 'error') {
-            status.classList.add('sync-error');
-            status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + texto;
-        } else {
-            status.innerHTML = '<i class="fas fa-sync"></i> ' + texto;
-        }
-    }
-
-    // ================================================================
-    // RENDERIZADO
-    // ================================================================
-    function renderInventario(inventario) {
-        var container = document.getElementById('inventarioContainer');
-        var productCount = document.getElementById('productCount');
-        
-        if (!inventario || inventario.length === 0) {
-            container.innerHTML = '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay productos en el inventario.</p></div>';
-            productCount.textContent = '0 productos';
-            document.getElementById('totalItems').textContent = '0';
-            document.getElementById('totalValue').textContent = '0 €';
-            return;
-        }
-
-        var totalItems = 0;
-        var totalValue = 0;
-        for (var i = 0; i < inventario.length; i++) {
-            var item = inventario[i];
-            totalItems += (item.cantidad || 0);
-            totalValue += ((item.cantidad || 0) * (item.precio || 0));
-        }
-
-        document.getElementById('totalItems').textContent = totalItems;
-        document.getElementById('totalValue').textContent = totalValue.toFixed(2) + ' €';
-        productCount.textContent = inventario.length + ' productos';
-
-        var html = '<div class="table-wrap"><table><thead><tr>' +
-            '<th>ID</th><th>Producto</th><th>Cantidad</th><th>Precio (€)</th>' +
-            '</tr></thead><tbody>';
-        
-        for (var i = 0; i < inventario.length; i++) {
-            var item = inventario[i];
-            var id = item.id || item.ID || '-';
-            var producto = item.producto || item.Producto || 'Sin nombre';
-            var cantidad = item.cantidad || item.Cantidad || 0;
-            var precio = item.precio || item.Precio || 0;
-            html += '<tr>' +
-                '<td>' + id + '</td>' +
-                '<td><i class="fas fa-tag" style="color:#ffb347;"></i> ' + producto + '</td>' +
-                '<td>' + cantidad + '</td>' +
-                '<td>' + parseFloat(precio).toFixed(2) + '</td>' +
-                '</tr>';
-        }
-        html += '</tbody></table></div>';
-        container.innerHTML = html;
-    }
-
-    function renderBalance(ventas) {
-        var container = document.getElementById('ventasContainer');
-        var ventasCount = document.getElementById('ventasCount');
-
-        if (!ventas || ventas.length === 0) {
-            container.innerHTML = '<div class="empty-state"><i class="fas fa-chart-simple"></i><p>No hay registros de ventas.</p></div>';
-            ventasCount.textContent = '0 ventas';
-            document.getElementById('totalVentas').textContent = '0 €';
-            document.getElementById('numTransacciones').textContent = '0';
-            document.getElementById('promedioVenta').textContent = '0 €';
-            return;
-        }
-
-        var total = 0;
-        for (var i = 0; i < ventas.length; i++) {
-            total += (ventas[i].total || ventas[i].Total || 0);
-        }
-        var count = ventas.length;
-        var promedio = count > 0 ? total / count : 0;
-
-        document.getElementById('totalVentas').textContent = total.toFixed(2) + ' €';
-        document.getElementById('numTransacciones').textContent = count;
-        document.getElementById('promedioVenta').textContent = promedio.toFixed(2) + ' €';
-        ventasCount.textContent = count + ' ventas';
-
-        // Ordenar por fecha
-        var sorted = ventas.slice().sort(function(a, b) {
-            var fechaA = a.fecha || a.Fecha || '';
-            var fechaB = b.fecha || b.Fecha || '';
-            return new Date(fechaB) - new Date(fechaA);
-        });
-
-        var html = '<div class="table-wrap"><table><thead><tr>' +
-            '<th>ID</th><th>Fecha</th><th>Total (€)</th>' +
-            '</tr></thead><tbody>';
-        
-        for (var i = 0; i < sorted.length; i++) {
-            var v = sorted[i];
-            var id = v.id || v.ID || '-';
-            var fecha = v.fecha || v.Fecha || 'Sin fecha';
-            var totalVal = v.total || v.Total || 0;
-            html += '<tr>' +
-                '<td>' + id + '</td>' +
-                '<td><i class="far fa-calendar-alt" style="color:#ffb347;"></i> ' + fecha + '</td>' +
-                '<td>' + parseFloat(totalVal).toFixed(2) + '</td>' +
-                '</tr>';
-        }
-        html += '</tbody></table></div>';
-        container.innerHTML = html;
-    }
-
-    // ================================================================
-    // LEER DESDE ACCESS (VÍA SERVIDOR)
-    // ================================================================
-    function leerDesdeAccess() {
-        var inventarioContainer = document.getElementById('inventarioContainer');
-        var ventasContainer = document.getElementById('ventasContainer');
-        
-        inventarioContainer.innerHTML = 
-            '<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo inventario desde Access...</span></div>';
-        if (tieneVentas) {
-            ventasContainer.innerHTML = 
-                '<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo ventas desde Access...</span></div>';
-        }
-
-        // Leer inventario
-        fetch(SERVER_URL + '/api/inventario/' + configKey)
-            .then(function(response) { return response.json(); })
-            .then(function(invData) {
-                if (invData.success) {
-                    datosActuales.inventario = invData.data || [];
-                } else {
-                    console.error('Error inventario:', invData.error);
-                    inventarioContainer.innerHTML = 
-                        '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + invData.error + '</p></div>';
-                }
-
-                // Leer ventas si tiene
-                if (tieneVentas) {
-                    return fetch(SERVER_URL + '/api/ventas/' + configKey);
-                }
-                return null;
-            })
-            .then(function(venResponse) {
-                if (venResponse) {
-                    return venResponse.json();
-                }
-                return null;
-            })
-            .then(function(venData) {
-                if (venData) {
-                    if (venData.success) {
-                        datosActuales.ventas = venData.data || [];
-                    } else {
-                        console.error('Error ventas:', venData.error);
-                        ventasContainer.innerHTML = 
-                            '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + venData.error + '</p></div>';
+        var CONFIG_NEGOCIOS = {
+            "mi-primer-negocio": {
+                nombre: "mi primer negocio",
+                password: "123",
+                tipo: "piso",
+                archivos: {
+                    inventario: "inventario.mdb",
+                    ventas: "ventas.mdb"
+                },
+                supabase: {
+                    url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
+                    publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+                    secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
+                    tablas: {
+                        inventario: "inventario",
+                        ventas: "ventas"
                     }
                 }
+            }
+        };
 
-                // Guardar en localStorage
-                var key = 'controlSystem240_datos_' + configKey;
-                localStorage.setItem(key, JSON.stringify({
-                    inventario: datosActuales.inventario,
-                    ventas: datosActuales.ventas,
-                    ultimaActualizacion: new Date().toISOString()
-                }));
+        localStorage.setItem('controlSystem240_config_negocios', JSON.stringify(CONFIG_NEGOCIOS));
 
-                // Sincronizar con Supabase
-                if (supabaseClient) {
-                    sincronizarConSupabase(datosActuales.inventario, datosActuales.ventas);
-                }
-
-                // Renderizar
-                renderInventario(datosActuales.inventario);
-                if (tieneVentas) renderBalance(datosActuales.ventas);
-                document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
-                actualizarSyncStatus('success', 'Datos cargados');
-
-            })
-            .catch(function(error) {
-                console.error('Error:', error);
-                inventarioContainer.innerHTML = 
-                    '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con el servidor: ' + error.message + '</p></div>';
-                if (tieneVentas) {
-                    ventasContainer.innerHTML = 
-                        '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con el servidor</p></div>';
-                }
-                actualizarSyncStatus('error', 'Error');
-            });
-    }
-
-    // ================================================================
-    // SINCRONIZAR CON SUPABASE
-    // ================================================================
-    function sincronizarConSupabase(inventario, ventas) {
-        if (!supabaseClient) {
-            console.log('No hay cliente Supabase configurado');
+        // ================================================================
+        // CARGAR SESIÓN
+        // ================================================================
+        var sesionData = localStorage.getItem('controlSystem240_sesion');
+        if (!sesionData) {
+            window.location.href = 'index.html';
             return;
         }
 
-        actualizarSyncStatus('warning', 'Sincronizando con Supabase...');
+        var sesion;
+        try {
+            sesion = JSON.parse(sesionData);
+        } catch(e) {
+            window.location.href = 'index.html';
+            return;
+        }
 
-        // Obtener inventario actual de Supabase
-        supabaseClient.obtenerInventario()
-            .then(function(datosNube) {
-                // Si no hay datos en la nube o son diferentes, actualizar
-                var necesitaActualizar = true;
-                if (datosNube && datosNube.length > 0) {
-                    // Comparar cantidad de items
-                    if (datosNube.length === inventario.length) {
-                        necesitaActualizar = false;
-                        // Comparar contenido
-                        for (var i = 0; i < datosNube.length; i++) {
-                            var itemNube = datosNube[i];
-                            var itemLocal = inventario.find(function(il) { 
-                                return il.id === itemNube.id || il.ID === itemNube.id;
-                            });
-                            if (!itemLocal || 
-                                itemNube.cantidad !== (itemLocal.cantidad || itemLocal.Cantidad) ||
-                                itemNube.precio !== (itemLocal.precio || itemLocal.Precio)) {
-                                necesitaActualizar = true;
-                                break;
-                            }
+        var nombreNegocio = sesion.negocio;
+        var configKey = null;
+        var keys = Object.keys(CONFIG_NEGOCIOS);
+        for (var ki = 0; ki < keys.length; ki++) {
+            if (CONFIG_NEGOCIOS[keys[ki]].nombre.toLowerCase() === nombreNegocio.toLowerCase()) {
+                configKey = keys[ki];
+                break;
+            }
+        }
+        
+        if (!configKey) {
+            alert('Configuración no encontrada para: ' + nombreNegocio);
+            window.location.href = 'index.html';
+            return;
+        }
+
+        var config = CONFIG_NEGOCIOS[configKey];
+        var esPiso = (config.tipo === 'piso');
+        var tieneVentas = esPiso && config.archivos && config.archivos.ventas;
+
+        // ================================================================
+        // MOSTRAR INFORMACIÓN
+        // ================================================================
+        document.getElementById('servidorUrl').textContent = SERVER_URL;
+        document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
+        document.getElementById('rutaLocal').textContent = config.archivos.inventario || 'inventario.mdb';
+        document.getElementById('archivoInventario').textContent = config.archivos.inventario || 'inventario.mdb';
+        document.getElementById('archivoVentas').textContent = tieneVentas ? config.archivos.ventas : 'No disponible';
+        document.getElementById('nubeUrl').textContent = 'Supabase';
+        document.getElementById('tipoNegocio').textContent = esPiso ? '🏢 Piso (con ventas)' : '📦 Almacén (solo inventario)';
+
+        if (!tieneVentas) {
+            document.getElementById('tabVentasBtn').style.display = 'none';
+            document.getElementById('ventasDisabledMsg').style.display = 'inline';
+            document.getElementById('tabBalance').classList.add('ventas-disabled');
+        }
+
+        // ================================================================
+        // FUNCIONES UI
+        // ================================================================
+        function actualizarSyncStatus(tipo, texto) {
+            var status = document.getElementById('syncStatus');
+            status.className = 'sync-status';
+            if (tipo === 'success') {
+                status.innerHTML = '<i class="fas fa-check-circle"></i> ' + texto;
+            } else if (tipo === 'warning') {
+                status.classList.add('sync-warning');
+                status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + texto;
+            } else if (tipo === 'error') {
+                status.classList.add('sync-error');
+                status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + texto;
+            } else {
+                status.innerHTML = '<i class="fas fa-sync"></i> ' + texto;
+            }
+        }
+
+        function renderInventario(inventario) {
+            var container = document.getElementById('inventarioContainer');
+            var productCount = document.getElementById('productCount');
+            
+            if (!inventario || inventario.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay productos en el inventario.</p></div>';
+                productCount.textContent = '0 productos';
+                document.getElementById('totalItems').textContent = '0';
+                document.getElementById('totalValue').textContent = '0 €';
+                return;
+            }
+
+            var totalItems = 0;
+            var totalValue = 0;
+            for (var i = 0; i < inventario.length; i++) {
+                var item = inventario[i];
+                totalItems += (item.cantidad || 0);
+                totalValue += ((item.cantidad || 0) * (item.precio || 0));
+            }
+
+            document.getElementById('totalItems').textContent = totalItems;
+            document.getElementById('totalValue').textContent = totalValue.toFixed(2) + ' €';
+            productCount.textContent = inventario.length + ' productos';
+
+            var html = '<div class="table-wrap"><table><thead><tr>' +
+                '<th>ID</th><th>Producto</th><th>Cantidad</th><th>Precio (€)</th>' +
+                '</tr></thead><tbody>';
+            
+            for (var j = 0; j < inventario.length; j++) {
+                var item2 = inventario[j];
+                var id = item2.id || item2.ID || '-';
+                var producto = item2.producto || item2.Producto || 'Sin nombre';
+                var cantidad = item2.cantidad || item2.Cantidad || 0;
+                var precio = item2.precio || item2.Precio || 0;
+                html += '<tr>' +
+                    '<td>' + id + '</td>' +
+                    '<td><i class="fas fa-tag" style="color:#ffb347;"></i> ' + producto + '</td>' +
+                    '<td>' + cantidad + '</td>' +
+                    '<td>' + parseFloat(precio).toFixed(2) + '</td>' +
+                    '</tr>';
+            }
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+        }
+
+        function renderBalance(ventas) {
+            var container = document.getElementById('ventasContainer');
+            var ventasCount = document.getElementById('ventasCount');
+
+            if (!ventas || ventas.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-chart-simple"></i><p>No hay registros de ventas.</p></div>';
+                ventasCount.textContent = '0 ventas';
+                document.getElementById('totalVentas').textContent = '0 €';
+                document.getElementById('numTransacciones').textContent = '0';
+                document.getElementById('promedioVenta').textContent = '0 €';
+                return;
+            }
+
+            var total = 0;
+            for (var i = 0; i < ventas.length; i++) {
+                total += (ventas[i].total || ventas[i].Total || 0);
+            }
+            var count = ventas.length;
+            var promedio = count > 0 ? total / count : 0;
+
+            document.getElementById('totalVentas').textContent = total.toFixed(2) + ' €';
+            document.getElementById('numTransacciones').textContent = count;
+            document.getElementById('promedioVenta').textContent = promedio.toFixed(2) + ' €';
+            ventasCount.textContent = count + ' ventas';
+
+            var sorted = ventas.slice().sort(function(a, b) {
+                var fechaA = a.fecha || a.Fecha || '';
+                var fechaB = b.fecha || b.Fecha || '';
+                if (fechaA < fechaB) return 1;
+                if (fechaA > fechaB) return -1;
+                return 0;
+            });
+
+            var html = '<div class="table-wrap"><table><thead><tr>' +
+                '<th>ID</th><th>Fecha</th><th>Total (€)</th>' +
+                '</tr></thead><tbody>';
+            
+            for (var j = 0; j < sorted.length; j++) {
+                var v = sorted[j];
+                var id = v.id || v.ID || '-';
+                var fecha = v.fecha || v.Fecha || 'Sin fecha';
+                var totalVal = v.total || v.Total || 0;
+                html += '<tr>' +
+                    '<td>' + id + '</td>' +
+                    '<td><i class="far fa-calendar-alt" style="color:#ffb347;"></i> ' + fecha + '</td>' +
+                    '<td>' + parseFloat(totalVal).toFixed(2) + '</td>' +
+                    '</tr>';
+            }
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+        }
+
+        // ================================================================
+        // LEER DESDE ACCESS
+        // ================================================================
+        function leerDesdeAccess() {
+            var inventarioContainer = document.getElementById('inventarioContainer');
+            var ventasContainer = document.getElementById('ventasContainer');
+            var datosActuales = { inventario: [], ventas: [] };
+            
+            inventarioContainer.innerHTML = 
+                '<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo inventario desde Access...</span></div>';
+            if (tieneVentas) {
+                ventasContainer.innerHTML = 
+                    '<div class="loading"><i class="fas fa-spinner"></i><span>Leyendo ventas desde Access...</span></div>';
+            }
+
+            fetch(SERVER_URL + '/api/inventario/' + configKey)
+                .then(function(response) { 
+                    return response.json(); 
+                })
+                .then(function(invData) {
+                    if (invData.success) {
+                        datosActuales.inventario = invData.data || [];
+                    } else {
+                        console.error('Error inventario:', invData.error);
+                        inventarioContainer.innerHTML = 
+                            '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + invData.error + '</p></div>';
+                    }
+
+                    if (tieneVentas) {
+                        return fetch(SERVER_URL + '/api/ventas/' + configKey);
+                    }
+                    return null;
+                })
+                .then(function(venResponse) {
+                    if (venResponse) {
+                        return venResponse.json();
+                    }
+                    return null;
+                })
+                .then(function(venData) {
+                    if (venData) {
+                        if (venData.success) {
+                            datosActuales.ventas = venData.data || [];
+                        } else {
+                            console.error('Error ventas:', venData.error);
+                            ventasContainer.innerHTML = 
+                                '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + venData.error + '</p></div>';
                         }
                     }
-                }
 
-                if (necesitaActualizar) {
-                    // Actualizar inventario en Supabase
-                    var inventarioParaNube = inventario.map(function(item) {
-                        return {
-                            id: item.id || item.ID,
-                            producto: item.producto || item.Producto,
-                            cantidad: item.cantidad || item.Cantidad,
-                            precio: item.precio || item.Precio
-                        };
-                    });
+                    // Guardar en localStorage
+                    var key = 'controlSystem240_datos_' + configKey;
+                    localStorage.setItem(key, JSON.stringify({
+                        inventario: datosActuales.inventario,
+                        ventas: datosActuales.ventas,
+                        ultimaActualizacion: new Date().toISOString()
+                    }));
 
-                    // Eliminar registros existentes
-                    return fetch(supabaseClient.url + supabaseClient.tablas.inventario + '?id=eq.*', {
-                        method: 'DELETE',
-                        headers: supabaseClient.getHeaders()
-                    });
-                }
-                return null;
-            })
-            .then(function() {
-                // Insertar nuevos datos
-                if (inventario && inventario.length > 0) {
-                    var inventarioParaNube = inventario.map(function(item) {
-                        return {
-                            id: item.id || item.ID,
-                            producto: item.producto || item.Producto,
-                            cantidad: item.cantidad || item.Cantidad,
-                            precio: item.precio || item.Precio
-                        };
-                    });
-
-                    return fetch(supabaseClient.url + supabaseClient.tablas.inventario, {
-                        method: 'POST',
-                        headers: supabaseClient.getHeaders(),
-                        body: JSON.stringify(inventarioParaNube)
-                    });
-                }
-                return null;
-            })
-            .then(function() {
-                // Sincronizar ventas si tiene
-                if (tieneVentas && ventas && ventas.length > 0) {
-                    var ventasParaNube = ventas.map(function(item) {
-                        return {
-                            id: item.id || item.ID,
-                            fecha: item.fecha || item.Fecha,
-                            total: item.total || item.Total
-                        };
-                    });
-
-                    // Eliminar ventas existentes
-                    return fetch(supabaseClient.url + supabaseClient.tablas.ventas + '?id=eq.*', {
-                        method: 'DELETE',
-                        headers: supabaseClient.getHeaders()
-                    });
-                }
-                return null;
-            })
-            .then(function() {
-                // Insertar nuevas ventas
-                if (tieneVentas && ventas && ventas.length > 0) {
-                    var ventasParaNube = ventas.map(function(item) {
-                        return {
-                            id: item.id || item.ID,
-                            fecha: item.fecha || item.Fecha,
-                            total: item.total || item.Total
-                        };
-                    });
-
-                    return fetch(supabaseClient.url + supabaseClient.tablas.ventas, {
-                        method: 'POST',
-                        headers: supabaseClient.getHeaders(),
-                        body: JSON.stringify(ventasParaNube)
-                    });
-                }
-                return null;
-            })
-            .then(function() {
-                actualizarSyncStatus('success', 'Sincronizado con Supabase');
-                console.log('✅ Datos sincronizados con Supabase correctamente');
-                
-                // Guardar timestamp
-                var syncKey = 'controlSystem240_sync_' + configKey;
-                localStorage.setItem(syncKey, JSON.stringify({
-                    ultimaSincronizacion: new Date().toISOString()
-                }));
-            })
-            .catch(function(error) {
-                console.error('Error sincronizando con Supabase:', error);
-                actualizarSyncStatus('error', 'Error al sincronizar');
-            });
-    }
-
-    // ================================================================
-    // TABS
-    // ================================================================
-    var tabs = document.querySelectorAll('.tab-btn');
-    var contents = {
-        tabInventario: document.getElementById('tabInventario'),
-        tabBalance: document.getElementById('tabBalance')
-    };
-
-    for (var i = 0; i < tabs.length; i++) {
-        (function(tab) {
-            tab.addEventListener('click', function() {
-                var tabId = this.dataset.tab;
-                for (var j = 0; j < tabs.length; j++) {
-                    tabs[j].classList.remove('active');
-                }
-                this.classList.add('active');
-                for (var key in contents) {
-                    contents[key].classList.remove('active');
-                }
-                contents[tabId].classList.add('active');
-            });
-        })(tabs[i]);
-    }
-
-    // ================================================================
-    // EVENTOS
-    // ================================================================
-    document.getElementById('btnRefrescar').addEventListener('click', function() {
-        leerDesdeAccess();
-        verificarServidor();
-    });
-    
-    document.getElementById('btnCerrarSesion').addEventListener('click', function() {
-        localStorage.removeItem('controlSystem240_sesion');
-        window.location.href = 'index.html';
-    });
-
-    // ================================================================
-    // INICIALIZAR
-    // ================================================================
-    // Cargar datos locales si existen
-    var localKey = 'controlSystem240_datos_' + configKey;
-    var localStored = localStorage.getItem(localKey);
-    if (localStored) {
-        try {
-            var data = JSON.parse(localStored);
-            datosActuales = {
-                inventario: data.inventario || [],
-                ventas: data.ventas || []
-            };
-            renderInventario(datosActuales.inventario);
-            if (tieneVentas) renderBalance(datosActuales.ventas);
-            if (data.ultimaActualizacion) {
-                document.getElementById('ultimaLectura').textContent = new Date(data.ultimaActualizacion).toLocaleString();
-            }
-        } catch(e) {
-            console.error('Error cargando datos locales:', e);
+                    renderInventario(datosActuales.inventario);
+                    if (tieneVentas) {
+                        renderBalance(datosActuales.ventas);
+                    }
+                    document.getElementById('ultimaLectura').textContent = new Date().toLocaleString();
+                    actualizarSyncStatus('success', 'Datos cargados');
+                })
+                .catch(function(error) {
+                    console.error('Error:', error);
+                    inventarioContainer.innerHTML = 
+                        '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con el servidor: ' + error.message + '</p></div>';
+                    if (tieneVentas) {
+                        ventasContainer.innerHTML = 
+                            '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al conectar con el servidor</p></div>';
+                    }
+                    actualizarSyncStatus('error', 'Error de conexión');
+                });
         }
-    }
 
-    // Leer desde Access (carga inicial)
-    leerDesdeAccess();
+        // ================================================================
+        // VERIFICAR SERVIDOR
+        // ================================================================
+        function verificarServidor() {
+            fetch(SERVER_URL + '/api/status')
+                .then(function(response) {
+                    if (response.ok) {
+                        return response.json();
+                    }
+                    throw new Error('Error de conexión');
+                })
+                .then(function(data) {
+                    document.getElementById('servidorEstado').innerHTML = 
+                        '<i class="fas fa-check-circle"></i> Conectado (' + data.negocios.join(', ') + ')';
+                    document.getElementById('servidorEstado').className = 'badge badge-success';
+                    document.getElementById('servidorStatus').className = 'servidor-status';
+                })
+                .catch(function(error) {
+                    document.getElementById('servidorEstado').innerHTML = 
+                        '<i class="fas fa-times-circle"></i> Error de conexión';
+                    document.getElementById('servidorEstado').className = 'badge badge-danger';
+                    document.getElementById('servidorStatus').className = 'servidor-status error';
+                    console.error('Error al conectar con el servidor:', error);
+                });
+        }
 
-    // Actualizar cada 60 segundos
-    setInterval(function() {
+        // ================================================================
+        // TABS
+        // ================================================================
+        var tabs = document.querySelectorAll('.tab-btn');
+        var contents = {
+            tabInventario: document.getElementById('tabInventario'),
+            tabBalance: document.getElementById('tabBalance')
+        };
+
+        for (var i = 0; i < tabs.length; i++) {
+            (function(tab) {
+                tab.addEventListener('click', function() {
+                    var tabId = this.dataset.tab;
+                    for (var j = 0; j < tabs.length; j++) {
+                        tabs[j].classList.remove('active');
+                    }
+                    this.classList.add('active');
+                    for (var key in contents) {
+                        if (contents.hasOwnProperty(key)) {
+                            contents[key].classList.remove('active');
+                        }
+                    }
+                    if (contents[tabId]) {
+                        contents[tabId].classList.add('active');
+                    }
+                });
+            })(tabs[i]);
+        }
+
+        // ================================================================
+        // EVENTOS
+        // ================================================================
+        document.getElementById('btnRefrescar').addEventListener('click', function() {
+            leerDesdeAccess();
+            verificarServidor();
+        });
+        
+        document.getElementById('btnCerrarSesion').addEventListener('click', function() {
+            localStorage.removeItem('controlSystem240_sesion');
+            window.location.href = 'index.html';
+        });
+
+        // ================================================================
+        // INICIALIZAR
+        // ================================================================
+        var localKey = 'controlSystem240_datos_' + configKey;
+        var localStored = localStorage.getItem(localKey);
+        if (localStored) {
+            try {
+                var data = JSON.parse(localStored);
+                if (data.inventario && data.inventario.length > 0) {
+                    renderInventario(data.inventario);
+                }
+                if (tieneVentas && data.ventas && data.ventas.length > 0) {
+                    renderBalance(data.ventas);
+                }
+                if (data.ultimaActualizacion) {
+                    document.getElementById('ultimaLectura').textContent = new Date(data.ultimaActualizacion).toLocaleString();
+                }
+            } catch(e) {
+                console.error('Error cargando datos locales:', e);
+            }
+        }
+
+        // Carga inicial
         leerDesdeAccess();
-    }, 60000);
-
-    // Verificar servidor cada 30 segundos
-    setInterval(function() {
         verificarServidor();
-    }, 30000);
 
-    // ================================================================
-    // DEBUG
-    // ================================================================
-    window.miNegocio = {
-        config: config,
-        configKey: configKey,
-        datosActuales: datosActuales,
-        supabaseClient: supabaseClient,
-        leerDesdeAccess: leerDesdeAccess,
-        SERVER_URL: SERVER_URL,
-        esPiso: esPiso,
-        tieneVentas: tieneVentas
-    };
+        // Actualización automática
+        setInterval(function() {
+            leerDesdeAccess();
+        }, 60000);
 
-    console.log('✅ Control System 240 - Lector de Access');
-    console.log('📁 Negocio:', nombreNegocio);
-    console.log('🏢 Tipo:', esPiso ? 'Piso (con ventas)' : 'Almacén (solo inventario)');
-    console.log('🔗 Servidor:', SERVER_URL);
-    console.log('☁️ Supabase:', config.supabase ? 'Configurado' : 'No configurado');
+        setInterval(function() {
+            verificarServidor();
+        }, 30000);
+
+        // ================================================================
+        // DEBUG
+        // ================================================================
+        window.miNegocio = {
+            config: config,
+            configKey: configKey,
+            SERVER_URL: SERVER_URL,
+            esPiso: esPiso,
+            tieneVentas: tieneVentas,
+            leerDesdeAccess: leerDesdeAccess,
+            verificarServidor: verificarServidor
+        };
+
+        console.log('✅ Control System 240 - Lector de Access');
+        console.log('📁 Negocio:', nombreNegocio);
+        console.log('🏢 Tipo:', esPiso ? 'Piso (con ventas)' : 'Almacén (solo inventario)');
+        console.log('🔗 Servidor:', SERVER_URL);
+
+    })();
 </script>
 </body>
 </html>
