@@ -341,14 +341,22 @@
 
         var nombreNegocio = sesion.negocio;
 
-        // Config del negocio: se toma EN VIVO de config-db.js por la key
-        // guardada en la sesión, así una sesión vieja (guardada antes de un
-        // cambio en config-db.js) no se queda con datos desactualizados.
-        // Si por algo config-db.js no cargó, se usa lo que haya en la sesión.
-        var configNegocio;
-        if (typeof CONFIG_NEGOCIOS !== 'undefined' && sesion.key && CONFIG_NEGOCIOS[sesion.key]) {
-            configNegocio = CONFIG_NEGOCIOS[sesion.key];
-        } else {
+        // Config del negocio: se busca en config-db.js EN VIVO por NOMBRE
+        // (igual que hace el login), no por la "key" guardada en la sesión.
+        // Así, aunque tengas una sesión vieja de antes de estos cambios,
+        // siempre se usa la config actual de config-db.js.
+        var configNegocio = null;
+        if (typeof CONFIG_NEGOCIOS !== 'undefined') {
+            var keysNegocios = Object.keys(CONFIG_NEGOCIOS);
+            for (var kn = 0; kn < keysNegocios.length; kn++) {
+                if (CONFIG_NEGOCIOS[keysNegocios[kn]].nombre.toLowerCase() === (nombreNegocio || '').toLowerCase()) {
+                    configNegocio = CONFIG_NEGOCIOS[keysNegocios[kn]];
+                    break;
+                }
+            }
+        }
+        if (!configNegocio) {
+            // Respaldo: config-db.js no cargó o el negocio no se encontró ahí.
             configNegocio = sesion.config;
         }
 
