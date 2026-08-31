@@ -276,6 +276,26 @@
             color: #ffc107;
         }
         .sync-status.sync-warning i { color: #ffc107; }
+        .diagnostico {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 12px;
+            padding: 12px 18px;
+            margin-bottom: 16px;
+            font-size: 0.85rem;
+            color: #856404;
+        }
+        .diagnostico i { color: #ffc107; }
+        .diagnostico.success {
+            background: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+        .diagnostico.error {
+            background: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+        }
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
@@ -305,6 +325,11 @@
         <div class="servidor-status" id="servidorStatus">
             <i class="fas fa-database"></i>
             <span id="estadoConexion">Conectando a Supabase...</span>
+        </div>
+
+        <div id="diagnostico" class="diagnostico" style="display:none;">
+            <i class="fas fa-info-circle"></i>
+            <span id="diagnosticoTexto">Diagnóstico...</span>
         </div>
 
         <div class="tabs-container" id="tabsContainer">
@@ -354,14 +379,30 @@
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
-        console.log('📋 Tablas configuradas en sesión:', TABLAS);
+        // ================================================================
+        // DIAGNÓSTICO DETALLADO
+        // ================================================================
+        console.log('🔍 DIAGNÓSTICO:');
+        console.log('📋 Nombre negocio:', nombreNegocio);
         console.log('📋 Configuración completa:', configNegocio);
-        console.log('🔑 API Key:', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
-        console.log('🔗 URL:', SUPABASE_URL);
+        console.log('📋 Tablas en sesión:', TABLAS);
+        console.log('📋 Cantidad de tablas:', TABLAS.length);
+        console.log('📋 Supabase URL:', SUPABASE_URL);
+        console.log('📋 API Key:', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
 
-        // ================================================================
-        // FUNCIONES UI
-        // ================================================================
+        function mostrarDiagnostico(mensaje, tipo) {
+            var div = document.getElementById('diagnostico');
+            var texto = document.getElementById('diagnosticoTexto');
+            div.style.display = 'block';
+            texto.textContent = mensaje;
+            div.className = 'diagnostico';
+            if (tipo === 'error') {
+                div.classList.add('error');
+            } else if (tipo === 'success') {
+                div.classList.add('success');
+            }
+        }
+
         function actualizarSyncStatus(tipo, texto) {
             var status = document.getElementById('syncStatus');
             status.className = 'sync-status';
@@ -442,13 +483,15 @@
             var contentContainer = document.getElementById('tabContentContainer');
             
             if (!TABLAS || TABLAS.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas. Por favor, cierra sesión y vuelve a iniciar.</p></div>';
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas.</p><p style="font-size:0.8rem;">Por favor, cierra sesión y vuelve a iniciar.</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Sin tablas configuradas';
+                mostrarDiagnostico('⚠️ No hay tablas configuradas. Cierra sesión y vuelve a iniciar.', 'error');
+                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Sin tablas';
                 document.getElementById('servidorStatus').className = 'servidor-status error';
                 return;
             }
 
+            mostrarDiagnostico('🔍 Verificando ' + TABLAS.length + ' tablas...', 'info');
             tabsContainer.innerHTML = '';
             contentContainer.innerHTML = '';
 
@@ -494,11 +537,13 @@
             if (tablasExistentes.length === 0) {
                 tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No se encontraron tablas en Supabase</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No hay tablas disponibles</p></div>';
+                mostrarDiagnostico('⚠️ No se encontraron tablas en Supabase. Verifica que las tablas existen.', 'error');
                 document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado (sin tablas)';
                 document.getElementById('servidorStatus').className = 'servidor-status';
                 return;
             }
 
+            mostrarDiagnostico('✅ Encontradas ' + tablasExistentes.length + ' tablas en Supabase', 'success');
             tabsContainer.innerHTML = '';
             contentContainer.innerHTML = '';
 
