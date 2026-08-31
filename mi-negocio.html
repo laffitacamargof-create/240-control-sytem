@@ -346,9 +346,6 @@
     (function() {
         'use strict';
 
-        // ================================================================
-        // CARGAR SESIÓN
-        // ================================================================
         var sesionData = localStorage.getItem('controlSystem240_sesion');
         if (!sesionData) {
             window.location.href = 'index.html';
@@ -374,20 +371,17 @@
         }
 
         var SUPABASE_URL = supabaseConfig.url;
-        var SUPABASE_KEY = supabaseConfig.serviceKey || supabaseConfig.anonKey;
+        // ⚠️ USAR SERVICE ROLE KEY (NO anon)
+        var SUPABASE_KEY = supabaseConfig.serviceKey;
         var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
-        // ================================================================
-        // DIAGNÓSTICO
-        // ================================================================
         console.log('🔍 DIAGNÓSTICO mi-negocio.html:');
-        console.log('📋 Nombre negocio:', nombreNegocio);
-        console.log('📋 Configuración completa:', configNegocio);
         console.log('📋 Tablas en sesión:', TABLAS);
         console.log('📋 Cantidad de tablas:', TABLAS.length);
         console.log('📋 Supabase URL:', SUPABASE_URL);
+        console.log('🔑 API Key (service_role):', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
 
         function mostrarDiagnostico(mensaje, tipo) {
             var div = document.getElementById('diagnostico');
@@ -418,9 +412,6 @@
             }
         }
 
-        // ================================================================
-        // LEER DATOS DE UNA TABLA
-        // ================================================================
         function leerTabla(tabla) {
             var url = SUPABASE_URL + tabla + '?select=*';
             console.log('📡 Intentando leer:', url);
@@ -438,9 +429,6 @@
             });
         }
 
-        // ================================================================
-        // RENDERIZAR TABLA EN HTML
-        // ================================================================
         function renderizarTablaHTML(tabla, datos) {
             if (!datos || datos.length === 0) {
                 return '<div class="empty-state"><i class="fas fa-table"></i><p>La tabla <strong>' + tabla + '</strong> está vacía</p></div>';
@@ -474,17 +462,14 @@
             return html;
         }
 
-        // ================================================================
-        // CARGAR TODAS LAS TABLAS
-        // ================================================================
         function cargarTodasLasTablas() {
             var tabsContainer = document.getElementById('tabsContainer');
             var contentContainer = document.getElementById('tabContentContainer');
             
             if (!TABLAS || TABLAS.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas.</p><p style="font-size:0.8rem;">Cierra sesión y vuelve a iniciar.</p></div>';
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas.</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
-                mostrarDiagnostico('⚠️ No hay tablas configuradas. Cierra sesión y vuelve a iniciar.', 'error');
+                mostrarDiagnostico('⚠️ No hay tablas configuradas.', 'error');
                 document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Sin tablas';
                 document.getElementById('servidorStatus').className = 'servidor-status error';
                 return;
@@ -601,9 +586,6 @@
             document.getElementById('servidorStatus').className = 'servidor-status';
         }
 
-        // ================================================================
-        // EVENTOS
-        // ================================================================
         document.getElementById('btnRefrescar').addEventListener('click', function() {
             cargarTodasLasTablas();
         });
@@ -613,9 +595,6 @@
             window.location.href = 'index.html';
         });
 
-        // ================================================================
-        // INICIALIZAR
-        // ================================================================
         document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Conectando...';
         document.getElementById('servidorStatus').className = 'servidor-status';
         
