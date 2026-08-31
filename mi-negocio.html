@@ -323,6 +323,16 @@
         'use strict';
 
         // ================================================================
+        // DIAGNÓSTICO: ¿cargó config-db.js en ESTA página?
+        // ================================================================
+        console.log('🔬 typeof CONFIG_NEGOCIOS al iniciar mi-negocio.html:', typeof CONFIG_NEGOCIOS);
+        if (typeof CONFIG_NEGOCIOS === 'undefined') {
+            console.error('🔬 config-db.js NO se ejecutó en esta página. Revisá que config-db.js esté subido en la MISMA carpeta que mi-negocio.html en el repo, y mirá la pestaña Network (F12) buscando una petición a config-db.js con status 404.');
+        } else {
+            console.log('🔬 config-db.js SÍ cargó. Negocios definidos:', Object.keys(CONFIG_NEGOCIOS));
+        }
+
+        // ================================================================
         // CARGAR SESIÓN
         // ================================================================
         var sesionData = localStorage.getItem('controlSystem240_sesion');
