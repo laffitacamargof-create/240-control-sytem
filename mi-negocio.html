@@ -6,6 +6,7 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -339,7 +340,17 @@
         }
 
         var nombreNegocio = sesion.negocio;
-        var configNegocio = sesion.config;
+
+        // Config del negocio: se toma EN VIVO de config-db.js por la key
+        // guardada en la sesión, así una sesión vieja (guardada antes de un
+        // cambio en config-db.js) no se queda con datos desactualizados.
+        // Si por algo config-db.js no cargó, se usa lo que haya en la sesión.
+        var configNegocio;
+        if (typeof CONFIG_NEGOCIOS !== 'undefined' && sesion.key && CONFIG_NEGOCIOS[sesion.key]) {
+            configNegocio = CONFIG_NEGOCIOS[sesion.key];
+        } else {
+            configNegocio = sesion.config;
+        }
 
         var supabaseConfig = configNegocio.supabase;
         if (!supabaseConfig) {
@@ -351,9 +362,6 @@
         var SUPABASE_URL = supabaseConfig.url;
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
         var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
-
-        // Lista de tablas: viene fija desde config-db.js (única fuente de
-        // configuración; no se carga ningún archivo extra por negocio).
         var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
@@ -383,7 +391,8 @@
         // ================================================================
         function leerTabla(tabla) {
             var tablaSupabase = tabla.toLowerCase();
-            return fetch(SUPABASE_URL + tablaSupabase + '?select=*&limit=' + LIMITE_FILAS, {
+            var url = SUPABASE_URL + tablaSupabase + '?select=*&limit=' + LIMITE_FILAS;
+            return fetch(url, {
                 headers: {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY,
@@ -392,7 +401,9 @@
             })
             .then(function(response) {
                 if (!response.ok) {
-                    throw new Error('Error ' + response.status + ': ' + response.statusText);
+                    return response.text().then(function(cuerpo) {
+                        throw new Error('Error ' + response.status + ' pidiendo "' + tablaSupabase + '" (' + url + '): ' + (cuerpo || response.statusText));
+                    });
                 }
                 var total = null;
                 var rango = response.headers.get('content-range'); // ej: "0-499/8569"
