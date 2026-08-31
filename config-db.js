@@ -9,13 +9,10 @@ const CONFIG_NEGOCIOS = {
         tipo: "piso",
         supabase: {
             url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-            // ⚠️ USAR SERVICE ROLE KEY (NO anon)
-            anonKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
+            // ⚠️ REEMPLAZAR CON TU ANON KEY REAL (la que empieza con eyJ...)
+            anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4dGlvaXRyZHRhaG1samNseXF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MjUxNTA5NjEsImV4cCI6MjA0MDcyNjk2MX0.7xqXxQxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXg",
             serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
         },
-        // ============================================================
-        // TABLAS EN MINÚSCULAS (como existen en Supabase)
-        // ============================================================
         tablas: [
             "um",
             "config",
