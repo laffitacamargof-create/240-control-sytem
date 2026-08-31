@@ -171,7 +171,7 @@
     </div>
     <div class="subhead">
         <i class="fas fa-database" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio
+        Accede a tu negocio · Configuración General
     </div>
 
     <form id="loginForm" autocomplete="off">
@@ -201,48 +201,7 @@
 
 <script>
     // ================================================================
-    // FUNCIÓN PARA CARGAR CONFIGURACIÓN ESPECÍFICA DE UN NEGOCIO
-    // ================================================================
-    function cargarConfigNegocioEspecifica(nombreNegocio) {
-        return new Promise(function(resolve, reject) {
-            var resultado = obtenerConfigNegocio(nombreNegocio);
-            if (!resultado) {
-                reject(new Error('Negocio no encontrado'));
-                return;
-            }
-
-            var configGeneral = resultado.config;
-            var configFile = configGeneral.configFile || 'mi-primer-negocio.js';
-
-            var script = document.createElement('script');
-            script.src = configFile;
-            script.onload = function() {
-                var configEspecifica = window.CONFIG_MI_PRIMER_NEGOCIO;
-                if (configEspecifica) {
-                    var configCompleta = {
-                        nombre: configGeneral.nombre,
-                        password: configGeneral.password,
-                        tipo: configEspecifica.tipo || 'almacen',
-                        supabase: configEspecifica.supabase,
-                        tablas: configEspecifica.tablas || []
-                    };
-                    resolve({
-                        key: resultado.key,
-                        config: configCompleta
-                    });
-                } else {
-                    reject(new Error('No se encontró la configuración específica para "' + nombreNegocio + '"'));
-                }
-            };
-            script.onerror = function() {
-                reject(new Error('No se pudo cargar la configuración específica para "' + nombreNegocio + '"'));
-            };
-            document.head.appendChild(script);
-        });
-    }
-
-    // ================================================================
-    // LOGIN
+    // LOGIN - Verifica contra config-db.js
     // ================================================================
     var form = document.getElementById('loginForm');
     var inputNegocio = document.getElementById('inputNegocio');
@@ -276,39 +235,53 @@
             return;
         }
 
-        var resultado = obtenerConfigNegocio(nombre);
-        if (!resultado) {
-            mostrarMensaje('❌ No existe "' + nombre + '" en la configuración.', 'error');
+        // ============================================================
+        // 0. VERIFICAR QUE config-db.js SE HAYA CARGADO
+        //    (si ves este mensaje, el problema es que config-db.js no
+        //    se subió/cargó, no un problema de negocio ni contraseña)
+        // ============================================================
+        if (typeof obtenerConfigNegocio !== 'function' || typeof CONFIG_NEGOCIOS === 'undefined') {
+            mostrarMensaje('⚠️ No se pudo cargar config-db.js. Verificá que el archivo esté en la misma carpeta que index.html.', 'error');
             return;
         }
 
+        // ============================================================
+        // 1. BUSCAR EN CONFIGURACIÓN GENERAL (única fuente de verdad:
+        //    config-db.js. No se carga ningún archivo extra por negocio)
+        // ============================================================
+        var resultado = obtenerConfigNegocio(nombre);
+
+        if (!resultado) {
+            mostrarMensaje('❌ No existe "' + nombre + '" en la configuración. Negocios disponibles: ' + obtenerNombresNegocios().join(', '), 'error');
+            return;
+        }
+
+        // ============================================================
+        // 2. VERIFICAR CONTRASEÑA
+        // ============================================================
         if (resultado.config.password !== pass) {
             mostrarMensaje('❌ Contraseña incorrecta.', 'error');
             return;
         }
 
-        mostrarMensaje('⏳ Cargando configuración de "' + nombre + '"...', 'success');
+        // ============================================================
+        // 3. GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
+        // ============================================================
+        localStorage.setItem('controlSystem240_sesion', JSON.stringify({
+            negocio: nombre,
+            key: resultado.key,
+            config: resultado.config,
+            timestamp: Date.now()
+        }));
 
-        cargarConfigNegocioEspecifica(nombre)
-            .then(function(configCompleta) {
-                localStorage.setItem('controlSystem240_sesion', JSON.stringify({
-                    negocio: nombre,
-                    key: configCompleta.key,
-                    config: configCompleta.config,
-                    timestamp: Date.now()
-                }));
+        mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
 
-                console.log('📋 Tablas cargadas:', configCompleta.config.tablas);
-                mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
-
-                setTimeout(function() {
-                    window.location.href = 'mi-negocio.html';
-                }, 1000);
-            })
-            .catch(function(error) {
-                mostrarMensaje('❌ Error al cargar configuración: ' + error.message, 'error');
-                console.error('Error:', error);
-            });
+        // ============================================================
+        // 4. REDIRIGIR A MI NEGOCIO
+        // ============================================================
+        setTimeout(function() {
+            window.location.href = 'mi-negocio.html';
+        }, 1000);
     }
 
     form.addEventListener('submit', accederNegocio);
