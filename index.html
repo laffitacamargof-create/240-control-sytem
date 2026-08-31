@@ -249,18 +249,19 @@
             return;
         }
 
-        // 3. GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN (INCLUYENDO TABLAS)
+        // 3. OBTENER LAS TABLAS DIRECTAMENTE DEL CONFIG
+        var tablasDelNegocio = resultado.config.tablas || [];
+
+        // 4. CONSTRUIR CONFIGURACIÓN COMPLETA
         var configParaGuardar = {
             nombre: resultado.config.nombre,
             password: resultado.config.password,
             tipo: resultado.config.tipo || 'almacen',
             supabase: resultado.config.supabase,
-            tablas: resultado.config.tablas || []
+            tablas: tablasDelNegocio
         };
 
-        // Verificar que las tablas se están guardando
-        console.log('📋 Tablas a guardar:', configParaGuardar.tablas);
-
+        // 5. GUARDAR SESIÓN
         localStorage.setItem('controlSystem240_sesion', JSON.stringify({
             negocio: nombre,
             key: resultado.key,
@@ -268,13 +269,14 @@
             timestamp: Date.now()
         }));
 
-        // Verificar que se guardó correctamente
+        // 6. VERIFICAR QUE SE GUARDÓ CORRECTAMENTE
         var sesionGuardada = JSON.parse(localStorage.getItem('controlSystem240_sesion'));
-        console.log('✅ Sesión guardada con tablas:', sesionGuardada.config.tablas);
+        console.log('📋 Tablas guardadas en sesión:', sesionGuardada.config.tablas);
+        console.log('📋 Cantidad de tablas:', sesionGuardada.config.tablas.length);
 
-        mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
+        mostrarMensaje('✅ Bienvenido a "' + nombre + '" - ' + tablasDelNegocio.length + ' tablas cargadas', 'success');
 
-        // 4. REDIRIGIR A MI NEGOCIO
+        // 7. REDIRIGIR A MI NEGOCIO
         setTimeout(function() {
             window.location.href = 'mi-negocio.html';
         }, 1000);
