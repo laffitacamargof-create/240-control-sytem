@@ -3,67 +3,72 @@
 // ================================================================
 
 const CONFIG_MI_PRIMER_NEGOCIO = {
-    // Identificador único
-    id: "mi-primer-negocio",
-    
     // Datos del negocio
     nombre: "mi primer negocio",
     password: "123",
+    tipo: "piso",
     
     // ============================================================
-    // ALMACENAMIENTO LOCAL
+    // CONFIGURACIÓN DE SUPABASE PARA ESTE NEGOCIO
     // ============================================================
-    local: {
-        ruta: "C:/mi negocio/data.mdb",
-        tipo: "mdb",  // Microsoft Access
-        // Estructura esperada del archivo
-        estructura: {
-            inventario: {
-                tabla: "inventario",
-                columnas: ["id", "producto", "cantidad", "precio"]
-            },
-            ventas: {
-                tabla: "ventas", 
-                columnas: ["id", "fecha", "total"]
-            }
-        }
-    },
-    
-    // ============================================================
-    // ALMACENAMIENTO EN NUBE (Supabase)
-    // ============================================================
-    nube: {
-        proveedor: "supabase",
+    supabase: {
         url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-        publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
-        secretKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
-        tablas: {
-            inventario: "inventario",
-            ventas: "ventas"
-        }
+        anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+        serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
     },
     
     // ============================================================
-    // REGLAS DE SINCRONIZACIÓN
+    // LISTA DE TABLAS DE ESTE NEGOCIO (¡CADA NEGOCIO TIENE LAS SUYAS!)
     // ============================================================
-    sincronizacion: {
-        // Dirección de sincronización: 'bidireccional', 'local-to-nube', 'nube-to-local'
-        direccion: "bidireccional",
-        // Frecuencia de sincronización automática (en segundos)
-        frecuenciaAutomatica: 300, // 5 minutos
-        // Conflictos: 'local-prevalece', 'nube-prevalece', 'preguntar'
-        conflicto: "preguntar"
-    },
+    tablas: [
+        "UM",
+        "Config",
+        "Departamentos",
+        "Familias",
+        "Productos",
+        "CartasTecnicas",
+        "CartasTecnicas_Detalle",
+        "CartasTecnicas_Visual",
+        "Mermas",
+        "Mermas_Detalle",
+        "OtrosGastos",
+        "RazonGastos",
+        "Recepciones",
+        "Recepciones_Detalle",
+        "RedCajas",
+        "TEMP",
+        "TEMP2",
+        "Transferencias",
+        "Transferencias_Detalle",
+        "Ventas",
+        "Ventas_Detalle"
+    ],
     
     // ============================================================
-    // ESTADO ACTUAL (se actualiza dinámicamente)
+    // MAPEO DE TABLAS (si los nombres en Supabase son diferentes)
     // ============================================================
-    estado: {
-        ultimaSincronizacion: null,
-        cambiosLocales: false,
-        cambiosNube: false,
-        ultimoHashLocal: null,
-        ultimoHashNube: null
+    mapeoTablas: {
+        "UM": "um",
+        "Config": "config",
+        "Departamentos": "departamentos",
+        "Familias": "familias",
+        "Productos": "productos",
+        "CartasTecnicas": "cartastecnicas",
+        "CartasTecnicas_Detalle": "cartastecnicas_detalle",
+        "CartasTecnicas_Visual": "cartastecnicas_visual",
+        "Mermas": "mermas",
+        "Mermas_Detalle": "mermas_detalle",
+        "OtrosGastos": "otrosgastos",
+        "RazonGastos": "razongastos",
+        "Recepciones": "recepciones",
+        "Recepciones_Detalle": "recepciones_detalle",
+        "RedCajas": "redcajas",
+        "TEMP": "temp",
+        "TEMP2": "temp2",
+        "Transferencias": "transferencias",
+        "Transferencias_Detalle": "transferencias_detalle",
+        "Ventas": "ventas",
+        "Ventas_Detalle": "ventas_detalle"
     }
 };
 
