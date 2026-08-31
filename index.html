@@ -212,24 +212,19 @@
             }
 
             var configGeneral = resultado.config;
-            var configFile = configGeneral.configFile || 'negocios/' + resultado.key + '.js';
+            var configFile = configGeneral.configFile || 'mi-primer-negocio.js';
 
-            // Intentar cargar el archivo de configuración específico
             var script = document.createElement('script');
             script.src = configFile;
             script.onload = function() {
-                // Buscar la variable de configuración cargada
-                var varName = 'CONFIG_' + resultado.key.toUpperCase().replace(/-/g, '_');
-                var configEspecifica = window[varName];
+                var configEspecifica = window.CONFIG_MI_PRIMER_NEGOCIO;
                 if (configEspecifica) {
-                    // Fusionar configuración general y específica
                     var configCompleta = {
                         nombre: configGeneral.nombre,
                         password: configGeneral.password,
                         tipo: configEspecifica.tipo || 'almacen',
                         supabase: configEspecifica.supabase,
-                        tablas: configEspecifica.tablas || [],
-                        mapeoTablas: configEspecifica.mapeoTablas || {}
+                        tablas: configEspecifica.tablas || []
                     };
                     resolve({
                         key: resultado.key,
@@ -281,14 +276,12 @@
             return;
         }
 
-        // 1. BUSCAR EN CONFIGURACIÓN GENERAL
         var resultado = obtenerConfigNegocio(nombre);
         if (!resultado) {
             mostrarMensaje('❌ No existe "' + nombre + '" en la configuración.', 'error');
             return;
         }
 
-        // 2. VERIFICAR CONTRASEÑA
         if (resultado.config.password !== pass) {
             mostrarMensaje('❌ Contraseña incorrecta.', 'error');
             return;
@@ -296,10 +289,8 @@
 
         mostrarMensaje('⏳ Cargando configuración de "' + nombre + '"...', 'success');
 
-        // 3. CARGAR CONFIGURACIÓN ESPECÍFICA DEL NEGOCIO
         cargarConfigNegocioEspecifica(nombre)
             .then(function(configCompleta) {
-                // 4. GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
                 localStorage.setItem('controlSystem240_sesion', JSON.stringify({
                     negocio: nombre,
                     key: configCompleta.key,
@@ -308,11 +299,8 @@
                 }));
 
                 console.log('📋 Tablas cargadas:', configCompleta.config.tablas);
-                console.log('📋 Configuración completa:', configCompleta.config);
-
                 mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
 
-                // 5. REDIRIGIR A MI NEGOCIO
                 setTimeout(function() {
                     window.location.href = 'mi-negocio.html';
                 }, 1000);

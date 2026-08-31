@@ -339,7 +339,7 @@
         }
 
         var nombreNegocio = sesion.negocio;
-        var configNegocio = sesion.config;
+        var configNegocio = sesion.config || {};
 
         var supabaseConfig = configNegocio.supabase;
         if (!supabaseConfig) {
@@ -355,6 +355,7 @@
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
         console.log('📋 Tablas configuradas:', TABLAS);
+        console.log('📋 Configuración completa:', configNegocio);
 
         // ================================================================
         // FUNCIONES UI
@@ -440,7 +441,7 @@
             var contentContainer = document.getElementById('tabContentContainer');
             
             if (!TABLAS || TABLAS.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas para este negocio</p></div>';
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas para este negocio.</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
                 return;
             }
@@ -522,7 +523,6 @@
         // VERIFICAR CONEXIÓN
         // ================================================================
         function verificarConexion() {
-            // Intentar leer una tabla conocida
             var tablaPrueba = TABLAS && TABLAS.length > 0 ? TABLAS[0] : 'Productos';
             
             fetch(SUPABASE_URL + tablaPrueba + '?limit=1', {
