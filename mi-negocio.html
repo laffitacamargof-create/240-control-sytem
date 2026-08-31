@@ -350,12 +350,25 @@
 
         var SUPABASE_URL = supabaseConfig.url;
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
-        // Ya NO se usa una lista fija de tablas (configNegocio.tablas).
-        // Cada negocio tiene su propio proyecto de Supabase con sus propias
-        // tablas, columnas y datos, así que se descubren en vivo vía la
-        // función RPC listar_tablas_publicas() (ver rpc_descubrimiento_tablas.sql).
-        var TABLAS = [];
         var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
+
+        // Lista de respaldo: se usa SOLO si la función RPC de descubrimiento
+        // dinámico (listar_tablas_publicas, ver rpc_descubrimiento_tablas.sql)
+        // todavía no está creada en este proyecto de Supabase, o falla por
+        // cualquier motivo. Si abrís este mismo archivo con OTRO negocio que
+        // tenga tablas distintas, el descubrimiento dinámico las va a
+        // encontrar solo; esta lista es únicamente el plan B para que
+        // "mi primer negocio" funcione ya mismo sin depender de la RPC.
+        var TABLAS_RESPALDO = [
+            "UM", "Config", "Departamentos", "Familias", "Productos",
+            "CartasTecnicas", "CartasTecnicas_Detalle", "CartasTecnicas_Visual",
+            "Mermas", "Mermas_Detalle", "OtrosGastos", "RazonGastos",
+            "Recepciones", "Recepciones_Detalle", "RedCajas",
+            "TEMP", "TEMP2", "Transferencias", "Transferencias_Detalle",
+            "Ventas", "Ventas_Detalle"
+        ];
+
+        var TABLAS = [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
@@ -481,7 +494,7 @@
             descubrirTablas()
                 .then(function(tablasEncontradas) {
                     TABLAS = tablasEncontradas;
-                    console.log('📋 Tablas descubiertas:', TABLAS);
+                    console.log('📋 Tablas descubiertas (dinámico, vía RPC):', TABLAS);
 
                     if (!TABLAS || TABLAS.length === 0) {
                         tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No se encontraron tablas en este proyecto de Supabase</p></div>';
@@ -494,10 +507,11 @@
                     construirPestanas();
                 })
                 .catch(function(error) {
+                    console.warn('⚠️ Descubrimiento dinámico falló (' + error.message + '), usando lista de respaldo:', TABLAS_RESPALDO);
+                    TABLAS = TABLAS_RESPALDO;
                     tabsContainer.innerHTML = '';
-                    contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>' + error.message + '</p></div>';
-                    document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> ' + error.message;
-                    document.getElementById('servidorStatus').className = 'servidor-status error';
+                    contentContainer.innerHTML = '';
+                    construirPestanas();
                 });
         }
 
