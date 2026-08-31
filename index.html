@@ -34,11 +34,7 @@
             margin-bottom: 28px;
             flex-wrap: wrap;
         }
-        .logo-icon {
-            font-size: 2.6rem;
-            color: #ffb347;
-            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08));
-        }
+        .logo-icon { font-size: 2.6rem; color: #ffb347; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08)); }
         .brand-name {
             font-size: 2rem;
             font-weight: 700;
@@ -75,10 +71,7 @@
             margin-bottom: 8px;
             font-size: 0.9rem;
         }
-        .form-group label i {
-            color: #ffb347;
-            width: 22px;
-        }
+        .form-group label i { color: #ffb347; width: 22px; }
         .form-group input {
             width: 100%;
             padding: 14px 18px;
@@ -146,15 +139,7 @@
             gap: 20px;
             flex-wrap: wrap;
         }
-        .env-badge {
-            display: inline-block;
-            background: #17a2b8;
-            color: white;
-            padding: 2px 12px;
-            border-radius: 20px;
-            font-size: 0.7rem;
-            font-weight: 600;
-        }
+        .env-badge { display: inline-block; background: #17a2b8; color: white; padding: 2px 12px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; }
         @media (max-width: 500px) {
             .login-container { padding: 28px 20px 32px; border-radius: 32px; }
             .brand-name { font-size: 1.6rem; }
@@ -271,6 +256,7 @@
 
         // 6. VERIFICAR QUE SE GUARDÓ CORRECTAMENTE
         var sesionGuardada = JSON.parse(localStorage.getItem('controlSystem240_sesion'));
+        console.log('✅ SESIÓN GUARDADA:');
         console.log('📋 Tablas guardadas en sesión:', sesionGuardada.config.tablas);
         console.log('📋 Cantidad de tablas:', sesionGuardada.config.tablas.length);
 

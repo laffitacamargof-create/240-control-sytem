@@ -380,15 +380,14 @@
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
         // ================================================================
-        // DIAGNÓSTICO DETALLADO
+        // DIAGNÓSTICO
         // ================================================================
-        console.log('🔍 DIAGNÓSTICO:');
+        console.log('🔍 DIAGNÓSTICO mi-negocio.html:');
         console.log('📋 Nombre negocio:', nombreNegocio);
         console.log('📋 Configuración completa:', configNegocio);
         console.log('📋 Tablas en sesión:', TABLAS);
         console.log('📋 Cantidad de tablas:', TABLAS.length);
         console.log('📋 Supabase URL:', SUPABASE_URL);
-        console.log('📋 API Key:', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
 
         function mostrarDiagnostico(mensaje, tipo) {
             var div = document.getElementById('diagnostico');
@@ -483,7 +482,7 @@
             var contentContainer = document.getElementById('tabContentContainer');
             
             if (!TABLAS || TABLAS.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas.</p><p style="font-size:0.8rem;">Por favor, cierra sesión y vuelve a iniciar.</p></div>';
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas.</p><p style="font-size:0.8rem;">Cierra sesión y vuelve a iniciar.</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
                 mostrarDiagnostico('⚠️ No hay tablas configuradas. Cierra sesión y vuelve a iniciar.', 'error');
                 document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Sin tablas';
@@ -537,7 +536,7 @@
             if (tablasExistentes.length === 0) {
                 tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No se encontraron tablas en Supabase</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No hay tablas disponibles</p></div>';
-                mostrarDiagnostico('⚠️ No se encontraron tablas en Supabase. Verifica que las tablas existen.', 'error');
+                mostrarDiagnostico('⚠️ No se encontraron tablas en Supabase.', 'error');
                 document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado (sin tablas)';
                 document.getElementById('servidorStatus').className = 'servidor-status';
                 return;

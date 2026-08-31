@@ -12,9 +12,6 @@ const CONFIG_NEGOCIOS = {
             anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
             serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
         },
-        // ============================================================
-        // LISTA DE TABLAS EN MINÚSCULAS
-        // ============================================================
         tablas: [
             "um",
             "config",
