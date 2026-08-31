@@ -9,7 +9,8 @@ const CONFIG_NEGOCIOS = {
         tipo: "piso",
         supabase: {
             url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-            anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+            // ⚠️ USAR SERVICE ROLE KEY (NO anon)
+            anonKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut",
             serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
         },
         // ============================================================
@@ -23,8 +24,11 @@ const CONFIG_NEGOCIOS = {
             "productos",
             "cartastecnicas",
             "cartastecnicas_detalle",
+            "cartastecnicas_visual",
             "mermas",
             "mermas_detalle",
+            "otrosgastos",
+            "razongastos",
             "recepciones",
             "recepciones_detalle",
             "redcajas",
