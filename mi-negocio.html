@@ -352,9 +352,9 @@
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
         var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
 
-        // Lista de tablas: viene fija desde la configuración del negocio
-        // (config-db.js / mi-primer-negocio.js -> campo "tablas").
-        var TABLAS = configNegocio.tablas || (supabaseConfig.tablas) || [];
+        // Lista de tablas: viene fija desde config-db.js (única fuente de
+        // configuración; no se carga ningún archivo extra por negocio).
+        var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
         console.log('📋 Tablas configuradas:', TABLAS);
@@ -382,7 +382,8 @@
         // LEER DATOS DE UNA TABLA (con límite + total real vía Content-Range)
         // ================================================================
         function leerTabla(tabla) {
-            return fetch(SUPABASE_URL + tabla + '?select=*&limit=' + LIMITE_FILAS, {
+            var tablaSupabase = tabla.toLowerCase();
+            return fetch(SUPABASE_URL + tablaSupabase + '?select=*&limit=' + LIMITE_FILAS, {
                 headers: {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY,
