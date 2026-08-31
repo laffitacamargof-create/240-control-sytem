@@ -296,6 +296,14 @@
             border-color: #dc3545;
             color: #721c24;
         }
+        .key-info {
+            font-family: monospace;
+            font-size: 0.7rem;
+            background: #eef2f6;
+            padding: 2px 8px;
+            border-radius: 4px;
+            word-break: break-all;
+        }
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
@@ -371,14 +379,14 @@
         }
 
         var SUPABASE_URL = supabaseConfig.url;
-        // ⚠️ USAR SERVICE ROLE KEY (NO anon)
-        var SUPABASE_KEY = supabaseConfig.serviceKey || supabaseConfig.anonKey;
+        // USAR ANON KEY (la que empieza con eyJ...)
+        var SUPABASE_KEY = supabaseConfig.anonKey;
         var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
         console.log('📋 Tablas configuradas:', TABLAS);
-        console.log('🔑 API Key (service_role):', SUPABASE_KEY.substring(0, 20) + '...');
+        console.log('🔑 API Key (anon):', SUPABASE_KEY.substring(0, 30) + '...');
         console.log('🔗 URL:', SUPABASE_URL);
 
         function mostrarDiagnostico(mensaje, tipo) {
@@ -479,7 +487,7 @@
             var tablasExistentes = [];
             var totalVerificadas = 0;
 
-            // Primero, verificar conexión a Supabase con la primera tabla
+            // Prueba directa con la primera tabla
             var tablaPrueba = TABLAS[0];
             fetch(SUPABASE_URL + tablaPrueba + '?limit=1', {
                 headers: {
@@ -491,16 +499,16 @@
                 if (!response.ok) {
                     throw new Error('Error ' + response.status + ': ' + response.statusText);
                 }
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase (service_role)';
+                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
                 document.getElementById('servidorStatus').className = 'servidor-status';
-                mostrarDiagnostico('✅ Conexión exitosa con service_role key. Verificando tablas...', 'success');
+                mostrarDiagnostico('✅ Conexión exitosa. Verificando tablas...', 'success');
                 return true;
             })
             .catch(function(error) {
                 document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Error: ' + error.message;
                 document.getElementById('servidorStatus').className = 'servidor-status error';
-                mostrarDiagnostico('❌ Error al conectar a Supabase: ' + error.message, 'error');
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>Error de conexión a Supabase</p></div>';
+                mostrarDiagnostico('❌ Error al conectar a Supabase: ' + error.message + '. Verifica que la API Key sea correcta.', 'error');
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>Error de conexión a Supabase</p><p style="font-size:0.8rem;color:#721c24;">' + error.message + '</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-times-circle"></i><p>' + error.message + '</p></div>';
                 return false;
             })
@@ -632,7 +640,6 @@
         console.log('✅ Control System 240 - Mi Negocio');
         console.log('📁 Negocio:', nombreNegocio);
         console.log('🔗 Supabase:', SUPABASE_URL);
-        console.log('🔑 Usando service_role key');
 
     })();
 </script>
