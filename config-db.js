@@ -13,27 +13,27 @@ const CONFIG_NEGOCIOS = {
             serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
         },
         // ============================================================
-        // SOLO TABLAS QUE REALMENTE EXISTEN EN SUPABASE
+        // TABLAS EN MINÚSCULAS (como existen en Supabase)
         // ============================================================
         tablas: [
-            "UM",
-            "Config",
-            "Departamentos",
-            "Familias",
-            "Productos",
-            "CartasTecnicas",
-            "CartasTecnicas_Detalle",
-            "Mermas",
-            "Mermas_Detalle",
-            "Recepciones",
-            "Recepciones_Detalle",
-            "RedCajas",
-            "TEMP",
-            "TEMP2",
-            "Transferencias",
-            "Transferencias_Detalle",
-            "Ventas",
-            "Ventas_Detalle"
+            "um",
+            "config",
+            "departamentos",
+            "familias",
+            "productos",
+            "cartastecnicas",
+            "cartastecnicas_detalle",
+            "mermas",
+            "mermas_detalle",
+            "recepciones",
+            "recepciones_detalle",
+            "redcajas",
+            "temp",
+            "temp2",
+            "transferencias",
+            "transferencias_detalle",
+            "ventas",
+            "ventas_detalle"
         ]
     }
 };
