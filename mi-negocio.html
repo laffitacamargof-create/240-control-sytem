@@ -371,17 +371,18 @@
         }
 
         var SUPABASE_URL = supabaseConfig.url;
-        // ⚠️ USAR SERVICE ROLE KEY (NO anon)
-        var SUPABASE_KEY = supabaseConfig.serviceKey;
+        // ⚠️ FORZAR LA NUEVA API KEY
+        var SUPABASE_KEY = "sb_secret_z11YVABuL0LESSbktFtRZA_J-_W8XMv";
         var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
         console.log('🔍 DIAGNÓSTICO mi-negocio.html:');
+        console.log('📋 Nombre negocio:', nombreNegocio);
         console.log('📋 Tablas en sesión:', TABLAS);
         console.log('📋 Cantidad de tablas:', TABLAS.length);
         console.log('📋 Supabase URL:', SUPABASE_URL);
-        console.log('🔑 API Key (service_role):', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
+        console.log('🔑 API KEY FORZADA:', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
 
         function mostrarDiagnostico(mensaje, tipo) {
             var div = document.getElementById('diagnostico');
