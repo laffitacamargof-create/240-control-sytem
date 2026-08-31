@@ -352,25 +352,12 @@
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
         var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
 
-        // Lista de respaldo: se usa SOLO si la función RPC de descubrimiento
-        // dinámico (listar_tablas_publicas, ver rpc_descubrimiento_tablas.sql)
-        // todavía no está creada en este proyecto de Supabase, o falla por
-        // cualquier motivo. Si abrís este mismo archivo con OTRO negocio que
-        // tenga tablas distintas, el descubrimiento dinámico las va a
-        // encontrar solo; esta lista es únicamente el plan B para que
-        // "mi primer negocio" funcione ya mismo sin depender de la RPC.
-        var TABLAS_RESPALDO = [
-            "UM", "Config", "Departamentos", "Familias", "Productos",
-            "CartasTecnicas", "CartasTecnicas_Detalle", "CartasTecnicas_Visual",
-            "Mermas", "Mermas_Detalle", "OtrosGastos", "RazonGastos",
-            "Recepciones", "Recepciones_Detalle", "RedCajas",
-            "TEMP", "TEMP2", "Transferencias", "Transferencias_Detalle",
-            "Ventas", "Ventas_Detalle"
-        ];
-
-        var TABLAS = [];
+        // Lista de tablas: viene fija desde la configuración del negocio
+        // (config-db.js / mi-primer-negocio.js -> campo "tablas").
+        var TABLAS = configNegocio.tablas || (supabaseConfig.tablas) || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
+        console.log('📋 Tablas configuradas:', TABLAS);
 
         // ================================================================
         // FUNCIONES UI
@@ -389,32 +376,6 @@
             } else {
                 status.innerHTML = '<i class="fas fa-sync"></i> ' + texto;
             }
-        }
-
-        // ================================================================
-        // DESCUBRIR TABLAS REALES DEL PROYECTO (dinámico, sin nombres fijos)
-        // Requiere haber corrido rpc_descubrimiento_tablas.sql en Supabase.
-        // ================================================================
-        function descubrirTablas() {
-            return fetch(SUPABASE_URL + 'rpc/listar_tablas_publicas', {
-                headers: {
-                    'apikey': SUPABASE_KEY,
-                    'Authorization': 'Bearer ' + SUPABASE_KEY
-                }
-            })
-            .then(function(response) {
-                if (!response.ok) {
-                    if (response.status === 404) {
-                        throw new Error('Falta crear la función RPC en este proyecto de Supabase (correr rpc_descubrimiento_tablas.sql)');
-                    }
-                    throw new Error('Error ' + response.status + ' al listar tablas');
-                }
-                return response.json();
-            })
-            .then(function(filas) {
-                // filas = [{tabla: "productos"}, {tabla: "ventas"}, ...]
-                return (filas || []).map(function(f) { return f.tabla; });
-            });
         }
 
         // ================================================================
@@ -482,41 +443,25 @@
         }
 
         // ================================================================
-        // CARGAR TODAS LAS TABLAS
+        // CARGAR TODAS LAS TABLAS (lista fija, sin descubrimiento dinámico)
         // ================================================================
         function cargarTodasLasTablas() {
             var tabsContainer = document.getElementById('tabsContainer');
             var contentContainer = document.getElementById('tabContentContainer');
 
-            tabsContainer.innerHTML = '<div class="loading" style="width:100%;"><i class="fas fa-spinner"></i> Descubriendo tablas...</div>';
+            if (!TABLAS || TABLAS.length === 0) {
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas para este negocio</p></div>';
+                contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
+                return;
+            }
+
+            tabsContainer.innerHTML = '';
             contentContainer.innerHTML = '';
-
-            descubrirTablas()
-                .then(function(tablasEncontradas) {
-                    TABLAS = tablasEncontradas;
-                    console.log('📋 Tablas descubiertas (dinámico, vía RPC):', TABLAS);
-
-                    if (!TABLAS || TABLAS.length === 0) {
-                        tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No se encontraron tablas en este proyecto de Supabase</p></div>';
-                        contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No hay tablas para mostrar</p></div>';
-                        return;
-                    }
-
-                    tabsContainer.innerHTML = '';
-                    contentContainer.innerHTML = '';
-                    construirPestanas();
-                })
-                .catch(function(error) {
-                    console.warn('⚠️ Descubrimiento dinámico falló (' + error.message + '), usando lista de respaldo:', TABLAS_RESPALDO);
-                    TABLAS = TABLAS_RESPALDO;
-                    tabsContainer.innerHTML = '';
-                    contentContainer.innerHTML = '';
-                    construirPestanas();
-                });
+            construirPestanas();
         }
 
         // ================================================================
-        // ARMAR PESTAÑAS Y CARGAR DATOS DE CADA TABLA DESCUBIERTA
+        // ARMAR PESTAÑAS Y CARGAR DATOS DE CADA TABLA
         // ================================================================
         function construirPestanas() {
             var tabsContainer = document.getElementById('tabsContainer');
@@ -599,12 +544,17 @@
 
         // ================================================================
         // VERIFICAR CONEXIÓN
-        // (usa la misma RPC de descubrimiento; la raíz "SUPABASE_URL?limit=1"
-        //  devuelve 401 con la key publishable porque Supabase bloquea la
-        //  introspección directa del esquema, así que no sirve para esto)
+        // (prueba contra la primera tabla configurada; pegarle a la raíz de
+        //  SUPABASE_URL da 401 con la key publishable, así que no sirve)
         // ================================================================
         function verificarConexion() {
-            fetch(SUPABASE_URL + 'rpc/listar_tablas_publicas', {
+            var tablaPrueba = (TABLAS && TABLAS[0]) || '';
+            if (!tablaPrueba) {
+                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> No hay tablas configuradas para probar la conexión';
+                document.getElementById('servidorStatus').className = 'servidor-status error';
+                return;
+            }
+            fetch(SUPABASE_URL + tablaPrueba.toLowerCase() + '?limit=1', {
                 headers: {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY
@@ -614,14 +564,12 @@
                 if (response.ok) {
                     document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
                     document.getElementById('servidorStatus').className = 'servidor-status';
-                } else if (response.status === 404) {
-                    throw new Error('Falta correr rpc_descubrimiento_tablas.sql en este proyecto');
                 } else {
                     throw new Error('Error de conexión: ' + response.status);
                 }
             })
             .catch(function(error) {
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> ' + error.message;
+                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Error: ' + error.message;
                 document.getElementById('servidorStatus').className = 'servidor-status error';
             });
         }

@@ -37,10 +37,14 @@ const CONFIG_MI_PRIMER_NEGOCIO = {
         url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
         publishableKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
         // secretKey ELIMINADA a propósito: nunca debe vivir en un archivo que llegue al navegador/repo público.
-        tablas: {
-            inventario: "inventario",
-            ventas: "ventas"
-        }
+        tablas: [
+            "UM", "Config", "Departamentos", "Familias", "Productos",
+            "CartasTecnicas", "CartasTecnicas_Detalle", "CartasTecnicas_Visual",
+            "Mermas", "Mermas_Detalle", "OtrosGastos", "RazonGastos",
+            "Recepciones", "Recepciones_Detalle", "RedCajas",
+            "TEMP", "TEMP2", "Transferencias", "Transferencias_Detalle",
+            "Ventas", "Ventas_Detalle"
+        ]
     },
     
     // ============================================================
