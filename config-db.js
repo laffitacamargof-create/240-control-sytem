@@ -3,9 +3,6 @@
 // ================================================================
 
 const CONFIG_NEGOCIOS = {
-    // ============================================================
-    // NEGOCIO: MI PRIMER NEGOCIO
-    // ============================================================
     "mi-primer-negocio": {
         nombre: "mi primer negocio",
         password: "123",
@@ -16,7 +13,7 @@ const CONFIG_NEGOCIOS = {
             serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
         },
         // ============================================================
-        // LISTA DE TABLAS DE ESTE NEGOCIO
+        // SOLO TABLAS QUE REALMENTE EXISTEN EN SUPABASE
         // ============================================================
         tablas: [
             "UM",
@@ -26,11 +23,8 @@ const CONFIG_NEGOCIOS = {
             "Productos",
             "CartasTecnicas",
             "CartasTecnicas_Detalle",
-            "CartasTecnicas_Visual",
             "Mermas",
             "Mermas_Detalle",
-            "OtrosGastos",
-            "RazonGastos",
             "Recepciones",
             "Recepciones_Detalle",
             "RedCajas",
@@ -43,10 +37,6 @@ const CONFIG_NEGOCIOS = {
         ]
     }
 };
-
-// ================================================================
-// FUNCIONES
-// ================================================================
 
 function obtenerConfigNegocio(nombreNegocio) {
     var keys = Object.keys(CONFIG_NEGOCIOS);
