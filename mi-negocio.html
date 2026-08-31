@@ -379,7 +379,10 @@
         // LEER DATOS DE UNA TABLA
         // ================================================================
         function leerTabla(tabla) {
-            return fetch(SUPABASE_URL + tabla + '?select=*', {
+            var url = SUPABASE_URL + tabla + '?select=*';
+            console.log('📡 Leyendo:', url);
+            
+            return fetch(url, {
                 headers: {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY
@@ -519,7 +522,10 @@
         // VERIFICAR CONEXIÓN
         // ================================================================
         function verificarConexion() {
-            fetch(SUPABASE_URL + '?limit=1', {
+            // Intentar leer una tabla conocida
+            var tablaPrueba = TABLAS && TABLAS.length > 0 ? TABLAS[0] : 'Productos';
+            
+            fetch(SUPABASE_URL + tablaPrueba + '?limit=1', {
                 headers: {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY
@@ -563,7 +569,7 @@
             cargarTodasLasTablas();
         }, 60000);
 
-        console.log('✅ Control System 240 - Mi Negocio (Dinámico)');
+        console.log('✅ Control System 240 - Mi Negocio');
         console.log('📁 Negocio:', nombreNegocio);
         console.log('🔗 Supabase:', SUPABASE_URL);
         console.log('📋 Tablas:', TABLAS);
