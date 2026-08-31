@@ -1,12 +1,46 @@
 // ================================================================
-// CONFIGURACIÓN GENERAL - SOLO NOMBRES Y CONTRASEÑAS
+// CONFIGURACIÓN GENERAL - TODOS LOS NEGOCIOS
 // ================================================================
 
 const CONFIG_NEGOCIOS = {
+    // ============================================================
+    // NEGOCIO: MI PRIMER NEGOCIO
+    // ============================================================
     "mi-primer-negocio": {
         nombre: "mi primer negocio",
         password: "123",
-        configFile: "mi-primer-negocio.js"
+        tipo: "piso",
+        supabase: {
+            url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
+            anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+            serviceKey: "sb_secret_qTQDi0jUmPc75aL5rhg3pA_e5hHM9ut"
+        },
+        // ============================================================
+        // LISTA DE TABLAS DE ESTE NEGOCIO
+        // ============================================================
+        tablas: [
+            "UM",
+            "Config",
+            "Departamentos",
+            "Familias",
+            "Productos",
+            "CartasTecnicas",
+            "CartasTecnicas_Detalle",
+            "CartasTecnicas_Visual",
+            "Mermas",
+            "Mermas_Detalle",
+            "OtrosGastos",
+            "RazonGastos",
+            "Recepciones",
+            "Recepciones_Detalle",
+            "RedCajas",
+            "TEMP",
+            "TEMP2",
+            "Transferencias",
+            "Transferencias_Detalle",
+            "Ventas",
+            "Ventas_Detalle"
+        ]
     }
 };
 
