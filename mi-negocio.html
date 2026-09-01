@@ -325,6 +325,7 @@
         // ================================================================
         // DIAGNÓSTICO: ¿cargó config-db.js en ESTA página?
         // ================================================================
+        console.log('🔖 VERSION mi-negocio.html: FIX-TABLAS-V3 (busca tablas dentro y fuera de supabase{})');
         console.log('🔬 typeof CONFIG_NEGOCIOS al iniciar mi-negocio.html:', typeof CONFIG_NEGOCIOS);
         if (typeof CONFIG_NEGOCIOS === 'undefined') {
             console.error('🔬 config-db.js NO se ejecutó en esta página. Revisá que config-db.js esté subido en la MISMA carpeta que mi-negocio.html en el repo, y mirá la pestaña Network (F12) buscando una petición a config-db.js con status 404.');
@@ -381,6 +382,7 @@
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
         var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
         var TABLAS = (supabaseConfig && supabaseConfig.tablas) || configNegocio.tablas || [];
+        console.log('🔬 configNegocio completo (estructura real encontrada):', JSON.stringify(configNegocio));
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
         console.log('📋 Tablas configuradas:', TABLAS);
