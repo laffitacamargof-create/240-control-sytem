@@ -346,6 +346,13 @@
     (function() {
         'use strict';
 
+        // 🔑 NUEVA SERVICE ROLE KEY
+        var SUPABASE_KEY = "sb_secret_z11YVABuL0LESSbktFtRZA_J-_W8XMv";
+        var SUPABASE_URL = "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/";
+
+        // ================================================================
+        // CARGAR SESIÓN (para obtener el nombre del negocio y las tablas)
+        // ================================================================
         var sesionData = localStorage.getItem('controlSystem240_sesion');
         if (!sesionData) {
             window.location.href = 'index.html';
@@ -362,27 +369,15 @@
 
         var nombreNegocio = sesion.negocio;
         var configNegocio = sesion.config || {};
-
-        var supabaseConfig = configNegocio.supabase;
-        if (!supabaseConfig) {
-            alert('Error: No hay configuración de Supabase para "' + nombreNegocio + '"');
-            window.location.href = 'index.html';
-            return;
-        }
-
-        var SUPABASE_URL = supabaseConfig.url;
-        // ⚠️ FORZAR LA NUEVA API KEY
-        var SUPABASE_KEY = "sb_secret_z11YVABuL0LESSbktFtRZA_J-_W8XMv";
         var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
         console.log('🔍 DIAGNÓSTICO mi-negocio.html:');
-        console.log('📋 Nombre negocio:', nombreNegocio);
         console.log('📋 Tablas en sesión:', TABLAS);
         console.log('📋 Cantidad de tablas:', TABLAS.length);
         console.log('📋 Supabase URL:', SUPABASE_URL);
-        console.log('🔑 API KEY FORZADA:', SUPABASE_KEY ? SUPABASE_KEY.substring(0, 20) + '...' : 'NO KEY');
+        console.log('🔑 API KEY (nueva):', SUPABASE_KEY.substring(0, 25) + '...');
 
         function mostrarDiagnostico(mensaje, tipo) {
             var div = document.getElementById('diagnostico');
@@ -413,6 +408,9 @@
             }
         }
 
+        // ================================================================
+        // LEER DATOS DE UNA TABLA
+        // ================================================================
         function leerTabla(tabla) {
             var url = SUPABASE_URL + tabla + '?select=*';
             console.log('📡 Intentando leer:', url);
@@ -430,6 +428,9 @@
             });
         }
 
+        // ================================================================
+        // RENDERIZAR TABLA EN HTML
+        // ================================================================
         function renderizarTablaHTML(tabla, datos) {
             if (!datos || datos.length === 0) {
                 return '<div class="empty-state"><i class="fas fa-table"></i><p>La tabla <strong>' + tabla + '</strong> está vacía</p></div>';
@@ -463,6 +464,9 @@
             return html;
         }
 
+        // ================================================================
+        // CARGAR TODAS LAS TABLAS
+        // ================================================================
         function cargarTodasLasTablas() {
             var tabsContainer = document.getElementById('tabsContainer');
             var contentContainer = document.getElementById('tabContentContainer');
@@ -587,6 +591,9 @@
             document.getElementById('servidorStatus').className = 'servidor-status';
         }
 
+        // ================================================================
+        // EVENTOS
+        // ================================================================
         document.getElementById('btnRefrescar').addEventListener('click', function() {
             cargarTodasLasTablas();
         });
@@ -596,6 +603,9 @@
             window.location.href = 'index.html';
         });
 
+        // ================================================================
+        // INICIALIZAR
+        // ================================================================
         document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Conectando...';
         document.getElementById('servidorStatus').className = 'servidor-status';
         
@@ -608,6 +618,7 @@
         console.log('✅ Control System 240 - Mi Negocio');
         console.log('📁 Negocio:', nombreNegocio);
         console.log('🔗 Supabase:', SUPABASE_URL);
+        console.log('🔑 Usando nueva service_role key');
 
     })();
 </script>
