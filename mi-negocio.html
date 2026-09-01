@@ -380,7 +380,7 @@
         var SUPABASE_URL = supabaseConfig.url;
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
         var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
-        var TABLAS = configNegocio.tablas || [];
+        var TABLAS = (supabaseConfig && supabaseConfig.tablas) || configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
         console.log('📋 Tablas configuradas:', TABLAS);
