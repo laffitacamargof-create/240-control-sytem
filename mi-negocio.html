@@ -103,7 +103,7 @@
             <button class="report-tab-btn" data-tab="tabMerma"><i class="fas fa-trash-alt"></i> Mermas</button>
         </div>
 
-        <!-- VENTAS (REPORTE UNIFICADO) -->
+        <!-- VENTAS -->
         <div class="report-content active" id="tabVentas">
             <div class="flex-between"><h2><i class="fas fa-chart-line"></i> Reporte de Ventas</h2></div>
             <div class="filter-bar">
@@ -175,7 +175,7 @@
         'use strict';
 
         // ================================================================
-        // CONFIGURACIÓN Y CATÁLOGO GLOBAL
+        // CONFIGURACIÓN
         // ================================================================
         console.log('📊 Control System 240 - Reportes unificados');
 
@@ -202,12 +202,11 @@
 
         var SUPABASE_URL = supabaseConfig.url;
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
-        var TABLAS = (supabaseConfig && supabaseConfig.tablas) || configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
 
         // ================================================================
-        // CATÁLOGO DE PRODUCTOS y DEPARTAMENTOS
+        // CATÁLOGO DE PRODUCTOS Y DEPARTAMENTOS (con detección de columnas)
         // ================================================================
         var catalogoProductos = {};
         var catalogoDepartamentos = {};
@@ -301,6 +300,19 @@
         }
 
         // ================================================================
+        // FUNCIÓN PARA OBTENER EL VALOR DE UN CAMPO BUSCANDO VARIOS NOMBRES
+        // ================================================================
+        function getFieldValue(obj, posiblesNombres) {
+            for (var i = 0; i < posiblesNombres.length; i++) {
+                var nombre = posiblesNombres[i];
+                if (obj[nombre] !== undefined && obj[nombre] !== null) {
+                    return obj[nombre];
+                }
+            }
+            return undefined;
+        }
+
+        // ================================================================
         // GRÁFICOS
         // ================================================================
         function graficarEvolucion(canvasId, labels, data, label, color) {
@@ -356,7 +368,7 @@
         }
 
         // ================================================================
-        // 1. REPORTE DE VENTAS UNIFICADO
+        // 1. REPORTE DE VENTAS (UNIFICADO Y CON CÁLCULOS CORRECTOS)
         // ================================================================
         function cargarReporteVentas() {
             var container = document.getElementById('ventasContainer');
@@ -388,21 +400,108 @@
                     return;
                 }
 
-                // Estadísticas
+                // Detectar nombre de campo total en Ventas
+                var totalFieldNames = ['total', 'total_venta', 'monto', 'importe', 'totalventa', 'venta_total'];
                 var totalVentas = 0;
                 var totalGanancia = 0;
+                var ventasMap = {};
+
                 ventas.forEach(function(v) {
-                    var total = parseFloat(v.total || v.total_venta || v.monto || v.importe || 0);
+                    var total = parseFloat(getFieldValue(v, totalFieldNames) || 0);
                     totalVentas += total;
+                    var id = v.id || v.idventa || v.venta_id;
+                    if (id) {
+                        ventasMap[id] = {
+                            fecha: v.fecha || '',
+                            departamento: v.departamento || v.id_departamento || v.departamento_id || '',
+                            cliente: v.cliente || '',
+                            total: total
+                        };
+                    }
                 });
+
                 var promedio = ventas.length > 0 ? totalVentas / ventas.length : 0;
 
-                // Cargar detalles y unificar
-                cargarDetalleVentasUnificado(ventas, function(resultado) {
-                    // resultado: { productos: {}, porFecha: {}, totalGanancia: totalGanancia }
-                    var porProducto = resultado.productos || {};
-                    var porFecha = resultado.porFecha || {};
-                    var gananciaTotal = resultado.totalGanancia || 0;
+                // Cargar detalles de ventas y unificar
+                var ids = Object.keys(ventasMap);
+                if (ids.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>No se encontraron IDs de venta</p></div>';
+                    statsContainer.innerHTML = '';
+                    return;
+                }
+
+                var filtro = 'idventa=in.(' + ids.join(',') + ')';
+                var tablaDetalle = 'Ventas_Detalle';
+                var urlDetalle = SUPABASE_URL + tablaDetalle.toLowerCase() + '?select=*&' + filtro;
+                fetch(urlDetalle, {
+                    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+                }).then(function(r) {
+                    if (!r.ok) { throw new Error('Error ' + r.status); }
+                    return r.json();
+                }).then(function(detalles) {
+                    if (!detalles || detalles.length === 0) {
+                        container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>No hay detalles de ventas</p></div>';
+                        statsContainer.innerHTML = '';
+                        return;
+                    }
+
+                    // Detectar nombre de campos en detalle
+                    var precioFieldNames = ['precio', 'pventa', 'precio_unitario', 'precio_venta'];
+                    var cantidadFieldNames = ['cantidad', 'cant', 'qty'];
+                    var costoFieldNames = ['costo', 'pcosto', 'costo_unitario'];
+
+                    var porProducto = {};
+                    var porFecha = {};
+
+                    detalles.forEach(function(d) {
+                        var idVenta = d.idventa || d.id || '';
+                        var ventaInfo = ventasMap[idVenta] || {};
+                        var fecha = ventaInfo.fecha || d.fecha || '';
+                        var depto = ventaInfo.departamento || '';
+                        var cliente = ventaInfo.cliente || '';
+                        var totalVenta = ventaInfo.total || 0;
+
+                        var codigo = d.codigo || d.idproducto || d.idcartatecnica || d.producto_id || 'desconocido';
+                        var info = getInfoProducto(codigo);
+                        var cantidad = parseFloat(getFieldValue(d, cantidadFieldNames) || 0);
+                        var precio = parseFloat(getFieldValue(d, precioFieldNames) || info.precio || 0);
+                        var costo = parseFloat(info.costo || 0);
+                        var totalProducto = cantidad * precio;
+                        var ganancia = cantidad * (precio - costo);
+
+                        if (!porProducto[codigo]) {
+                            porProducto[codigo] = {
+                                codigo: codigo,
+                                nombre: info.nombre,
+                                cantidad: 0,
+                                total: 0,
+                                ganancia: 0,
+                                fechas: [],
+                                departamentos: [],
+                                clientes: [],
+                                totalVentas: []
+                            };
+                        }
+                        porProducto[codigo].cantidad += cantidad;
+                        porProducto[codigo].total += totalProducto;
+                        porProducto[codigo].ganancia += ganancia;
+                        if (fecha) { porProducto[codigo].fechas.push(fecha); }
+                        if (depto) { porProducto[codigo].departamentos.push(depto); }
+                        if (cliente) { porProducto[codigo].clientes.push(cliente); }
+                        if (totalVenta) { porProducto[codigo].totalVentas.push(totalVenta); }
+
+                        if (fecha) {
+                            if (!porFecha[fecha]) { porFecha[fecha] = { cantidad: 0, ganancia: 0 }; }
+                            porFecha[fecha].cantidad += cantidad;
+                            porFecha[fecha].ganancia += ganancia;
+                        }
+                    });
+
+                    // Estadísticas
+                    var gananciaTotal = 0;
+                    Object.keys(porProducto).forEach(function(key) {
+                        gananciaTotal += porProducto[key].ganancia;
+                    });
 
                     statsContainer.innerHTML = 
                         '<div class="stat-card"><div class="num green">' + formatearMoneda(totalVentas) + '</div><div class="label">Total Ventas</div></div>' +
@@ -410,13 +509,12 @@
                         '<div class="stat-card"><div class="num">' + formatearMoneda(promedio) + '</div><div class="label">Promedio por venta</div></div>' +
                         '<div class="stat-card"><div class="num orange">' + formatearMoneda(gananciaTotal) + '</div><div class="label">Ganancia Total</div></div>';
 
-                    // Tabla UNIFICADA: cada fila es un producto vendido con datos de la venta
+                    // Tabla UNIFICADA: cada fila es un producto con datos de venta
                     var html = '<div class="table-wrap"><table><thead><tr>' +
                         '<th>Fecha</th><th>Departamento</th><th>Cliente</th><th>Total Venta (€)</th>' +
                         '<th>Código</th><th>Nombre</th><th>Cantidad</th><th>Precio (€)</th><th>Costo (€)</th><th>Total (€)</th><th>Ganancia (€)</th>' +
                         '</tr></thead><tbody>';
 
-                    // Ordenar productos por total de venta descendente
                     var productosOrdenados = Object.keys(porProducto).sort(function(a,b) {
                         return porProducto[b].total - porProducto[a].total;
                     });
@@ -424,7 +522,6 @@
                     productosOrdenados.slice(0, 500).forEach(function(cod) {
                         var p = porProducto[cod];
                         var info = getInfoProducto(cod);
-                        // Obtener fecha y departamento de la primera venta de este producto
                         var fechaEjemplo = p.fechas && p.fechas.length > 0 ? p.fechas[0] : '';
                         var deptoEjemplo = p.departamentos && p.departamentos.length > 0 ? p.departamentos[0] : '';
                         var clienteEjemplo = p.clientes && p.clientes.length > 0 ? p.clientes[0] : '';
@@ -449,8 +546,7 @@
                     html += '</tbody></table></div>';
                     container.innerHTML = html;
 
-                    // Gráficos
-                    // Evolución de cantidad y ganancias por día
+                    // GRÁFICOS
                     var fechasOrdenadas = Object.keys(porFecha).sort();
                     if (fechasOrdenadas.length > 0) {
                         document.getElementById('ventasEvolucionContainer').style.display = 'block';
@@ -480,7 +576,6 @@
                         document.getElementById('ventasEvolucionContainer').style.display = 'none';
                     }
 
-                    // Top 10 productos por cantidad vendida
                     var top = Object.keys(porProducto).sort(function(a,b) {
                         return porProducto[b].cantidad - porProducto[a].cantidad;
                     }).slice(0, 10);
@@ -492,104 +587,13 @@
                     } else {
                         document.getElementById('ventasTopContainer').style.display = 'none';
                     }
+
+                }).catch(function(err) {
+                    mostrarError(container, 'Error al cargar detalles: ' + err.message);
                 });
 
             }).catch(function(err) {
                 mostrarError(container, 'Error al cargar ventas: ' + err.message);
-            });
-        }
-
-        function cargarDetalleVentasUnificado(ventas, callback) {
-            if (!ventas || ventas.length === 0) { callback({ productos: {}, porFecha: {}, totalGanancia: 0 }); return; }
-            var ids = ventas.map(function(v) { return v.id || v.idventa; }).filter(function(id) { return id; });
-            if (ids.length === 0) { callback({ productos: {}, porFecha: {}, totalGanancia: 0 }); return; }
-
-            var filtro = 'idventa=in.(' + ids.join(',') + ')';
-            var tablaDetalle = 'Ventas_Detalle';
-            var url = SUPABASE_URL + tablaDetalle.toLowerCase() + '?select=*&' + filtro;
-            fetch(url, {
-                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-            }).then(function(r) {
-                if (!r.ok) { throw new Error('Error ' + r.status); }
-                return r.json();
-            }).then(function(detalles) {
-                if (!detalles || detalles.length === 0) {
-                    callback({ productos: {}, porFecha: {}, totalGanancia: 0 });
-                    return;
-                }
-
-                // Mapa de ventas por id
-                var mapaVentas = {};
-                ventas.forEach(function(v) {
-                    var id = v.id || v.idventa;
-                    if (id) {
-                        mapaVentas[id] = {
-                            fecha: v.fecha || '',
-                            departamento: v.departamento || v.id_departamento || v.departamento_id || '',
-                            cliente: v.cliente || '',
-                            total: parseFloat(v.total || v.total_venta || v.monto || v.importe || 0)
-                        };
-                    }
-                });
-
-                var porProducto = {};
-                var porFecha = {};
-                var totalGananciaGeneral = 0;
-
-                detalles.forEach(function(d) {
-                    var idVenta = d.idventa || d.id || '';
-                    var ventaInfo = mapaVentas[idVenta] || {};
-                    var fecha = ventaInfo.fecha || d.fecha || '';
-                    var depto = ventaInfo.departamento || '';
-                    var cliente = ventaInfo.cliente || '';
-                    var totalVenta = ventaInfo.total || 0;
-
-                    var codigo = d.codigo || d.idproducto || d.idcartatecnica || d.producto_id || 'desconocido';
-                    var info = getInfoProducto(codigo);
-                    var cantidad = parseFloat(d.cantidad || 0);
-                    var precio = parseFloat(d.precio || d.pventa || info.precio || 0);
-                    var costo = parseFloat(d.costo || d.pcosto || info.costo || 0);
-                    var total = cantidad * precio;
-                    var ganancia = cantidad * (precio - costo);
-
-                    if (!porProducto[codigo]) {
-                        porProducto[codigo] = {
-                            codigo: codigo,
-                            nombre: info.nombre,
-                            cantidad: 0,
-                            total: 0,
-                            ganancia: 0,
-                            fechas: [],
-                            departamentos: [],
-                            clientes: [],
-                            totalVentas: []
-                        };
-                    }
-                    porProducto[codigo].cantidad += cantidad;
-                    porProducto[codigo].total += total;
-                    porProducto[codigo].ganancia += ganancia;
-                    if (fecha) { porProducto[codigo].fechas.push(fecha); }
-                    if (depto) { porProducto[codigo].departamentos.push(depto); }
-                    if (cliente) { porProducto[codigo].clientes.push(cliente); }
-                    if (totalVenta) { porProducto[codigo].totalVentas.push(totalVenta); }
-
-                    totalGananciaGeneral += ganancia;
-
-                    if (fecha) {
-                        if (!porFecha[fecha]) { porFecha[fecha] = { cantidad: 0, ganancia: 0 }; }
-                        porFecha[fecha].cantidad += cantidad;
-                        porFecha[fecha].ganancia += ganancia;
-                    }
-                });
-
-                callback({
-                    productos: porProducto,
-                    porFecha: porFecha,
-                    totalGanancia: totalGananciaGeneral
-                });
-            }).catch(function(err) {
-                console.warn('Error en detalles de ventas:', err);
-                callback({ productos: {}, porFecha: {}, totalGanancia: 0 });
             });
         }
 
@@ -722,7 +726,6 @@
                     '<div class="stat-card"><div class="num">' + compras.length + '</div><div class="label">Transacciones</div></div>' +
                     '<div class="stat-card"><div class="num">' + formatearMoneda(promedio) + '</div><div class="label">Promedio</div></div>';
 
-                // Tabla de compras (resumen)
                 var html = '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Fecha</th><th>Total (€)</th><th>Proveedor</th></tr></thead><tbody>';
                 compras.slice(0, 100).forEach(function(r) {
                     html += '<tr><td>' + (r.id || r.idrecepcion || '-') + '</td><td>' + formatearFecha(r.fecha) + '</td><td>' + formatearMoneda(r.total || 0) + '</td><td>' + (r.proveedor || '-') + '</td></tr>';
@@ -731,7 +734,6 @@
                 html += '</tbody></table></div>';
                 container.innerHTML = html;
 
-                // Cargar detalles de compras
                 cargarDetalleCompras(compras);
             }).catch(function(err) {
                 mostrarError(container, 'Error: ' + err.message);
