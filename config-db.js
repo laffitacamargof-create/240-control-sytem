@@ -25,9 +25,106 @@ const CONFIG_NEGOCIOS = {
                 "TEMP", "TEMP2", "Transferencias", "Transferencias_Detalle",
                 "Ventas", "Ventas_Detalle"
             ]
+        },
+        // ========================================================
+        // MAPA PARA REPORTES (reportes.html): dice qué tabla y qué
+        // columna cumple cada rol. Para un negocio con otro esquema,
+        // se cambia SOLO esto — reportes.html no se toca.
+        // Cualquier bloque puede omitirse si ese negocio no tiene
+        // esa información (ej. un negocio sin "mermas").
+        // ========================================================
+        reportesMapa: {
+            productos: {
+                tabla: "productos",
+                columnas: { id: "codigo", nombre: "nombre", unidad: "um", stockMinimo: "stockmin" }
+            },
+            items: { // "cartas técnicas" = platos/artículos de menú que se venden
+                tabla: "cartastecnicas",
+                columnas: { id: "idcartatecnica", nombre: "nombre" }
+            },
+            receta: { // qué productos (ingredientes) y en qué cantidad usa cada item
+                tabla: "cartastecnicas_detalle",
+                columnas: { itemId: "idcartatecnica", productoId: "codigo", cantidad: "cantidad" }
+            },
+            ventas: {
+                tabla: "ventas",
+                columnas: { id: "idventa", fecha: "fecha", departamento: "departamento", montoEfectivo: "totalefectivo", montoTransferencia: "totaltransferencia" }
+            },
+            ventasDetalle: {
+                tabla: "ventas_detalle",
+                columnas: { ventaId: "idventa", itemId: "idcartatecnica", cantidad: "cantidad", precioVenta: "pventa" }
+            },
+            compras: { // recepciones = compras/adquisiciones de producto
+                tabla: "recepciones",
+                columnas: { id: "idrecepcion", fecha: "fecha", departamento: "departamento" }
+            },
+            comprasDetalle: {
+                tabla: "recepciones_detalle",
+                columnas: { compraId: "idrecepcion", productoId: "codigo", cantidad: "cantidad", costoAdquisicion: "pcosto" }
+            },
+            mermas: {
+                tabla: "mermas",
+                columnas: { id: "idmerma", fecha: "fecha", departamento: "departamento", observaciones: "observaciones" }
+            },
+            mermasDetalle: {
+                tabla: "mermas_detalle",
+                columnas: { mermaId: "idmerma", productoId: "codigo", cantidad: "cantidad" }
+            },
+            transferencias: {
+                tabla: "transferencias",
+                columnas: { id: "idtransferencia", origen: "origen", destino: "departamento" }
+            },
+            transferenciasDetalle: {
+                tabla: "transferencias_detalle",
+                columnas: { transferenciaId: "idtransferencia", productoId: "codigo", cantidad: "cantidad" }
+            },
+            gastos: {
+                tabla: "otrosgastos",
+                columnas: { fecha: "fecha", monto: "monto" }
+            },
+            departamentos: {
+                tabla: "departamentos",
+                columnas: { id: "iddpto", nombre: "departamento" }
+            }
         }
-    } // <--- Esta llave faltaba
-}; // <--- Punto y coma faltante
+    },
+
+    // ============================================================
+    // NEGOCIO 2: OTRO NEGOCIO (EJEMPLO)
+    // ============================================================
+    "otro-negocio": {
+        nombre: "otro negocio",
+        password: "456",
+        tipo: "almacen", // solo inventario
+        supabase: {
+            url: "https://otroproyecto.supabase.co/rest/v1/",
+            anonKey: "otra_llave_anon",
+            // serviceKey ELIMINADA a propósito: nunca debe vivir en un archivo que llegue al navegador/repo público.
+            tablas: {
+                inventario: "inventario",
+                ventas: "ventas"
+            }
+        }
+    },
+
+    // ============================================================
+    // NEGOCIO 3: TIENDA ONLINE (EJEMPLO)
+    // ============================================================
+    "tienda-online": {
+        nombre: "tienda online",
+        password: "789",
+        tipo: "piso",
+        supabase: {
+            url: "https://tiendita.supabase.co/rest/v1/",
+            anonKey: "llave_anon_tienda",
+            // serviceKey ELIMINADA a propósito: nunca debe vivir en un archivo que llegue al navegador/repo público.
+            tablas: {
+                inventario: "productos",
+                ventas: "pedidos"
+            }
+        }
+    }
+};
 
 // ================================================================
 // FUNCIONES PARA ACCEDER A LA CONFIGURACIÓN
