@@ -10,6 +10,7 @@ const CONFIG_NEGOCIOS = {
         supabase: {
             url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
             anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
+            // ✅ NUEVA SERVICE ROLE KEY
             serviceKey: "sb_secret_z11YVABuL0LESSbktFtRZA_J-_W8XMv"
         },
         tablas: [
