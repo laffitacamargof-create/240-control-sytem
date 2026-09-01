@@ -6,6 +6,7 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -276,26 +277,6 @@
             color: #ffc107;
         }
         .sync-status.sync-warning i { color: #ffc107; }
-        .diagnostico {
-            background: #fff3cd;
-            border: 1px solid #ffc107;
-            border-radius: 12px;
-            padding: 12px 18px;
-            margin-bottom: 16px;
-            font-size: 0.85rem;
-            color: #856404;
-        }
-        .diagnostico i { color: #ffc107; }
-        .diagnostico.success {
-            background: #d4edda;
-            border-color: #28a745;
-            color: #155724;
-        }
-        .diagnostico.error {
-            background: #f8d7da;
-            border-color: #dc3545;
-            color: #721c24;
-        }
         @media (max-width: 700px) {
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
@@ -327,11 +308,6 @@
             <span id="estadoConexion">Conectando a Supabase...</span>
         </div>
 
-        <div id="diagnostico" class="diagnostico" style="display:none;">
-            <i class="fas fa-info-circle"></i>
-            <span id="diagnosticoTexto">Diagnóstico...</span>
-        </div>
-
         <div class="tabs-container" id="tabsContainer">
             <div class="loading" style="width:100%;"><i class="fas fa-spinner"></i> Cargando tablas...</div>
         </div>
@@ -346,12 +322,18 @@
     (function() {
         'use strict';
 
-        // 🔑 NUEVA SERVICE ROLE KEY
-        var SUPABASE_KEY = "sb_secret_z11YVABuL0LESSbktFtRZA_J-_W8XMv";
-        var SUPABASE_URL = "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/";
+        // ================================================================
+        // DIAGNÓSTICO: ¿cargó config-db.js en ESTA página?
+        // ================================================================
+        console.log('🔬 typeof CONFIG_NEGOCIOS al iniciar mi-negocio.html:', typeof CONFIG_NEGOCIOS);
+        if (typeof CONFIG_NEGOCIOS === 'undefined') {
+            console.error('🔬 config-db.js NO se ejecutó en esta página. Revisá que config-db.js esté subido en la MISMA carpeta que mi-negocio.html en el repo, y mirá la pestaña Network (F12) buscando una petición a config-db.js con status 404.');
+        } else {
+            console.log('🔬 config-db.js SÍ cargó. Negocios definidos:', Object.keys(CONFIG_NEGOCIOS));
+        }
 
         // ================================================================
-        // CARGAR SESIÓN (para obtener el nombre del negocio y las tablas)
+        // CARGAR SESIÓN
         // ================================================================
         var sesionData = localStorage.getItem('controlSystem240_sesion');
         if (!sesionData) {
@@ -368,30 +350,44 @@
         }
 
         var nombreNegocio = sesion.negocio;
-        var configNegocio = sesion.config || {};
+
+        // Config del negocio: se busca en config-db.js EN VIVO por NOMBRE
+        // (igual que hace el login), no por la "key" guardada en la sesión.
+        // Así, aunque tengas una sesión vieja de antes de estos cambios,
+        // siempre se usa la config actual de config-db.js.
+        var configNegocio = null;
+        if (typeof CONFIG_NEGOCIOS !== 'undefined') {
+            var keysNegocios = Object.keys(CONFIG_NEGOCIOS);
+            for (var kn = 0; kn < keysNegocios.length; kn++) {
+                if (CONFIG_NEGOCIOS[keysNegocios[kn]].nombre.toLowerCase() === (nombreNegocio || '').toLowerCase()) {
+                    configNegocio = CONFIG_NEGOCIOS[keysNegocios[kn]];
+                    break;
+                }
+            }
+        }
+        if (!configNegocio) {
+            // Respaldo: config-db.js no cargó o el negocio no se encontró ahí.
+            configNegocio = sesion.config;
+        }
+
+        var supabaseConfig = configNegocio.supabase;
+        if (!supabaseConfig) {
+            alert('Error: No hay configuración de Supabase para "' + nombreNegocio + '"');
+            window.location.href = 'index.html';
+            return;
+        }
+
+        var SUPABASE_URL = supabaseConfig.url;
+        var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
+        var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
         var TABLAS = configNegocio.tablas || [];
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
+        console.log('📋 Tablas configuradas:', TABLAS);
 
-        console.log('🔍 DIAGNÓSTICO mi-negocio.html:');
-        console.log('📋 Tablas en sesión:', TABLAS);
-        console.log('📋 Cantidad de tablas:', TABLAS.length);
-        console.log('📋 Supabase URL:', SUPABASE_URL);
-        console.log('🔑 API KEY (nueva):', SUPABASE_KEY.substring(0, 25) + '...');
-
-        function mostrarDiagnostico(mensaje, tipo) {
-            var div = document.getElementById('diagnostico');
-            var texto = document.getElementById('diagnosticoTexto');
-            div.style.display = 'block';
-            texto.textContent = mensaje;
-            div.className = 'diagnostico';
-            if (tipo === 'error') {
-                div.classList.add('error');
-            } else if (tipo === 'success') {
-                div.classList.add('success');
-            }
-        }
-
+        // ================================================================
+        // FUNCIONES UI
+        // ================================================================
         function actualizarSyncStatus(tipo, texto) {
             var status = document.getElementById('syncStatus');
             status.className = 'sync-status';
@@ -409,29 +405,41 @@
         }
 
         // ================================================================
-        // LEER DATOS DE UNA TABLA
+        // LEER DATOS DE UNA TABLA (con límite + total real vía Content-Range)
         // ================================================================
         function leerTabla(tabla) {
-            var url = SUPABASE_URL + tabla + '?select=*';
-            console.log('📡 Intentando leer:', url);
+            var tablaSupabase = tabla.toLowerCase();
+            var url = SUPABASE_URL + tablaSupabase + '?select=*&limit=' + LIMITE_FILAS;
             return fetch(url, {
                 headers: {
                     'apikey': SUPABASE_KEY,
-                    'Authorization': 'Bearer ' + SUPABASE_KEY
+                    'Authorization': 'Bearer ' + SUPABASE_KEY,
+                    'Prefer': 'count=exact'
                 }
             })
             .then(function(response) {
                 if (!response.ok) {
-                    throw new Error('Status ' + response.status + ': ' + response.statusText);
+                    return response.text().then(function(cuerpo) {
+                        throw new Error('Error ' + response.status + ' pidiendo "' + tablaSupabase + '" (' + url + '): ' + (cuerpo || response.statusText));
+                    });
                 }
-                return response.json();
+                var total = null;
+                var rango = response.headers.get('content-range'); // ej: "0-499/8569"
+                if (rango && rango.indexOf('/') !== -1) {
+                    var partes = rango.split('/');
+                    var totalStr = partes[1];
+                    if (totalStr && totalStr !== '*') total = parseInt(totalStr, 10);
+                }
+                return response.json().then(function(datos) {
+                    return { datos: datos, total: total };
+                });
             });
         }
 
         // ================================================================
         // RENDERIZAR TABLA EN HTML
         // ================================================================
-        function renderizarTablaHTML(tabla, datos) {
+        function renderizarTablaHTML(tabla, datos, total) {
             if (!datos || datos.length === 0) {
                 return '<div class="empty-state"><i class="fas fa-table"></i><p>La tabla <strong>' + tabla + '</strong> está vacía</p></div>';
             }
@@ -465,122 +473,95 @@
         }
 
         // ================================================================
-        // CARGAR TODAS LAS TABLAS
+        // CARGAR TODAS LAS TABLAS (lista fija, sin descubrimiento dinámico)
         // ================================================================
         function cargarTodasLasTablas() {
             var tabsContainer = document.getElementById('tabsContainer');
             var contentContainer = document.getElementById('tabContentContainer');
-            
+
             if (!TABLAS || TABLAS.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas.</p></div>';
+                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas para este negocio</p></div>';
                 contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
-                mostrarDiagnostico('⚠️ No hay tablas configuradas.', 'error');
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Sin tablas';
-                document.getElementById('servidorStatus').className = 'servidor-status error';
                 return;
             }
 
-            mostrarDiagnostico('🔍 Verificando ' + TABLAS.length + ' tablas...', 'info');
             tabsContainer.innerHTML = '';
             contentContainer.innerHTML = '';
-
-            var tablasExistentes = [];
-            var totalVerificadas = 0;
-
-            for (var i = 0; i < TABLAS.length; i++) {
-                var tabla = TABLAS[i];
-                
-                (function(tabla) {
-                    fetch(SUPABASE_URL + tabla + '?limit=1', {
-                        headers: {
-                            'apikey': SUPABASE_KEY,
-                            'Authorization': 'Bearer ' + SUPABASE_KEY
-                        }
-                    })
-                    .then(function(response) {
-                        totalVerificadas++;
-                        if (response.ok) {
-                            tablasExistentes.push(tabla);
-                            console.log('✅ Tabla "' + tabla + '" existe');
-                        } else {
-                            console.log('⚠️ Tabla "' + tabla + '" no existe (Status: ' + response.status + ')');
-                        }
-                        if (totalVerificadas === TABLAS.length) {
-                            mostrarTablas(tablasExistentes);
-                        }
-                    })
-                    .catch(function() {
-                        totalVerificadas++;
-                        if (totalVerificadas === TABLAS.length) {
-                            mostrarTablas(tablasExistentes);
-                        }
-                    });
-                })(tabla);
-            }
+            construirPestanas();
         }
 
-        function mostrarTablas(tablasExistentes) {
+        // ================================================================
+        // ARMAR PESTAÑAS Y CARGAR DATOS DE CADA TABLA
+        // ================================================================
+        function construirPestanas() {
             var tabsContainer = document.getElementById('tabsContainer');
             var contentContainer = document.getElementById('tabContentContainer');
 
-            if (tablasExistentes.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No se encontraron tablas en Supabase</p></div>';
-                contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No hay tablas disponibles</p></div>';
-                mostrarDiagnostico('⚠️ No se encontraron tablas en Supabase.', 'error');
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado (sin tablas)';
-                document.getElementById('servidorStatus').className = 'servidor-status';
-                return;
-            }
-
-            mostrarDiagnostico('✅ Encontradas ' + tablasExistentes.length + ' tablas en Supabase', 'success');
-            tabsContainer.innerHTML = '';
-            contentContainer.innerHTML = '';
-
-            for (var i = 0; i < tablasExistentes.length; i++) {
-                var tabla = tablasExistentes[i];
+            // Crear pestañas
+            for (var i = 0; i < TABLAS.length; i++) {
+                var tabla = TABLAS[i];
                 var btn = document.createElement('button');
                 btn.className = 'tab-btn';
-                if (i === 0) { btn.classList.add('active'); }
+                if (i === 0) {
+                    btn.classList.add('active');
+                }
                 btn.dataset.tab = tabla;
                 btn.innerHTML = '<i class="fas fa-table"></i> ' + tabla;
                 
                 (function(btn, tabla) {
                     btn.addEventListener('click', function() {
                         var tabId = this.dataset.tab;
-                        document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+                        var todosBtns = document.querySelectorAll('.tab-btn');
+                        for (var b = 0; b < todosBtns.length; b++) {
+                            todosBtns[b].classList.remove('active');
+                        }
                         this.classList.add('active');
-                        document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
-                        var contenido = document.getElementById('tab-content-' + tabId);
-                        if (contenido) { contenido.classList.add('active'); }
+                        var contenidos = document.querySelectorAll('.tab-content');
+                        for (var c = 0; c < contenidos.length; c++) {
+                            contenidos[c].classList.remove('active');
+                        }
+                        var contenidoActivo = document.getElementById('tab-content-' + tabId);
+                        if (contenidoActivo) {
+                            contenidoActivo.classList.add('active');
+                        }
                     });
                 })(btn, tabla);
                 
                 tabsContainer.appendChild(btn);
 
+                // Crear contenedor de contenido
                 var div = document.createElement('div');
                 div.id = 'tab-content-' + tabla;
                 div.className = 'tab-content';
-                if (i === 0) { div.classList.add('active'); }
+                if (i === 0) {
+                    div.classList.add('active');
+                }
                 div.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando ' + tabla + '...</div>';
                 contentContainer.appendChild(div);
 
+                // Cargar datos
                 (function(tabla) {
                     leerTabla(tabla)
-                        .then(function(datos) {
+                        .then(function(resultado) {
                             var divContenido = document.getElementById('tab-content-' + tabla);
                             if (divContenido) {
+                                var datos = resultado.datos;
+                                var total = resultado.total;
+                                var textoConteo = (total !== null && total > datos.length)
+                                    ? ('mostrando ' + datos.length + ' de ' + total + ' registros')
+                                    : (datos ? datos.length : 0) + ' registros';
                                 var html = '<div class="flex-between">' +
                                     '<h2><i class="fas fa-table"></i> ' + tabla + '</h2>' +
-                                    '<span class="badge-count">' + (datos ? datos.length : 0) + ' registros</span>' +
+                                    '<span class="badge-count">' + textoConteo + '</span>' +
                                     '</div>';
-                                html = html + renderizarTablaHTML(tabla, datos);
+                                html = html + renderizarTablaHTML(tabla, datos, total);
                                 divContenido.innerHTML = html;
                             }
                         })
                         .catch(function(error) {
                             var divContenido = document.getElementById('tab-content-' + tabla);
                             if (divContenido) {
-                                divContenido.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + error.message + '</p></div>';
+                                divContenido.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al cargar ' + tabla + ': ' + error.message + '</p></div>';
                             }
                         });
                 })(tabla);
@@ -592,10 +573,43 @@
         }
 
         // ================================================================
+        // VERIFICAR CONEXIÓN
+        // (prueba contra la primera tabla configurada; pegarle a la raíz de
+        //  SUPABASE_URL da 401 con la key publishable, así que no sirve)
+        // ================================================================
+        function verificarConexion() {
+            var tablaPrueba = (TABLAS && TABLAS[0]) || '';
+            if (!tablaPrueba) {
+                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> No hay tablas configuradas para probar la conexión';
+                document.getElementById('servidorStatus').className = 'servidor-status error';
+                return;
+            }
+            fetch(SUPABASE_URL + tablaPrueba.toLowerCase() + '?limit=1', {
+                headers: {
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': 'Bearer ' + SUPABASE_KEY
+                }
+            })
+            .then(function(response) {
+                if (response.ok) {
+                    document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
+                    document.getElementById('servidorStatus').className = 'servidor-status';
+                } else {
+                    throw new Error('Error de conexión: ' + response.status);
+                }
+            })
+            .catch(function(error) {
+                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Error: ' + error.message;
+                document.getElementById('servidorStatus').className = 'servidor-status error';
+            });
+        }
+
+        // ================================================================
         // EVENTOS
         // ================================================================
         document.getElementById('btnRefrescar').addEventListener('click', function() {
             cargarTodasLasTablas();
+            verificarConexion();
         });
 
         document.getElementById('btnCerrarSesion').addEventListener('click', function() {
@@ -606,19 +620,18 @@
         // ================================================================
         // INICIALIZAR
         // ================================================================
-        document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Conectando...';
-        document.getElementById('servidorStatus').className = 'servidor-status';
-        
+        verificarConexion();
         setTimeout(cargarTodasLasTablas, 500);
 
+        // Recargar cada 60 segundos
         setInterval(function() {
             cargarTodasLasTablas();
         }, 60000);
 
-        console.log('✅ Control System 240 - Mi Negocio');
+        console.log('✅ Control System 240 - Mi Negocio (Dinámico)');
         console.log('📁 Negocio:', nombreNegocio);
         console.log('🔗 Supabase:', SUPABASE_URL);
-        console.log('🔑 Usando nueva service_role key');
+        console.log('📋 Tablas:', TABLAS);
 
     })();
 </script>
