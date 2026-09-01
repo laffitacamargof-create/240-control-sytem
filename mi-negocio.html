@@ -6,6 +6,7 @@
     <title>Control System 240 · Mi Negocio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="config-db.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -13,7 +14,7 @@
             font-family: 'Inter', sans-serif;
             background: #f4f7fc;
             min-height: 100vh;
-            padding: 24px;
+            padding: 16px;
         }
         .app-container {
             max-width: 1400px;
@@ -85,10 +86,49 @@
             background: rgba(255,255,255,0.1);
             border-color: #ffb347;
         }
-        .panel {
-            padding: 24px 32px 32px;
+        .btn-primary {
+            background: #ffb347;
+            color: #0b2b44;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
         }
-        .tabs-container {
+        .btn-primary:hover {
+            background: #ffa726;
+            transform: scale(1.02);
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+        .btn-success:hover {
+            background: #218838;
+            transform: scale(1.02);
+        }
+        .panel {
+            padding: 20px 32px 32px;
+        }
+        /* Tabs de reportes */
+        .report-tabs {
             display: flex;
             flex-wrap: wrap;
             gap: 4px;
@@ -96,10 +136,8 @@
             border-radius: 16px;
             padding: 6px;
             margin-bottom: 20px;
-            max-height: 200px;
-            overflow-y: auto;
         }
-        .tab-btn {
+        .report-tab-btn {
             padding: 10px 18px;
             border: none;
             background: transparent;
@@ -112,22 +150,23 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             white-space: nowrap;
         }
-        .tab-btn i { color: #6a7b8e; font-size: 0.9rem; }
-        .tab-btn:hover { background: rgba(255,179,71,0.1); }
-        .tab-btn.active {
+        .report-tab-btn i { color: #6a7b8e; font-size: 0.9rem; }
+        .report-tab-btn:hover { background: rgba(255,179,71,0.1); }
+        .report-tab-btn.active {
             background: white;
             color: #0b2b44;
             box-shadow: 0 2px 12px rgba(0,0,0,0.06);
         }
-        .tab-btn.active i { color: #ffb347; }
-        .tab-content {
+        .report-tab-btn.active i { color: #ffb347; }
+        .report-content {
             display: none;
             animation: fadeUp 0.25s ease;
+            padding-top: 16px;
         }
-        .tab-content.active { display: block; }
+        .report-content.active { display: block; }
         @keyframes fadeUp {
             0% { opacity: 0.3; transform: translateY(6px); }
             100% { opacity: 1; transform: translateY(0); }
@@ -138,7 +177,7 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 12px;
-            margin-bottom: 12px;
+            margin-bottom: 16px;
         }
         h2 {
             font-size: 1.3rem;
@@ -149,6 +188,43 @@
             gap: 10px;
         }
         h2 i { color: #ffb347; }
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            background: #f8fafc;
+            padding: 12px 18px;
+            border-radius: 16px;
+            margin-bottom: 16px;
+            border: 1px solid #eef2f6;
+        }
+        .filter-bar label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #1e3a5f;
+        }
+        .filter-bar input[type="date"] {
+            padding: 6px 12px;
+            border: 1px solid #dce3ec;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-family: 'Inter', sans-serif;
+        }
+        .filter-bar .btn-sm {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            background: #0b2b44;
+            color: white;
+            transition: 0.2s;
+        }
+        .filter-bar .btn-sm:hover {
+            background: #1a4b6d;
+        }
         .table-wrap {
             overflow-x: auto;
             border-radius: 20px;
@@ -174,10 +250,6 @@
             padding: 9px 12px;
             border-bottom: 1px solid #eef2f6;
             color: #1e2f44;
-            max-width: 200px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
         }
         tr:last-child td { border-bottom: none; }
         .empty-state {
@@ -211,9 +283,60 @@
             font-size: 0.7rem;
             font-weight: 600;
         }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 16px;
+            padding: 14px 20px;
+            border: 1px solid #eef2f6;
+            text-align: center;
+        }
+        .stat-card .num {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #0b2b44;
+        }
+        .stat-card .label {
+            color: #5f738c;
+            font-size: 0.75rem;
+            letter-spacing: 0.3px;
+        }
+        .stat-card .num.green { color: #28a745; }
+        .stat-card .num.red { color: #dc3545; }
+        .stat-card .num.orange { color: #ffc107; }
+        .chart-container {
+            margin: 16px 0;
+            padding: 16px;
+            background: white;
+            border-radius: 16px;
+            border: 1px solid #eef2f6;
+            max-height: 300px;
+        }
+        .chart-container canvas { max-height: 250px; max-width: 100%; }
+        .merma-tag {
+            background: #dc354520;
+            color: #dc3545;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .stock-bajo {
+            background: #ffc10720;
+            color: #856404;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
         .servidor-status {
             background: #e8f5e9;
-            padding: 10px 18px;
+            padding: 8px 18px;
             border-radius: 12px;
             margin-bottom: 16px;
             display: flex;
@@ -281,10 +404,9 @@
             .app-header { flex-direction: column; align-items: start; }
             .header-actions { margin-left: 0; width: 100%; }
             .panel { padding: 16px; }
-            .tabs-container { max-height: 150px; }
-            .tab-btn { font-size: 0.75rem; padding: 8px 12px; }
-            table { font-size: 0.75rem; }
-            th, td { padding: 6px 8px; }
+            .report-tab-btn { font-size: 0.7rem; padding: 6px 12px; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .filter-bar { flex-direction: column; align-items: stretch; }
         }
     </style>
 </head>
@@ -294,7 +416,7 @@
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
         <div class="header-actions">
-            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.65rem;">Supabase</span>
+            <span class="env-badge" style="background:#17a2b8;color:white;padding:4px 12px;border-radius:20px;font-size:0.65rem;">Reportes</span>
             <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
             <span class="sync-status" id="syncStatus"><i class="fas fa-check-circle"></i> Conectado</span>
             <button class="refresh-btn" id="btnRefrescar"><i class="fas fa-sync-alt"></i> Refrescar</button>
@@ -308,12 +430,89 @@
             <span id="estadoConexion">Conectando a Supabase...</span>
         </div>
 
-        <div class="tabs-container" id="tabsContainer">
-            <div class="loading" style="width:100%;"><i class="fas fa-spinner"></i> Cargando tablas...</div>
+        <!-- Tabs de Reportes -->
+        <div class="report-tabs" id="reportTabs">
+            <button class="report-tab-btn active" data-tab="tabVentas"><i class="fas fa-chart-line"></i> Ventas</button>
+            <button class="report-tab-btn" data-tab="tabStock"><i class="fas fa-exclamation-triangle"></i> Stock Mínimo</button>
+            <button class="report-tab-btn" data-tab="tabExistencia"><i class="fas fa-warehouse"></i> Existencia</button>
+            <button class="report-tab-btn" data-tab="tabCompras"><i class="fas fa-shopping-cart"></i> Compras</button>
+            <button class="report-tab-btn" data-tab="tabMerma"><i class="fas fa-trash-alt"></i> Mermas</button>
         </div>
 
-        <div id="tabContentContainer">
-            <div class="loading"><i class="fas fa-spinner"></i> Cargando datos...</div>
+        <!-- ====================== REPORTE VENTAS ====================== -->
+        <div class="report-content active" id="tabVentas">
+            <div class="flex-between">
+                <h2><i class="fas fa-chart-line"></i> Reporte de Ventas</h2>
+            </div>
+            <div class="filter-bar">
+                <label>Desde:</label>
+                <input type="date" id="ventasFechaIni">
+                <label>Hasta:</label>
+                <input type="date" id="ventasFechaFin">
+                <button class="btn-sm" id="btnVentasGenerar"><i class="fas fa-play"></i> Generar</button>
+                <button class="btn-sm" id="btnVentasGraficar" style="background:#ffb347;color:#0b2b44;"><i class="fas fa-chart-bar"></i> Gráfico</button>
+            </div>
+            <div class="stats-grid" id="ventasStats"></div>
+            <div id="ventasContainer"><div class="loading"><i class="fas fa-spinner"></i> Cargando...</div></div>
+            <div id="ventasChartContainer" class="chart-container" style="display:none;"><canvas id="ventasChart"></canvas></div>
+        </div>
+
+        <!-- ====================== REPORTE STOCK MÍNIMO ====================== -->
+        <div class="report-content" id="tabStock">
+            <div class="flex-between">
+                <h2><i class="fas fa-exclamation-triangle"></i> Stock Mínimo</h2>
+                <span class="badge-count" id="stockAlertaCount">0 alertas</span>
+            </div>
+            <div class="filter-bar">
+                <label>Stock mínimo (unidades):</label>
+                <input type="number" id="stockMinimoInput" value="10" style="width:80px;padding:6px 12px;border:1px solid #dce3ec;border-radius:20px;font-size:0.85rem;">
+                <button class="btn-sm" id="btnStockGenerar"><i class="fas fa-play"></i> Verificar</button>
+            </div>
+            <div id="stockContainer"><div class="loading"><i class="fas fa-spinner"></i> Cargando...</div></div>
+        </div>
+
+        <!-- ====================== REPORTE EXISTENCIA ====================== -->
+        <div class="report-content" id="tabExistencia">
+            <div class="flex-between">
+                <h2><i class="fas fa-warehouse"></i> Existencia por Departamento</h2>
+            </div>
+            <div class="filter-bar">
+                <label>Departamento:</label>
+                <select id="existenciaDepartamento" style="padding:6px 12px;border:1px solid #dce3ec;border-radius:20px;font-size:0.85rem;font-family:'Inter',sans-serif;">
+                    <option value="todos">Todos</option>
+                    <option value="piso">Piso</option>
+                    <option value="almacen">Almacén</option>
+                    <option value="cocina">Cocina</option>
+                </select>
+                <button class="btn-sm" id="btnExistenciaGenerar"><i class="fas fa-play"></i> Generar</button>
+            </div>
+            <div id="existenciaContainer"><div class="loading"><i class="fas fa-spinner"></i> Cargando...</div></div>
+        </div>
+
+        <!-- ====================== REPORTE COMPRAS ====================== -->
+        <div class="report-content" id="tabCompras">
+            <div class="flex-between">
+                <h2><i class="fas fa-shopping-cart"></i> Reporte de Compras</h2>
+            </div>
+            <div class="filter-bar">
+                <label>Desde:</label>
+                <input type="date" id="comprasFechaIni">
+                <label>Hasta:</label>
+                <input type="date" id="comprasFechaFin">
+                <button class="btn-sm" id="btnComprasGenerar"><i class="fas fa-play"></i> Generar</button>
+                <button class="btn-sm" id="btnComprasGraficar" style="background:#ffb347;color:#0b2b44;"><i class="fas fa-chart-bar"></i> Gráfico</button>
+            </div>
+            <div class="stats-grid" id="comprasStats"></div>
+            <div id="comprasContainer"><div class="loading"><i class="fas fa-spinner"></i> Cargando...</div></div>
+            <div id="comprasChartContainer" class="chart-container" style="display:none;"><canvas id="comprasChart"></canvas></div>
+        </div>
+
+        <!-- ====================== REPORTE MERMAS ====================== -->
+        <div class="report-content" id="tabMerma">
+            <div class="flex-between">
+                <h2><i class="fas fa-trash-alt"></i> Mermas / Productos Vencidos</h2>
+            </div>
+            <div id="mermaContainer"><div class="loading"><i class="fas fa-spinner"></i> Cargando...</div></div>
         </div>
     </div>
 </div>
@@ -323,39 +522,16 @@
         'use strict';
 
         // ================================================================
-        // DIAGNÓSTICO: ¿cargó config-db.js en ESTA página?
+        // CONFIGURACIÓN
         // ================================================================
-        console.log('🔖 VERSION mi-negocio.html: FIX-TABLAS-V3 (busca tablas dentro y fuera de supabase{})');
-        console.log('🔬 typeof CONFIG_NEGOCIOS al iniciar mi-negocio.html:', typeof CONFIG_NEGOCIOS);
-        if (typeof CONFIG_NEGOCIOS === 'undefined') {
-            console.error('🔬 config-db.js NO se ejecutó en esta página. Revisá que config-db.js esté subido en la MISMA carpeta que mi-negocio.html en el repo, y mirá la pestaña Network (F12) buscando una petición a config-db.js con status 404.');
-        } else {
-            console.log('🔬 config-db.js SÍ cargó. Negocios definidos:', Object.keys(CONFIG_NEGOCIOS));
-        }
+        console.log('📊 Control System 240 - Reportes');
 
-        // ================================================================
-        // CARGAR SESIÓN
-        // ================================================================
         var sesionData = localStorage.getItem('controlSystem240_sesion');
-        if (!sesionData) {
-            window.location.href = 'index.html';
-            return;
-        }
-
+        if (!sesionData) { window.location.href = 'index.html'; return; }
         var sesion;
-        try {
-            sesion = JSON.parse(sesionData);
-        } catch(e) {
-            window.location.href = 'index.html';
-            return;
-        }
-
+        try { sesion = JSON.parse(sesionData); } catch(e) { window.location.href = 'index.html'; return; }
         var nombreNegocio = sesion.negocio;
 
-        // Config del negocio: se busca en config-db.js EN VIVO por NOMBRE
-        // (igual que hace el login), no por la "key" guardada en la sesión.
-        // Así, aunque tengas una sesión vieja de antes de estos cambios,
-        // siempre se usa la config actual de config-db.js.
         var configNegocio = null;
         if (typeof CONFIG_NEGOCIOS !== 'undefined') {
             var keysNegocios = Object.keys(CONFIG_NEGOCIOS);
@@ -366,252 +542,505 @@
                 }
             }
         }
-        if (!configNegocio) {
-            // Respaldo: config-db.js no cargó o el negocio no se encontró ahí.
-            configNegocio = sesion.config;
-        }
+        if (!configNegocio) { configNegocio = sesion.config; }
 
         var supabaseConfig = configNegocio.supabase;
-        if (!supabaseConfig) {
-            alert('Error: No hay configuración de Supabase para "' + nombreNegocio + '"');
-            window.location.href = 'index.html';
-            return;
-        }
+        if (!supabaseConfig) { alert('Error: No hay configuración de Supabase'); window.location.href = 'index.html'; return; }
 
         var SUPABASE_URL = supabaseConfig.url;
         var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
-        var LIMITE_FILAS = 500; // por tabla, para no colgar el navegador con tablas grandes
         var TABLAS = (supabaseConfig && supabaseConfig.tablas) || configNegocio.tablas || [];
-        console.log('🔬 configNegocio completo (estructura real encontrada):', JSON.stringify(configNegocio));
 
         document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
-        console.log('📋 Tablas configuradas:', TABLAS);
 
         // ================================================================
-        // FUNCIONES UI
+        // FUNCIONES DE UTILIDAD
         // ================================================================
-        function actualizarSyncStatus(tipo, texto) {
-            var status = document.getElementById('syncStatus');
-            status.className = 'sync-status';
-            if (tipo === 'success') {
-                status.innerHTML = '<i class="fas fa-check-circle"></i> ' + texto;
-            } else if (tipo === 'warning') {
-                status.classList.add('sync-warning');
-                status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + texto;
-            } else if (tipo === 'error') {
-                status.classList.add('sync-error');
-                status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + texto;
-            } else {
-                status.innerHTML = '<i class="fas fa-sync"></i> ' + texto;
-            }
-        }
-
-        // ================================================================
-        // LEER DATOS DE UNA TABLA (con límite + total real vía Content-Range)
-        // ================================================================
-        function leerTabla(tabla) {
+        function leerTabla(tabla, filtro) {
             var tablaSupabase = tabla.toLowerCase();
-            var url = SUPABASE_URL + tablaSupabase + '?select=*&limit=' + LIMITE_FILAS;
+            var url = SUPABASE_URL + tablaSupabase + '?select=*';
+            if (filtro) { url += '&' + filtro; }
             return fetch(url, {
-                headers: {
-                    'apikey': SUPABASE_KEY,
-                    'Authorization': 'Bearer ' + SUPABASE_KEY,
-                    'Prefer': 'count=exact'
-                }
-            })
-            .then(function(response) {
-                if (!response.ok) {
-                    return response.text().then(function(cuerpo) {
-                        throw new Error('Error ' + response.status + ' pidiendo "' + tablaSupabase + '" (' + url + '): ' + (cuerpo || response.statusText));
-                    });
-                }
-                var total = null;
-                var rango = response.headers.get('content-range'); // ej: "0-499/8569"
-                if (rango && rango.indexOf('/') !== -1) {
-                    var partes = rango.split('/');
-                    var totalStr = partes[1];
-                    if (totalStr && totalStr !== '*') total = parseInt(totalStr, 10);
-                }
-                return response.json().then(function(datos) {
-                    return { datos: datos, total: total };
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            }).then(function(r) {
+                if (!r.ok) { throw new Error('Error ' + r.status + ' al leer ' + tabla); }
+                return r.json();
+            });
+        }
+
+        function leerTablaConFiltro(tabla, columna, operador, valor) {
+            var tablaSupabase = tabla.toLowerCase();
+            var url = SUPABASE_URL + tablaSupabase + '?select=*&' + columna + '=' + operador + '.' + valor;
+            return fetch(url, {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            }).then(function(r) {
+                if (!r.ok) { throw new Error('Error ' + r.status + ' al leer ' + tabla); }
+                return r.json();
+            });
+        }
+
+        function formatearFecha(fecha) {
+            if (!fecha) return '';
+            var d = new Date(fecha);
+            return d.toLocaleDateString('es-ES');
+        }
+
+        function formatearMoneda(valor) {
+            return parseFloat(valor).toFixed(2) + ' €';
+        }
+
+        function mostrarLoading(container) {
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando datos...</div>';
+        }
+
+        function mostrarError(container, mensaje) {
+            container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>' + mensaje + '</p></div>';
+        }
+
+        // ================================================================
+        // 1. REPORTE DE VENTAS
+        // ================================================================
+        function cargarReporteVentas() {
+            var container = document.getElementById('ventasContainer');
+            var statsContainer = document.getElementById('ventasStats');
+            var fechaIni = document.getElementById('ventasFechaIni').value;
+            var fechaFin = document.getElementById('ventasFechaFin').value;
+
+            mostrarLoading(container);
+            statsContainer.innerHTML = '';
+
+            if (!fechaIni || !fechaFin) {
+                // Si no hay fechas, mostrar todas las ventas
+                leerTabla('Ventas').then(function(datos) {
+                    mostrarVentas(datos, container, statsContainer);
+                }).catch(function(err) {
+                    mostrarError(container, 'Error al cargar ventas: ' + err.message);
                 });
+                return;
+            }
+
+            // Filtrar por fecha
+            var filtro = 'fecha=gte.' + fechaIni + '&fecha=lte.' + fechaFin;
+            var tablaVentas = 'Ventas';
+            var url = SUPABASE_URL + tablaVentas.toLowerCase() + '?select=*&' + filtro;
+            fetch(url, {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            }).then(function(r) {
+                if (!r.ok) { throw new Error('Error ' + r.status); }
+                return r.json();
+            }).then(function(datos) {
+                mostrarVentas(datos, container, statsContainer);
+            }).catch(function(err) {
+                mostrarError(container, 'Error al cargar ventas: ' + err.message);
             });
         }
 
-        // ================================================================
-        // RENDERIZAR TABLA EN HTML
-        // ================================================================
-        function renderizarTablaHTML(tabla, datos, total) {
+        function mostrarVentas(datos, container, statsContainer) {
             if (!datos || datos.length === 0) {
-                return '<div class="empty-state"><i class="fas fa-table"></i><p>La tabla <strong>' + tabla + '</strong> está vacía</p></div>';
-            }
-
-            var columnas = Object.keys(datos[0]);
-            var html = '<div class="table-wrap"><table><thead><tr>';
-            for (var c = 0; c < columnas.length; c++) {
-                html = html + '<th>' + columnas[c] + '</th>';
-            }
-            html = html + '</tr></thead><tbody>';
-
-            for (var r = 0; r < datos.length; r++) {
-                var fila = datos[r];
-                html = html + '<tr>';
-                for (var c2 = 0; c2 < columnas.length; c2++) {
-                    var col = columnas[c2];
-                    var valor = fila[col];
-                    if (valor === null || valor === undefined) {
-                        valor = '';
-                    } else if (typeof valor === 'object') {
-                        valor = JSON.stringify(valor);
-                    } else if (typeof valor === 'boolean') {
-                        valor = valor ? '✅ Sí' : '❌ No';
-                    }
-                    html = html + '<td>' + valor + '</td>';
-                }
-                html = html + '</tr>';
-            }
-            html = html + '</tbody></table></div>';
-            return html;
-        }
-
-        // ================================================================
-        // CARGAR TODAS LAS TABLAS (lista fija, sin descubrimiento dinámico)
-        // ================================================================
-        function cargarTodasLasTablas() {
-            var tabsContainer = document.getElementById('tabsContainer');
-            var contentContainer = document.getElementById('tabContentContainer');
-
-            if (!TABLAS || TABLAS.length === 0) {
-                tabsContainer.innerHTML = '<div class="empty-state" style="width:100%;padding:20px;"><i class="fas fa-exclamation-triangle"></i><p>No hay tablas configuradas para este negocio</p></div>';
-                contentContainer.innerHTML = '<div class="empty-state"><i class="fas fa-table"></i><p>No se encontraron tablas</p></div>';
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-chart-line"></i><p>No hay ventas en el período seleccionado</p></div>';
+                statsContainer.innerHTML = '';
                 return;
             }
 
-            tabsContainer.innerHTML = '';
-            contentContainer.innerHTML = '';
-            construirPestanas();
+            // Calcular estadísticas
+            var totalVentas = 0;
+            var totalTransacciones = datos.length;
+            var productosVendidos = {};
+            var totalGastos = 0;
+
+            datos.forEach(function(v) {
+                totalVentas += parseFloat(v.total || 0);
+                // Intentar obtener detalles de ventas para productos
+            });
+
+            var promedio = totalTransacciones > 0 ? totalVentas / totalTransacciones : 0;
+
+            statsContainer.innerHTML = 
+                '<div class="stat-card"><div class="num green">' + formatearMoneda(totalVentas) + '</div><div class="label">Total Ventas</div></div>' +
+                '<div class="stat-card"><div class="num">' + totalTransacciones + '</div><div class="label">Transacciones</div></div>' +
+                '<div class="stat-card"><div class="num">' + formatearMoneda(promedio) + '</div><div class="label">Promedio por venta</div></div>';
+
+            // Mostrar tabla
+            var html = '<div class="table-wrap"><table><thead><tr>' +
+                '<th>ID</th><th>Fecha</th><th>Total (€)</th><th>Departamento</th><th>Cliente</th></tr></thead><tbody>';
+            datos.slice(0, 100).forEach(function(v) {
+                html += '<tr>' +
+                    '<td>' + (v.id || v.idventa || '-') + '</td>' +
+                    '<td>' + formatearFecha(v.fecha) + '</td>' +
+                    '<td>' + formatearMoneda(v.total || 0) + '</td>' +
+                    '<td>' + (v.departamento || '-') + '</td>' +
+                    '<td>' + (v.cliente || '-') + '</td>' +
+                    '</tr>';
+            });
+            if (datos.length > 100) {
+                html += '<tr><td colspan="5" style="text-align:center;color:#6a7b8e;">Mostrando 100 de ' + datos.length + ' registros</td></tr>';
+            }
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+
+            // Guardar datos para gráfico
+            window._ventasData = datos;
         }
 
         // ================================================================
-        // ARMAR PESTAÑAS Y CARGAR DATOS DE CADA TABLA
+        // 2. REPORTE DE STOCK MÍNIMO
         // ================================================================
-        function construirPestanas() {
-            var tabsContainer = document.getElementById('tabsContainer');
-            var contentContainer = document.getElementById('tabContentContainer');
+        function cargarReporteStock() {
+            var container = document.getElementById('stockContainer');
+            var minStock = parseInt(document.getElementById('stockMinimoInput').value) || 10;
+            mostrarLoading(container);
 
-            // Crear pestañas
-            for (var i = 0; i < TABLAS.length; i++) {
-                var tabla = TABLAS[i];
-                var btn = document.createElement('button');
-                btn.className = 'tab-btn';
-                if (i === 0) {
-                    btn.classList.add('active');
+            leerTabla('Productos').then(function(productos) {
+                if (!productos || productos.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay productos en el inventario</p></div>';
+                    return;
                 }
-                btn.dataset.tab = tabla;
-                btn.innerHTML = '<i class="fas fa-table"></i> ' + tabla;
-                
-                (function(btn, tabla) {
-                    btn.addEventListener('click', function() {
-                        var tabId = this.dataset.tab;
-                        var todosBtns = document.querySelectorAll('.tab-btn');
-                        for (var b = 0; b < todosBtns.length; b++) {
-                            todosBtns[b].classList.remove('active');
-                        }
-                        this.classList.add('active');
-                        var contenidos = document.querySelectorAll('.tab-content');
-                        for (var c = 0; c < contenidos.length; c++) {
-                            contenidos[c].classList.remove('active');
-                        }
-                        var contenidoActivo = document.getElementById('tab-content-' + tabId);
-                        if (contenidoActivo) {
-                            contenidoActivo.classList.add('active');
-                        }
-                    });
-                })(btn, tabla);
-                
-                tabsContainer.appendChild(btn);
 
-                // Crear contenedor de contenido
-                var div = document.createElement('div');
-                div.id = 'tab-content-' + tabla;
-                div.className = 'tab-content';
-                if (i === 0) {
-                    div.classList.add('active');
+                var alertas = productos.filter(function(p) {
+                    var stock = parseFloat(p.stockactual || p.stock_minimo || p.cantidad || 0);
+                    return stock <= minStock;
+                });
+
+                document.getElementById('stockAlertaCount').textContent = alertas.length + ' alertas';
+
+                if (alertas.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-check-circle" style="color:#28a745;"></i><p>Todos los productos tienen stock suficiente (' + minStock + '+ unidades)</p></div>';
+                    return;
                 }
-                div.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando ' + tabla + '...</div>';
-                contentContainer.appendChild(div);
 
-                // Cargar datos
-                (function(tabla) {
-                    leerTabla(tabla)
-                        .then(function(resultado) {
-                            var divContenido = document.getElementById('tab-content-' + tabla);
-                            if (divContenido) {
-                                var datos = resultado.datos;
-                                var total = resultado.total;
-                                var textoConteo = (total !== null && total > datos.length)
-                                    ? ('mostrando ' + datos.length + ' de ' + total + ' registros')
-                                    : (datos ? datos.length : 0) + ' registros';
-                                var html = '<div class="flex-between">' +
-                                    '<h2><i class="fas fa-table"></i> ' + tabla + '</h2>' +
-                                    '<span class="badge-count">' + textoConteo + '</span>' +
-                                    '</div>';
-                                html = html + renderizarTablaHTML(tabla, datos, total);
-                                divContenido.innerHTML = html;
-                            }
-                        })
-                        .catch(function(error) {
-                            var divContenido = document.getElementById('tab-content-' + tabla);
-                            if (divContenido) {
-                                divContenido.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error al cargar ' + tabla + ': ' + error.message + '</p></div>';
-                            }
-                        });
-                })(tabla);
-            }
-
-            actualizarSyncStatus('success', 'Datos cargados');
-            document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
-            document.getElementById('servidorStatus').className = 'servidor-status';
-        }
-
-        // ================================================================
-        // VERIFICAR CONEXIÓN
-        // (prueba contra la primera tabla configurada; pegarle a la raíz de
-        //  SUPABASE_URL da 401 con la key publishable, así que no sirve)
-        // ================================================================
-        function verificarConexion() {
-            var tablaPrueba = (TABLAS && TABLAS[0]) || '';
-            if (!tablaPrueba) {
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> No hay tablas configuradas para probar la conexión';
-                document.getElementById('servidorStatus').className = 'servidor-status error';
-                return;
-            }
-            fetch(SUPABASE_URL + tablaPrueba.toLowerCase() + '?limit=1', {
-                headers: {
-                    'apikey': SUPABASE_KEY,
-                    'Authorization': 'Bearer ' + SUPABASE_KEY
-                }
-            })
-            .then(function(response) {
-                if (response.ok) {
-                    document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
-                    document.getElementById('servidorStatus').className = 'servidor-status';
-                } else {
-                    throw new Error('Error de conexión: ' + response.status);
-                }
-            })
-            .catch(function(error) {
-                document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-times-circle" style="color:#dc3545;"></i> Error: ' + error.message;
-                document.getElementById('servidorStatus').className = 'servidor-status error';
+                var html = '<div class="table-wrap"><table><thead><tr>' +
+                    '<th>Producto</th><th>Stock Actual</th><th>Stock Mínimo</th><th>Estado</th><th>Acción</th></tr></thead><tbody>';
+                alertas.forEach(function(p) {
+                    var stock = parseFloat(p.stockactual || p.stock_minimo || p.cantidad || 0);
+                    var estado = stock <= 0 ? '⚠️ AGOTADO' : '🔴 BAJO';
+                    var color = stock <= 0 ? 'red' : 'orange';
+                    html += '<tr>' +
+                        '<td><i class="fas fa-tag" style="color:#ffb347;"></i> ' + (p.nombre || p.producto || 'Sin nombre') + '</td>' +
+                        '<td style="color:' + color + ';font-weight:600;">' + stock + '</td>' +
+                        '<td>' + minStock + '</td>' +
+                        '<td><span class="stock-bajo">' + estado + '</span></td>' +
+                        '<td><button class="btn-sm" style="background:#0b2b44;color:white;padding:4px 12px;border-radius:20px;border:none;cursor:pointer;">Reabastecer</button></td>' +
+                        '</tr>';
+                });
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+            }).catch(function(err) {
+                mostrarError(container, 'Error al cargar productos: ' + err.message);
             });
         }
+
+        // ================================================================
+        // 3. REPORTE DE EXISTENCIA
+        // ================================================================
+        function cargarReporteExistencia() {
+            var container = document.getElementById('existenciaContainer');
+            var departamento = document.getElementById('existenciaDepartamento').value;
+            mostrarLoading(container);
+
+            leerTabla('Productos').then(function(productos) {
+                if (!productos || productos.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-box-open"></i><p>No hay productos en el inventario</p></div>';
+                    return;
+                }
+
+                // Filtrar por departamento si se seleccionó uno
+                var filtrados = productos;
+                if (departamento !== 'todos') {
+                    filtrados = productos.filter(function(p) {
+                        var dpto = (p.departamento || '').toLowerCase();
+                        return dpto.indexOf(departamento) !== -1 || dpto === departamento;
+                    });
+                }
+
+                if (filtrados.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-warehouse"></i><p>No hay productos en el departamento seleccionado</p></div>';
+                    return;
+                }
+
+                var totalUnidades = 0;
+                filtrados.forEach(function(p) {
+                    totalUnidades += parseFloat(p.stockactual || p.cantidad || 0);
+                });
+
+                var html = '<div class="stats-grid">' +
+                    '<div class="stat-card"><div class="num">' + filtrados.length + '</div><div class="label">Productos</div></div>' +
+                    '<div class="stat-card"><div class="num">' + totalUnidades + '</div><div class="label">Unidades totales</div></div>' +
+                    '</div>';
+
+                html += '<div class="table-wrap"><table><thead><tr>' +
+                    '<th>Producto</th><th>Cantidad</th><th>Ubicación</th></tr></thead><tbody>';
+                filtrados.slice(0, 200).forEach(function(p) {
+                    html += '<tr>' +
+                        '<td><i class="fas fa-tag" style="color:#ffb347;"></i> ' + (p.nombre || p.producto || 'Sin nombre') + '</td>' +
+                        '<td>' + (p.stockactual || p.cantidad || 0) + '</td>' +
+                        '<td>' + (p.departamento || p.ubicacion || '-') + '</td>' +
+                        '</tr>';
+                });
+                if (filtrados.length > 200) {
+                    html += '<tr><td colspan="3" style="text-align:center;color:#6a7b8e;">Mostrando 200 de ' + filtrados.length + ' productos</td></tr>';
+                }
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+            }).catch(function(err) {
+                mostrarError(container, 'Error al cargar productos: ' + err.message);
+            });
+        }
+
+        // ================================================================
+        // 4. REPORTE DE COMPRAS
+        // ================================================================
+        function cargarReporteCompras() {
+            var container = document.getElementById('comprasContainer');
+            var statsContainer = document.getElementById('comprasStats');
+            var fechaIni = document.getElementById('comprasFechaIni').value;
+            var fechaFin = document.getElementById('comprasFechaFin').value;
+
+            mostrarLoading(container);
+            statsContainer.innerHTML = '';
+
+            // Buscar en Recepciones (compras)
+            var tabla = 'Recepciones';
+            var url = SUPABASE_URL + tabla.toLowerCase() + '?select=*';
+            if (fechaIni && fechaFin) {
+                url += '&fecha=gte.' + fechaIni + '&fecha=lte.' + fechaFin;
+            }
+
+            fetch(url, {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            }).then(function(r) {
+                if (!r.ok) { throw new Error('Error ' + r.status); }
+                return r.json();
+            }).then(function(datos) {
+                if (!datos || datos.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-shopping-cart"></i><p>No hay compras en el período seleccionado</p></div>';
+                    statsContainer.innerHTML = '';
+                    return;
+                }
+
+                var totalCompras = 0;
+                var totalItems = 0;
+                datos.forEach(function(r) {
+                    totalCompras += parseFloat(r.total || 0);
+                    totalItems += 1;
+                });
+
+                statsContainer.innerHTML = 
+                    '<div class="stat-card"><div class="num orange">' + formatearMoneda(totalCompras) + '</div><div class="label">Total Compras</div></div>' +
+                    '<div class="stat-card"><div class="num">' + totalItems + '</div><div class="label">Transacciones</div></div>' +
+                    '<div class="stat-card"><div class="num">' + (totalItems > 0 ? formatearMoneda(totalCompras/totalItems) : '0 €') + '</div><div class="label">Promedio por compra</div></div>';
+
+                var html = '<div class="table-wrap"><table><thead><tr>' +
+                    '<th>ID</th><th>Fecha</th><th>Total (€)</th><th>Proveedor</th></tr></thead><tbody>';
+                datos.slice(0, 100).forEach(function(r) {
+                    html += '<tr>' +
+                        '<td>' + (r.id || r.idrecepcion || '-') + '</td>' +
+                        '<td>' + formatearFecha(r.fecha) + '</td>' +
+                        '<td>' + formatearMoneda(r.total || 0) + '</td>' +
+                        '<td>' + (r.proveedor || '-') + '</td>' +
+                        '</tr>';
+                });
+                if (datos.length > 100) {
+                    html += '<tr><td colspan="4" style="text-align:center;color:#6a7b8e;">Mostrando 100 de ' + datos.length + ' registros</td></tr>';
+                }
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+                window._comprasData = datos;
+            }).catch(function(err) {
+                mostrarError(container, 'Error al cargar compras: ' + err.message);
+            });
+        }
+
+        // ================================================================
+        // 5. REPORTE DE MERMAS
+        // ================================================================
+        function cargarReporteMerma() {
+            var container = document.getElementById('mermaContainer');
+            mostrarLoading(container);
+
+            leerTabla('Mermas').then(function(mermas) {
+                if (!mermas || mermas.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><i class="fas fa-trash-alt"></i><p>No hay registros de mermas</p></div>';
+                    return;
+                }
+
+                var totalMermas = 0;
+                var productosMerma = {};
+                mermas.forEach(function(m) {
+                    totalMermas += parseFloat(m.cantidad || 0);
+                    var prod = m.producto || m.codigo || 'Desconocido';
+                    if (!productosMerma[prod]) { productosMerma[prod] = 0; }
+                    productosMerma[prod] += parseFloat(m.cantidad || 0);
+                });
+
+                var html = '<div class="stats-grid">' +
+                    '<div class="stat-card"><div class="num red">' + totalMermas + '</div><div class="label">Unidades perdidas</div></div>' +
+                    '<div class="stat-card"><div class="num">' + mermas.length + '</div><div class="label">Registros de merma</div></div>' +
+                    '</div>';
+
+                html += '<div class="table-wrap"><table><thead><tr>' +
+                    '<th>ID</th><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Motivo</th></tr></thead><tbody>';
+                mermas.slice(0, 100).forEach(function(m) {
+                    html += '<tr>' +
+                        '<td>' + (m.id || m.idmerma || '-') + '</td>' +
+                        '<td>' + formatearFecha(m.fecha) + '</td>' +
+                        '<td>' + (m.producto || m.codigo || '-') + '</td>' +
+                        '<td><span class="merma-tag">' + (m.cantidad || 0) + '</span></td>' +
+                        '<td>' + (m.observaciones || m.motivo || '-') + '</td>' +
+                        '</tr>';
+                });
+                if (mermas.length > 100) {
+                    html += '<tr><td colspan="5" style="text-align:center;color:#6a7b8e;">Mostrando 100 de ' + mermas.length + ' registros</td></tr>';
+                }
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+            }).catch(function(err) {
+                mostrarError(container, 'Error al cargar mermas: ' + err.message);
+            });
+        }
+
+        // ================================================================
+        // GRÁFICOS
+        // ================================================================
+        var ventasChartInstance = null;
+        var comprasChartInstance = null;
+
+        function mostrarGraficoVentas() {
+            var container = document.getElementById('ventasChartContainer');
+            var data = window._ventasData;
+            if (!data || data.length === 0) {
+                alert('No hay datos de ventas para graficar');
+                return;
+            }
+
+            container.style.display = 'block';
+            if (ventasChartInstance) { ventasChartInstance.destroy(); }
+
+            // Agrupar por fecha
+            var fechas = {};
+            data.forEach(function(v) {
+                var fecha = v.fecha || '';
+                if (!fechas[fecha]) { fechas[fecha] = 0; }
+                fechas[fecha] += parseFloat(v.total || 0);
+            });
+
+            var labels = Object.keys(fechas).sort();
+            var values = labels.map(function(l) { return fechas[l]; });
+
+            var ctx = document.getElementById('ventasChart').getContext('2d');
+            ventasChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Ventas (€)',
+                        data: values,
+                        backgroundColor: 'rgba(255, 179, 71, 0.6)',
+                        borderColor: '#ffb347',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: true } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function mostrarGraficoCompras() {
+            var container = document.getElementById('comprasChartContainer');
+            var data = window._comprasData;
+            if (!data || data.length === 0) {
+                alert('No hay datos de compras para graficar');
+                return;
+            }
+
+            container.style.display = 'block';
+            if (comprasChartInstance) { comprasChartInstance.destroy(); }
+
+            var fechas = {};
+            data.forEach(function(v) {
+                var fecha = v.fecha || '';
+                if (!fechas[fecha]) { fechas[fecha] = 0; }
+                fechas[fecha] += parseFloat(v.total || 0);
+            });
+
+            var labels = Object.keys(fechas).sort();
+            var values = labels.map(function(l) { return fechas[l]; });
+
+            var ctx = document.getElementById('comprasChart').getContext('2d');
+            comprasChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Compras (€)',
+                        data: values,
+                        backgroundColor: 'rgba(40, 167, 69, 0.6)',
+                        borderColor: '#28a745',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: true } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        // ================================================================
+        // TABS DE REPORTES
+        // ================================================================
+        var reportTabs = document.querySelectorAll('.report-tab-btn');
+        var reportContents = {
+            tabVentas: document.getElementById('tabVentas'),
+            tabStock: document.getElementById('tabStock'),
+            tabExistencia: document.getElementById('tabExistencia'),
+            tabCompras: document.getElementById('tabCompras'),
+            tabMerma: document.getElementById('tabMerma')
+        };
+
+        reportTabs.forEach(function(tab) {
+            tab.addEventListener('click', function() {
+                var tabId = this.dataset.tab;
+                reportTabs.forEach(function(t) { t.classList.remove('active'); });
+                this.classList.add('active');
+                Object.keys(reportContents).forEach(function(key) {
+                    reportContents[key].classList.remove('active');
+                });
+                if (reportContents[tabId]) {
+                    reportContents[tabId].classList.add('active');
+                    // Cargar datos al cambiar de tab
+                    if (tabId === 'tabVentas') { cargarReporteVentas(); }
+                    else if (tabId === 'tabStock') { cargarReporteStock(); }
+                    else if (tabId === 'tabExistencia') { cargarReporteExistencia(); }
+                    else if (tabId === 'tabCompras') { cargarReporteCompras(); }
+                    else if (tabId === 'tabMerma') { cargarReporteMerma(); }
+                }
+            });
+        });
 
         // ================================================================
         // EVENTOS
         // ================================================================
+        document.getElementById('btnVentasGenerar').addEventListener('click', cargarReporteVentas);
+        document.getElementById('btnVentasGraficar').addEventListener('click', mostrarGraficoVentas);
+        document.getElementById('btnStockGenerar').addEventListener('click', cargarReporteStock);
+        document.getElementById('btnExistenciaGenerar').addEventListener('click', cargarReporteExistencia);
+        document.getElementById('btnComprasGenerar').addEventListener('click', cargarReporteCompras);
+        document.getElementById('btnComprasGraficar').addEventListener('click', mostrarGraficoCompras);
+
         document.getElementById('btnRefrescar').addEventListener('click', function() {
-            cargarTodasLasTablas();
-            verificarConexion();
+            var activeTab = document.querySelector('.report-tab-btn.active');
+            if (activeTab) {
+                var tabId = activeTab.dataset.tab;
+                if (tabId === 'tabVentas') { cargarReporteVentas(); }
+                else if (tabId === 'tabStock') { cargarReporteStock(); }
+                else if (tabId === 'tabExistencia') { cargarReporteExistencia(); }
+                else if (tabId === 'tabCompras') { cargarReporteCompras(); }
+                else if (tabId === 'tabMerma') { cargarReporteMerma(); }
+            }
         });
 
         document.getElementById('btnCerrarSesion').addEventListener('click', function() {
@@ -622,18 +1051,24 @@
         // ================================================================
         // INICIALIZAR
         // ================================================================
-        verificarConexion();
-        setTimeout(cargarTodasLasTablas, 500);
+        document.getElementById('estadoConexion').innerHTML = '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
+        document.getElementById('servidorStatus').className = 'servidor-status';
 
-        // Recargar cada 60 segundos
-        setInterval(function() {
-            cargarTodasLasTablas();
-        }, 60000);
+        // Cargar fechas por defecto (últimos 30 días)
+        var hoy = new Date();
+        var hace30 = new Date();
+        hace30.setDate(hace30.getDate() - 30);
+        document.getElementById('ventasFechaIni').value = hace30.toISOString().slice(0,10);
+        document.getElementById('ventasFechaFin').value = hoy.toISOString().slice(0,10);
+        document.getElementById('comprasFechaIni').value = hace30.toISOString().slice(0,10);
+        document.getElementById('comprasFechaFin').value = hoy.toISOString().slice(0,10);
 
-        console.log('✅ Control System 240 - Mi Negocio (Dinámico)');
+        // Cargar reporte inicial (Ventas)
+        setTimeout(cargarReporteVentas, 500);
+
+        console.log('✅ Control System 240 - Reportes');
         console.log('📁 Negocio:', nombreNegocio);
         console.log('🔗 Supabase:', SUPABASE_URL);
-        console.log('📋 Tablas:', TABLAS);
 
     })();
 </script>
