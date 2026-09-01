@@ -34,7 +34,11 @@
             margin-bottom: 28px;
             flex-wrap: wrap;
         }
-        .logo-icon { font-size: 2.6rem; color: #ffb347; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08)); }
+        .logo-icon {
+            font-size: 2.6rem;
+            color: #ffb347;
+            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08));
+        }
         .brand-name {
             font-size: 2rem;
             font-weight: 700;
@@ -71,7 +75,10 @@
             margin-bottom: 8px;
             font-size: 0.9rem;
         }
-        .form-group label i { color: #ffb347; width: 22px; }
+        .form-group label i {
+            color: #ffb347;
+            width: 22px;
+        }
         .form-group input {
             width: 100%;
             padding: 14px 18px;
@@ -139,7 +146,15 @@
             gap: 20px;
             flex-wrap: wrap;
         }
-        .env-badge { display: inline-block; background: #17a2b8; color: white; padding: 2px 12px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; }
+        .env-badge {
+            display: inline-block;
+            background: #17a2b8;
+            color: white;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
         @media (max-width: 500px) {
             .login-container { padding: 28px 20px 32px; border-radius: 32px; }
             .brand-name { font-size: 1.6rem; }
@@ -156,7 +171,7 @@
     </div>
     <div class="subhead">
         <i class="fas fa-database" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio
+        Accede a tu negocio · Configuración General
     </div>
 
     <form id="loginForm" autocomplete="off">
@@ -186,7 +201,7 @@
 
 <script>
     // ================================================================
-    // LOGIN - GUARDA TODA LA CONFIGURACIÓN EN LA SESIÓN
+    // LOGIN - Verifica contra config-db.js
     // ================================================================
     var form = document.getElementById('loginForm');
     var inputNegocio = document.getElementById('inputNegocio');
@@ -220,49 +235,50 @@
             return;
         }
 
-        // 1. BUSCAR EN CONFIGURACIÓN GENERAL
-        var resultado = obtenerConfigNegocio(nombre);
-
-        if (!resultado) {
-            mostrarMensaje('❌ No existe "' + nombre + '" en la configuración.', 'error');
+        // ============================================================
+        // 0. VERIFICAR QUE config-db.js SE HAYA CARGADO
+        //    (si ves este mensaje, el problema es que config-db.js no
+        //    se subió/cargó, no un problema de negocio ni contraseña)
+        // ============================================================
+        if (typeof obtenerConfigNegocio !== 'function' || typeof CONFIG_NEGOCIOS === 'undefined') {
+            mostrarMensaje('⚠️ No se pudo cargar config-db.js. Verificá que el archivo esté en la misma carpeta que index.html.', 'error');
             return;
         }
 
+        // ============================================================
+        // 1. BUSCAR EN CONFIGURACIÓN GENERAL (única fuente de verdad:
+        //    config-db.js. No se carga ningún archivo extra por negocio)
+        // ============================================================
+        var resultado = obtenerConfigNegocio(nombre);
+
+        if (!resultado) {
+            mostrarMensaje('❌ No existe "' + nombre + '" en la configuración. Negocios disponibles: ' + obtenerNombresNegocios().join(', '), 'error');
+            return;
+        }
+
+        // ============================================================
         // 2. VERIFICAR CONTRASEÑA
+        // ============================================================
         if (resultado.config.password !== pass) {
             mostrarMensaje('❌ Contraseña incorrecta.', 'error');
             return;
         }
 
-        // 3. OBTENER LAS TABLAS DIRECTAMENTE DEL CONFIG
-        var tablasDelNegocio = resultado.config.tablas || [];
-
-        // 4. CONSTRUIR CONFIGURACIÓN COMPLETA
-        var configParaGuardar = {
-            nombre: resultado.config.nombre,
-            password: resultado.config.password,
-            tipo: resultado.config.tipo || 'almacen',
-            supabase: resultado.config.supabase,
-            tablas: tablasDelNegocio
-        };
-
-        // 5. GUARDAR SESIÓN
+        // ============================================================
+        // 3. GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
+        // ============================================================
         localStorage.setItem('controlSystem240_sesion', JSON.stringify({
             negocio: nombre,
             key: resultado.key,
-            config: configParaGuardar,
+            config: resultado.config,
             timestamp: Date.now()
         }));
 
-        // 6. VERIFICAR QUE SE GUARDÓ CORRECTAMENTE
-        var sesionGuardada = JSON.parse(localStorage.getItem('controlSystem240_sesion'));
-        console.log('✅ SESIÓN GUARDADA:');
-        console.log('📋 Tablas guardadas en sesión:', sesionGuardada.config.tablas);
-        console.log('📋 Cantidad de tablas:', sesionGuardada.config.tablas.length);
+        mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
 
-        mostrarMensaje('✅ Bienvenido a "' + nombre + '" - ' + tablasDelNegocio.length + ' tablas cargadas', 'success');
-
-        // 7. REDIRIGIR A MI NEGOCIO
+        // ============================================================
+        // 4. REDIRIGIR A MI NEGOCIO
+        // ============================================================
         setTimeout(function() {
             window.location.href = 'mi-negocio.html';
         }, 1000);
