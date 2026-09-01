@@ -26,44 +26,8 @@ const CONFIG_NEGOCIOS = {
                 "Ventas", "Ventas_Detalle"
             ]
         }
-    },
-
-    // ============================================================
-    // NEGOCIO 2: OTRO NEGOCIO (EJEMPLO)
-    // ============================================================
-    "otro-negocio": {
-        nombre: "otro negocio",
-        password: "456",
-        tipo: "almacen", // solo inventario
-        supabase: {
-            url: "https://otroproyecto.supabase.co/rest/v1/",
-            anonKey: "otra_llave_anon",
-            // serviceKey ELIMINADA a propósito: nunca debe vivir en un archivo que llegue al navegador/repo público.
-            tablas: {
-                inventario: "inventario",
-                ventas: "ventas"
-            }
-        }
-    },
-
-    // ============================================================
-    // NEGOCIO 3: TIENDA ONLINE (EJEMPLO)
-    // ============================================================
-    "tienda-online": {
-        nombre: "tienda online",
-        password: "789",
-        tipo: "piso",
-        supabase: {
-            url: "https://tiendita.supabase.co/rest/v1/",
-            anonKey: "llave_anon_tienda",
-            // serviceKey ELIMINADA a propósito: nunca debe vivir en un archivo que llegue al navegador/repo público.
-            tablas: {
-                inventario: "productos",
-                ventas: "pedidos"
-            }
-        }
-    }
-};
+    } // <--- Esta llave faltaba
+}; // <--- Punto y coma faltante
 
 // ================================================================
 // FUNCIONES PARA ACCEDER A LA CONFIGURACIÓN
