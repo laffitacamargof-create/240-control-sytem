@@ -19,7 +19,7 @@
             padding: 24px;
         }
         .login-container {
-            max-width: 480px;
+            max-width: 520px;
             width: 100%;
             background: white;
             border-radius: 48px;
@@ -63,7 +63,7 @@
             background: #f8fafc;
             border-radius: 0 16px 16px 0;
             padding: 12px 16px;
-            margin-bottom: 32px;
+            margin-bottom: 24px;
         }
         .form-group {
             margin-bottom: 22px;
@@ -79,6 +79,7 @@
             color: #ffb347;
             width: 22px;
         }
+        .form-group select,
         .form-group input {
             width: 100%;
             padding: 14px 18px;
@@ -89,6 +90,7 @@
             transition: 0.2s;
             font-family: 'Inter', sans-serif;
         }
+        .form-group select:focus,
         .form-group input:focus {
             outline: none;
             border-color: #ffb347;
@@ -155,6 +157,19 @@
             font-size: 0.7rem;
             font-weight: 600;
         }
+        .cadena-info {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            border: 1px solid #eef2f6;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.85rem;
+            color: #4a5b6e;
+        }
+        .cadena-info i { color: #ffb347; font-size: 1.1rem; }
         @media (max-width: 500px) {
             .login-container { padding: 28px 20px 32px; border-radius: 32px; }
             .brand-name { font-size: 1.6rem; }
@@ -167,17 +182,32 @@
     <div class="login-header">
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
-        <span class="env-badge" style="margin-left:auto;">Supabase</span>
+        <span class="env-badge" style="margin-left:auto;">Multi-Negocio</span>
     </div>
     <div class="subhead">
         <i class="fas fa-database" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio · Configuración General
+        Accede a tu negocio · Selecciona la cadena
+    </div>
+
+    <div class="cadena-info">
+        <i class="fas fa-store-alt"></i>
+        <span>Selecciona la cadena de negocios a la que perteneces</span>
     </div>
 
     <form id="loginForm" autocomplete="off">
         <div class="form-group">
-            <label><i class="fas fa-store"></i> Nombre del negocio</label>
-            <input type="text" id="inputNegocio" placeholder="Ej: mi primer negocio" required>
+            <label><i class="fas fa-network-wired"></i> Cadena</label>
+            <select id="inputCadena" required>
+                <option value="">Selecciona una cadena...</option>
+                <option value="vuelta-abajo">🏝️ Vuelta Abajo</option>
+                <!-- Se agregarán más cadenas dinámicamente -->
+            </select>
+        </div>
+        <div class="form-group" id="grupoNegocio" style="display:none;">
+            <label><i class="fas fa-store"></i> Negocio</label>
+            <select id="inputNegocio" required>
+                <option value="">Selecciona un negocio...</option>
+            </select>
         </div>
         <div class="form-group">
             <label><i class="fas fa-lock"></i> Contraseña</label>
@@ -195,20 +225,112 @@
 
     <div class="footer-note">
         <span><i class="fas fa-database"></i> Supabase Cloud</span>
-        <span><i class="fas fa-store"></i> Cada negocio = BD independiente</span>
+        <span><i class="fas fa-store"></i> Configuración dinámica</span>
     </div>
 </div>
 
 <script>
     // ================================================================
-    // LOGIN - Verifica contra config-db.js
+    // LOGIN - Con selección de cadena y negocio
     // ================================================================
     var form = document.getElementById('loginForm');
+    var inputCadena = document.getElementById('inputCadena');
     var inputNegocio = document.getElementById('inputNegocio');
     var inputPassword = document.getElementById('inputPassword');
+    var grupoNegocio = document.getElementById('grupoNegocio');
     var messageBox = document.getElementById('messageBox');
     var messageText = document.getElementById('messageText');
 
+    // ============================================================
+    // INICIALIZAR SELECTORES
+    // ============================================================
+    function inicializarSelectores() {
+        // Verificar que config-db.js esté cargado
+        if (typeof CONFIG_NEGOCIOS === 'undefined') {
+            mostrarMensaje('⚠️ No se pudo cargar config-db.js', 'error');
+            return;
+        }
+
+        // Obtener cadenas únicas
+        var cadenas = new Set();
+        var keys = Object.keys(CONFIG_NEGOCIOS);
+        for (var i = 0; i < keys.length; i++) {
+            var config = CONFIG_NEGOCIOS[keys[i]];
+            if (config.cadena) {
+                cadenas.add(config.cadena);
+            }
+        }
+
+        // Limpiar opciones existentes (mantener la primera)
+        var primerOption = inputCadena.querySelector('option[value=""]');
+        inputCadena.innerHTML = '';
+        inputCadena.appendChild(primerOption);
+
+        // Agregar cadenas
+        var nombresCadenas = {
+            'vuelta-abajo': '🏝️ Vuelta Abajo'
+        };
+        cadenas.forEach(function(cadena) {
+            var option = document.createElement('option');
+            option.value = cadena;
+            option.textContent = nombresCadenas[cadena] || '🏢 ' + cadena.charAt(0).toUpperCase() + cadena.slice(1);
+            inputCadena.appendChild(option);
+        });
+    }
+
+    // ============================================================
+    // CARGAR NEGOCIOS DE UNA CADENA
+    // ============================================================
+    function cargarNegociosPorCadena(cadena) {
+        if (!cadena) {
+            inputNegocio.innerHTML = '<option value="">Selecciona una cadena primero...</option>';
+            grupoNegocio.style.display = 'none';
+            return;
+        }
+
+        var negocios = [];
+        var keys = Object.keys(CONFIG_NEGOCIOS);
+        for (var i = 0; i < keys.length; i++) {
+            var config = CONFIG_NEGOCIOS[keys[i]];
+            if (config.cadena && config.cadena.toLowerCase() === cadena.toLowerCase()) {
+                negocios.push({
+                    key: keys[i],
+                    config: config
+                });
+            }
+        }
+
+        if (negocios.length === 0) {
+            inputNegocio.innerHTML = '<option value="">No hay negocios en esta cadena</option>';
+            grupoNegocio.style.display = 'block';
+            return;
+        }
+
+        inputNegocio.innerHTML = '<option value="">Selecciona un negocio...</option>';
+        for (var j = 0; j < negocios.length; j++) {
+            var option = document.createElement('option');
+            option.value = negocios[j].config.nombre;
+            option.textContent = '🏪 ' + negocios[j].config.nombre;
+            inputNegocio.appendChild(option);
+        }
+
+        grupoNegocio.style.display = 'block';
+    }
+
+    // ============================================================
+    // EVENTOS DE SELECTORES
+    // ============================================================
+    inputCadena.addEventListener('change', function() {
+        cargarNegociosPorCadena(this.value);
+        ocultarMensaje();
+    });
+
+    inputNegocio.addEventListener('change', ocultarMensaje);
+    inputPassword.addEventListener('input', ocultarMensaje);
+
+    // ============================================================
+    // MENSAJES
+    // ============================================================
     function mostrarMensaje(texto, tipo) {
         messageBox.style.display = 'flex';
         messageText.textContent = texto;
@@ -224,72 +346,86 @@
         messageBox.style.display = 'none';
     }
 
+    // ============================================================
+    // ACCEDER AL NEGOCIO
+    // ============================================================
     function accederNegocio(event) {
         event.preventDefault();
 
-        var nombre = inputNegocio.value.trim();
+        var cadena = inputCadena.value;
+        var nombre = inputNegocio.value;
         var pass = inputPassword.value.trim();
 
-        if (!nombre || !pass) {
-            mostrarMensaje('Completa ambos campos.', 'error');
+        if (!cadena) {
+            mostrarMensaje('Selecciona una cadena.', 'error');
+            return;
+        }
+
+        if (!nombre) {
+            mostrarMensaje('Selecciona un negocio.', 'error');
+            return;
+        }
+
+        if (!pass) {
+            mostrarMensaje('Ingresa la contraseña.', 'error');
             return;
         }
 
         // ============================================================
-        // 0. VERIFICAR QUE config-db.js SE HAYA CARGADO
-        //    (si ves este mensaje, el problema es que config-db.js no
-        //    se subió/cargó, no un problema de negocio ni contraseña)
+        // VERIFICAR CONFIGURACIÓN
         // ============================================================
-        if (typeof obtenerConfigNegocio !== 'function' || typeof CONFIG_NEGOCIOS === 'undefined') {
-            mostrarMensaje('⚠️ No se pudo cargar config-db.js. Verificá que el archivo esté en la misma carpeta que index.html.', 'error');
+        if (typeof CONFIG_NEGOCIOS === 'undefined') {
+            mostrarMensaje('⚠️ Configuración no cargada.', 'error');
             return;
         }
 
-        // ============================================================
-        // 1. BUSCAR EN CONFIGURACIÓN GENERAL (única fuente de verdad:
-        //    config-db.js. No se carga ningún archivo extra por negocio)
-        // ============================================================
         var resultado = obtenerConfigNegocio(nombre);
-
         if (!resultado) {
-            mostrarMensaje('❌ No existe "' + nombre + '" en la configuración. Negocios disponibles: ' + obtenerNombresNegocios().join(', '), 'error');
+            mostrarMensaje('❌ El negocio "' + nombre + '" no existe.', 'error');
             return;
         }
 
-        // ============================================================
-        // 2. VERIFICAR CONTRASEÑA
-        // ============================================================
+        // Verificar que pertenece a la cadena seleccionada
+        if (resultado.config.cadena !== cadena) {
+            mostrarMensaje('❌ El negocio no pertenece a la cadena seleccionada.', 'error');
+            return;
+        }
+
+        // Verificar contraseña
         if (resultado.config.password !== pass) {
             mostrarMensaje('❌ Contraseña incorrecta.', 'error');
             return;
         }
 
         // ============================================================
-        // 3. GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
+        // GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
         // ============================================================
         localStorage.setItem('controlSystem240_sesion', JSON.stringify({
             negocio: nombre,
             key: resultado.key,
             config: resultado.config,
+            cadena: cadena,
             timestamp: Date.now()
         }));
 
         mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
 
         // ============================================================
-        // 4. REDIRIGIR A MI NEGOCIO
+        // REDIRIGIR A MI NEGOCIO
         // ============================================================
         setTimeout(function() {
             window.location.href = 'mi-negocio.html';
         }, 1000);
     }
 
+    // ============================================================
+    // INICIALIZAR
+    // ============================================================
     form.addEventListener('submit', accederNegocio);
-    inputNegocio.addEventListener('input', ocultarMensaje);
-    inputPassword.addEventListener('input', ocultarMensaje);
+    inicializarSelectores();
 
-    console.log('✅ Control System 240 - Configuración General');
-    console.log('📁 Negocios disponibles:', obtenerNombresNegocios());
+    console.log('✅ Control System 240 - Sistema Multi-Negocio');
+    console.log('📁 Configuración cargada:', Object.keys(CONFIG_NEGOCIOS));
 </script>
 </body>
 </html>
