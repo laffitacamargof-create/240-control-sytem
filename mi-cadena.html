@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control System 240 · Mi Cadena</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <script src="config-db.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f4f7fc; min-height: 100vh; padding: 24px; }
+        .app-container {
+            max-width: 1100px; margin: 0 auto; background: white;
+            border-radius: 40px; box-shadow: 0 20px 60px rgba(11,43,68,0.12);
+            overflow: hidden;
+        }
+        .app-header {
+            background: linear-gradient(135deg,#0b2b44 0%,#1a4b6d 100%);
+            padding: 20px 32px; display: flex; align-items: center;
+            gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #ffb347;
+        }
+        .logo-icon { font-size: 2rem; color: #ffb347; }
+        .brand-name { font-size: 1.6rem; font-weight: 700; color: white; display: flex; align-items: center; gap: 8px; }
+        .brand-name span { background: #ffb347; color: #0b2b44; padding: 0 14px; border-radius: 100px; font-size: 1.3rem; font-weight: 800; }
+        .header-actions { margin-left: auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .badge {
+            background: rgba(255,255,255,0.15); color: white;
+            padding: 6px 18px; border-radius: 40px; font-weight: 500;
+            font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.1);
+        }
+        .badge i { color: #ffb347; margin-right: 6px; }
+        .btn-outline {
+            background: transparent; color: white; border: 1px solid rgba(255,255,255,0.3);
+            padding: 8px 20px; border-radius: 40px; font-weight: 600;
+            cursor: pointer; transition: 0.2s; font-family: 'Inter', sans-serif;
+            display: flex; align-items: center; gap: 8px; font-size: 0.9rem;
+        }
+        .btn-outline:hover { background: rgba(255,255,255,0.1); border-color: #ffb347; }
+        .panel { padding: 32px; }
+        h2 {
+            font-size: 1.4rem; font-weight: 600; color: #0b2b44;
+            display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+        }
+        h2 i { color: #ffb347; }
+        .subtitle { color: #5f738c; font-size: 0.9rem; margin-bottom: 28px; }
+        .negocios-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .negocio-card {
+            background: #f8fafc; border: 1px solid #eef2f6;
+            border-radius: 24px; padding: 24px;
+            transition: 0.2s; cursor: pointer;
+            display: flex; flex-direction: column; gap: 14px;
+            position: relative; overflow: hidden;
+        }
+        .negocio-card::before {
+            content: ''; position: absolute; top: 0; left: 0;
+            width: 100%; height: 4px; background: #ffb347;
+            transform: scaleX(0); transform-origin: left; transition: 0.3s;
+        }
+        .negocio-card:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(11,43,68,0.12); border-color: #ffb34760; }
+        .negocio-card:hover::before { transform: scaleX(1); }
+        .negocio-icon {
+            width: 52px; height: 52px; border-radius: 16px;
+            background: linear-gradient(135deg,#0b2b44,#1a4b6d);
+            display: flex; align-items: center; justify-content: center;
+            color: #ffb347; font-size: 1.5rem;
+        }
+        .negocio-nombre { font-size: 1.15rem; font-weight: 700; color: #0b2b44; }
+        .negocio-tipo {
+            display: inline-block; background: #ffb34720; color: #8a5a1a;
+            padding: 3px 12px; border-radius: 20px; font-size: 0.7rem;
+            font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+            width: fit-content;
+        }
+        .negocio-btn {
+            margin-top: auto; background: #0b2b44; color: white;
+            border: none; padding: 12px 20px; border-radius: 40px;
+            font-weight: 700; font-size: 0.9rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            gap: 10px; transition: 0.2s; font-family: 'Inter', sans-serif;
+        }
+        .negocio-btn:hover { background: #1a4b6d; }
+        .empty-state { padding: 60px 20px; text-align: center; color: #7a8b9e; }
+        .empty-state i { font-size: 3rem; color: #d0dbe8; margin-bottom: 16px; display: block; }
+        @media (max-width: 600px) {
+            .app-header { flex-direction: column; align-items: flex-start; }
+            .header-actions { margin-left: 0; width: 100%; }
+            .panel { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <header class="app-header">
+        <i class="fas fa-cubes logo-icon"></i>
+        <div class="brand-name">Control System <span>240</span></div>
+        <div class="header-actions">
+            <span class="badge" id="cadenaBadge"><i class="fas fa-network-wired"></i> Sin cadena</span>
+            <button class="btn-outline" id="btnSalir"><i class="fas fa-sign-out-alt"></i> Salir</button>
+        </div>
+    </header>
+
+    <div class="panel">
+        <h2><i class="fas fa-store-alt"></i> Mis Negocios</h2>
+        <p class="subtitle" id="subtitulo">Selecciona el negocio al que deseas acceder.</p>
+
+        <div class="negocios-grid" id="negociosGrid"></div>
+
+        <div class="empty-state" id="emptyState" style="display:none;">
+            <i class="fas fa-store-slash"></i>
+            <p>Esta cadena no tiene negocios configurados.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        'use strict';
+
+        // ============================================================
+        // VERIFICAR SESIÓN DE CADENA
+        // ============================================================
+        var cadenaData = localStorage.getItem('controlSystem240_cadena');
+        if (!cadenaData) { window.location.href = 'index.html'; return; }
+
+        var sesionCadena;
+        try { sesionCadena = JSON.parse(cadenaData); }
+        catch(e) { window.location.href = 'index.html'; return; }
+
+        var cadenaKey = sesionCadena.cadena;
+        var cadenaNombre = sesionCadena.nombre;
+
+        document.getElementById('cadenaBadge').innerHTML =
+            '<i class="fas fa-network-wired"></i> ' + cadenaNombre;
+        document.getElementById('subtitulo').textContent =
+            'Negocios disponibles en la cadena "' + cadenaNombre + '".';
+
+        // ============================================================
+        // LISTAR NEGOCIOS DE LA CADENA
+        // ============================================================
+        function renderNegocios() {
+            var grid = document.getElementById('negociosGrid');
+            var empty = document.getElementById('emptyState');
+
+            if (typeof CONFIG_CADENAS === 'undefined') {
+                grid.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: config-db.js no cargado.</p></div>';
+                return;
+            }
+
+            var negocios = obtenerNegociosDeCadena(cadenaKey);
+
+            if (!negocios || negocios.length === 0) {
+                empty.style.display = 'block';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < negocios.length; i++) {
+                var neg = negocios[i];
+                var cfg = neg.config;
+                html += '<div class="negocio-card" data-key="' + neg.key + '">' +
+                            '<div class="negocio-icon"><i class="fas fa-store"></i></div>' +
+                            '<div class="negocio-nombre">' + cfg.nombre + '</div>' +
+                            '<span class="negocio-tipo">' + (cfg.tipo || 'negocio') + '</span>' +
+                            '<button class="negocio-btn" data-key="' + neg.key + '">' +
+                                '<i class="fas fa-arrow-right"></i> Entrar' +
+                            '</button>' +
+                        '</div>';
+            }
+            grid.innerHTML = html;
+
+            // Click en tarjeta o botón
+            var cards = grid.querySelectorAll('.negocio-card');
+            cards.forEach(function(card) {
+                card.addEventListener('click', function() {
+                    entrarNegocio(this.dataset.key);
+                });
+            });
+        }
+
+        // ============================================================
+        // ENTRAR A UN NEGOCIO
+        // ============================================================
+        function entrarNegocio(negocioKey) {
+            var resultado = obtenerConfigNegocio(cadenaKey, negocioKey);
+            if (!resultado) {
+                alert('Negocio no encontrado.');
+                return;
+            }
+
+            // Guardar sesión de negocio
+            localStorage.setItem('controlSystem240_sesion', JSON.stringify({
+                cadena: cadenaKey,
+                cadenaNombre: cadenaNombre,
+                negocio: resultado.config.nombre,
+                key: negocioKey,
+                config: resultado.config,
+                timestamp: Date.now()
+            }));
+
+            window.location.href = 'mi-negocio.html';
+        }
+
+        // ============================================================
+        // BOTÓN SALIR
+        // ============================================================
+        document.getElementById('btnSalir').addEventListener('click', function() {
+            localStorage.removeItem('controlSystem240_cadena');
+            localStorage.removeItem('controlSystem240_sesion');
+            window.location.href = 'index.html';
+        });
+
+        renderNegocios();
+    })();
+</script>
+</body>
+</html>

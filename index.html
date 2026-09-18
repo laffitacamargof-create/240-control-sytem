@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Control System 240 · Acceso</title>
+    <title>Control System 240 · Acceso Cadena</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
     <script src="config-db.js"></script>
@@ -34,102 +34,39 @@
             margin-bottom: 28px;
             flex-wrap: wrap;
         }
-        .logo-icon {
-            font-size: 2.6rem;
-            color: #ffb347;
-            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08));
-        }
-        .brand-name {
-            font-size: 2rem;
-            font-weight: 700;
-            color: #0b2b44;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .brand-name span {
-            background: #ffb347;
-            color: #0b2b44;
-            padding: 0 16px;
-            border-radius: 100px;
-            font-size: 1.5rem;
-            font-weight: 800;
-        }
+        .logo-icon { font-size: 2.6rem; color: #ffb347; }
+        .brand-name { font-size: 2rem; font-weight: 700; color: #0b2b44; display: flex; align-items: center; gap: 8px; }
+        .brand-name span { background: #ffb347; color: #0b2b44; padding: 0 16px; border-radius: 100px; font-size: 1.5rem; font-weight: 800; }
         .subhead {
-            color: #4a5b6e;
-            font-size: 0.95rem;
+            color: #4a5b6e; font-size: 0.95rem;
             border-left: 4px solid #ffb347;
-            padding-left: 16px;
-            background: #f8fafc;
-            border-radius: 0 16px 16px 0;
-            padding: 12px 16px;
-            margin-bottom: 24px;
+            background: #f8fafc; border-radius: 0 16px 16px 0;
+            padding: 12px 16px; margin-bottom: 24px;
         }
-        .form-group {
-            margin-bottom: 22px;
-        }
-        .form-group label {
-            display: block;
-            font-weight: 600;
-            color: #1e3a5f;
-            margin-bottom: 8px;
-            font-size: 0.9rem;
-        }
-        .form-group label i {
-            color: #ffb347;
-            width: 22px;
-        }
-        .form-group select,
+        .form-group { margin-bottom: 22px; }
+        .form-group label { display: block; font-weight: 600; color: #1e3a5f; margin-bottom: 8px; font-size: 0.9rem; }
+        .form-group label i { color: #ffb347; width: 22px; }
         .form-group input {
-            width: 100%;
-            padding: 14px 18px;
-            border: 1px solid #dce3ec;
-            border-radius: 30px;
-            font-size: 1rem;
-            background: white;
-            transition: 0.2s;
+            width: 100%; padding: 14px 18px;
+            border: 1px solid #dce3ec; border-radius: 30px;
+            font-size: 1rem; background: white; transition: 0.2s;
             font-family: 'Inter', sans-serif;
         }
-        .form-group select:focus,
-        .form-group input:focus {
-            outline: none;
-            border-color: #ffb347;
-            box-shadow: 0 0 0 5px #ffb34730;
-        }
+        .form-group input:focus { outline: none; border-color: #ffb347; box-shadow: 0 0 0 5px #ffb34730; }
         .btn-primary {
-            background: #0b2b44;
-            color: white;
-            border: none;
-            padding: 15px 28px;
-            border-radius: 60px;
-            font-weight: 700;
-            font-size: 1.05rem;
-            cursor: pointer;
-            transition: 0.2s;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            width: 100%;
-            border: 1px solid #1a4b6d;
-            margin-top: 8px;
+            background: #0b2b44; color: white; border: none;
+            padding: 15px 28px; border-radius: 60px;
+            font-weight: 700; font-size: 1.05rem; cursor: pointer;
+            transition: 0.2s; display: inline-flex; align-items: center;
+            justify-content: center; gap: 12px; width: 100%;
+            border: 1px solid #1a4b6d; margin-top: 8px;
         }
-        .btn-primary:hover {
-            background: #1a4b6d;
-            transform: scale(1.01);
-            box-shadow: 0 10px 24px rgba(11,43,68,0.25);
-        }
+        .btn-primary:hover { background: #1a4b6d; transform: scale(1.01); box-shadow: 0 10px 24px rgba(11,43,68,0.25); }
         .message-box {
-            margin: 20px 0 0;
-            padding: 14px 20px;
-            border-radius: 60px;
-            background: #e8f0fe;
-            color: #0b2b44;
-            font-size: 0.95rem;
-            border-left: 5px solid #ffb347;
-            display: none;
-            align-items: center;
-            gap: 12px;
+            margin: 20px 0 0; padding: 14px 20px; border-radius: 60px;
+            background: #e8f0fe; color: #0b2b44; font-size: 0.95rem;
+            border-left: 5px solid #ffb347; display: none;
+            align-items: center; gap: 12px;
         }
         .message-box i { font-size: 1.2rem; color: #ffb347; }
         .message-box.error { background: #fee9e7; border-left-color: #d9534f; color: #a13d3a; }
@@ -137,39 +74,16 @@
         .message-box.success { background: #e3f5ec; border-left-color: #28a745; color: #1a6e3a; }
         .message-box.success i { color: #28a745; }
         .footer-note {
-            margin-top: 28px;
-            text-align: center;
-            color: #7a8b9e;
-            font-size: 0.8rem;
-            border-top: 1px solid #eef2f6;
-            padding-top: 24px;
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
+            margin-top: 28px; text-align: center; color: #7a8b9e;
+            font-size: 0.8rem; border-top: 1px solid #eef2f6;
+            padding-top: 24px; display: flex; justify-content: center;
+            gap: 20px; flex-wrap: wrap;
         }
         .env-badge {
-            display: inline-block;
-            background: #17a2b8;
-            color: white;
-            padding: 2px 12px;
-            border-radius: 20px;
-            font-size: 0.7rem;
-            font-weight: 600;
+            display: inline-block; background: #17a2b8; color: white;
+            padding: 2px 12px; border-radius: 20px;
+            font-size: 0.7rem; font-weight: 600;
         }
-        .cadena-info {
-            background: #f8fafc;
-            border-radius: 16px;
-            padding: 12px 16px;
-            margin-bottom: 20px;
-            border: 1px solid #eef2f6;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 0.85rem;
-            color: #4a5b6e;
-        }
-        .cadena-info i { color: #ffb347; font-size: 1.1rem; }
         @media (max-width: 500px) {
             .login-container { padding: 28px 20px 32px; border-radius: 32px; }
             .brand-name { font-size: 1.6rem; }
@@ -182,35 +96,20 @@
     <div class="login-header">
         <i class="fas fa-cubes logo-icon"></i>
         <div class="brand-name">Control System <span>240</span></div>
-        <span class="env-badge" style="margin-left:auto;">Multi-Negocio</span>
+        <span class="env-badge" style="margin-left:auto;">Acceso Cadena</span>
     </div>
     <div class="subhead">
-        <i class="fas fa-database" style="color:#ffb347; margin-right:8px;"></i> 
-        Accede a tu negocio · Selecciona la cadena
-    </div>
-
-    <div class="cadena-info">
-        <i class="fas fa-store-alt"></i>
-        <span>Selecciona la cadena de negocios a la que perteneces</span>
+        <i class="fas fa-network-wired" style="color:#ffb347; margin-right:8px;"></i>
+        Ingresa el nombre de tu cadena y su contraseña
     </div>
 
     <form id="loginForm" autocomplete="off">
         <div class="form-group">
-            <label><i class="fas fa-network-wired"></i> Cadena</label>
-            <select id="inputCadena" required>
-                <option value="">Selecciona una cadena...</option>
-                <option value="vuelta-abajo">🏝️ Vuelta Abajo</option>
-                <!-- Se agregarán más cadenas dinámicamente -->
-            </select>
-        </div>
-        <div class="form-group" id="grupoNegocio" style="display:none;">
-            <label><i class="fas fa-store"></i> Negocio</label>
-            <select id="inputNegocio" required>
-                <option value="">Selecciona un negocio...</option>
-            </select>
+            <label><i class="fas fa-network-wired"></i> Nombre de la cadena</label>
+            <input type="text" id="inputCadena" placeholder="Ej: vuelta-abajo" required>
         </div>
         <div class="form-group">
-            <label><i class="fas fa-lock"></i> Contraseña</label>
+            <label><i class="fas fa-lock"></i> Contraseña de la cadena</label>
             <input type="password" id="inputPassword" placeholder="Contraseña" required>
         </div>
         <button type="submit" class="btn-primary">
@@ -225,207 +124,61 @@
 
     <div class="footer-note">
         <span><i class="fas fa-database"></i> Supabase Cloud</span>
-        <span><i class="fas fa-store"></i> Configuración dinámica</span>
+        <span><i class="fas fa-store"></i> Multi-Cadena</span>
     </div>
 </div>
 
 <script>
-    // ================================================================
-    // LOGIN - Con selección de cadena y negocio
-    // ================================================================
     var form = document.getElementById('loginForm');
     var inputCadena = document.getElementById('inputCadena');
-    var inputNegocio = document.getElementById('inputNegocio');
     var inputPassword = document.getElementById('inputPassword');
-    var grupoNegocio = document.getElementById('grupoNegocio');
     var messageBox = document.getElementById('messageBox');
     var messageText = document.getElementById('messageText');
 
-    // ============================================================
-    // INICIALIZAR SELECTORES
-    // ============================================================
-    function inicializarSelectores() {
-        // Verificar que config-db.js esté cargado
-        if (typeof CONFIG_NEGOCIOS === 'undefined') {
-            mostrarMensaje('⚠️ No se pudo cargar config-db.js', 'error');
-            return;
-        }
-
-        // Obtener cadenas únicas
-        var cadenas = new Set();
-        var keys = Object.keys(CONFIG_NEGOCIOS);
-        for (var i = 0; i < keys.length; i++) {
-            var config = CONFIG_NEGOCIOS[keys[i]];
-            if (config.cadena) {
-                cadenas.add(config.cadena);
-            }
-        }
-
-        // Limpiar opciones existentes (mantener la primera)
-        var primerOption = inputCadena.querySelector('option[value=""]');
-        inputCadena.innerHTML = '';
-        inputCadena.appendChild(primerOption);
-
-        // Agregar cadenas
-        var nombresCadenas = {
-            'vuelta-abajo': '🏝️ Vuelta Abajo'
-        };
-        cadenas.forEach(function(cadena) {
-            var option = document.createElement('option');
-            option.value = cadena;
-            option.textContent = nombresCadenas[cadena] || '🏢 ' + cadena.charAt(0).toUpperCase() + cadena.slice(1);
-            inputCadena.appendChild(option);
-        });
-    }
-
-    // ============================================================
-    // CARGAR NEGOCIOS DE UNA CADENA
-    // ============================================================
-    function cargarNegociosPorCadena(cadena) {
-        if (!cadena) {
-            inputNegocio.innerHTML = '<option value="">Selecciona una cadena primero...</option>';
-            grupoNegocio.style.display = 'none';
-            return;
-        }
-
-        var negocios = [];
-        var keys = Object.keys(CONFIG_NEGOCIOS);
-        for (var i = 0; i < keys.length; i++) {
-            var config = CONFIG_NEGOCIOS[keys[i]];
-            if (config.cadena && config.cadena.toLowerCase() === cadena.toLowerCase()) {
-                negocios.push({
-                    key: keys[i],
-                    config: config
-                });
-            }
-        }
-
-        if (negocios.length === 0) {
-            inputNegocio.innerHTML = '<option value="">No hay negocios en esta cadena</option>';
-            grupoNegocio.style.display = 'block';
-            return;
-        }
-
-        inputNegocio.innerHTML = '<option value="">Selecciona un negocio...</option>';
-        for (var j = 0; j < negocios.length; j++) {
-            var option = document.createElement('option');
-            option.value = negocios[j].config.nombre;
-            option.textContent = '🏪 ' + negocios[j].config.nombre;
-            inputNegocio.appendChild(option);
-        }
-
-        grupoNegocio.style.display = 'block';
-    }
-
-    // ============================================================
-    // EVENTOS DE SELECTORES
-    // ============================================================
-    inputCadena.addEventListener('change', function() {
-        cargarNegociosPorCadena(this.value);
-        ocultarMensaje();
-    });
-
-    inputNegocio.addEventListener('change', ocultarMensaje);
-    inputPassword.addEventListener('input', ocultarMensaje);
-
-    // ============================================================
-    // MENSAJES
-    // ============================================================
     function mostrarMensaje(texto, tipo) {
         messageBox.style.display = 'flex';
         messageText.textContent = texto;
         messageBox.className = 'message-box';
-        if (tipo === 'error') {
-            messageBox.classList.add('error');
-        } else if (tipo === 'success') {
-            messageBox.classList.add('success');
-        }
+        if (tipo === 'error') messageBox.classList.add('error');
+        else if (tipo === 'success') messageBox.classList.add('success');
     }
+    function ocultarMensaje() { messageBox.style.display = 'none'; }
 
-    function ocultarMensaje() {
-        messageBox.style.display = 'none';
-    }
+    inputCadena.addEventListener('input', ocultarMensaje);
+    inputPassword.addEventListener('input', ocultarMensaje);
 
-    // ============================================================
-    // ACCEDER AL NEGOCIO
-    // ============================================================
-    function accederNegocio(event) {
-        event.preventDefault();
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        var nombreCadena = inputCadena.value.trim().toLowerCase();
+        var pass = inputPassword.value;
 
-        var cadena = inputCadena.value;
-        var nombre = inputNegocio.value;
-        var pass = inputPassword.value.trim();
+        if (!nombreCadena) { mostrarMensaje('Ingresa el nombre de la cadena.', 'error'); return; }
+        if (!pass) { mostrarMensaje('Ingresa la contraseña.', 'error'); return; }
 
-        if (!cadena) {
-            mostrarMensaje('Selecciona una cadena.', 'error');
-            return;
-        }
-
-        if (!nombre) {
-            mostrarMensaje('Selecciona un negocio.', 'error');
-            return;
-        }
-
-        if (!pass) {
-            mostrarMensaje('Ingresa la contraseña.', 'error');
-            return;
-        }
-
-        // ============================================================
-        // VERIFICAR CONFIGURACIÓN
-        // ============================================================
-        if (typeof CONFIG_NEGOCIOS === 'undefined') {
+        if (typeof CONFIG_CADENAS === 'undefined') {
             mostrarMensaje('⚠️ Configuración no cargada.', 'error');
             return;
         }
 
-        var resultado = obtenerConfigNegocio(nombre);
+        var resultado = verificarCadena(nombreCadena, pass);
         if (!resultado) {
-            mostrarMensaje('❌ El negocio "' + nombre + '" no existe.', 'error');
+            mostrarMensaje('❌ Cadena o contraseña incorrecta.', 'error');
             return;
         }
 
-        // Verificar que pertenece a la cadena seleccionada
-        if (resultado.config.cadena !== cadena) {
-            mostrarMensaje('❌ El negocio no pertenece a la cadena seleccionada.', 'error');
-            return;
-        }
-
-        // Verificar contraseña
-        if (resultado.config.password !== pass) {
-            mostrarMensaje('❌ Contraseña incorrecta.', 'error');
-            return;
-        }
-
-        // ============================================================
-        // GUARDAR SESIÓN CON TODA LA CONFIGURACIÓN
-        // ============================================================
-        localStorage.setItem('controlSystem240_sesion', JSON.stringify({
-            negocio: nombre,
-            key: resultado.key,
-            config: resultado.config,
-            cadena: cadena,
+        // Guardar sesión de cadena
+        localStorage.setItem('controlSystem240_cadena', JSON.stringify({
+            cadena: resultado.key,
+            nombre: resultado.config.nombre,
             timestamp: Date.now()
         }));
 
-        mostrarMensaje('✅ Bienvenido a "' + nombre + '"', 'success');
+        mostrarMensaje('✅ Bienvenido a la cadena "' + resultado.config.nombre + '"', 'success');
 
-        // ============================================================
-        // REDIRIGIR A MI NEGOCIO
-        // ============================================================
         setTimeout(function() {
-            window.location.href = 'mi-negocio.html';
-        }, 1000);
-    }
-
-    // ============================================================
-    // INICIALIZAR
-    // ============================================================
-    form.addEventListener('submit', accederNegocio);
-    inicializarSelectores();
-
-    console.log('✅ Control System 240 - Sistema Multi-Negocio');
-    console.log('📁 Configuración cargada:', Object.keys(CONFIG_NEGOCIOS));
+            window.location.href = 'mi-cadena.html';
+        }, 800);
+    });
 </script>
 </body>
 </html>
