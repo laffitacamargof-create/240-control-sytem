@@ -1,125 +1,68 @@
 // ================================================================
-// CONFIGURACIÓN GENERAL - SISTEMA MULTI-NEGOCIO
+// CONFIGURACIÓN GENERAL - SISTEMA MULTI-CADENA / MULTI-NEGOCIO
 // ================================================================
 
-const CONFIG_NEGOCIOS = {
+const CONFIG_CADENAS = {
     // ============================================================
-    // NEGOCIO: Vuelta Abajo Palma (único negocio activo)
+    // CADENA: Vuelta Abajo
     // ============================================================
-    "vuelta-abajo-palma": {
-        nombre: "Vuelta Abajo Palma",
+    "vuelta-abajo": {
+        nombre: "Vuelta Abajo",
         password: "123",
-        cadena: "vuelta-abajo",
-        tipo: "restaurante",
-        // ========================================================
-        // UBICACIÓN DE LA CONFIGURACIÓN ESPECÍFICA
-        // ========================================================
-        configEspecifica: "config-vuelta-abajo-palma.js",
-        // ========================================================
-        // CONEXIÓN DIRECTA A SUPABASE
-        // ========================================================
-        supabase: {
-            url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
-            anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T",
-            // Se leen TODAS las tablas automáticamente
-            // No es necesario listarlas aquí
-        },
-        // ========================================================
-        // CONFIGURACIÓN DE REPORTES (se sobrescribe con la específica)
-        // ========================================================
-        reportesMapa: {
-            // Este mapa se completará con la configuración específica
-            // o se detectará automáticamente
+        negocios: {
+            // ====================================================
+            // NEGOCIO: Vuelta Abajo Palma
+            // ====================================================
+            "vuelta-abajo-palma": {
+                nombre: "Vuelta Abajo Palma",
+                tipo: "restaurante",
+                configEspecifica: "config-vuelta-abajo-palma.js",
+                supabase: {
+                    url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
+                    anonKey: "sb_publishable_xRP_-tiKCzIMmdGEAjNSwQ_YGsI3Q8T"
+                }
+            }
         }
     }
 };
 
 // ================================================================
-// FUNCIONES PARA ACCEDER A LA CONFIGURACIÓN
+// FUNCIONES DE ACCESO
 // ================================================================
 
-// Obtener configuración de un negocio por nombre
-function obtenerConfigNegocio(nombreNegocio) {
-    var keys = Object.keys(CONFIG_NEGOCIOS);
-    for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        if (CONFIG_NEGOCIOS[key].nombre.toLowerCase() === nombreNegocio.toLowerCase()) {
-            return {
-                key: key,
-                config: CONFIG_NEGOCIOS[key]
-            };
-        }
-    }
-    return null;
+// Verificar cadena + contraseña
+function verificarCadena(nombreCadena, password) {
+    var key = nombreCadena.toLowerCase().trim();
+    if (!CONFIG_CADENAS[key]) return null;
+    if (CONFIG_CADENAS[key].password !== password) return null;
+    return { key: key, config: CONFIG_CADENAS[key] };
 }
 
-// Obtener todos los nombres de negocios
-function obtenerNombresNegocios() {
-    var nombres = [];
-    var keys = Object.keys(CONFIG_NEGOCIOS);
-    for (var i = 0; i < keys.length; i++) {
-        nombres.push(CONFIG_NEGOCIOS[keys[i]].nombre);
-    }
-    return nombres;
-}
-
-// Obtener negocios por cadena
-function obtenerNegociosPorCadena(cadena) {
+// Obtener todos los negocios de una cadena
+function obtenerNegociosDeCadena(cadenaKey) {
+    var cadena = CONFIG_CADENAS[cadenaKey];
+    if (!cadena || !cadena.negocios) return [];
     var resultados = [];
-    var keys = Object.keys(CONFIG_NEGOCIOS);
+    var keys = Object.keys(cadena.negocios);
     for (var i = 0; i < keys.length; i++) {
-        var config = CONFIG_NEGOCIOS[keys[i]];
-        if (config.cadena && config.cadena.toLowerCase() === cadena.toLowerCase()) {
-            resultados.push({
-                key: keys[i],
-                config: config
-            });
-        }
+        resultados.push({
+            key: keys[i],
+            config: cadena.negocios[keys[i]]
+        });
     }
     return resultados;
 }
 
-// Verificar si un negocio existe
-function existeNegocio(nombreNegocio) {
-    return obtenerConfigNegocio(nombreNegocio) !== null;
+// Obtener configuración de un negocio dentro de una cadena
+function obtenerConfigNegocio(cadenaKey, negocioKey) {
+    var cadena = CONFIG_CADENAS[cadenaKey];
+    if (!cadena || !cadena.negocios) return null;
+    var negocio = cadena.negocios[negocioKey];
+    if (!negocio) return null;
+    return { key: negocioKey, config: negocio };
 }
 
-// Verificar contraseña
-function verificarPassword(nombreNegocio, password) {
-    var resultado = obtenerConfigNegocio(nombreNegocio);
-    if (!resultado) return false;
-    return resultado.config.password === password;
-}
-
-// Cargar configuración específica de un negocio
-function cargarConfigEspecifica(nombreNegocio) {
-    var resultado = obtenerConfigNegocio(nombreNegocio);
-    if (!resultado) return null;
-    
-    var configEspecifica = resultado.config.configEspecifica;
-    if (!configEspecifica) return null;
-    
-    try {
-        // Intentar cargar el archivo de configuración específica
-        var script = document.createElement('script');
-        script.src = configEspecifica;
-        script.async = false;
-        document.head.appendChild(script);
-        
-        // Esperar a que se cargue
-        return new Promise(function(resolve, reject) {
-            script.onload = function() {
-                if (typeof CONFIG_ESPECIFICA !== 'undefined') {
-                    resolve(CONFIG_ESPECIFICA);
-                } else {
-                    reject(new Error('Configuración específica no encontrada'));
-                }
-            };
-            script.onerror = function() {
-                reject(new Error('Error al cargar configuración específica'));
-            };
-        });
-    } catch (e) {
-        return null;
-    }
+// Listar todas las cadenas
+function obtenerCadenas() {
+    return Object.keys(CONFIG_CADENAS);
 }
