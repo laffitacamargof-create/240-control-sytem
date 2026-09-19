@@ -210,11 +210,11 @@
         // ============================================================
         function detectarTablas() {
             var tablasPosibles = [
-                'productos', 'cartastecnicas', 'cartastecnicas_detalle',
+                'productos', 'cartastecnicas', 'cartastecnicas_detalle', 'cartastecnicas_visual',
                 'ventas', 'ventas_detalle', 'recepciones', 'recepciones_detalle',
                 'mermas', 'mermas_detalle', 'transferencias', 'transferencias_detalle',
-                'otrosgastos', 'departamentos', 'usuarios', 'familias',
-                'config', 'um', 'redcajas', 'temp', 'temp2'
+                'otrosgastos', 'razongastos', 'departamentos', 'familias',
+                'config', 'um', 'redcajas', 'temp', 'temp2', 'tablas'
             ];
 
             var promesas = tablasPosibles.map(function(tabla) {
