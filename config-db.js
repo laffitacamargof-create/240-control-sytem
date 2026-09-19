@@ -7,15 +7,15 @@ const CONFIG_CADENAS = {
     // CADENA: Vuelta Abajo
     // ============================================================
     "vuelta-abajo": {
-        nombre: "Vuelta Abajo",
+        nombre: "vuelta abajo",
         password: "123",
         negocios: {
             // ====================================================
             // NEGOCIO: Vuelta Abajo Palma
             // ====================================================
-            "vuelta-abajo-palma": {
+            "vuelta abajo palma": {
                 nombre: "Vuelta Abajo Palma",
-                tipo: "restaurante",
+                tipo: "punto de venta",
                 configEspecifica: "config-vuelta-abajo-palma.js",
                 supabase: {
                     url: "https://fxtioitrdtahmljclyqv.supabase.co/rest/v1/",
