@@ -72,6 +72,19 @@
             display: flex; align-items: center; gap: 8px; font-size: 0.85rem;
         }
         .aviso-default .btn-crear:hover { background: #1a4b6d; }
+        .chart-container {
+            margin: 0 0 16px; padding: 16px; background: white; border-radius: 16px;
+            border: 1px solid #eef2f6; position: relative; height: 280px;
+        }
+        .chart-container canvas { width: 100% !important; height: 100% !important; }
+        .aviso-banner {
+            padding: 12px 18px; border-radius: 14px; margin-bottom: 10px;
+            display: flex; align-items: center; gap: 10px; font-size: 0.85rem;
+            border-left: 4px solid #ffc107; background: #fff8e1; color: #856404;
+        }
+        .aviso-banner.aviso-error { border-left-color: #dc3545; background: #fbe9e7; color: #a13d3a; }
+        .aviso-banner.aviso-info { border-left-color: #17a2b8; background: #e3f6fa; color: #0b5566; }
+        .aviso-banner i { color: inherit; }
         @media (max-width:700px){
             .app-header{flex-direction:column;align-items:start;}
             .header-actions{margin-left:0;width:100%;}
@@ -109,6 +122,7 @@
         </div>
 
         <div id="avisoDefault"></div>
+        <div id="avisosContainer"></div>
 
         <div class="report-tabs" id="reportTabs"></div>
 
@@ -155,6 +169,7 @@
         var configEspecifica = null;
         var reportesMapa = {};
         var visualizacion = {};
+        var avisos = [];
         var reglasNegocio = {};
         var tablasDisponibles = {};
         var tablasDetectadas = [];
@@ -185,6 +200,7 @@
                         configEspecifica = CONFIG_ESPECIFICA;
                         reportesMapa = configEspecifica.reportesMapa || {};
                         visualizacion = configEspecifica.visualizacion || {};
+                        avisos = configEspecifica.avisos || [];
                         reglasNegocio = configEspecifica.reglasNegocio || {};
                         document.getElementById('configNombre').textContent = configFile;
                         document.getElementById('configTag').textContent = '✓ Específica';
@@ -370,6 +386,150 @@
         }
 
         // ============================================================
+        // TRAER TODAS LAS FILAS (Supabase limita cada respuesta a ~1000,
+        // asi que se piden por bloques con el header "Range" hasta agotarlas)
+        // ============================================================
+        function fetchTodasLasFilas(urlBase) {
+            var TAMANO_PAGINA = 1000;
+            var todas = [];
+            function pedirDesde(desde) {
+                return fetch(urlBase, {
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_KEY,
+                        'Range-Unit': 'items',
+                        'Range': desde + '-' + (desde + TAMANO_PAGINA - 1)
+                    }
+                }).then(function(r) {
+                    if (!r.ok && r.status !== 206) { throw new Error('Error ' + r.status); }
+                    return r.json();
+                }).then(function(pagina) {
+                    todas = todas.concat(pagina || []);
+                    if (pagina && pagina.length === TAMANO_PAGINA) {
+                        return pedirDesde(desde + TAMANO_PAGINA);
+                    }
+                    return todas;
+                });
+            }
+            return pedirDesde(0);
+        }
+
+        // ============================================================
+        // GRÁFICAS (a partir de "visualizacion" en CONFIG_ESPECIFICA)
+        // ============================================================
+        var chartInstances = {};
+        function crearGrafico(contenedorId, vizConfig, datos) {
+            if (typeof Chart === 'undefined' || !vizConfig) return;
+            var contenedor = document.getElementById(contenedorId);
+            if (!contenedor) return;
+            if (chartInstances[contenedorId]) { chartInstances[contenedorId].destroy(); }
+            contenedor.innerHTML = '';
+            var canvas = document.createElement('canvas');
+            contenedor.appendChild(canvas);
+
+            var labels, datasets;
+            var colores = ['#ffb347', '#28a745', '#17a2b8', '#dc3545'];
+
+            if (vizConfig.tipo === 'barras' && !vizConfig.series) {
+                var agrupado = {};
+                datos.forEach(function(row) {
+                    var clave = row[vizConfig.eje_x];
+                    if (clave === undefined || clave === null) return;
+                    var valor = parseFloat(row[vizConfig.eje_y] || 0);
+                    agrupado[clave] = (agrupado[clave] || 0) + valor;
+                });
+                var claves = Object.keys(agrupado);
+                claves.sort(function(a,b) { return agrupado[b] - agrupado[a]; });
+                if (vizConfig.limite) { claves = claves.slice(0, vizConfig.limite); }
+                labels = claves;
+                datasets = [{
+                    label: vizConfig.titulo || vizConfig.eje_y,
+                    data: claves.map(function(c) { return agrupado[c]; }),
+                    backgroundColor: colores[0]
+                }];
+            } else {
+                var series = vizConfig.series || [{ campo: vizConfig.eje_y, etiqueta: vizConfig.titulo || vizConfig.eje_y }];
+                var agrupadoPorEje = {};
+                datos.forEach(function(row) {
+                    var clave = row[vizConfig.eje_x];
+                    if (clave === undefined || clave === null) return;
+                    if (!agrupadoPorEje[clave]) agrupadoPorEje[clave] = {};
+                    series.forEach(function(s) {
+                        var id = s.campo || s.etiqueta;
+                        var v = s.conteo ? 1 : parseFloat(row[s.campo] || 0);
+                        agrupadoPorEje[clave][id] = (agrupadoPorEje[clave][id] || 0) + v;
+                    });
+                });
+                labels = Object.keys(agrupadoPorEje).sort();
+                datasets = series.map(function(s, idx) {
+                    var id = s.campo || s.etiqueta;
+                    return {
+                        label: s.etiqueta || s.campo,
+                        data: labels.map(function(l) { return agrupadoPorEje[l][id] || 0; }),
+                        borderColor: colores[idx % colores.length],
+                        backgroundColor: colores[idx % colores.length] + '33',
+                        tension: 0.3,
+                        fill: vizConfig.tipo === 'area'
+                    };
+                });
+            }
+
+            chartInstances[contenedorId] = new Chart(canvas.getContext('2d'), {
+                type: (vizConfig.tipo === 'barras') ? 'bar' : 'line',
+                data: { labels: labels, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { title: { display: !!vizConfig.titulo, text: vizConfig.titulo || '' } }
+                }
+            });
+        }
+
+        // ============================================================
+        // AVISOS (a partir de "avisos" en CONFIG_ESPECIFICA)
+        // ============================================================
+        function evaluarCondicion(row, cond) {
+            if (!cond || !cond.campo || !cond.operador) return false;
+            var valor = parseFloat(row[cond.campo]);
+            var comparar = cond.comparar_con_campo !== undefined
+                ? parseFloat(row[cond.comparar_con_campo])
+                : parseFloat(cond.comparar_con_valor);
+            if (isNaN(valor) || isNaN(comparar)) return false;
+            switch (cond.operador) {
+                case '<': return valor < comparar;
+                case '<=': return valor <= comparar;
+                case '>': return valor > comparar;
+                case '>=': return valor >= comparar;
+                case '==': return valor === comparar;
+                default: return false;
+            }
+        }
+
+        function evaluarAvisos(tabla, datos) {
+            var contenedor = document.getElementById('avisosContainer');
+            if (!contenedor) return;
+            var reglas = (avisos || []).filter(function(a) { return a.tabla === tabla; });
+            if (reglas.length === 0) { contenedor.innerHTML = ''; return; }
+
+            var html = '';
+            reglas.forEach(function(regla) {
+                var coincidencias = datos.filter(function(row) { return evaluarCondicion(row, regla.condicion); });
+                var clase = regla.severidad === 'error' ? 'aviso-error' : (regla.severidad === 'info' ? 'aviso-info' : '');
+                coincidencias.slice(0, 5).forEach(function(row) {
+                    var mensaje = (regla.mensaje || 'Aviso').replace(/\{(\w+)\}/g, function(_, campo) {
+                        return row[campo] !== undefined && row[campo] !== null ? row[campo] : '';
+                    });
+                    html += '<div class="aviso-banner ' + clase + '"><i class="fas fa-exclamation-triangle"></i> ' + mensaje + '</div>';
+                });
+                if (coincidencias.length > 5) {
+                    html += '<div class="aviso-banner aviso-info"><i class="fas fa-info-circle"></i> +' +
+                        (coincidencias.length - 5) + ' avisos más de "' + (regla.id || tabla) + '"</div>';
+                }
+            });
+            contenedor.innerHTML = html;
+        }
+
+        // ============================================================
         // CARGAR REPORTE
         // ============================================================
         function cargarReporte(tabId, tabla, keyConfig, esDefault) {
@@ -391,13 +551,7 @@
 
             container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando ' + nombreTabla + '...</div>';
 
-            fetch(SUPABASE_URL + nombreTabla + '?select=*&limit=500', {
-                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-            })
-            .then(function(r) {
-                if (!r.ok) throw new Error('Error ' + r.status);
-                return r.json();
-            })
+            fetchTodasLasFilas(SUPABASE_URL + nombreTabla + '?select=*')
             .then(function(datos) {
                 if (!datos || datos.length === 0) {
                     container.innerHTML = '<div class="empty-state"><i class="fas fa-database"></i><p>No hay datos en ' + nombreTabla + '</p></div>';
@@ -425,8 +579,16 @@
                     ? nombreTabla.charAt(0).toUpperCase() + nombreTabla.slice(1) + ' (predeterminado)'
                     : tabId.replace('tab', '').charAt(0).toUpperCase() + tabId.replace('tab', '').slice(1);
 
+                evaluarAvisos(nombreTabla, datos);
+
+                var vizConfig = visualizacion[keyConfig] || visualizacion[nombreTabla];
+
                 var html = '<div class="flex-between"><h2><i class="fas fa-table"></i> ' +
                            titulo + '</h2><span class="badge-count">' + datos.length + ' registros</span></div>';
+
+                if (vizConfig) {
+                    html += '<div class="chart-container" id="chartFor_' + tabId + '"></div>';
+                }
 
                 html += '<div class="table-wrap"><table><thead><tr>';
                 columnasMostrar.forEach(function(col) {
@@ -435,7 +597,7 @@
                 });
                 html += '</tr></thead><tbody>';
 
-                datos.slice(0, 100).forEach(function(row) {
+                datos.forEach(function(row) {
                     html += '<tr>';
                     columnasMostrar.forEach(function(col) {
                         var valor = row[col];
@@ -455,12 +617,13 @@
                     });
                     html += '</tr>';
                 });
-                if (datos.length > 100) {
-                    html += '<tr><td colspan="' + columnasMostrar.length + '" style="text-align:center;color:#6a7b8e;">Mostrando 100 de ' + datos.length + ' registros</td></tr>';
-                }
                 html += '</tbody></table></div>';
 
                 container.innerHTML = html;
+
+                if (vizConfig) {
+                    crearGrafico('chartFor_' + tabId, vizConfig, datos);
+                }
             })
             .catch(function(err) {
                 container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
@@ -492,7 +655,21 @@
                 lineas.push('        }' + (i < tablasDetectadas.length - 1 ? ',' : ''));
             }
             lineas.push('    },');
-            lineas.push('    visualizacion: {},');
+            lineas.push('    // Que graficas mostrar arriba de cada tabla. Deja {} si no quieres ninguna.');
+            lineas.push('    // tipo: "linea" o "barras". eje_x: columna para el eje horizontal.');
+            lineas.push('    // Para una sola serie: eje_y: "columna". Para varias: series: [{campo, etiqueta}].');
+            lineas.push('    visualizacion: {');
+            lineas.push('        // ejemplo: ventas: { tipo: "linea", eje_x: "fecha", eje_y: "totalefectivo", titulo: "Ventas por dia" }');
+            lineas.push('    },');
+            lineas.push('    // Avisos automaticos que revisan cada fila cargada y muestran un banner');
+            lineas.push('    // si se cumple la condicion. operador: "<", "<=", ">", ">=", "==".');
+            lineas.push('    // comparar_con_campo compara contra OTRA columna de la misma fila;');
+            lineas.push('    // comparar_con_valor compara contra un numero fijo.');
+            lineas.push('    avisos: [');
+            lineas.push('        // ejemplo: { id: "stock_bajo", tabla: "productos",');
+            lineas.push('        //   condicion: { campo: "stockactual", operador: "<=", comparar_con_campo: "stockmin" },');
+            lineas.push('        //   mensaje: "Stock bajo: {nombre} ({stockactual}/{stockmin})", severidad: "warning" }');
+            lineas.push('    ],');
             lineas.push('    reglasNegocio: { moneda: "€", decimales: 2 }');
             lineas.push('};');
             lineas.push('');
