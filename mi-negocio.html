@@ -85,6 +85,47 @@
         .aviso-banner.aviso-error { border-left-color: #dc3545; background: #fbe9e7; color: #a13d3a; }
         .aviso-banner.aviso-info { border-left-color: #17a2b8; background: #e3f6fa; color: #0b5566; }
         .aviso-banner i { color: inherit; }
+        .filtros-bar {
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+            background: #f8fafc; border: 1px solid #eef2f6; border-radius: 18px;
+            padding: 16px; margin-bottom: 16px;
+        }
+        .filtro-campo { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+        .filtro-campo label { font-size: 0.72rem; font-weight: 600; color: #5f738c; text-transform: uppercase; letter-spacing: 0.3px; }
+        .filtro-campo input, .filtro-campo select {
+            padding: 8px 12px; border: 1px solid #dce3ec; border-radius: 10px;
+            font-family: 'Inter', sans-serif; font-size: 0.85rem; background: white;
+        }
+        .btn-filtrar, .btn-limpiar {
+            border: none; border-radius: 40px; padding: 9px 20px; font-weight: 700;
+            font-size: 0.85rem; cursor: pointer; font-family: 'Inter', sans-serif;
+            display: flex; align-items: center; gap: 8px; height: fit-content;
+        }
+        .btn-filtrar { background: #0b2b44; color: white; }
+        .btn-filtrar:hover { background: #1a4b6d; }
+        .btn-limpiar { background: transparent; color: #5f738c; border: 1px solid #dce3ec; }
+        .btn-limpiar:hover { background: #f0f4fa; }
+        .txt-verde { color: #28a745; font-weight: 600; }
+        .txt-rojo { color: #dc3545; font-weight: 600; }
+        .txt-naranja { color: #d68a00; font-weight: 600; }
+        .link-carta { color: #1a4b6d; font-weight: 600; text-decoration: none; }
+        .link-carta:hover { text-decoration: underline; color: #ffb347; }
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(11,43,68,0.55);
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px; z-index: 1000;
+        }
+        .modal-box {
+            background: white; border-radius: 28px; padding: 28px;
+            max-width: 720px; width: 100%; max-height: 85vh; overflow-y: auto;
+            position: relative; box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+        }
+        .modal-cerrar {
+            position: absolute; top: 18px; right: 18px; background: #f0f4fa;
+            border: none; width: 34px; height: 34px; border-radius: 50%;
+            cursor: pointer; color: #4a5b6e; font-size: 0.9rem;
+        }
+        .modal-cerrar:hover { background: #ffb34730; }
         @media (max-width:700px){
             .app-header{flex-direction:column;align-items:start;}
             .header-actions{margin-left:0;width:100%;}
@@ -311,7 +352,32 @@
                 }
             } else {
                 // MODO CONFIG ESPECÍFICA
+
+                // Módulos especiales (Balance de Ventas / Inventario / Mermas):
+                // van primero, y "tapan" la pestaña genérica de la tabla que
+                // reemplazan (ventas, productos, mermas) para no duplicar.
+                var modulos = configEspecifica.modulos || {};
+                var moduloTabsConfig = {
+                    balanceVentas: { icon: 'fa-chart-line', label: 'Balance de Ventas' },
+                    inventario: { icon: 'fa-warehouse', label: 'Inventario' },
+                    mermas: { icon: 'fa-trash-alt', label: 'Mermas' }
+                };
+                var clavesReemplazadas = {
+                    ventas: !!modulos.balanceVentas,
+                    productos: !!modulos.inventario,
+                    mermas: !!modulos.mermas
+                };
+                for (var mKey in modulos) {
+                    var mInfo = moduloTabsConfig[mKey];
+                    if (!mInfo) continue;
+                    var mTabId = 'modtab_' + mKey;
+                    tabsHtml += '<button class="report-tab-btn" data-modulo="' + mKey + '" data-tab="' + mTabId + '">' +
+                                '<i class="fas ' + mInfo.icon + '"></i> ' + mInfo.label + '</button>';
+                    if (!primerTab) primerTab = { tabId: mTabId, modulo: mKey };
+                }
+
                 for (var key in reportesMapa) {
+                    if (clavesReemplazadas[key]) continue;
                     var config = reportesMapa[key];
                     if (!config || !config.tabla) continue;
                     var tablaEsp = config.tabla;
@@ -353,7 +419,11 @@
                 tab.addEventListener('click', function() {
                     tabs.forEach(function(t) { t.classList.remove('active'); });
                     this.classList.add('active');
-                    cargarReporte(this.dataset.tab, this.dataset.tabla, this.dataset.key, this.dataset.default === '1');
+                    if (this.dataset.modulo) {
+                        cargarModulo(this.dataset.modulo);
+                    } else {
+                        cargarReporte(this.dataset.tab, this.dataset.tabla, this.dataset.key, this.dataset.default === '1');
+                    }
                 });
             });
 
@@ -362,7 +432,11 @@
                 if (firstTab) {
                     firstTab.classList.add('active');
                     setTimeout(function() {
-                        cargarReporte(primerTab.tabId, primerTab.tabla, primerTab.key, !!primerTab.default);
+                        if (primerTab.modulo) {
+                            cargarModulo(primerTab.modulo);
+                        } else {
+                            cargarReporte(primerTab.tabId, primerTab.tabla, primerTab.key, !!primerTab.default);
+                        }
                     }, 200);
                 }
             }
@@ -383,6 +457,510 @@
         function formatearMoneda(valor) {
             var simbolo = (reglasNegocio && reglasNegocio.moneda) || '€';
             return parseFloat(valor || 0).toFixed(2) + ' ' + simbolo;
+        }
+
+        // ============================================================
+        // UTILIDADES PARA LOS MÓDULOS DE NEGOCIO
+        // ============================================================
+        function valoresUnicos(filas, campo) {
+            var set = {};
+            filas.forEach(function(f) {
+                var v = f[campo];
+                if (v !== undefined && v !== null && v !== '') set[v] = true;
+            });
+            return Object.keys(set).sort();
+        }
+        function dentroDeRango(fechaValor, desde, hasta) {
+            if (!fechaValor) return false;
+            var f = String(fechaValor).slice(0, 10);
+            if (desde && f < desde) return false;
+            if (hasta && f > hasta) return false;
+            return true;
+        }
+        function hoyISO() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        // Barra de filtros reutilizable (fechas + departamento + familia + item)
+        function renderBarraFiltros(idPrefix, opciones) {
+            var html = '<div class="filtros-bar">';
+            if (opciones.fechas) {
+                html += '<div class="filtro-campo"><label>Desde</label><input type="date" id="' + idPrefix + '_desde" value="' + (opciones.desdeDefault || '') + '"></div>';
+                html += '<div class="filtro-campo"><label>Hasta</label><input type="date" id="' + idPrefix + '_hasta" value="' + (opciones.hastaDefault || '') + '"></div>';
+            }
+            if (opciones.departamentos) {
+                html += '<div class="filtro-campo"><label>Departamento</label><select id="' + idPrefix + '_depto"><option value="">Todos</option>';
+                opciones.departamentos.forEach(function(d) { html += '<option value="' + d + '">' + d + '</option>'; });
+                html += '</select></div>';
+            }
+            if (opciones.familias) {
+                html += '<div class="filtro-campo"><label>Familia</label><select id="' + idPrefix + '_familia"><option value="">Todas</option>';
+                opciones.familias.forEach(function(f) { html += '<option value="' + f + '">' + f + '</option>'; });
+                html += '</select></div>';
+            }
+            if (opciones.items) {
+                html += '<div class="filtro-campo"><label>' + (opciones.itemsLabel || 'Item') + '</label><select id="' + idPrefix + '_item"><option value="">Todos</option>';
+                opciones.items.forEach(function(it) { html += '<option value="' + it.id + '">' + it.label + '</option>'; });
+                html += '</select></div>';
+            }
+            html += '<button class="btn-filtrar" id="' + idPrefix + '_buscar"><i class="fas fa-search"></i> Buscar</button>';
+            html += '<button class="btn-limpiar" id="' + idPrefix + '_limpiar"><i class="fas fa-eraser"></i> Limpiar</button>';
+            html += '</div>';
+            return html;
+        }
+
+        // Modal de detalle
+        var modalOverlay = null;
+        function abrirModal(contenidoHtml) {
+            cerrarModal();
+            var overlay = document.createElement('div');
+            overlay.className = 'modal-overlay';
+            overlay.innerHTML = '<div class="modal-box"><button class="modal-cerrar" id="modalCerrarBtn"><i class="fas fa-times"></i></button>' + contenidoHtml + '</div>';
+            document.body.appendChild(overlay);
+            modalOverlay = overlay;
+            overlay.addEventListener('click', function(e) { if (e.target === overlay) cerrarModal(); });
+            document.getElementById('modalCerrarBtn').addEventListener('click', cerrarModal);
+        }
+        function cerrarModal() {
+            if (modalOverlay) { modalOverlay.remove(); modalOverlay = null; }
+        }
+
+        // Gráficas simples (independientes del sistema de "visualizacion" genérico)
+        var chartInstancesModulos = {};
+        function destruirGraficoModulo(id) {
+            if (chartInstancesModulos[id]) { chartInstancesModulos[id].destroy(); delete chartInstancesModulos[id]; }
+        }
+        function renderGraficoBarrasSimple(containerId, labels, datos, titulo) {
+            var cont = document.getElementById(containerId);
+            if (!cont || typeof Chart === 'undefined') return;
+            destruirGraficoModulo(containerId);
+            cont.innerHTML = '';
+            var canvas = document.createElement('canvas');
+            cont.appendChild(canvas);
+            chartInstancesModulos[containerId] = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: { labels: labels, datasets: [{ label: titulo, data: datos, backgroundColor: '#ffb347' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: titulo } } }
+            });
+        }
+        function renderGraficoLineaSimple(containerId, labels, datos, titulo) {
+            var cont = document.getElementById(containerId);
+            if (!cont || typeof Chart === 'undefined') return;
+            destruirGraficoModulo(containerId);
+            cont.innerHTML = '';
+            var canvas = document.createElement('canvas');
+            cont.appendChild(canvas);
+            chartInstancesModulos[containerId] = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: { labels: labels, datasets: [{ label: titulo, data: datos, borderColor: '#28a745', backgroundColor: '#28a74533', tension: 0.3, fill: true }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: titulo } } }
+            });
+        }
+
+        // ============================================================
+        // DESPACHADOR DE MÓDULOS
+        // ============================================================
+        function cargarModulo(mKey) {
+            if (mKey === 'balanceVentas') cargarBalanceVentas();
+            else if (mKey === 'inventario') cargarInventario();
+            else if (mKey === 'mermas') cargarMermasModulo();
+        }
+
+        // ============================================================
+        // MÓDULO: BALANCE DE VENTAS (por carta técnica, no por producto)
+        // ============================================================
+        function cargarBalanceVentas() {
+            var container = document.getElementById('reportesContainer');
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando balance de ventas...</div>';
+
+            var cfgMod = (configEspecifica.modulos || {}).balanceVentas;
+            if (!cfgMod) { container.innerHTML = '<div class="empty-state">Módulo no configurado.</div>'; return; }
+            var T = cfgMod.tablas, C = cfgMod.columnas;
+
+            Promise.all([
+                fetchTodasLasFilas(SUPABASE_URL + T.ventas + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.ventasDetalle + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.cartas + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.cartasDetalle + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*')
+            ]).then(function(res) {
+                var ventas = res[0], ventasDet = res[1], cartas = res[2], cartasDet = res[3], productos = res[4];
+
+                var ventaPorId = {}; ventas.forEach(function(v) { ventaPorId[v[C.venta.id]] = v; });
+                var cartaPorId = {}; cartas.forEach(function(c) { cartaPorId[c[C.carta.id]] = c; });
+                var costoPorProducto = {}; productos.forEach(function(p) { costoPorProducto[p[C.producto.id]] = parseFloat(p[C.producto.costo] || 0); });
+
+                // Costo unitario de cada carta = suma(cantidad_ingrediente * costo_producto)
+                var costoUnitarioPorCarta = {};
+                cartasDet.forEach(function(d) {
+                    var cid = d[C.cartaDetalle.cartaId];
+                    var pid = d[C.cartaDetalle.productoId];
+                    var cant = parseFloat(d[C.cartaDetalle.cantidad] || 0);
+                    var costoProd = costoPorProducto[pid] || 0;
+                    costoUnitarioPorCarta[cid] = (costoUnitarioPorCarta[cid] || 0) + cant * costoProd;
+                });
+
+                var deptos = valoresUnicos(cartas, C.carta.departamento);
+                var familias = valoresUnicos(cartas, C.carta.familia);
+                var itemsOpciones = cartas.map(function(c) { return { id: c[C.carta.id], label: c[C.carta.nombre] }; });
+
+                var hoy = hoyISO();
+                var idPrefix = 'bv';
+
+                var html = '<div class="flex-between"><h2><i class="fas fa-chart-line"></i> Balance de Ventas</h2></div>';
+                html += renderBarraFiltros(idPrefix, {
+                    fechas: true, desdeDefault: hoy, hastaDefault: hoy,
+                    departamentos: deptos, familias: familias,
+                    items: itemsOpciones, itemsLabel: 'Carta técnica'
+                });
+                html += '<div class="chart-container" id="bvChart"></div>';
+                html += '<div id="bvResultados"></div>';
+                container.innerHTML = html;
+
+                function recalcular() {
+                    var desde = document.getElementById(idPrefix + '_desde').value;
+                    var hasta = document.getElementById(idPrefix + '_hasta').value;
+                    var depto = document.getElementById(idPrefix + '_depto').value;
+                    var familia = document.getElementById(idPrefix + '_familia').value;
+                    var itemSel = document.getElementById(idPrefix + '_item').value;
+
+                    var idsVentasValidas = {};
+                    ventas.forEach(function(v) {
+                        if (!dentroDeRango(v[C.venta.fecha], desde, hasta)) return;
+                        if (depto && v[C.venta.departamento] !== depto) return;
+                        idsVentasValidas[v[C.venta.id]] = true;
+                    });
+
+                    var acumPorCarta = {};
+                    ventasDet.forEach(function(d) {
+                        var vid = d[C.ventaDetalle.ventaId];
+                        if (!idsVentasValidas[vid]) return;
+                        var cid = d[C.ventaDetalle.cartaId];
+                        var carta = cartaPorId[cid];
+                        if (!carta) return;
+                        if (familia && carta[C.carta.familia] !== familia) return;
+                        if (itemSel && String(cid) !== String(itemSel)) return;
+
+                        var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
+                        var precioUnit = parseFloat(d[C.ventaDetalle.precioVenta] || carta[C.carta.precioVenta] || 0);
+                        var descuento = parseFloat(d[C.ventaDetalle.descuento] || 0);
+                        var dinero = cant * precioUnit - descuento;
+                        var costoUnit = costoUnitarioPorCarta[cid] || 0;
+                        var gasto = cant * costoUnit;
+
+                        if (!acumPorCarta[cid]) acumPorCarta[cid] = { cantidad: 0, dinero: 0, gasto: 0 };
+                        acumPorCarta[cid].cantidad += cant;
+                        acumPorCarta[cid].dinero += dinero;
+                        acumPorCarta[cid].gasto += gasto;
+                    });
+
+                    var filas = Object.keys(acumPorCarta).map(function(cid) {
+                        var carta = cartaPorId[cid] || {};
+                        var a = acumPorCarta[cid];
+                        return {
+                            id: cid,
+                            nombre: carta[C.carta.nombre] || ('#' + cid),
+                            cantidad: a.cantidad,
+                            dinero: a.dinero,
+                            gasto: a.gasto,
+                            beneficio: a.dinero - a.gasto,
+                            precioVenta: parseFloat(carta[C.carta.precioVenta] || 0)
+                        };
+                    }).sort(function(a, b) { return b.dinero - a.dinero; });
+
+                    renderResultados(filas);
+                    renderGraficoBarrasSimple('bvChart',
+                        filas.slice(0, 12).map(function(f) { return f.nombre; }),
+                        filas.slice(0, 12).map(function(f) { return f.beneficio; }),
+                        'Beneficio por carta técnica');
+                }
+
+                function renderResultados(filas) {
+                    var totalCant = 0, totalDinero = 0, totalGasto = 0, totalBeneficio = 0;
+                    var filasHtml = filas.map(function(f) {
+                        totalCant += f.cantidad; totalDinero += f.dinero; totalGasto += f.gasto; totalBeneficio += f.beneficio;
+                        return '<tr>' +
+                            '<td><a href="#" class="link-carta" data-id="' + f.id + '">' + f.nombre + '</a></td>' +
+                            '<td>' + f.cantidad.toFixed(0) + '</td>' +
+                            '<td>' + formatearMoneda(f.dinero) + '</td>' +
+                            '<td>' + formatearMoneda(f.gasto) + '</td>' +
+                            '<td class="' + (f.beneficio >= 0 ? 'txt-verde' : 'txt-rojo') + '">' + formatearMoneda(f.beneficio) + '</td>' +
+                            '<td>' + formatearMoneda(f.precioVenta) + '</td>' +
+                        '</tr>';
+                    }).join('');
+
+                    var html = '<div class="stats-grid">' +
+                        '<div class="stat-card"><div class="num">' + filas.length + '</div><div class="label">CARTAS VENDIDAS</div></div>' +
+                        '<div class="stat-card"><div class="num">' + totalCant.toFixed(0) + '</div><div class="label">UNIDADES</div></div>' +
+                        '<div class="stat-card"><div class="num green">' + formatearMoneda(totalDinero) + '</div><div class="label">DINERO OBTENIDO</div></div>' +
+                        '<div class="stat-card"><div class="num orange">' + formatearMoneda(totalGasto) + '</div><div class="label">GASTOS</div></div>' +
+                        '<div class="stat-card"><div class="num green">' + formatearMoneda(totalBeneficio) + '</div><div class="label">BENEFICIO</div></div>' +
+                        '</div>';
+
+                    html += '<div class="table-wrap"><table><thead><tr>' +
+                        '<th>Carta técnica</th><th>Cantidad vendida</th><th>Dinero obtenido</th><th>Gastos</th><th>Beneficio</th><th>Precio de venta</th>' +
+                        '</tr></thead><tbody>' +
+                        (filasHtml || '<tr><td colspan="6" style="text-align:center;color:#7a8b9e;">Sin ventas en este rango/filtro.</td></tr>') +
+                        '</tbody></table></div>';
+
+                    document.getElementById('bvResultados').innerHTML = html;
+
+                    document.querySelectorAll('.link-carta').forEach(function(a) {
+                        a.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            abrirDetalleCarta(this.dataset.id, cartaPorId, cartasDet, productos, ventasDet, ventas, C);
+                        });
+                    });
+                }
+
+                document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
+                document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
+                    document.getElementById(idPrefix + '_desde').value = hoy;
+                    document.getElementById(idPrefix + '_hasta').value = hoy;
+                    document.getElementById(idPrefix + '_depto').value = '';
+                    document.getElementById(idPrefix + '_familia').value = '';
+                    document.getElementById(idPrefix + '_item').value = '';
+                    recalcular();
+                });
+
+                recalcular();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
+            });
+        }
+
+        // Detalle de una carta técnica (receta + rendimiento en el tiempo)
+        function abrirDetalleCarta(cartaId, cartaPorId, cartasDet, productos, ventasDet, ventas, C) {
+            var carta = cartaPorId[cartaId] || {};
+            var productoPorId = {}; productos.forEach(function(p) { productoPorId[p[C.producto.id]] = p; });
+            var ventaPorId = {}; ventas.forEach(function(v) { ventaPorId[v[C.venta.id]] = v; });
+
+            var ingredientes = cartasDet.filter(function(d) { return String(d[C.cartaDetalle.cartaId]) === String(cartaId); });
+            var costoTotal = 0;
+            var filasIngredientes = ingredientes.map(function(d) {
+                var pid = d[C.cartaDetalle.productoId];
+                var prod = productoPorId[pid] || {};
+                var cant = parseFloat(d[C.cartaDetalle.cantidad] || 0);
+                var costoUnit = parseFloat(prod[C.producto.costo] || 0);
+                costoTotal += cant * costoUnit;
+                return '<tr><td>' + (prod.nombre || pid) + '</td><td>' + cant + '</td><td>' + formatearMoneda(costoUnit) + '</td><td>' + formatearMoneda(cant * costoUnit) + '</td></tr>';
+            }).join('');
+
+            var porFecha = {};
+            ventasDet.forEach(function(d) {
+                if (String(d[C.ventaDetalle.cartaId]) !== String(cartaId)) return;
+                var venta = ventaPorId[d[C.ventaDetalle.ventaId]];
+                if (!venta) return;
+                var fecha = String(venta[C.venta.fecha] || '').slice(0, 10);
+                if (!fecha) return;
+                var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
+                var precio = parseFloat(d[C.ventaDetalle.precioVenta] || carta[C.carta.precioVenta] || 0);
+                porFecha[fecha] = (porFecha[fecha] || 0) + cant * precio;
+            });
+            var fechas = Object.keys(porFecha).sort();
+
+            var precioVenta = parseFloat(carta[C.carta.precioVenta] || 0);
+            var beneficioUnitario = precioVenta - costoTotal;
+
+            var html = '<h2><i class="fas fa-receipt"></i> ' + (carta[C.carta.nombre] || cartaId) + '</h2>' +
+                '<div class="stats-grid" style="margin-top:12px;">' +
+                '<div class="stat-card"><div class="num">' + formatearMoneda(precioVenta) + '</div><div class="label">PRECIO DE VENTA</div></div>' +
+                '<div class="stat-card"><div class="num orange">' + formatearMoneda(costoTotal) + '</div><div class="label">GASTO (RECETA)</div></div>' +
+                '<div class="stat-card"><div class="num ' + (beneficioUnitario >= 0 ? 'green' : '') + '">' + formatearMoneda(beneficioUnitario) + '</div><div class="label">BENEFICIO UNITARIO</div></div>' +
+                '</div>' +
+                '<h3 style="margin:16px 0 8px;font-size:1rem;color:#0b2b44;">Receta (ingredientes)</h3>' +
+                '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Costo unitario</th><th>Subtotal</th></tr></thead>' +
+                '<tbody>' + (filasIngredientes || '<tr><td colspan="4" style="text-align:center;color:#7a8b9e;">Sin ingredientes registrados.</td></tr>') + '</tbody></table></div>' +
+                '<h3 style="margin:16px 0 8px;font-size:1rem;color:#0b2b44;">Rendimiento en el tiempo</h3>' +
+                '<div class="chart-container" id="modalChart" style="height:220px;"></div>';
+
+            abrirModal(html);
+            renderGraficoLineaSimple('modalChart', fechas, fechas.map(function(f) { return porFecha[f]; }), 'Dinero obtenido por día');
+        }
+
+        // ============================================================
+        // MÓDULO: INVENTARIO (por producto)
+        // ============================================================
+        function cargarInventario() {
+            var container = document.getElementById('reportesContainer');
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando inventario...</div>';
+
+            var cfgMod = (configEspecifica.modulos || {}).inventario;
+            if (!cfgMod) { container.innerHTML = '<div class="empty-state">Módulo no configurado.</div>'; return; }
+            var T = cfgMod.tablas, C = cfgMod.columnas;
+
+            fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*').then(function(productos) {
+                var deptos = valoresUnicos(productos, C.departamento);
+                var familias = valoresUnicos(productos, C.familia);
+                var itemsOpciones = productos.map(function(p) { return { id: p[C.id], label: p[C.nombre] }; });
+
+                var idPrefix = 'inv';
+                var html = '<div class="flex-between"><h2><i class="fas fa-warehouse"></i> Inventario</h2></div>';
+                html += renderBarraFiltros(idPrefix, {
+                    fechas: false,
+                    departamentos: deptos, familias: familias,
+                    items: itemsOpciones, itemsLabel: 'Producto'
+                });
+                html += '<div class="chart-container" id="invChart"></div>';
+                html += '<div id="invResultados"></div>';
+                container.innerHTML = html;
+
+                function recalcular() {
+                    var depto = document.getElementById(idPrefix + '_depto').value;
+                    var familia = document.getElementById(idPrefix + '_familia').value;
+                    var itemSel = document.getElementById(idPrefix + '_item').value;
+
+                    var filtrados = productos.filter(function(p) {
+                        if (depto && p[C.departamento] !== depto) return false;
+                        if (familia && p[C.familia] !== familia) return false;
+                        if (itemSel && String(p[C.id]) !== String(itemSel)) return false;
+                        return true;
+                    });
+
+                    var alertas = filtrados.filter(function(p) {
+                        var actual = parseFloat(p[C.stockActual] || 0);
+                        var minimo = parseFloat(p[C.stockMinimo] || 0);
+                        return actual <= 0 || actual <= minimo;
+                    });
+
+                    var htmlAlertas = '';
+                    alertas.slice(0, 8).forEach(function(p) {
+                        var actual = parseFloat(p[C.stockActual] || 0);
+                        var minimo = parseFloat(p[C.stockMinimo] || 0);
+                        var clase = actual <= 0 ? 'aviso-error' : '';
+                        htmlAlertas += '<div class="aviso-banner ' + clase + '"><i class="fas fa-exclamation-triangle"></i> ' +
+                            (actual <= 0 ? 'Agotado: ' : 'Stock bajo: ') + (p[C.nombre] || p[C.id]) +
+                            ' (' + actual + ' / mín. ' + minimo + ')</div>';
+                    });
+                    if (alertas.length > 8) htmlAlertas += '<div class="aviso-banner aviso-info">+' + (alertas.length - 8) + ' alertas más</div>';
+
+                    var filasHtml = filtrados.map(function(p) {
+                        var actual = parseFloat(p[C.stockActual] || 0);
+                        var minimo = parseFloat(p[C.stockMinimo] || 0);
+                        var estado = actual <= 0 ? '<span class="txt-rojo">Agotado</span>' : (actual <= minimo ? '<span class="txt-naranja">Bajo</span>' : '<span class="txt-verde">OK</span>');
+                        return '<tr><td>' + (p[C.nombre] || '') + '</td><td>' + (p[C.unidad] || '') + '</td>' +
+                            '<td>' + actual + '</td><td>' + minimo + '</td><td>' + estado + '</td></tr>';
+                    }).join('');
+
+                    document.getElementById('invResultados').innerHTML = htmlAlertas +
+                        '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>Unidad</th><th>Stock actual</th><th>Stock mínimo</th><th>Estado</th></tr></thead>' +
+                        '<tbody>' + (filasHtml || '<tr><td colspan="5" style="text-align:center;color:#7a8b9e;">Sin productos.</td></tr>') + '</tbody></table></div>';
+
+                    var top = filtrados.slice().sort(function(a, b) { return parseFloat(b[C.stockActual] || 0) - parseFloat(a[C.stockActual] || 0); }).slice(0, 15);
+                    renderGraficoBarrasSimple('invChart', top.map(function(p) { return p[C.nombre]; }), top.map(function(p) { return parseFloat(p[C.stockActual] || 0); }), 'Stock actual por producto');
+                }
+
+                document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
+                document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
+                    document.getElementById(idPrefix + '_depto').value = '';
+                    document.getElementById(idPrefix + '_familia').value = '';
+                    document.getElementById(idPrefix + '_item').value = '';
+                    recalcular();
+                });
+
+                recalcular();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
+            });
+        }
+
+        // ============================================================
+        // MÓDULO: MERMAS (solo lo mermado, para control de caducados)
+        // ============================================================
+        function cargarMermasModulo() {
+            var container = document.getElementById('reportesContainer');
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando mermas...</div>';
+
+            var cfgMod = (configEspecifica.modulos || {}).mermas;
+            if (!cfgMod) { container.innerHTML = '<div class="empty-state">Módulo no configurado.</div>'; return; }
+            var T = cfgMod.tablas, C = cfgMod.columnas;
+
+            Promise.all([
+                fetchTodasLasFilas(SUPABASE_URL + T.mermas + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.mermasDetalle + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*')
+            ]).then(function(res) {
+                var mermas = res[0], mermasDet = res[1], productos = res[2];
+                var mermaPorId = {}; mermas.forEach(function(m) { mermaPorId[m[C.merma.id]] = m; });
+                var productoPorId = {}; productos.forEach(function(p) { productoPorId[p[C.producto.id]] = p; });
+
+                var deptos = valoresUnicos(mermas, C.merma.departamento);
+                var familias = valoresUnicos(productos, C.producto.familia);
+                var itemsOpciones = productos.map(function(p) { return { id: p[C.producto.id], label: p[C.producto.nombre] }; });
+
+                var hoy = hoyISO();
+                var idPrefix = 'mer';
+
+                var html = '<div class="flex-between"><h2><i class="fas fa-trash-alt"></i> Mermas</h2></div>';
+                html += renderBarraFiltros(idPrefix, {
+                    fechas: true, desdeDefault: hoy, hastaDefault: hoy,
+                    departamentos: deptos, familias: familias,
+                    items: itemsOpciones, itemsLabel: 'Producto'
+                });
+                html += '<div class="chart-container" id="merChart"></div>';
+                html += '<div id="merResultados"></div>';
+                container.innerHTML = html;
+
+                function recalcular() {
+                    var desde = document.getElementById(idPrefix + '_desde').value;
+                    var hasta = document.getElementById(idPrefix + '_hasta').value;
+                    var depto = document.getElementById(idPrefix + '_depto').value;
+                    var familia = document.getElementById(idPrefix + '_familia').value;
+                    var itemSel = document.getElementById(idPrefix + '_item').value;
+
+                    var idsValidos = {};
+                    mermas.forEach(function(m) {
+                        if (!dentroDeRango(m[C.merma.fecha], desde, hasta)) return;
+                        if (depto && m[C.merma.departamento] !== depto) return;
+                        idsValidos[m[C.merma.id]] = true;
+                    });
+
+                    var porDia = {};
+                    var filasDet = mermasDet.filter(function(d) {
+                        if (!idsValidos[d[C.mermaDetalle.mermaId]]) return false;
+                        var prod = productoPorId[d[C.mermaDetalle.productoId]] || {};
+                        if (familia && prod[C.producto.familia] !== familia) return false;
+                        if (itemSel && String(d[C.mermaDetalle.productoId]) !== String(itemSel)) return false;
+                        return true;
+                    });
+
+                    var filasHtml = filasDet.map(function(d) {
+                        var merma = mermaPorId[d[C.mermaDetalle.mermaId]] || {};
+                        var prod = productoPorId[d[C.mermaDetalle.productoId]] || {};
+                        var fecha = String(merma[C.merma.fecha] || '').slice(0, 10);
+                        var cant = parseFloat(d[C.mermaDetalle.cantidad] || 0);
+                        porDia[fecha] = (porDia[fecha] || 0) + cant;
+                        return '<tr><td>' + fecha + '</td><td>' + (prod[C.producto.nombre] || '') + '</td><td>' + cant + '</td><td>' + (d[C.mermaDetalle.motivo] || merma[C.merma.motivo] || '') + '</td></tr>';
+                    });
+
+                    var totalUnidades = filasDet.reduce(function(a, d) { return a + parseFloat(d[C.mermaDetalle.cantidad] || 0); }, 0);
+
+                    document.getElementById('merResultados').innerHTML =
+                        '<div class="stats-grid">' +
+                        '<div class="stat-card"><div class="num">' + filasDet.length + '</div><div class="label">REGISTROS</div></div>' +
+                        '<div class="stat-card"><div class="num orange">' + totalUnidades.toFixed(0) + '</div><div class="label">UNIDADES MERMADAS</div></div>' +
+                        '</div>' +
+                        '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Motivo</th></tr></thead>' +
+                        '<tbody>' + (filasHtml.join('') || '<tr><td colspan="4" style="text-align:center;color:#7a8b9e;">Sin mermas en este rango/filtro.</td></tr>') + '</tbody></table></div>';
+
+                    var dias = Object.keys(porDia).sort();
+                    renderGraficoLineaSimple('merChart', dias, dias.map(function(d) { return porDia[d]; }), 'Unidades mermadas por día');
+                }
+
+                document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
+                document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
+                    document.getElementById(idPrefix + '_desde').value = hoy;
+                    document.getElementById(idPrefix + '_hasta').value = hoy;
+                    document.getElementById(idPrefix + '_depto').value = '';
+                    document.getElementById(idPrefix + '_familia').value = '';
+                    document.getElementById(idPrefix + '_item').value = '';
+                    recalcular();
+                });
+
+                recalcular();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
+            });
         }
 
         // ============================================================
