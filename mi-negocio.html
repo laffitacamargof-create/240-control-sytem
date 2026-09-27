@@ -84,7 +84,12 @@
         }
         .aviso-banner.aviso-error { border-left-color: #dc3545; background: #fbe9e7; color: #a13d3a; }
         .aviso-banner.aviso-info { border-left-color: #17a2b8; background: #e3f6fa; color: #0b5566; }
-        .aviso-banner i { color: inherit; }
+        .input-stockmin {
+            width: 80px; padding: 6px 10px; border: 1px solid #dce3ec;
+            border-radius: 10px; font-size: 0.85rem; font-family: 'Inter', sans-serif;
+        }
+        .input-stockmin:focus { outline: none; border-color: #ffb347; box-shadow: 0 0 0 3px #ffb34730; }
+        .input-stockmin:disabled { opacity: 0.5; }
         .filtros-bar {
             display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
             background: #f8fafc; border: 1px solid #eef2f6; border-radius: 18px;
@@ -839,15 +844,54 @@
                         var minimo = parseFloat(p[C.stockMinimo] || 0);
                         var estado = actual <= 0 ? '<span class="txt-rojo">Agotado</span>' : (actual <= minimo ? '<span class="txt-naranja">Bajo</span>' : '<span class="txt-verde">OK</span>');
                         return '<tr><td>' + (p[C.nombre] || '') + '</td><td>' + (p[C.unidad] || '') + '</td>' +
-                            '<td>' + actual + '</td><td>' + minimo + '</td><td>' + estado + '</td></tr>';
+                            '<td>' + actual + '</td>' +
+                            '<td><input type="number" step="any" class="input-stockmin" data-id="' + p[C.id] + '" value="' + minimo + '"></td>' +
+                            '<td>' + estado + '</td></tr>';
                     }).join('');
 
                     document.getElementById('invResultados').innerHTML = htmlAlertas +
-                        '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>Unidad</th><th>Stock actual</th><th>Stock mínimo</th><th>Estado</th></tr></thead>' +
+                        '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>Unidad</th><th>Stock actual</th><th>Stock mínimo (editable)</th><th>Estado</th></tr></thead>' +
                         '<tbody>' + (filasHtml || '<tr><td colspan="5" style="text-align:center;color:#7a8b9e;">Sin productos.</td></tr>') + '</tbody></table></div>';
+
+                    document.querySelectorAll('.input-stockmin').forEach(function(input) {
+                        input.addEventListener('change', function() {
+                            guardarStockMinimo(this.dataset.id, parseFloat(this.value || 0), this);
+                        });
+                    });
 
                     var top = filtrados.slice().sort(function(a, b) { return parseFloat(b[C.stockActual] || 0) - parseFloat(a[C.stockActual] || 0); }).slice(0, 15);
                     renderGraficoBarrasSimple('invChart', top.map(function(p) { return p[C.nombre]; }), top.map(function(p) { return parseFloat(p[C.stockActual] || 0); }), 'Stock actual por producto');
+                }
+
+                // Guarda el nuevo stock mínimo directamente en Supabase (PATCH)
+                function guardarStockMinimo(id, nuevoValor, inputEl) {
+                    inputEl.disabled = true;
+                    var body = {};
+                    body[C.stockMinimo] = nuevoValor;
+                    fetch(SUPABASE_URL + T.productos + '?' + C.id + '=eq.' + encodeURIComponent(id), {
+                        method: 'PATCH',
+                        headers: {
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': 'Bearer ' + SUPABASE_KEY,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify(body)
+                    }).then(function(r) {
+                        inputEl.disabled = false;
+                        if (!r.ok) {
+                            alert(r.status === 401 || r.status === 403
+                                ? 'No se pudo guardar: falta permiso de escritura (UPDATE) en Supabase para la tabla productos. Hay que agregar ese permiso desde el SQL Editor.'
+                                : 'No se pudo guardar (error ' + r.status + ').');
+                            return;
+                        }
+                        var prod = productos.filter(function(p) { return String(p[C.id]) === String(id); })[0];
+                        if (prod) { prod[C.stockMinimo] = nuevoValor; }
+                        recalcular();
+                    }).catch(function() {
+                        inputEl.disabled = false;
+                        alert('No se pudo guardar (sin conexión).');
+                    });
                 }
 
                 document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
