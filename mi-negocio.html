@@ -1325,13 +1325,21 @@
             window.location.href = 'mi-cadena.html';
         });
 
+        // CORREGIDO: si la pestaña activa es un módulo, recargar el módulo;
+        // si es un reporte clásico, recargar el reporte.
         document.getElementById('btnRefrescar').addEventListener('click', function() {
             var activeTab = document.querySelector('.report-tab-btn.active');
-            if (activeTab) {
-                cargarReporte(activeTab.dataset.tab, activeTab.dataset.tabla, activeTab.dataset.key, activeTab.dataset.default === '1');
-            } else {
-                location.reload();
+            if (!activeTab) { location.reload(); return; }
+            if (activeTab.dataset.modulo) {
+                cargarModulo(activeTab.dataset.modulo);
+                return;
             }
+            cargarReporte(
+                activeTab.dataset.tab,
+                activeTab.dataset.tabla,
+                activeTab.dataset.key,
+                activeTab.dataset.default === '1'
+            );
         });
 
         // ============================================================

@@ -7,10 +7,6 @@ const CONFIG_ESPECIFICA = {
     // MÓDULOS ESPECIALES (Balance de Ventas, Inventario, Mermas)
     // ============================================================
     // Esto es lo que usa mi-negocio.html para las 3 pestañas principales.
-    // SUPUESTO A CONFIRMAR: agregué "familia" como columna de texto directa
-    // en productos y cartastecnicas (igual que "departamento"). Si el
-    // nombre real es otro, o si "familia" vive en otra tabla, dímelo y
-    // ajusto solo estas líneas.
     modulos: {
         balanceVentas: {
             tablas: {
@@ -65,8 +61,7 @@ const CONFIG_ESPECIFICA = {
                 stockActual: "stockactual",
                 precio: "precio",
                 costo: "costo",
-                departamento: "departamento",
-                familia: "familia"
+                departamento: "departamento"
             }
         },
         // ITEMS (Platos/Artículos del menú)
@@ -76,8 +71,7 @@ const CONFIG_ESPECIFICA = {
                 id: "idcartatecnica", 
                 nombre: "nombre",
                 precioVenta: "pventa",
-                departamento: "departamento",
-                familia: "familia"
+                departamento: "departamento"
             }
         },
         // RECETA (Ingredientes de cada item)
