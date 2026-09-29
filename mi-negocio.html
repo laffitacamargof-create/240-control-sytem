@@ -213,12 +213,7 @@
         // VARIABLES GLOBALES
         // ============================================================
         var configEspecifica = null;
-        var reportesMapa = {};
-        var visualizacion = {};
-        var avisos = [];
         var reglasNegocio = {};
-        var tablasDisponibles = {};
-        var tablasDetectadas = [];
         var modoPredeterminado = false;
 
         // ============================================================
@@ -244,9 +239,6 @@
                 script.onload = function() {
                     if (typeof CONFIG_ESPECIFICA !== 'undefined') {
                         configEspecifica = CONFIG_ESPECIFICA;
-                        reportesMapa = configEspecifica.reportesMapa || {};
-                        visualizacion = configEspecifica.visualizacion || {};
-                        avisos = configEspecifica.avisos || [];
                         reglasNegocio = configEspecifica.reglasNegocio || {};
                         document.getElementById('configNombre').textContent = configFile;
                         document.getElementById('configTag').textContent = '✓ Específica';
@@ -257,7 +249,6 @@
                     }
                 };
                 script.onerror = function() {
-                    // NO EXISTE → modo predeterminado
                     modoPredeterminado = true;
                     document.getElementById('configNombre').textContent = 'No encontrada: ' + configFile;
                     document.getElementById('configTag').textContent = 'Predeterminado';
@@ -268,205 +259,65 @@
         }
 
         // ============================================================
-        // DETECTAR TABLAS DE SUPABASE
-        // ============================================================
-        function detectarTablas() {
-            var tablasPosibles = [
-                'productos', 'cartastecnicas', 'cartastecnicas_detalle', 'cartastecnicas_visual',
-                'ventas', 'ventas_detalle', 'recepciones', 'recepciones_detalle',
-                'mermas', 'mermas_detalle', 'transferencias', 'transferencias_detalle',
-                'otrosgastos', 'razongastos', 'departamentos', 'familias',
-                'config', 'um', 'redcajas', 'temp', 'temp2', 'tablas'
-            ];
-
-            var promesas = tablasPosibles.map(function(tabla) {
-                return fetch(SUPABASE_URL + tabla + '?limit=1', {
-                    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-                })
-                .then(function(r) {
-                    if (r.ok) {
-                        tablasDisponibles[tabla] = true;
-                        tablasDetectadas.push(tabla);
-                        return r.json().then(function(data) {
-                            if (data && data.length > 0) {
-                                tablasDisponibles[tabla + '_columnas'] = Object.keys(data[0]);
-                            }
-                            return true;
-                        }).catch(function() { return true; });
-                    }
-                    return false;
-                })
-                .catch(function() { return false; });
-            });
-
-            return Promise.all(promesas);
-        }
-
-        // ============================================================
-        // GENERAR TABS
+        // GENERAR TABS (solo 3 módulos)
         // ============================================================
         function generarTabs() {
             var tabsContainer = document.getElementById('reportTabs');
-            var tabsHtml = '';
-            var primerTab = null;
-            var tabsConfig = {
-                'ventas': { icon: 'fa-chart-line', label: 'Ventas' },
-                'stock': { icon: 'fa-exclamation-triangle', label: 'Stock Mínimo' },
-                'inventario': { icon: 'fa-warehouse', label: 'Inventario' },
-                'compras': { icon: 'fa-shopping-cart', label: 'Compras' },
-                'mermas': { icon: 'fa-trash-alt', label: 'Mermas' },
-                'transferencias': { icon: 'fa-exchange-alt', label: 'Transferencias' },
-                'gastos': { icon: 'fa-coins', label: 'Gastos' }
-            };
 
-            // MODO PREDETERMINADO: mostrar TODAS las tablas detectadas
-            if (modoPredeterminado) {
-                for (var i = 0; i < tablasDetectadas.length; i++) {
-                    var tabla = tablasDetectadas[i];
-                    var tabId = 'tab_' + tabla;
-                    var label = tabla.charAt(0).toUpperCase() + tabla.slice(1);
-                    tabsHtml += '<button class="report-tab-btn" data-tab="' + tabId +
-                                '" data-tabla="' + tabla + '" data-key="' + tabla + '" data-default="1">' +
-                                '<i class="fas fa-table"></i> ' + label +
-                                '</button>';
-                    if (!primerTab) primerTab = { tabId: tabId, tabla: tabla, key: tabla, default: true };
-                }
-
-                if (!tabsHtml) {
-                    tabsContainer.innerHTML = '<div style="padding:20px;color:#6a7b8e;text-align:center;width:100%;">No se detectaron tablas.</div>';
-                    return;
-                }
-                tabsContainer.innerHTML = tabsHtml;
-
-                // Aviso de modo predeterminado
-                document.getElementById('avisoDefault').innerHTML =
-                    '<div class="aviso-default">' +
-                        '<i class="fas fa-info-circle"></i>' +
-                        '<div><strong>Este negocio no tiene configuración específica.</strong><br>' +
-                        'Se muestran todas las tablas detectadas en modo predeterminado. ' +
-                        'Crea el archivo <code>' + (configNegocio.configEspecifica || 'config-' + negocioKey + '.js') + '</code> para personalizar.</div>' +
-                        '<button class="btn-crear" id="btnCrearConfig"><i class="fas fa-plus"></i> Crear configuración</button>' +
-                    '</div>';
-
-                // Botón crear config → descarga plantilla
-                var btnCrear = document.getElementById('btnCrearConfig');
-                if (btnCrear) {
-                    btnCrear.addEventListener('click', function() {
-                        descargarPlantilla();
-                    });
-                }
-            } else {
-                // MODO CONFIG ESPECÍFICA
-
-                // Módulos especiales (Balance de Ventas / Inventario / Mermas):
-                // van primero, y "tapan" la pestaña genérica de la tabla que
-                // reemplazan (ventas, productos, mermas) para no duplicar.
-                var modulos = configEspecifica.modulos || {};
-                var moduloTabsConfig = {
-                    balanceVentas: { icon: 'fa-chart-line', label: 'Balance de Ventas' },
-                    inventario: { icon: 'fa-warehouse', label: 'Inventario' },
-                    mermas: { icon: 'fa-trash-alt', label: 'Mermas' }
-                };
-                var clavesReemplazadas = {
-                    ventas: !!modulos.balanceVentas,
-                    productos: !!modulos.inventario,
-                    mermas: !!modulos.mermas
-                };
-                for (var mKey in modulos) {
-                    var mInfo = moduloTabsConfig[mKey];
-                    if (!mInfo) continue;
-                    var mTabId = 'modtab_' + mKey;
-                    tabsHtml += '<button class="report-tab-btn" data-modulo="' + mKey + '" data-tab="' + mTabId + '">' +
-                                '<i class="fas ' + mInfo.icon + '"></i> ' + mInfo.label + '</button>';
-                    if (!primerTab) primerTab = { tabId: mTabId, modulo: mKey };
-                }
-
-                for (var key in reportesMapa) {
-                    if (clavesReemplazadas[key]) continue;
-                    var config = reportesMapa[key];
-                    if (!config || !config.tabla) continue;
-                    var tablaEsp = config.tabla;
-                    if (!tablasDisponibles[tablaEsp]) continue;
-
-                    var tabKey = null;
-                    for (var t in tabsConfig) {
-                        if (key.toLowerCase().indexOf(t) !== -1 || t.indexOf(key.toLowerCase()) !== -1) {
-                            tabKey = t; break;
-                        }
-                    }
-                    if (!tabKey) tabKey = tablaEsp;
-
-                    var tabInfo = tabsConfig[tabKey] || { icon: 'fa-table', label: tablaEsp.charAt(0).toUpperCase() + tablaEsp.slice(1) };
-                    var tabIdEsp = 'tab' + tabKey.charAt(0).toUpperCase() + tabKey.slice(1);
-
-                    tabsHtml += '<button class="report-tab-btn" data-tab="' + tabIdEsp +
-                                '" data-tabla="' + tablaEsp + '" data-key="' + key + '">' +
-                                '<i class="fas ' + tabInfo.icon + '"></i> ' + tabInfo.label +
-                                '</button>';
-                    if (!primerTab) primerTab = { tabId: tabIdEsp, tabla: tablaEsp, key: key };
-                }
-
-                if (!tabsHtml) {
-                    tabsContainer.innerHTML = '<div style="padding:20px;color:#6a7b8e;text-align:center;width:100%;">' +
-                        '<i class="fas fa-info-circle" style="font-size:1.5rem;display:block;margin-bottom:8px;"></i>' +
-                        'No hay reportes configurados para este negocio.</div>';
-                    document.getElementById('reportesContainer').innerHTML =
-                        '<div class="empty-state"><i class="fas fa-file-code"></i><p>Configura reportes en ' +
-                        (configNegocio.configEspecifica || 'config-db.js') + '</p></div>';
-                    return;
-                }
-                tabsContainer.innerHTML = tabsHtml;
+            if (modoPredeterminado || !configEspecifica || !configEspecifica.modulos) {
+                tabsContainer.innerHTML = '';
+                document.getElementById('reportesContainer').innerHTML =
+                    '<div class="empty-state"><i class="fas fa-file-code"></i><p>Falta configuración específica con modulos.</p></div>';
+                return;
             }
 
-            // Eventos de tabs
+            var modulos = configEspecifica.modulos;
+            var moduloTabsConfig = {
+                balanceVentas: { icon: 'fa-chart-line', label: 'Balance de Ventas' },
+                inventario:    { icon: 'fa-warehouse',  label: 'Inventario' },
+                mermas:        { icon: 'fa-trash-alt',  label: 'Mermas' }
+            };
+
+            var tabsHtml = '';
+            var primerModulo = null;
+            ['balanceVentas', 'inventario', 'mermas'].forEach(function(mKey) {
+                if (!modulos[mKey]) return;
+                var info = moduloTabsConfig[mKey];
+                tabsHtml += '<button class="report-tab-btn" data-modulo="' + mKey + '">' +
+                            '<i class="fas ' + info.icon + '"></i> ' + info.label + '</button>';
+                if (!primerModulo) primerModulo = mKey;
+            });
+
+            tabsContainer.innerHTML = tabsHtml;
+
             var tabs = tabsContainer.querySelectorAll('.report-tab-btn');
             tabs.forEach(function(tab) {
                 tab.addEventListener('click', function() {
                     tabs.forEach(function(t) { t.classList.remove('active'); });
                     this.classList.add('active');
-                    if (this.dataset.modulo) {
-                        cargarModulo(this.dataset.modulo);
-                    } else {
-                        cargarReporte(this.dataset.tab, this.dataset.tabla, this.dataset.key, this.dataset.default === '1');
-                    }
+                    cargarModulo(this.dataset.modulo);
                 });
             });
 
-            if (primerTab) {
+            if (primerModulo) {
                 var firstTab = tabsContainer.querySelector('.report-tab-btn');
                 if (firstTab) {
                     firstTab.classList.add('active');
-                    setTimeout(function() {
-                        if (primerTab.modulo) {
-                            cargarModulo(primerTab.modulo);
-                        } else {
-                            cargarReporte(primerTab.tabId, primerTab.tabla, primerTab.key, !!primerTab.default);
-                        }
-                    }, 200);
+                    setTimeout(function() { cargarModulo(primerModulo); }, 150);
                 }
             }
 
-            document.getElementById('tablasDetectadas').textContent =
-                '🔍 ' + tablasDetectadas.length + ' tablas detectadas';
+            document.getElementById('tablasDetectadas').textContent = '🔍 3 módulos';
         }
 
         // ============================================================
         // UTILIDADES
         // ============================================================
-        function formatearFecha(fecha) {
-            if (!fecha) return '';
-            var d = new Date(fecha);
-            if (isNaN(d.getTime())) return fecha;
-            return d.toISOString().slice(0,10);
-        }
         function formatearMoneda(valor) {
             var simbolo = (reglasNegocio && reglasNegocio.moneda) || '€';
             return parseFloat(valor || 0).toFixed(2) + ' ' + simbolo;
         }
 
-        // ============================================================
-        // UTILIDADES PARA LOS MÓDULOS DE NEGOCIO
-        // ============================================================
         function valoresUnicos(filas, campo) {
             var set = {};
             filas.forEach(function(f) {
@@ -475,35 +326,86 @@
             });
             return Object.keys(set).sort();
         }
+
+        function aISO(fechaValor) {
+            if (!fechaValor) return '';
+            var s = String(fechaValor).trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+            var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (m) {
+                var dd = ('0' + m[1]).slice(-2);
+                var mm = ('0' + m[2]).slice(-2);
+                return m[3] + '-' + mm + '-' + dd;
+            }
+            var d = new Date(fechaValor);
+            if (isNaN(d.getTime())) return '';
+            return d.toISOString().slice(0, 10);
+        }
+
         function dentroDeRango(fechaValor, desde, hasta) {
-            if (!fechaValor) return false;
-            var f = String(fechaValor).slice(0, 10);
+            var f = aISO(fechaValor);
+            if (!f) return false;
             if (desde && f < desde) return false;
             if (hasta && f > hasta) return false;
             return true;
         }
+
         function hoyISO() {
             return new Date().toISOString().slice(0, 10);
         }
 
-        // Barra de filtros reutilizable (fechas + departamento + familia + item)
+        // ============================================================
+        // TRAER TODAS LAS FILAS (paginado por Range)
+        // ============================================================
+        function fetchTodasLasFilas(urlBase) {
+            var TAMANO_PAGINA = 1000;
+            var todas = [];
+            function pedirDesde(desde) {
+                return fetch(urlBase, {
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_KEY,
+                        'Range-Unit': 'items',
+                        'Range': desde + '-' + (desde + TAMANO_PAGINA - 1),
+                        'Prefer': 'count=none'
+                    }
+                }).then(function(r) {
+                    if (!r.ok && r.status !== 206) {
+                        throw new Error('HTTP ' + r.status + ' en ' + urlBase);
+                    }
+                    return r.json();
+                }).then(function(pagina) {
+                    if (!Array.isArray(pagina)) return todas;
+                    todas = todas.concat(pagina);
+                    if (pagina.length === TAMANO_PAGINA) {
+                        return pedirDesde(desde + TAMANO_PAGINA);
+                    }
+                    return todas;
+                });
+            }
+            return pedirDesde(0);
+        }
+
+        // ============================================================
+        // BARRA DE FILTROS
+        // ============================================================
         function renderBarraFiltros(idPrefix, opciones) {
             var html = '<div class="filtros-bar">';
             if (opciones.fechas) {
                 html += '<div class="filtro-campo"><label>Desde</label><input type="date" id="' + idPrefix + '_desde" value="' + (opciones.desdeDefault || '') + '"></div>';
                 html += '<div class="filtro-campo"><label>Hasta</label><input type="date" id="' + idPrefix + '_hasta" value="' + (opciones.hastaDefault || '') + '"></div>';
             }
-            if (opciones.departamentos) {
+            if (opciones.departamentos && opciones.departamentos.length) {
                 html += '<div class="filtro-campo"><label>Departamento</label><select id="' + idPrefix + '_depto"><option value="">Todos</option>';
                 opciones.departamentos.forEach(function(d) { html += '<option value="' + d + '">' + d + '</option>'; });
                 html += '</select></div>';
             }
-            if (opciones.familias) {
+            if (opciones.familias && opciones.familias.length) {
                 html += '<div class="filtro-campo"><label>Familia</label><select id="' + idPrefix + '_familia"><option value="">Todas</option>';
                 opciones.familias.forEach(function(f) { html += '<option value="' + f + '">' + f + '</option>'; });
                 html += '</select></div>';
             }
-            if (opciones.items) {
+            if (opciones.items && opciones.items.length) {
                 html += '<div class="filtro-campo"><label>' + (opciones.itemsLabel || 'Item') + '</label><select id="' + idPrefix + '_item"><option value="">Todos</option>';
                 opciones.items.forEach(function(it) { html += '<option value="' + it.id + '">' + it.label + '</option>'; });
                 html += '</select></div>';
@@ -514,7 +416,9 @@
             return html;
         }
 
-        // Modal de detalle
+        // ============================================================
+        // MODAL
+        // ============================================================
         var modalOverlay = null;
         function abrirModal(contenidoHtml) {
             cerrarModal();
@@ -530,7 +434,9 @@
             if (modalOverlay) { modalOverlay.remove(); modalOverlay = null; }
         }
 
-        // Gráficas simples (independientes del sistema de "visualizacion" genérico)
+        // ============================================================
+        // GRÁFICAS
+        // ============================================================
         var chartInstancesModulos = {};
         function destruirGraficoModulo(id) {
             if (chartInstancesModulos[id]) { chartInstancesModulos[id].destroy(); delete chartInstancesModulos[id]; }
@@ -563,7 +469,7 @@
         }
 
         // ============================================================
-        // DESPACHADOR DE MÓDULOS
+        // DESPACHADOR
         // ============================================================
         function cargarModulo(mKey) {
             if (mKey === 'balanceVentas') cargarBalanceVentas();
@@ -572,7 +478,7 @@
         }
 
         // ============================================================
-        // MÓDULO: BALANCE DE VENTAS (por carta técnica, no por producto)
+        // MÓDULO 1: BALANCE DE VENTAS
         // ============================================================
         function cargarBalanceVentas() {
             var container = document.getElementById('reportesContainer');
@@ -591,11 +497,9 @@
             ]).then(function(res) {
                 var ventas = res[0], ventasDet = res[1], cartas = res[2], cartasDet = res[3], productos = res[4];
 
-                var ventaPorId = {}; ventas.forEach(function(v) { ventaPorId[v[C.venta.id]] = v; });
                 var cartaPorId = {}; cartas.forEach(function(c) { cartaPorId[c[C.carta.id]] = c; });
                 var costoPorProducto = {}; productos.forEach(function(p) { costoPorProducto[p[C.producto.id]] = parseFloat(p[C.producto.costo] || 0); });
 
-                // Costo unitario de cada carta = suma(cantidad_ingrediente * costo_producto)
                 var costoUnitarioPorCarta = {};
                 cartasDet.forEach(function(d) {
                     var cid = d[C.cartaDetalle.cartaId];
@@ -625,9 +529,12 @@
                 function recalcular() {
                     var desde = document.getElementById(idPrefix + '_desde').value;
                     var hasta = document.getElementById(idPrefix + '_hasta').value;
-                    var depto = document.getElementById(idPrefix + '_depto').value;
-                    var familia = document.getElementById(idPrefix + '_familia').value;
-                    var itemSel = document.getElementById(idPrefix + '_item').value;
+                    var deptoEl = document.getElementById(idPrefix + '_depto');
+                    var familiaEl = document.getElementById(idPrefix + '_familia');
+                    var itemEl = document.getElementById(idPrefix + '_item');
+                    var depto = deptoEl ? deptoEl.value : '';
+                    var familia = familiaEl ? familiaEl.value : '';
+                    var itemSel = itemEl ? itemEl.value : '';
 
                     var idsVentasValidas = {};
                     ventas.forEach(function(v) {
@@ -722,9 +629,9 @@
                 document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
                     document.getElementById(idPrefix + '_desde').value = hoy;
                     document.getElementById(idPrefix + '_hasta').value = hoy;
-                    document.getElementById(idPrefix + '_depto').value = '';
-                    document.getElementById(idPrefix + '_familia').value = '';
-                    document.getElementById(idPrefix + '_item').value = '';
+                    if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
+                    if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
+                    if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
                     recalcular();
                 });
 
@@ -734,7 +641,6 @@
             });
         }
 
-        // Detalle de una carta técnica (receta + rendimiento en el tiempo)
         function abrirDetalleCarta(cartaId, cartaPorId, cartasDet, productos, ventasDet, ventas, C) {
             var carta = cartaPorId[cartaId] || {};
             var productoPorId = {}; productos.forEach(function(p) { productoPorId[p[C.producto.id]] = p; });
@@ -756,7 +662,7 @@
                 if (String(d[C.ventaDetalle.cartaId]) !== String(cartaId)) return;
                 var venta = ventaPorId[d[C.ventaDetalle.ventaId]];
                 if (!venta) return;
-                var fecha = String(venta[C.venta.fecha] || '').slice(0, 10);
+                var fecha = aISO(venta[C.venta.fecha]);
                 if (!fecha) return;
                 var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
                 var precio = parseFloat(d[C.ventaDetalle.precioVenta] || carta[C.carta.precioVenta] || 0);
@@ -784,7 +690,7 @@
         }
 
         // ============================================================
-        // MÓDULO: INVENTARIO (por producto)
+        // MÓDULO 2: INVENTARIO
         // ============================================================
         function cargarInventario() {
             var container = document.getElementById('reportesContainer');
@@ -811,9 +717,12 @@
                 container.innerHTML = html;
 
                 function recalcular() {
-                    var depto = document.getElementById(idPrefix + '_depto').value;
-                    var familia = document.getElementById(idPrefix + '_familia').value;
-                    var itemSel = document.getElementById(idPrefix + '_item').value;
+                    var deptoEl = document.getElementById(idPrefix + '_depto');
+                    var familiaEl = document.getElementById(idPrefix + '_familia');
+                    var itemEl = document.getElementById(idPrefix + '_item');
+                    var depto = deptoEl ? deptoEl.value : '';
+                    var familia = familiaEl ? familiaEl.value : '';
+                    var itemSel = itemEl ? itemEl.value : '';
 
                     var filtrados = productos.filter(function(p) {
                         if (depto && p[C.departamento] !== depto) return false;
@@ -863,7 +772,6 @@
                     renderGraficoBarrasSimple('invChart', top.map(function(p) { return p[C.nombre]; }), top.map(function(p) { return parseFloat(p[C.stockActual] || 0); }), 'Stock actual por producto');
                 }
 
-                // Guarda el nuevo stock mínimo directamente en Supabase (PATCH)
                 function guardarStockMinimo(id, nuevoValor, inputEl) {
                     inputEl.disabled = true;
                     var body = {};
@@ -881,7 +789,7 @@
                         inputEl.disabled = false;
                         if (!r.ok) {
                             alert(r.status === 401 || r.status === 403
-                                ? 'No se pudo guardar: falta permiso de escritura (UPDATE) en Supabase para la tabla productos. Hay que agregar ese permiso desde el SQL Editor.'
+                                ? 'No se pudo guardar: falta permiso UPDATE en Supabase para productos.'
                                 : 'No se pudo guardar (error ' + r.status + ').');
                             return;
                         }
@@ -896,9 +804,9 @@
 
                 document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
                 document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
-                    document.getElementById(idPrefix + '_depto').value = '';
-                    document.getElementById(idPrefix + '_familia').value = '';
-                    document.getElementById(idPrefix + '_item').value = '';
+                    if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
+                    if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
+                    if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
                     recalcular();
                 });
 
@@ -909,7 +817,7 @@
         }
 
         // ============================================================
-        // MÓDULO: MERMAS (solo lo mermado, para control de caducados)
+        // MÓDULO 3: MERMAS
         // ============================================================
         function cargarMermasModulo() {
             var container = document.getElementById('reportesContainer');
@@ -948,9 +856,12 @@
                 function recalcular() {
                     var desde = document.getElementById(idPrefix + '_desde').value;
                     var hasta = document.getElementById(idPrefix + '_hasta').value;
-                    var depto = document.getElementById(idPrefix + '_depto').value;
-                    var familia = document.getElementById(idPrefix + '_familia').value;
-                    var itemSel = document.getElementById(idPrefix + '_item').value;
+                    var deptoEl = document.getElementById(idPrefix + '_depto');
+                    var familiaEl = document.getElementById(idPrefix + '_familia');
+                    var itemEl = document.getElementById(idPrefix + '_item');
+                    var depto = deptoEl ? deptoEl.value : '';
+                    var familia = familiaEl ? familiaEl.value : '';
+                    var itemSel = itemEl ? itemEl.value : '';
 
                     var idsValidos = {};
                     mermas.forEach(function(m) {
@@ -971,9 +882,9 @@
                     var filasHtml = filasDet.map(function(d) {
                         var merma = mermaPorId[d[C.mermaDetalle.mermaId]] || {};
                         var prod = productoPorId[d[C.mermaDetalle.productoId]] || {};
-                        var fecha = String(merma[C.merma.fecha] || '').slice(0, 10);
+                        var fecha = aISO(merma[C.merma.fecha]);
                         var cant = parseFloat(d[C.mermaDetalle.cantidad] || 0);
-                        porDia[fecha] = (porDia[fecha] || 0) + cant;
+                        if (fecha) porDia[fecha] = (porDia[fecha] || 0) + cant;
                         return '<tr><td>' + fecha + '</td><td>' + (prod[C.producto.nombre] || '') + '</td><td>' + cant + '</td><td>' + (d[C.mermaDetalle.motivo] || merma[C.merma.motivo] || '') + '</td></tr>';
                     });
 
@@ -995,9 +906,9 @@
                 document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
                     document.getElementById(idPrefix + '_desde').value = hoy;
                     document.getElementById(idPrefix + '_hasta').value = hoy;
-                    document.getElementById(idPrefix + '_depto').value = '';
-                    document.getElementById(idPrefix + '_familia').value = '';
-                    document.getElementById(idPrefix + '_item').value = '';
+                    if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
+                    if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
+                    if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
                     recalcular();
                 });
 
@@ -1005,310 +916,6 @@
             }).catch(function(err) {
                 container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
             });
-        }
-
-        // ============================================================
-        // TRAER TODAS LAS FILAS (Supabase limita cada respuesta a ~1000,
-        // asi que se piden por bloques con el header "Range" hasta agotarlas)
-        // ============================================================
-        function fetchTodasLasFilas(urlBase) {
-            var TAMANO_PAGINA = 1000;
-            var todas = [];
-            function pedirDesde(desde) {
-                return fetch(urlBase, {
-                    headers: {
-                        'apikey': SUPABASE_KEY,
-                        'Authorization': 'Bearer ' + SUPABASE_KEY,
-                        'Range-Unit': 'items',
-                        'Range': desde + '-' + (desde + TAMANO_PAGINA - 1)
-                    }
-                }).then(function(r) {
-                    if (!r.ok && r.status !== 206) { throw new Error('Error ' + r.status); }
-                    return r.json();
-                }).then(function(pagina) {
-                    todas = todas.concat(pagina || []);
-                    if (pagina && pagina.length === TAMANO_PAGINA) {
-                        return pedirDesde(desde + TAMANO_PAGINA);
-                    }
-                    return todas;
-                });
-            }
-            return pedirDesde(0);
-        }
-
-        // ============================================================
-        // GRÁFICAS (a partir de "visualizacion" en CONFIG_ESPECIFICA)
-        // ============================================================
-        var chartInstances = {};
-        function crearGrafico(contenedorId, vizConfig, datos) {
-            if (typeof Chart === 'undefined' || !vizConfig) return;
-            var contenedor = document.getElementById(contenedorId);
-            if (!contenedor) return;
-            if (chartInstances[contenedorId]) { chartInstances[contenedorId].destroy(); }
-            contenedor.innerHTML = '';
-            var canvas = document.createElement('canvas');
-            contenedor.appendChild(canvas);
-
-            var labels, datasets;
-            var colores = ['#ffb347', '#28a745', '#17a2b8', '#dc3545'];
-
-            if (vizConfig.tipo === 'barras' && !vizConfig.series) {
-                var agrupado = {};
-                datos.forEach(function(row) {
-                    var clave = row[vizConfig.eje_x];
-                    if (clave === undefined || clave === null) return;
-                    var valor = parseFloat(row[vizConfig.eje_y] || 0);
-                    agrupado[clave] = (agrupado[clave] || 0) + valor;
-                });
-                var claves = Object.keys(agrupado);
-                claves.sort(function(a,b) { return agrupado[b] - agrupado[a]; });
-                if (vizConfig.limite) { claves = claves.slice(0, vizConfig.limite); }
-                labels = claves;
-                datasets = [{
-                    label: vizConfig.titulo || vizConfig.eje_y,
-                    data: claves.map(function(c) { return agrupado[c]; }),
-                    backgroundColor: colores[0]
-                }];
-            } else {
-                var series = vizConfig.series || [{ campo: vizConfig.eje_y, etiqueta: vizConfig.titulo || vizConfig.eje_y }];
-                var agrupadoPorEje = {};
-                datos.forEach(function(row) {
-                    var clave = row[vizConfig.eje_x];
-                    if (clave === undefined || clave === null) return;
-                    if (!agrupadoPorEje[clave]) agrupadoPorEje[clave] = {};
-                    series.forEach(function(s) {
-                        var id = s.campo || s.etiqueta;
-                        var v = s.conteo ? 1 : parseFloat(row[s.campo] || 0);
-                        agrupadoPorEje[clave][id] = (agrupadoPorEje[clave][id] || 0) + v;
-                    });
-                });
-                labels = Object.keys(agrupadoPorEje).sort();
-                datasets = series.map(function(s, idx) {
-                    var id = s.campo || s.etiqueta;
-                    return {
-                        label: s.etiqueta || s.campo,
-                        data: labels.map(function(l) { return agrupadoPorEje[l][id] || 0; }),
-                        borderColor: colores[idx % colores.length],
-                        backgroundColor: colores[idx % colores.length] + '33',
-                        tension: 0.3,
-                        fill: vizConfig.tipo === 'area'
-                    };
-                });
-            }
-
-            chartInstances[contenedorId] = new Chart(canvas.getContext('2d'), {
-                type: (vizConfig.tipo === 'barras') ? 'bar' : 'line',
-                data: { labels: labels, datasets: datasets },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { title: { display: !!vizConfig.titulo, text: vizConfig.titulo || '' } }
-                }
-            });
-        }
-
-        // ============================================================
-        // AVISOS (a partir de "avisos" en CONFIG_ESPECIFICA)
-        // ============================================================
-        function evaluarCondicion(row, cond) {
-            if (!cond || !cond.campo || !cond.operador) return false;
-            var valor = parseFloat(row[cond.campo]);
-            var comparar = cond.comparar_con_campo !== undefined
-                ? parseFloat(row[cond.comparar_con_campo])
-                : parseFloat(cond.comparar_con_valor);
-            if (isNaN(valor) || isNaN(comparar)) return false;
-            switch (cond.operador) {
-                case '<': return valor < comparar;
-                case '<=': return valor <= comparar;
-                case '>': return valor > comparar;
-                case '>=': return valor >= comparar;
-                case '==': return valor === comparar;
-                default: return false;
-            }
-        }
-
-        function evaluarAvisos(tabla, datos) {
-            var contenedor = document.getElementById('avisosContainer');
-            if (!contenedor) return;
-            var reglas = (avisos || []).filter(function(a) { return a.tabla === tabla; });
-            if (reglas.length === 0) { contenedor.innerHTML = ''; return; }
-
-            var html = '';
-            reglas.forEach(function(regla) {
-                var coincidencias = datos.filter(function(row) { return evaluarCondicion(row, regla.condicion); });
-                var clase = regla.severidad === 'error' ? 'aviso-error' : (regla.severidad === 'info' ? 'aviso-info' : '');
-                coincidencias.slice(0, 5).forEach(function(row) {
-                    var mensaje = (regla.mensaje || 'Aviso').replace(/\{(\w+)\}/g, function(_, campo) {
-                        return row[campo] !== undefined && row[campo] !== null ? row[campo] : '';
-                    });
-                    html += '<div class="aviso-banner ' + clase + '"><i class="fas fa-exclamation-triangle"></i> ' + mensaje + '</div>';
-                });
-                if (coincidencias.length > 5) {
-                    html += '<div class="aviso-banner aviso-info"><i class="fas fa-info-circle"></i> +' +
-                        (coincidencias.length - 5) + ' avisos más de "' + (regla.id || tabla) + '"</div>';
-                }
-            });
-            contenedor.innerHTML = html;
-        }
-
-        // ============================================================
-        // CARGAR REPORTE
-        // ============================================================
-        function cargarReporte(tabId, tabla, keyConfig, esDefault) {
-            var container = document.getElementById('reportesContainer');
-            if (!container) return;
-
-            var columnasConfig = {};
-            var nombreTabla = tabla;
-
-            if (!esDefault) {
-                var configReporte = reportesMapa[keyConfig];
-                if (!configReporte) {
-                    container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Configuración no encontrada para: ' + keyConfig + '</p></div>';
-                    return;
-                }
-                columnasConfig = configReporte.columnas || {};
-                nombreTabla = configReporte.tabla || tabla;
-            }
-
-            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando ' + nombreTabla + '...</div>';
-
-            fetchTodasLasFilas(SUPABASE_URL + nombreTabla + '?select=*')
-            .then(function(datos) {
-                if (!datos || datos.length === 0) {
-                    container.innerHTML = '<div class="empty-state"><i class="fas fa-database"></i><p>No hay datos en ' + nombreTabla + '</p></div>';
-                    return;
-                }
-
-                var columnasMostrar = [];
-                var columnasAmigables = {};
-
-                if (Object.keys(columnasConfig).length > 0) {
-                    for (var colKey in columnasConfig) {
-                        var colName = columnasConfig[colKey];
-                        columnasMostrar.push(colName);
-                        columnasAmigables[colName] = colKey.charAt(0).toUpperCase() + colKey.slice(1);
-                    }
-                } else {
-                    // MODO PREDETERMINADO: todas las columnas
-                    columnasMostrar = Object.keys(datos[0]);
-                    columnasMostrar.forEach(function(col) {
-                        columnasAmigables[col] = col.charAt(0).toUpperCase() + col.slice(1);
-                    });
-                }
-
-                var titulo = esDefault
-                    ? nombreTabla.charAt(0).toUpperCase() + nombreTabla.slice(1) + ' (predeterminado)'
-                    : tabId.replace('tab', '').charAt(0).toUpperCase() + tabId.replace('tab', '').slice(1);
-
-                evaluarAvisos(nombreTabla, datos);
-
-                var vizConfig = visualizacion[keyConfig] || visualizacion[nombreTabla];
-
-                var html = '<div class="flex-between"><h2><i class="fas fa-table"></i> ' +
-                           titulo + '</h2><span class="badge-count">' + datos.length + ' registros</span></div>';
-
-                if (vizConfig) {
-                    html += '<div class="chart-container" id="chartFor_' + tabId + '"></div>';
-                }
-
-                html += '<div class="table-wrap"><table><thead><tr>';
-                columnasMostrar.forEach(function(col) {
-                    var nombreAmigable = columnasAmigables[col] || col;
-                    html += '<th>' + nombreAmigable + '</th>';
-                });
-                html += '</tr></thead><tbody>';
-
-                datos.forEach(function(row) {
-                    html += '<tr>';
-                    columnasMostrar.forEach(function(col) {
-                        var valor = row[col];
-                        if (typeof valor === 'object' && valor !== null) valor = JSON.stringify(valor);
-                        if (typeof valor === 'string' && valor.length > 50) valor = valor.substring(0, 50) + '...';
-                        if (typeof valor === 'number') {
-                            var colLower = col.toLowerCase();
-                            if (colLower.indexOf('precio') !== -1 || colLower.indexOf('monto') !== -1 ||
-                                colLower.indexOf('total') !== -1 || colLower.indexOf('costo') !== -1 ||
-                                colLower.indexOf('pcosto') !== -1 || colLower.indexOf('pventa') !== -1 ||
-                                colLower.indexOf('importe') !== -1) {
-                                valor = formatearMoneda(valor);
-                            }
-                        }
-                        if (col.toLowerCase().indexOf('fecha') !== -1) valor = formatearFecha(valor);
-                        html += '<td>' + (valor !== undefined && valor !== null ? valor : '-') + '</td>';
-                    });
-                    html += '</tr>';
-                });
-                html += '</tbody></table></div>';
-
-                container.innerHTML = html;
-
-                if (vizConfig) {
-                    crearGrafico('chartFor_' + tabId, vizConfig, datos);
-                }
-            })
-            .catch(function(err) {
-                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
-            });
-        }
-
-        // ============================================================
-        // DESCARGAR PLANTILLA DE CONFIG
-        // ============================================================
-        function descargarPlantilla() {
-            var nombreArchivo = configNegocio.configEspecifica || ('config-' + negocioKey + '.js');
-            var lineas = [];
-            lineas.push('// ================================================================');
-            lineas.push('// CONFIGURACIÓN ESPECÍFICA - ' + nombreNegocio.toUpperCase());
-            lineas.push('// ================================================================');
-            lineas.push('');
-            lineas.push('const CONFIG_ESPECIFICA = {');
-            lineas.push('    reportesMapa: {');
-            for (var i = 0; i < tablasDetectadas.length; i++) {
-                var t = tablasDetectadas[i];
-                var cols = tablasDisponibles[t + '_columnas'] || [];
-                lineas.push('        ' + t + ': {');
-                lineas.push('            tabla: "' + t + '",');
-                lineas.push('            columnas: {');
-                for (var j = 0; j < cols.length; j++) {
-                    lineas.push('                ' + cols[j] + ': "' + cols[j] + '"' + (j < cols.length - 1 ? ',' : ''));
-                }
-                lineas.push('            }');
-                lineas.push('        }' + (i < tablasDetectadas.length - 1 ? ',' : ''));
-            }
-            lineas.push('    },');
-            lineas.push('    // Que graficas mostrar arriba de cada tabla. Deja {} si no quieres ninguna.');
-            lineas.push('    // tipo: "linea" o "barras". eje_x: columna para el eje horizontal.');
-            lineas.push('    // Para una sola serie: eje_y: "columna". Para varias: series: [{campo, etiqueta}].');
-            lineas.push('    visualizacion: {');
-            lineas.push('        // ejemplo: ventas: { tipo: "linea", eje_x: "fecha", eje_y: "totalefectivo", titulo: "Ventas por dia" }');
-            lineas.push('    },');
-            lineas.push('    // Avisos automaticos que revisan cada fila cargada y muestran un banner');
-            lineas.push('    // si se cumple la condicion. operador: "<", "<=", ">", ">=", "==".');
-            lineas.push('    // comparar_con_campo compara contra OTRA columna de la misma fila;');
-            lineas.push('    // comparar_con_valor compara contra un numero fijo.');
-            lineas.push('    avisos: [');
-            lineas.push('        // ejemplo: { id: "stock_bajo", tabla: "productos",');
-            lineas.push('        //   condicion: { campo: "stockactual", operador: "<=", comparar_con_campo: "stockmin" },');
-            lineas.push('        //   mensaje: "Stock bajo: {nombre} ({stockactual}/{stockmin})", severidad: "warning" }');
-            lineas.push('    ],');
-            lineas.push('    reglasNegocio: { moneda: "€", decimales: 2 }');
-            lineas.push('};');
-            lineas.push('');
-            lineas.push('if (typeof module !== "undefined" && module.exports) {');
-            lineas.push('    module.exports = { CONFIG_ESPECIFICA };');
-            lineas.push('}');
-
-            var contenido = lineas.join('\n');
-            var blob = new Blob([contenido], { type: 'text/javascript' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = nombreArchivo;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
         }
 
         // ============================================================
@@ -1325,21 +932,13 @@
             window.location.href = 'mi-cadena.html';
         });
 
-        // CORREGIDO: si la pestaña activa es un módulo, recargar el módulo;
-        // si es un reporte clásico, recargar el reporte.
         document.getElementById('btnRefrescar').addEventListener('click', function() {
             var activeTab = document.querySelector('.report-tab-btn.active');
-            if (!activeTab) { location.reload(); return; }
-            if (activeTab.dataset.modulo) {
+            if (activeTab && activeTab.dataset.modulo) {
                 cargarModulo(activeTab.dataset.modulo);
-                return;
+            } else {
+                location.reload();
             }
-            cargarReporte(
-                activeTab.dataset.tab,
-                activeTab.dataset.tabla,
-                activeTab.dataset.key,
-                activeTab.dataset.default === '1'
-            );
         });
 
         // ============================================================
@@ -1347,7 +946,6 @@
         // ============================================================
         function init() {
             cargarConfigEspecifica()
-                .then(function() { return detectarTablas(); })
                 .then(function() {
                     generarTabs();
                     document.getElementById('estadoConexion').innerHTML =

@@ -1,13 +1,14 @@
 // ================================================================
 // CONFIGURACIÓN ESPECÍFICA - VUELTA ABAJO PALMA
+// Solo 3 módulos: Balance de Ventas, Inventario, Mermas.
 // ================================================================
 
 const CONFIG_ESPECIFICA = {
-    // ============================================================
-    // MÓDULOS ESPECIALES (Balance de Ventas, Inventario, Mermas)
-    // ============================================================
-    // Esto es lo que usa mi-negocio.html para las 3 pestañas principales.
+
     modulos: {
+        // ------------------------------------------------------
+        // MÓDULO 1: BALANCE DE VENTAS (por carta técnica)
+        // ------------------------------------------------------
         balanceVentas: {
             tablas: {
                 ventas: "ventas",
@@ -17,13 +18,17 @@ const CONFIG_ESPECIFICA = {
                 productos: "productos"
             },
             columnas: {
-                venta: { id: "idventa", fecha: "fecha", departamento: "departamento" },
+                venta:        { id: "idventa", fecha: "fecha", departamento: "departamento" },
                 ventaDetalle: { ventaId: "idventa", cartaId: "idcartatecnica", cantidad: "cantidad", precioVenta: "pventa", descuento: "descuento" },
-                carta: { id: "idcartatecnica", nombre: "nombre", departamento: "departamento", familia: "familia", precioVenta: "pventa" },
+                carta:        { id: "idcartatecnica", nombre: "nombre", departamento: "departamento", familia: "familia", precioVenta: "pventa" },
                 cartaDetalle: { cartaId: "idcartatecnica", productoId: "codigo", cantidad: "cantidad" },
-                producto: { id: "codigo", nombre: "nombre", costo: "costo" }
+                producto:     { id: "codigo", nombre: "nombre", costo: "costo" }
             }
         },
+
+        // ------------------------------------------------------
+        // MÓDULO 2: INVENTARIO (por producto)
+        // ------------------------------------------------------
         inventario: {
             tablas: { productos: "productos" },
             columnas: {
@@ -32,6 +37,10 @@ const CONFIG_ESPECIFICA = {
                 departamento: "departamento", familia: "familia"
             }
         },
+
+        // ------------------------------------------------------
+        // MÓDULO 3: MERMAS
+        // ------------------------------------------------------
         mermas: {
             tablas: {
                 mermas: "mermas",
@@ -39,239 +48,19 @@ const CONFIG_ESPECIFICA = {
                 productos: "productos"
             },
             columnas: {
-                merma: { id: "idmerma", fecha: "fecha", departamento: "departamento", motivo: "motivo" },
+                merma:        { id: "idmerma", fecha: "fecha", departamento: "departamento", motivo: "motivo" },
                 mermaDetalle: { mermaId: "idmerma", productoId: "codigo", cantidad: "cantidad", motivo: "motivo" },
-                producto: { id: "codigo", nombre: "nombre", familia: "familia" }
+                producto:     { id: "codigo", nombre: "nombre", familia: "familia" }
             }
         }
     },
 
-    // ============================================================
-    // MAPA DE REPORTES - Define qué tablas usar y cómo mostrarlas
-    // ============================================================
-    reportesMapa: {
-        // PRODUCTOS (Inventario)
-        productos: {
-            tabla: "productos",
-            columnas: { 
-                id: "codigo", 
-                nombre: "nombre", 
-                unidad: "um", 
-                stockMinimo: "stockmin",
-                stockActual: "stockactual",
-                precio: "precio",
-                costo: "costo",
-                departamento: "departamento"
-            }
-        },
-        // ITEMS (Platos/Artículos del menú)
-        items: {
-            tabla: "cartastecnicas",
-            columnas: { 
-                id: "idcartatecnica", 
-                nombre: "nombre",
-                precioVenta: "pventa",
-                departamento: "departamento"
-            }
-        },
-        // RECETA (Ingredientes de cada item)
-        receta: {
-            tabla: "cartastecnicas_detalle",
-            columnas: { 
-                itemId: "idcartatecnica", 
-                productoId: "codigo", 
-                cantidad: "cantidad",
-                unidad: "um"
-            }
-        },
-        // VENTAS
-        ventas: {
-            tabla: "ventas",
-            columnas: { 
-                id: "idventa", 
-                fecha: "fecha", 
-                departamento: "departamento",
-                montoEfectivo: "totalefectivo",
-                montoTransferencia: "totaltransferencia",
-                total: "total",
-                cliente: "cliente"
-            }
-        },
-        // VENTAS DETALLE
-        ventasDetalle: {
-            tabla: "ventas_detalle",
-            columnas: { 
-                ventaId: "idventa", 
-                itemId: "idcartatecnica", 
-                cantidad: "cantidad", 
-                precioVenta: "pventa",
-                descuento: "descuento"
-            }
-        },
-        // COMPRAS (Recepciones)
-        compras: {
-            tabla: "recepciones",
-            columnas: { 
-                id: "idrecepcion", 
-                fecha: "fecha", 
-                departamento: "departamento",
-                proveedor: "proveedor",
-                total: "total"
-            }
-        },
-        // COMPRAS DETALLE
-        comprasDetalle: {
-            tabla: "recepciones_detalle",
-            columnas: { 
-                compraId: "idrecepcion", 
-                productoId: "codigo", 
-                cantidad: "cantidad", 
-                costoAdquisicion: "pcosto",
-                precioVenta: "pventa"
-            }
-        },
-        // MERMAS
-        mermas: {
-            tabla: "mermas",
-            columnas: { 
-                id: "idmerma", 
-                fecha: "fecha", 
-                departamento: "departamento", 
-                observaciones: "observaciones",
-                motivo: "motivo"
-            }
-        },
-        // MERMAS DETALLE
-        mermasDetalle: {
-            tabla: "mermas_detalle",
-            columnas: { 
-                mermaId: "idmerma", 
-                productoId: "codigo", 
-                cantidad: "cantidad",
-                motivo: "motivo"
-            }
-        },
-        // TRANSFERENCIAS
-        transferencias: {
-            tabla: "transferencias",
-            columnas: { 
-                id: "idtransferencia", 
-                origen: "origen", 
-                destino: "departamento",
-                fecha: "fecha"
-            }
-        },
-        // TRANSFERENCIAS DETALLE
-        transferenciasDetalle: {
-            tabla: "transferencias_detalle",
-            columnas: { 
-                transferenciaId: "idtransferencia", 
-                productoId: "codigo", 
-                cantidad: "cantidad"
-            }
-        },
-        // GASTOS
-        gastos: {
-            tabla: "otrosgastos",
-            columnas: { 
-                id: "idgasto",
-                fecha: "fecha", 
-                monto: "monto",
-                descripcion: "descripcion",
-                categoria: "categoria"
-            }
-        },
-        // DEPARTAMENTOS
-        departamentos: {
-            tabla: "departamentos",
-            columnas: { 
-                id: "iddpto", 
-                nombre: "departamento",
-                tipo: "tipo"
-            }
-        },
-        // USUARIOS
-        usuarios: {
-            tabla: "usuarios",
-            columnas: { 
-                id: "idusuario",
-                nombre: "nombre",
-                email: "email",
-                rol: "rol"
-            }
-        }
-    },
-    
-    // ============================================================
-    // CONFIGURACIÓN DE VISUALIZACIÓN DE REPORTES
-    // ============================================================
-    visualizacion: {
-        ventas: {
-            titulo: "📊 Reporte de Ventas",
-            estadisticas: ["total", "transacciones", "promedio", "ganancia"],
-            graficos: ["evolucion", "topProductos", "porDepartamento"],
-            columnasMostrar: ["fecha", "departamento", "cliente", "total"]
-        },
-        stock: {
-            titulo: "⚠️ Control de Stock",
-            estadisticas: ["totalProductos", "alertas", "valorInventario"],
-            graficos: ["distribucion", "departamentos"],
-            columnasMostrar: ["codigo", "nombre", "stock", "minimo", "estado"]
-        },
-        compras: {
-            titulo: "📦 Reporte de Compras",
-            estadisticas: ["total", "transacciones", "promedio"],
-            graficos: ["evolucion", "topProveedores"],
-            columnasMostrar: ["fecha", "proveedor", "total"]
-        },
-        mermas: {
-            titulo: "🗑️ Mermas y Pérdidas",
-            estadisticas: ["totalUnidades", "totalMermas"],
-            graficos: ["evolucion", "porMotivo"],
-            columnasMostrar: ["fecha", "producto", "cantidad", "motivo"]
-        }
-    },
-    
-    // ============================================================
-    // CONFIGURACIÓN DE CAMPOS PERSONALIZADOS
-    // ============================================================
-    camposPersonalizados: {
-        // Definir campos adicionales que no están en el mapa base
-        productos: {
-            camposExtra: ["categoria", "marca", "proveedor"],
-            camposCalculados: {
-                "valorInventario": "stockactual * precio",
-                "margen": "(precio - costo) / precio * 100"
-            }
-        },
-        ventas: {
-            camposExtra: ["metodoPago", "vendedor"],
-            camposCalculados: {
-                "impuesto": "total * 0.21",
-                "utilidad": "total - costo_total"
-            }
-        }
-    },
-    
-    // ============================================================
-    // REGLAS DE NEGOCIO ESPECÍFICAS
-    // ============================================================
     reglasNegocio: {
-        // Umbrales de stock
-        stockMinimoGlobal: 10,
-        stockCritico: 3,
-        // Departamentos activos
-        departamentosActivos: ["Piso", "Almacén", "Cocina", "Barra"],
-        // Tipos de merma
-        tiposMerma: ["Vencimiento", "Rotura", "Devolución", "Pérdida"],
-        // Moneda
         moneda: "€",
-        // Formato de números
         decimales: 2
     }
 };
 
-// Para compatibilidad con el cargador dinámico
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = { CONFIG_ESPECIFICA };
 }
