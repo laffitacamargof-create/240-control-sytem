@@ -59,19 +59,6 @@
         .config-info i { color: #ffb347; }
         .refresh-btn { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: white; padding: 6px 16px; border-radius: 40px; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 0.8rem; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
         .refresh-btn:hover { background: rgba(255,255,255,0.1); border-color: #ffb347; }
-        .aviso-default {
-            background: #fff8e1; border: 1px solid #ffe082; border-radius: 16px;
-            padding: 16px 20px; margin-bottom: 20px; display: flex;
-            align-items: center; gap: 14px; flex-wrap: wrap; color: #856404;
-        }
-        .aviso-default i { font-size: 1.4rem; color: #ffc107; }
-        .aviso-default .btn-crear {
-            margin-left: auto; background: #0b2b44; color: white;
-            border: none; padding: 10px 20px; border-radius: 40px;
-            font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif;
-            display: flex; align-items: center; gap: 8px; font-size: 0.85rem;
-        }
-        .aviso-default .btn-crear:hover { background: #1a4b6d; }
         .chart-container {
             margin: 0 0 16px; padding: 16px; background: white; border-radius: 16px;
             border: 1px solid #eef2f6; position: relative; height: 280px;
@@ -167,9 +154,6 @@
             <span id="tablasDetectadas" style="margin-left:auto;font-size:0.75rem;color:#7a8b9e;"></span>
         </div>
 
-        <div id="avisoDefault"></div>
-        <div id="avisosContainer"></div>
-
         <div class="report-tabs" id="reportTabs"></div>
 
         <div id="reportesContainer">
@@ -192,7 +176,6 @@
         catch(e) { window.location.href = 'index.html'; return; }
 
         var nombreNegocio = sesion.negocio;
-        var negocioKey = sesion.key;
         var cadenaKey = sesion.cadena;
         var cadenaNombre = sesion.cadenaNombre || cadenaKey;
         var configNegocio = sesion.config;
@@ -351,7 +334,10 @@
         }
 
         function hoyISO() {
-            return new Date().toISOString().slice(0, 10);
+            var d = new Date();
+            var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+            var dd = ('0' + d.getDate()).slice(-2);
+            return d.getFullYear() + '-' + mm + '-' + dd;
         }
 
         // ============================================================
@@ -497,13 +483,16 @@
             ]).then(function(res) {
                 var ventas = res[0], ventasDet = res[1], cartas = res[2], cartasDet = res[3], productos = res[4];
 
-                var cartaPorId = {}; cartas.forEach(function(c) { cartaPorId[c[C.carta.id]] = c; });
-                var costoPorProducto = {}; productos.forEach(function(p) { costoPorProducto[p[C.producto.id]] = parseFloat(p[C.producto.costo] || 0); });
+                var cartaPorId = {};
+                cartas.forEach(function(c) { cartaPorId[String(c[C.carta.id])] = c; });
+
+                var costoPorProducto = {};
+                productos.forEach(function(p) { costoPorProducto[String(p[C.producto.id])] = parseFloat(p[C.producto.costo] || 0); });
 
                 var costoUnitarioPorCarta = {};
                 cartasDet.forEach(function(d) {
-                    var cid = d[C.cartaDetalle.cartaId];
-                    var pid = d[C.cartaDetalle.productoId];
+                    var cid = String(d[C.cartaDetalle.cartaId]);
+                    var pid = String(d[C.cartaDetalle.productoId]);
                     var cant = parseFloat(d[C.cartaDetalle.cantidad] || 0);
                     var costoProd = costoPorProducto[pid] || 0;
                     costoUnitarioPorCarta[cid] = (costoUnitarioPorCarta[cid] || 0) + cant * costoProd;
@@ -540,18 +529,18 @@
                     ventas.forEach(function(v) {
                         if (!dentroDeRango(v[C.venta.fecha], desde, hasta)) return;
                         if (depto && v[C.venta.departamento] !== depto) return;
-                        idsVentasValidas[v[C.venta.id]] = true;
+                        idsVentasValidas[String(v[C.venta.id])] = true;
                     });
 
                     var acumPorCarta = {};
                     ventasDet.forEach(function(d) {
-                        var vid = d[C.ventaDetalle.ventaId];
+                        var vid = String(d[C.ventaDetalle.ventaId]);
                         if (!idsVentasValidas[vid]) return;
-                        var cid = d[C.ventaDetalle.cartaId];
+                        var cid = String(d[C.ventaDetalle.cartaId]);
                         var carta = cartaPorId[cid];
                         if (!carta) return;
                         if (familia && carta[C.carta.familia] !== familia) return;
-                        if (itemSel && String(cid) !== String(itemSel)) return;
+                        if (itemSel && cid !== String(itemSel)) return;
 
                         var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
                         var precioUnit = parseFloat(d[C.ventaDetalle.precioVenta] || carta[C.carta.precioVenta] || 0);
@@ -560,15 +549,36 @@
                         var costoUnit = costoUnitarioPorCarta[cid] || 0;
                         var gasto = cant * costoUnit;
 
-                        if (!acumPorCarta[cid]) acumPorCarta[cid] = { cantidad: 0, dinero: 0, gasto: 0 };
+                        if (!acumPorCarta[cid]) acumPorCarta[cid] = { cantidad: 0, dinero: 0, gasto: 0, ultimaFecha: '' };
                         acumPorCarta[cid].cantidad += cant;
                         acumPorCarta[cid].dinero += dinero;
                         acumPorCarta[cid].gasto += gasto;
                     });
 
+                    // Última fecha vendida por carta (independiente del rango, para info)
+                    var ultimaFechaPorCarta = {};
+                    ventasDet.forEach(function(d) {
+                        var cid = String(d[C.ventaDetalle.cartaId]);
+                        var vid = String(d[C.ventaDetalle.ventaId]);
+                        var venta = null;
+                        for (var i = 0; i < ventas.length; i++) {
+                            if (String(ventas[i][C.venta.id]) === vid) { venta = ventas[i]; break; }
+                        }
+                        if (!venta) return;
+                        var f = aISO(venta[C.venta.fecha]);
+                        if (!f) return;
+                        if (!ultimaFechaPorCarta[cid] || f > ultimaFechaPorCarta[cid]) ultimaFechaPorCarta[cid] = f;
+                    });
+
                     var filas = Object.keys(acumPorCarta).map(function(cid) {
                         var carta = cartaPorId[cid] || {};
                         var a = acumPorCarta[cid];
+                        var margen = a.dinero > 0 ? ((a.dinero - a.gasto) / a.dinero * 100) : 0;
+                        // Precio de venta: se calcula desde la VENTA DETALLADA real
+                        // (dinero obtenido ÷ cantidad vendida), no desde el precio de
+                        // referencia de cartastecnicas — así siempre concuerda con
+                        // "Dinero obtenido" y "Cantidad vendida" en esta misma fila.
+                        var precioReal = a.cantidad > 0 ? (a.dinero / a.cantidad) : parseFloat(carta[C.carta.precioVenta] || 0);
                         return {
                             id: cid,
                             nombre: carta[C.carta.nombre] || ('#' + cid),
@@ -576,7 +586,9 @@
                             dinero: a.dinero,
                             gasto: a.gasto,
                             beneficio: a.dinero - a.gasto,
-                            precioVenta: parseFloat(carta[C.carta.precioVenta] || 0)
+                            margen: margen,
+                            precioVenta: precioReal,
+                            ultimaFecha: ultimaFechaPorCarta[cid] || ''
                         };
                     }).sort(function(a, b) { return b.dinero - a.dinero; });
 
@@ -597,7 +609,9 @@
                             '<td>' + formatearMoneda(f.dinero) + '</td>' +
                             '<td>' + formatearMoneda(f.gasto) + '</td>' +
                             '<td class="' + (f.beneficio >= 0 ? 'txt-verde' : 'txt-rojo') + '">' + formatearMoneda(f.beneficio) + '</td>' +
+                            '<td>' + f.margen.toFixed(1) + '%</td>' +
                             '<td>' + formatearMoneda(f.precioVenta) + '</td>' +
+                            '<td>' + (f.ultimaFecha || '-') + '</td>' +
                         '</tr>';
                     }).join('');
 
@@ -610,9 +624,9 @@
                         '</div>';
 
                     html += '<div class="table-wrap"><table><thead><tr>' +
-                        '<th>Carta técnica</th><th>Cantidad vendida</th><th>Dinero obtenido</th><th>Gastos</th><th>Beneficio</th><th>Precio de venta</th>' +
+                        '<th>Carta técnica</th><th>Cantidad vendida</th><th>Dinero obtenido</th><th>Gastos</th><th>Beneficio</th><th>% Margen</th><th>Precio de venta (real)</th><th>Última venta</th>' +
                         '</tr></thead><tbody>' +
-                        (filasHtml || '<tr><td colspan="6" style="text-align:center;color:#7a8b9e;">Sin ventas en este rango/filtro.</td></tr>') +
+                        (filasHtml || '<tr><td colspan="8" style="text-align:center;color:#7a8b9e;">Sin ventas en este rango/filtro.</td></tr>') +
                         '</tbody></table></div>';
 
                     document.getElementById('bvResultados').innerHTML = html;
@@ -642,25 +656,27 @@
         }
 
         function abrirDetalleCarta(cartaId, cartaPorId, cartasDet, productos, ventasDet, ventas, C) {
-            var carta = cartaPorId[cartaId] || {};
-            var productoPorId = {}; productos.forEach(function(p) { productoPorId[p[C.producto.id]] = p; });
-            var ventaPorId = {}; ventas.forEach(function(v) { ventaPorId[v[C.venta.id]] = v; });
+            var carta = cartaPorId[String(cartaId)] || {};
+            var productoPorId = {};
+            productos.forEach(function(p) { productoPorId[String(p[C.producto.id])] = p; });
+            var ventaPorId = {};
+            ventas.forEach(function(v) { ventaPorId[String(v[C.venta.id])] = v; });
 
             var ingredientes = cartasDet.filter(function(d) { return String(d[C.cartaDetalle.cartaId]) === String(cartaId); });
             var costoTotal = 0;
             var filasIngredientes = ingredientes.map(function(d) {
-                var pid = d[C.cartaDetalle.productoId];
+                var pid = String(d[C.cartaDetalle.productoId]);
                 var prod = productoPorId[pid] || {};
                 var cant = parseFloat(d[C.cartaDetalle.cantidad] || 0);
                 var costoUnit = parseFloat(prod[C.producto.costo] || 0);
                 costoTotal += cant * costoUnit;
-                return '<tr><td>' + (prod.nombre || pid) + '</td><td>' + cant + '</td><td>' + formatearMoneda(costoUnit) + '</td><td>' + formatearMoneda(cant * costoUnit) + '</td></tr>';
+                return '<tr><td>' + (prod[C.producto.nombre] || pid) + '</td><td>' + cant + '</td><td>' + formatearMoneda(costoUnit) + '</td><td>' + formatearMoneda(cant * costoUnit) + '</td></tr>';
             }).join('');
 
             var porFecha = {};
             ventasDet.forEach(function(d) {
                 if (String(d[C.ventaDetalle.cartaId]) !== String(cartaId)) return;
-                var venta = ventaPorId[d[C.ventaDetalle.ventaId]];
+                var venta = ventaPorId[String(d[C.ventaDetalle.ventaId])];
                 if (!venta) return;
                 var fecha = aISO(venta[C.venta.fecha]);
                 if (!fecha) return;
@@ -833,8 +849,10 @@
                 fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*')
             ]).then(function(res) {
                 var mermas = res[0], mermasDet = res[1], productos = res[2];
-                var mermaPorId = {}; mermas.forEach(function(m) { mermaPorId[m[C.merma.id]] = m; });
-                var productoPorId = {}; productos.forEach(function(p) { productoPorId[p[C.producto.id]] = p; });
+                var mermaPorId = {};
+                mermas.forEach(function(m) { mermaPorId[String(m[C.merma.id])] = m; });
+                var productoPorId = {};
+                productos.forEach(function(p) { productoPorId[String(p[C.producto.id])] = p; });
 
                 var deptos = valoresUnicos(mermas, C.merma.departamento);
                 var familias = valoresUnicos(productos, C.producto.familia);
@@ -867,25 +885,29 @@
                     mermas.forEach(function(m) {
                         if (!dentroDeRango(m[C.merma.fecha], desde, hasta)) return;
                         if (depto && m[C.merma.departamento] !== depto) return;
-                        idsValidos[m[C.merma.id]] = true;
+                        idsValidos[String(m[C.merma.id])] = true;
                     });
 
                     var porDia = {};
+                    var totalCostoPerdido = 0;
                     var filasDet = mermasDet.filter(function(d) {
-                        if (!idsValidos[d[C.mermaDetalle.mermaId]]) return false;
-                        var prod = productoPorId[d[C.mermaDetalle.productoId]] || {};
+                        if (!idsValidos[String(d[C.mermaDetalle.mermaId])]) return false;
+                        var prod = productoPorId[String(d[C.mermaDetalle.productoId])] || {};
                         if (familia && prod[C.producto.familia] !== familia) return false;
                         if (itemSel && String(d[C.mermaDetalle.productoId]) !== String(itemSel)) return false;
                         return true;
                     });
 
                     var filasHtml = filasDet.map(function(d) {
-                        var merma = mermaPorId[d[C.mermaDetalle.mermaId]] || {};
-                        var prod = productoPorId[d[C.mermaDetalle.productoId]] || {};
+                        var merma = mermaPorId[String(d[C.mermaDetalle.mermaId])] || {};
+                        var prod = productoPorId[String(d[C.mermaDetalle.productoId])] || {};
                         var fecha = aISO(merma[C.merma.fecha]);
                         var cant = parseFloat(d[C.mermaDetalle.cantidad] || 0);
+                        var costoUnit = parseFloat(prod[C.producto.costo] || 0);
+                        var costoPerdido = cant * costoUnit;
+                        totalCostoPerdido += costoPerdido;
                         if (fecha) porDia[fecha] = (porDia[fecha] || 0) + cant;
-                        return '<tr><td>' + fecha + '</td><td>' + (prod[C.producto.nombre] || '') + '</td><td>' + cant + '</td><td>' + (d[C.mermaDetalle.motivo] || merma[C.merma.motivo] || '') + '</td></tr>';
+                        return '<tr><td>' + fecha + '</td><td>' + (prod[C.producto.nombre] || '') + '</td><td>' + cant + '</td><td>' + (d[C.mermaDetalle.motivo] || merma[C.merma.motivo] || '') + '</td><td>' + formatearMoneda(costoPerdido) + '</td><td>' + (merma[C.merma.observaciones] || '') + '</td></tr>';
                     });
 
                     var totalUnidades = filasDet.reduce(function(a, d) { return a + parseFloat(d[C.mermaDetalle.cantidad] || 0); }, 0);
@@ -894,9 +916,10 @@
                         '<div class="stats-grid">' +
                         '<div class="stat-card"><div class="num">' + filasDet.length + '</div><div class="label">REGISTROS</div></div>' +
                         '<div class="stat-card"><div class="num orange">' + totalUnidades.toFixed(0) + '</div><div class="label">UNIDADES MERMADAS</div></div>' +
+                        '<div class="stat-card"><div class="num orange">' + formatearMoneda(totalCostoPerdido) + '</div><div class="label">COSTO PERDIDO</div></div>' +
                         '</div>' +
-                        '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Motivo</th></tr></thead>' +
-                        '<tbody>' + (filasHtml.join('') || '<tr><td colspan="4" style="text-align:center;color:#7a8b9e;">Sin mermas en este rango/filtro.</td></tr>') + '</tbody></table></div>';
+                        '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Motivo</th><th>Costo perdido</th><th>Observaciones</th></tr></thead>' +
+                        '<tbody>' + (filasHtml.join('') || '<tr><td colspan="6" style="text-align:center;color:#7a8b9e;">Sin mermas en este rango/filtro.</td></tr>') + '</tbody></table></div>';
 
                     var dias = Object.keys(porDia).sort();
                     renderGraficoLineaSimple('merChart', dias, dias.map(function(d) { return porDia[d]; }), 'Unidades mermadas por día');
