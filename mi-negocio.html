@@ -97,6 +97,13 @@
         .btn-filtrar:hover { background: #1a4b6d; }
         .btn-limpiar { background: transparent; color: #5f738c; border: 1px solid #dce3ec; }
         .btn-limpiar:hover { background: #f0f4fa; }
+        .filtro-presets { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 4px; }
+        .btn-preset {
+            border: 1px solid #ffb34760; background: #ffb34715; color: #8a5a1a;
+            border-radius: 20px; padding: 5px 14px; font-size: 0.75rem; font-weight: 600;
+            cursor: pointer; font-family: 'Inter', sans-serif;
+        }
+        .btn-preset:hover { background: #ffb34730; }
         .txt-verde { color: #28a745; font-weight: 600; }
         .txt-rojo { color: #dc3545; font-weight: 600; }
         .txt-naranja { color: #d68a00; font-weight: 600; }
@@ -381,6 +388,11 @@
                 html += '<div class="filtro-campo"><label>Desde</label><input type="date" id="' + idPrefix + '_desde" value="' + (opciones.desdeDefault || '') + '"></div>';
                 html += '<div class="filtro-campo"><label>Hasta</label><input type="date" id="' + idPrefix + '_hasta" value="' + (opciones.hastaDefault || '') + '"></div>';
             }
+            if (opciones.intervalo) {
+                html += '<div class="filtro-campo"><label>Agrupar por</label><select id="' + idPrefix + '_intervalo">' +
+                    '<option value="dia">Día</option><option value="semana">Semana</option>' +
+                    '<option value="mes" selected>Mes</option><option value="anio">Año</option></select></div>';
+            }
             if (opciones.departamentos && opciones.departamentos.length) {
                 html += '<div class="filtro-campo"><label>Departamento</label><select id="' + idPrefix + '_depto"><option value="">Todos</option>';
                 opciones.departamentos.forEach(function(d) { html += '<option value="' + d + '">' + d + '</option>'; });
@@ -398,8 +410,53 @@
             }
             html += '<button class="btn-filtrar" id="' + idPrefix + '_buscar"><i class="fas fa-search"></i> Buscar</button>';
             html += '<button class="btn-limpiar" id="' + idPrefix + '_limpiar"><i class="fas fa-eraser"></i> Limpiar</button>';
+            if (opciones.fechas) {
+                html += '<div class="filtro-presets">' +
+                    '<button type="button" class="btn-preset" data-preset="hoy">Hoy</button>' +
+                    '<button type="button" class="btn-preset" data-preset="7dias">Últimos 7 días</button>' +
+                    '<button type="button" class="btn-preset" data-preset="30dias">Últimos 30 días</button>' +
+                    '<button type="button" class="btn-preset" data-preset="mes">Este mes</button>' +
+                    '<button type="button" class="btn-preset" data-preset="anio">Este año</button>' +
+                    '</div>';
+            }
             html += '</div>';
             return html;
+        }
+
+        function aplicarPresetFecha(idPrefix, preset) {
+            var hoy = new Date();
+            var desde = new Date(hoy);
+            var hasta = new Date(hoy);
+            if (preset === 'hoy') {
+                // desde = hasta = hoy
+            } else if (preset === '7dias') {
+                desde.setDate(desde.getDate() - 6);
+            } else if (preset === '30dias') {
+                desde.setDate(desde.getDate() - 29);
+            } else if (preset === 'mes') {
+                desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+            } else if (preset === 'anio') {
+                desde = new Date(hoy.getFullYear(), 0, 1);
+            }
+            function f(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+            var elDesde = document.getElementById(idPrefix + '_desde');
+            var elHasta = document.getElementById(idPrefix + '_hasta');
+            if (elDesde) elDesde.value = f(desde);
+            if (elHasta) elHasta.value = f(hasta);
+        }
+
+        function agruparPorIntervalo(fechaISO, intervalo) {
+            // fechaISO siempre viene como 'YYYY-MM-DD' (ya pasó por aISO antes)
+            if (!fechaISO) return '';
+            if (intervalo === 'anio') return fechaISO.slice(0, 4);
+            if (intervalo === 'mes') return fechaISO.slice(0, 7);
+            if (intervalo === 'semana') {
+                var d = new Date(fechaISO + 'T00:00:00');
+                var inicioSemana = new Date(d);
+                inicioSemana.setDate(d.getDate() - d.getDay());
+                return inicioSemana.getFullYear() + '-' + ('0' + (inicioSemana.getMonth() + 1)).slice(-2) + '-' + ('0' + inicioSemana.getDate()).slice(-2);
+            }
+            return fechaISO; // dia
         }
 
         // ============================================================
@@ -503,14 +560,20 @@
                 var itemsOpciones = cartas.map(function(c) { return { id: c[C.carta.id], label: c[C.carta.nombre] }; });
 
                 var hoy = hoyISO();
+                var hace30 = (function() {
+                    var d = new Date();
+                    d.setDate(d.getDate() - 29);
+                    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+                })();
                 var idPrefix = 'bv';
 
                 var html = '<div class="flex-between"><h2><i class="fas fa-chart-line"></i> Balance de Ventas</h2></div>';
                 html += renderBarraFiltros(idPrefix, {
-                    fechas: true, desdeDefault: hoy, hastaDefault: hoy,
+                    fechas: true, desdeDefault: hace30, hastaDefault: hoy, intervalo: true,
                     departamentos: deptos, familias: familias,
                     items: itemsOpciones, itemsLabel: 'Carta técnica'
                 });
+                html += '<div class="chart-container" id="bvChartTiempo"></div>';
                 html += '<div class="chart-container" id="bvChart"></div>';
                 html += '<div id="bvResultados"></div>';
                 container.innerHTML = html;
@@ -518,28 +581,36 @@
                 function recalcular() {
                     var desde = document.getElementById(idPrefix + '_desde').value;
                     var hasta = document.getElementById(idPrefix + '_hasta').value;
+                    var intervaloEl = document.getElementById(idPrefix + '_intervalo');
+                    var intervalo = intervaloEl ? intervaloEl.value : 'mes';
                     var deptoEl = document.getElementById(idPrefix + '_depto');
                     var familiaEl = document.getElementById(idPrefix + '_familia');
                     var itemEl = document.getElementById(idPrefix + '_item');
+                    // String(...) en ambos lados: evita que el filtro falle por
+                    // comparar, por ejemplo, un numero (1) contra un texto ("1").
                     var depto = deptoEl ? deptoEl.value : '';
                     var familia = familiaEl ? familiaEl.value : '';
                     var itemSel = itemEl ? itemEl.value : '';
 
                     var idsVentasValidas = {};
+                    var fechaPorVenta = {};
                     ventas.forEach(function(v) {
                         if (!dentroDeRango(v[C.venta.fecha], desde, hasta)) return;
-                        if (depto && v[C.venta.departamento] !== depto) return;
-                        idsVentasValidas[String(v[C.venta.id])] = true;
+                        if (depto && String(v[C.venta.departamento]) !== String(depto)) return;
+                        var vid = String(v[C.venta.id]);
+                        idsVentasValidas[vid] = true;
+                        fechaPorVenta[vid] = aISO(v[C.venta.fecha]);
                     });
 
                     var acumPorCarta = {};
+                    var acumPorIntervalo = {};
                     ventasDet.forEach(function(d) {
                         var vid = String(d[C.ventaDetalle.ventaId]);
                         if (!idsVentasValidas[vid]) return;
                         var cid = String(d[C.ventaDetalle.cartaId]);
                         var carta = cartaPorId[cid];
                         if (!carta) return;
-                        if (familia && carta[C.carta.familia] !== familia) return;
+                        if (familia && String(carta[C.carta.familia]) !== String(familia)) return;
                         if (itemSel && cid !== String(itemSel)) return;
 
                         var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
@@ -553,6 +624,13 @@
                         acumPorCarta[cid].cantidad += cant;
                         acumPorCarta[cid].dinero += dinero;
                         acumPorCarta[cid].gasto += gasto;
+
+                        // Gráfica general: cantidad total vendida vs intervalo de
+                        // tiempo, ya con los mismos filtros (fecha/depto/familia/
+                        // carta) aplicados arriba — es "la categoría más amplia
+                        // escogida" en este momento.
+                        var bucket = agruparPorIntervalo(fechaPorVenta[vid], intervalo);
+                        if (bucket) acumPorIntervalo[bucket] = (acumPorIntervalo[bucket] || 0) + cant;
                     });
 
                     // Última fecha vendida por carta (independiente del rango, para info)
@@ -593,6 +671,11 @@
                     }).sort(function(a, b) { return b.dinero - a.dinero; });
 
                     renderResultados(filas);
+                    var bucketsOrdenados = Object.keys(acumPorIntervalo).sort();
+                    renderGraficoLineaSimple('bvChartTiempo',
+                        bucketsOrdenados,
+                        bucketsOrdenados.map(function(b) { return acumPorIntervalo[b]; }),
+                        'Cantidad total vendida por ' + ({ dia: 'día', semana: 'semana', mes: 'mes', anio: 'año' }[intervalo] || intervalo));
                     renderGraficoBarrasSimple('bvChart',
                         filas.slice(0, 12).map(function(f) { return f.nombre; }),
                         filas.slice(0, 12).map(function(f) { return f.beneficio; }),
@@ -641,12 +724,18 @@
 
                 document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
                 document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
-                    document.getElementById(idPrefix + '_desde').value = hoy;
+                    document.getElementById(idPrefix + '_desde').value = hace30;
                     document.getElementById(idPrefix + '_hasta').value = hoy;
                     if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
                     if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
                     if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
                     recalcular();
+                });
+                document.querySelectorAll('.filtros-bar .btn-preset').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        aplicarPresetFecha(idPrefix, this.dataset.preset);
+                        recalcular();
+                    });
                 });
 
                 recalcular();
@@ -741,8 +830,8 @@
                     var itemSel = itemEl ? itemEl.value : '';
 
                     var filtrados = productos.filter(function(p) {
-                        if (depto && p[C.departamento] !== depto) return false;
-                        if (familia && p[C.familia] !== familia) return false;
+                        if (depto && String(p[C.departamento]) !== String(depto)) return false;
+                        if (familia && String(p[C.familia]) !== String(familia)) return false;
                         if (itemSel && String(p[C.id]) !== String(itemSel)) return false;
                         return true;
                     });
@@ -859,11 +948,15 @@
                 var itemsOpciones = productos.map(function(p) { return { id: p[C.producto.id], label: p[C.producto.nombre] }; });
 
                 var hoy = hoyISO();
+                var hace30 = (function() {
+                    var d = new Date(); d.setDate(d.getDate() - 29);
+                    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+                })();
                 var idPrefix = 'mer';
 
                 var html = '<div class="flex-between"><h2><i class="fas fa-trash-alt"></i> Mermas</h2></div>';
                 html += renderBarraFiltros(idPrefix, {
-                    fechas: true, desdeDefault: hoy, hastaDefault: hoy,
+                    fechas: true, desdeDefault: hace30, hastaDefault: hoy,
                     departamentos: deptos, familias: familias,
                     items: itemsOpciones, itemsLabel: 'Producto'
                 });
@@ -884,7 +977,7 @@
                     var idsValidos = {};
                     mermas.forEach(function(m) {
                         if (!dentroDeRango(m[C.merma.fecha], desde, hasta)) return;
-                        if (depto && m[C.merma.departamento] !== depto) return;
+                        if (depto && String(m[C.merma.departamento]) !== String(depto)) return;
                         idsValidos[String(m[C.merma.id])] = true;
                     });
 
@@ -893,7 +986,7 @@
                     var filasDet = mermasDet.filter(function(d) {
                         if (!idsValidos[String(d[C.mermaDetalle.mermaId])]) return false;
                         var prod = productoPorId[String(d[C.mermaDetalle.productoId])] || {};
-                        if (familia && prod[C.producto.familia] !== familia) return false;
+                        if (familia && String(prod[C.producto.familia]) !== String(familia)) return false;
                         if (itemSel && String(d[C.mermaDetalle.productoId]) !== String(itemSel)) return false;
                         return true;
                     });
@@ -927,12 +1020,18 @@
 
                 document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
                 document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
-                    document.getElementById(idPrefix + '_desde').value = hoy;
+                    document.getElementById(idPrefix + '_desde').value = hace30;
                     document.getElementById(idPrefix + '_hasta').value = hoy;
                     if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
                     if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
                     if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
                     recalcular();
+                });
+                document.querySelectorAll('.filtros-bar .btn-preset').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        aplicarPresetFecha(idPrefix, this.dataset.preset);
+                        recalcular();
+                    });
                 });
 
                 recalcular();
