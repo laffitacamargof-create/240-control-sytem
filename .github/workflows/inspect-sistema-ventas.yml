@@ -1,9 +1,14 @@
-name: Inspect Sistema Ventas archive
+name: Inspect Sistema Ventas archive and Access database
 
 on:
   push:
+    branches:
+      - rebuild/sistema-ventas-web-api
     paths:
       - ".github/workflows/inspect-sistema-ventas.yml"
+      - "sistema de venta.rar"
+      - "data.CAB"
+      - "data.mdb"
   workflow_dispatch:
 
 permissions:
@@ -16,12 +21,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install RAR extractor
+      - name: Install archive and Access database tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y unar
+          sudo apt-get install -y unar mdbtools file
 
-      - name: Extract archive and build source inventory
+      - name: Inspect original application archive
         run: |
           set -euo pipefail
           mkdir -p /tmp/sistema-ventas-extracted output
@@ -31,7 +36,7 @@ jobs:
           import hashlib
           root = Path("/tmp/sistema-ventas-extracted")
           files = sorted(p for p in root.rglob("*") if p.is_file())
-          lines = ["# Sistema Ventas archive inventory", "", f"Files extracted: {len(files)}", ""]
+          lines = ["# Original application archive inventory", "", f"Files extracted: {len(files)}", ""]
           for p in files:
               rel = p.relative_to(root).as_posix()
               data = p.read_bytes()
@@ -50,9 +55,30 @@ jobs:
           PY
           cd /tmp/sistema-ventas-extracted
           zip -qr "$GITHUB_WORKSPACE/output/EXTRACTED_SOURCE_ARCHIVE.zip" .
+
+      - name: Inspect Access database format and schema without exporting records
+        run: |
+          set -euo pipefail
+          {
+            echo "# Access database inspection"
+            for f in data.CAB data.mdb; do
+              if [ -f "$f" ]; then
+                echo
+                echo "## $f"
+                file "$f"
+                echo
+                echo "### Tables"
+                mdb-tables -1 "$f" || true
+                echo
+                echo "### Schema"
+                mdb-schema "$f" mysql || true
+              fi
+            done
+          } > output/ACCESS_SCHEMA_REPORT.md
+
       - name: Upload private workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: sistema-ventas-extracted
+          name: sistema-ventas-analysis
           path: output/
           retention-days: 7
