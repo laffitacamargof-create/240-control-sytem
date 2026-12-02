@@ -624,7 +624,7 @@ def original_master_delete(master_type: str,record_id: int,request: Request):
             row=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone()
             if not row: raise LookupError("Registro no encontrado.")
             if master_type=="departamentos" and record_id<=2: raise ValueError("Los dos departamentos base no se pueden eliminar.")
-            refs={"departamentos":[("Productos","Departamento"),("Recepciones","Departamento"),("Ventas","Departamento"),("Salidas","Departamento"),("Transferencias","Departamento"),("Mermas","Departamento")],
+            refs={"departamentos":[("Productos","Departamento"),("Recepciones","Departamento"),("Ventas","Departamento"),("Salidas","Departamento"),("Transferencias","Departamento"),("Transferencias","Origen"),("Mermas","Departamento"),("RedCajas","Departamento"),("CartasTecnicas","Departamento"),("CartasTecnicas_Detalle","Departamento"),("Elaboraciones","Departamento"),("Elaboraciones_Hechas","Departamento"),("CuentasCasa","Departamento"),("MermasCT","Departamento"),("Ventas_Detalle_Codigos","Departamento"),("CuentasCasa_Detalle_Codigos","Departamento"),("MermasCT_Detalle_Codigos","Departamento")],
                   "familias":[("Productos","IdFamilia"),("CartasTecnicas","Familia")],
                   "unidades":[("Productos","UM")],
                   "razones-gastos":[("OtrosGastos","Razon")],
