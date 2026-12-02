@@ -2,6 +2,12 @@ name: Deploy Control System 240 to Hugging Face
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "space/**"
+      - ".github/workflows/deploy-huggingface-space.yml"
   push:
     branches:
       - rebuild/sistema-ventas-web-api
