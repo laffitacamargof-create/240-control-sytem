@@ -240,6 +240,19 @@ async function openEditor(){
     $('eQuantity').addEventListener('input',()=>{$('eCash').value=Number($('ePrice').value||0)*Number($('eQuantity').value||0)});
     $('ePrice').addEventListener('input',()=>{$('eCash').value=Number($('ePrice').value||0)*Number($('eQuantity').value||0)});
     $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0}});
+  }else if(['salidas','mermas','transferencias'].includes(editorType)){
+    const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
+    $('editorTitle').textContent=editorType==='salidas'?'Nueva salida':editorType==='mermas'?'Nueva merma':'Nueva transferencia';
+    const deptFields=editorType==='transferencias'
+      ?'<div><label>Departamento de origen</label><select id="eOrigin">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Departamento de destino</label><select id="eDepartment">'+deps.slice(1).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'
+      :'<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>';
+    body.innerHTML=deptFields+
+      (editorType==='transferencias'?'<div class="wide"><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>':'')+
+      (editorType==='salidas'?'<div class="wide"><label>Cliente</label><input id="eClient"></div>':'')+
+      '<div class="wide"><label>Producto</label><select id="eProduct">'+products.map(x=>'<option value="'+x.code+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
+      '<div><label>Cantidad</label><input id="eQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
+      '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
+      '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">No se permite retirar o transferir más de la existencia disponible.</div></div>';
   }else{return}
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
@@ -269,6 +282,16 @@ async function submitEditor(e){
       items:[{recipe_id:Number($('eRecipe').value),quantity:Number($('eQuantity').value),unit_price:Number($('ePrice').value)}]
     })});
     if($('ePostNow').checked)await api('original/sales/'+result.id+'/post',{method:'POST'});
+  }else if(['salidas','mermas','transferencias'].includes(editorType)){
+    const payload={
+      department_id:Number($('eDepartment').value),
+      origin_department_id:editorType==='transferencias'?Number($('eOrigin').value):null,
+      client:editorType==='salidas'?$('eClient').value:'',
+      date:$('eDate').value,notes:$('eNotes').value,
+      items:[{code:Number($('eProduct').value),quantity:Number($('eQuantity').value)}]
+    };
+    result=await api('original/stock-docs/'+editorType,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if($('ePostNow').checked)result=await api('original/stock-docs/'+editorType+'/'+result.id+'/post',{method:'POST'});
   }
   closeEditor();$('moduleInfo').textContent='Documento guardado. Persistencia remota: '+(result.persisted?'confirmada':'pendiente de sincronización');
   loadTable();
