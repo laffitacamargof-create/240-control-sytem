@@ -9,7 +9,11 @@ def test_health_and_dashboard(tmp_path, monkeypatch):
         assert health.json()["status"] == "ok"
         dashboard = client.get("/api/dashboard")
         assert dashboard.status_code == 200
-        assert dashboard.json()["products"] == 0
+        if main.ACCESS_DB_PATH.is_file():
+            assert dashboard.json()["source"] == "data.CAB"
+            assert dashboard.json()["products"] == 187
+        else:
+            assert dashboard.json()["products"] == 0
 
 def test_product_sale_and_stock_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "sales.sqlite3")
