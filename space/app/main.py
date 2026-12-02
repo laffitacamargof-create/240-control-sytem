@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
+from .original_logic import calculate_stock, list_original_products
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -222,10 +223,19 @@ def sale_detail(sale_id:int):
 @app.get("/api/dashboard")
 def dashboard():
     with db() as c:
+        original = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
+        if original:
+            products = list_original_products(c)
+            sales_count = c.execute("SELECT COUNT(*) FROM legacy__Ventas").fetchone()[0]
+            sales_total = c.execute("SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0) FROM legacy__Ventas_Detalle").fetchone()[0]
+            stock_units = sum(x["stock"] for x in calculate_stock(c))
+            return {"products":sum(1 for p in products if p["active"]), "sales_count":sales_count,
+                    "sales_total":round(float(sales_total or 0),2), "stock_units":round(stock_units,3),
+                    "source":"data.CAB"}
         pc=c.execute("SELECT COUNT(*) n FROM products WHERE active=1").fetchone()["n"]
         s=c.execute("SELECT COUNT(*) n,COALESCE(SUM(total),0) total FROM sales").fetchone()
         stock=c.execute("SELECT COALESCE(SUM(stock),0) n FROM products WHERE active=1").fetchone()["n"]
-    return {"products":pc,"sales_count":s["n"],"sales_total":round(s["total"],2),"stock_units":stock}
+    return {"products":pc,"sales_count":s["n"],"sales_total":round(s["total"],2),"stock_units":stock,"source":"demo"}
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
@@ -238,10 +248,41 @@ def module_detail(module_id: str):
     module = get_module(module_id)
     if not module:
         raise HTTPException(404, "Módulo no encontrado.")
+    if module_id in {"existencias", "stock-productos"}:
+        module["virtual_view"] = "stock"
+        module["available_tables"] = []
+        module["pending_tables"] = []
+        return module
     available = {t["name"] for t in legacy_tables()}
     module["available_tables"] = [t for t in module["tables"] if t in available]
     module["pending_tables"] = [t for t in module["tables"] if t not in available]
     return module
+
+@app.get("/api/original/products")
+def original_products(q: str = "", active: bool | None = None):
+    with db() as c:
+        rows = list_original_products(c)
+    if q:
+        term=q.casefold()
+        rows=[r for r in rows if term in str(r["name"] or "").casefold() or term in str(r["code"])]
+    if active is not None:
+        rows=[r for r in rows if r["active"] is active]
+    return rows
+
+@app.get("/api/original/stock")
+def original_stock(department: int | None = None, code: int | None = None, active_only: bool = False):
+    with db() as c:
+        rows = calculate_stock(c, department=department, code=code)
+    if active_only:
+        rows=[r for r in rows if r["active"]]
+    return rows
+
+@app.get("/api/original/departments")
+def original_departments():
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Departamentos'").fetchone():
+            return []
+        return [dict(r) for r in c.execute('SELECT IdDpto AS id, Departamento AS name FROM legacy__Departamentos ORDER BY IdDpto')]
 
 @app.get("/api/legacy/status")
 def legacy_status():
