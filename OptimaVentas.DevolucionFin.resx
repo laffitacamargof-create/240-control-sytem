@@ -1,0 +1,54 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+<resheader name="resmimetype"><value>text/microsoft-resx</value></resheader><resheader name="version"><value>1.3</value></resheader><resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader><resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader><data name="$this.Icon" mimetype="application/x-microsoft.net.object.binary.base64"><value>AAEAAAD/////AQAAAAAAAAAMAgAAAFFTeXN0ZW0uRHJhd2luZywgVmVyc2lvbj00LjAuMC4wLCBD
+dWx0dXJlPW5ldXRyYWwsIFB1YmxpY0tleVRva2VuPWIwM2Y1ZjdmMTFkNTBhM2EFAQAAABNTeXN0
+ZW0uRHJhd2luZy5JY29uAgAAAAhJY29uRGF0YQhJY29uU2l6ZQcEAhNTeXN0ZW0uRHJhd2luZy5T
+aXplAgAAAAIAAAAJAwAAAAX8////E1N5c3RlbS5EcmF3aW5nLlNpemUCAAAABXdpZHRoBmhlaWdo
+dAAACAgCAAAAAAAAAAAAAAAPAwAAAH4EAAACAAABAAEAEBAAAAEAIABoBAAAFgAAACgAAAAQAAAA
+IAAAAAEAIAAAAAAAAAAAABMLAAATCwAAAAAAAAAAAAD///8A////AP///wD///8A////AP///wD/
+//8A////AP///wD///8A////AP///wD///8A////AP///wD///8A////ALloPv////8AsmM6////
+/wD///8AqFsz/////wD///8A////AJxRK/////8A////AJVMJ/////8A////AP///wC8a0D/////
+AP///wCyYzr/////AKtdNf////8ApVgx/////wCfUy3/nFEr/////wD///8AlUwn/////wD///8A
+////AP///wD///8A////AP///wD///8A////AP///wD///8A////AP///wD///8A////AP///wD/
+//8A////AMXwRf/AbUL/////ALloPv+1ZTz/////AP///wD///8AqFsz/6VYMf////8A////AJxR
+K/+aTyr/////AP///wDHc0f/w3BF/////wC9a0D/uWg+/////wD///8A////AKtdNf+oWzP/////
+AP///wCfUy3/nFEs/////wD///8AynVJ/8dzR/////8AwG5D/71rQP////8A////AP///wCvYDf/
+q101/////wD///8AolUv/59TLf////8A////AM14S//KdUn/////AMXwRf/AbkP/////AP///wD/
+//8AsmM6/65gN/////8A////AKVYMf+iVi//////AP///wDQek3/zXhL/////wDHc0f/xHBF////
+/wD///8A////ALVlPP+yYzr/////AP///wCoWzP/pVgx/////wD///8A031P/9B6Tf////8AynVJ
+/8dzR/////8A////AP///wC5aD7/tWU8/////wD///8Aq101/6hbM/////8A////ANZ/UP/TfU//
+////AM14S//KdUn/////AP///wD///8AvWtA/7loPv////8A////AK9gN/+rXTX/////AP///wDY
+gVL/1n9Q/////wDQek3/zXhL/////wD///8A////AMBuQ/+9a0D/////AP///wCyYjn/rmA3////
+/wD///8A2oNT/9iBUv////8A031P/9B6Tf////8A////AP///wDDcEX/wG1C/////wD///8AtWU8
+/7JjOv////8A////AN2EVf/bg1T/////ANZ/Uf/TfU//////AP///wD///8Ax3NH/8RwRf////8A
+////ALloPv+1ZTz/////AP///wDehlb/3YRV/////wDYgVL/1n9R/////wD///8A////AMp1Sf/H
+c0f/////AP///wC9a0D/uWg+/////wD///8A4IdX/96GVv////8A2oNT/9iBUv////8A////AP//
+/wDNeEv/ynVJ/////wD///8AwG1C/71rQP////8A//8AAK3bAAC1TQAA//8AAJOZAACTmQAAk5kA
+AJOZAACTmQAAk5kAAJOZAACTmQAAk5kAAJOZAACTmQAAk5kAAAs=</value></data></root>
