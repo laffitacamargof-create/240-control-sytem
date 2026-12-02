@@ -380,3 +380,72 @@ def post_recipe_consumption_doc(c, doc_type: str, doc_id: int) -> None:
       ON CAST(c.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
       WHERE CAST(d.{detail_fk} AS INTEGER)=?''',(doc_id,))
     c.execute(f'UPDATE legacy__{header_table} SET Inventariada="True" WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,))
+
+def create_elaboration(c, *, output_code: int, department_id: int, output_quantity: float,
+                       doc_date: str, notes: str, items: list[dict]) -> int:
+    if not exists(c,"Elaboraciones") or not exists(c,"Elaboraciones_Detalle") or not exists(c,"Elaboraciones_Hechas") or not exists(c,"Elaboraciones_Hechas_Detalle"):
+        raise ValueError("No están cargadas las tablas originales de elaboraciones.")
+    if output_quantity<=0:
+        raise ValueError("La cantidad a elaborar debe ser mayor que cero.")
+    if not c.execute("SELECT 1 FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(output_code,)).fetchone():
+        raise ValueError("El producto que se elaborará no existe.")
+    if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(department_id,)).fetchone():
+        raise ValueError("El departamento de destino no existe.")
+    if not items:
+        raise ValueError("La elaboración debe contener componentes.")
+    total_cost=0.0
+    prepared=[]
+    for item in items:
+        code=int(item["code"]); dept=int(item["department_id"]); qty=float(item["quantity"])
+        if qty<=0:
+            raise ValueError("Las cantidades de los componentes deben ser mayores que cero.")
+        product=c.execute("SELECT PCosto FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(code,)).fetchone()
+        if not product:
+            raise ValueError(f"El componente {code} no existe.")
+        if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(dept,)).fetchone():
+            raise ValueError(f"El departamento del componente {code} no existe.")
+        cost=float(product["PCosto"] or 0)
+        total_cost += cost*qty
+        prepared.append((dept,code,qty))
+    template=c.execute("SELECT IdElaboracion FROM legacy__Elaboraciones WHERE CAST(Codigo AS INTEGER)=?",(output_code,)).fetchone()
+    if template:
+        template_id=int(template["IdElaboracion"])
+        c.execute("UPDATE legacy__Elaboraciones SET Departamento=? WHERE CAST(IdElaboracion AS INTEGER)=?",(department_id,template_id))
+        c.execute("DELETE FROM legacy__Elaboraciones_Detalle WHERE CAST(IdElaboracion AS INTEGER)=?",(template_id,))
+    else:
+        template_id=next_id(c,"Elaboraciones","IdElaboracion")
+        c.execute("INSERT INTO legacy__Elaboraciones(IdElaboracion,Departamento,Codigo) VALUES(?,?,?)",
+                  (template_id,department_id,output_code))
+    c.executemany("INSERT INTO legacy__Elaboraciones_Detalle(IdElaboracion,Departamento,Codigo,Cantidad) VALUES(?,?,?,?)",
+                  [(template_id,dept,code,qty) for dept,code,qty in prepared])
+    elaboration_id=next_id(c,"Elaboraciones_Hechas","IdEH")
+    c.execute('''INSERT INTO legacy__Elaboraciones_Hechas(IdEH,Fecha,Departamento,Codigo,Cantidad,Observaciones,Inventariada)
+      VALUES(?,?,?,?,?,?,?)''',(elaboration_id,doc_date or date.today().isoformat(),department_id,output_code,output_quantity,notes,"False"))
+    c.executemany("INSERT INTO legacy__Elaboraciones_Hechas_Detalle(IdEH,Departamento,Codigo,Cantidad) VALUES(?,?,?,?)",
+                  [(elaboration_id,dept,code,qty) for dept,code,qty in prepared])
+    c.execute("UPDATE legacy__Productos SET PCosto=? WHERE CAST(Codigo AS INTEGER)=?",(total_cost,output_code))
+    return elaboration_id
+
+def post_elaboration(c, elaboration_id: int) -> None:
+    header=c.execute("SELECT * FROM legacy__Elaboraciones_Hechas WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,)).fetchone()
+    if not header:
+        raise LookupError("Elaboración no encontrada.")
+    if as_true(header["Inventariada"]):
+        raise ValueError("La elaboración ya fue inventariada y no puede modificarse.")
+    details=c.execute("SELECT Departamento,Codigo,Cantidad FROM legacy__Elaboraciones_Hechas_Detalle WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,)).fetchall()
+    if not details:
+        raise ValueError("No se puede inventariar una elaboración sin componentes.")
+    stock={(x["department_id"],x["code"]):x["stock"] for x in calculate_stock(c)}
+    required={}
+    for item in details:
+        key=(int(float(item["Departamento"] or 0)),int(float(item["Codigo"] or 0)))
+        required[key]=required.get(key,0.0)+float(item["Cantidad"] or 0)
+    missing=[]
+    for (dept,code),qty in required.items():
+        available=stock.get((dept,code),0.0)
+        if qty>available+1e-8:
+            product=c.execute("SELECT Nombre FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(code,)).fetchone()
+            missing.append(f"{product[0] if product else code}: necesita {qty:.4f}, disponible {available:.4f}")
+    if missing:
+        raise ValueError("Existencia insuficiente: "+ "; ".join(missing))
+    c.execute("UPDATE legacy__Elaboraciones_Hechas SET Inventariada='True' WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,))
