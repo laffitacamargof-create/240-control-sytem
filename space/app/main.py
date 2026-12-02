@@ -7,10 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from .legacy_access import inspect_access, import_access, read_legacy_tables
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
+APP_ROOT = Path(__file__).resolve().parent.parent
+STATIC_DIR = APP_ROOT / "static"
+ACCESS_DB_PATH = Path(os.getenv("CS240_ACCESS_DB", str(DATA_DIR / "data.CAB")))
+LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
 app = FastAPI(title="Control System 240 API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -47,7 +52,19 @@ def init_db():
         """)
 
 @app.on_event("startup")
-def startup(): init_db()
+def startup():
+    global LEGACY_IMPORT_STATUS
+    init_db()
+    try:
+        with db() as connection:
+            LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, connection)
+    except Exception as exc:
+        LEGACY_IMPORT_STATUS = {
+            "available": ACCESS_DB_PATH.is_file(),
+            "path": str(ACCESS_DB_PATH),
+            "imported": False,
+            "error": str(exc),
+        }
 
 class ProductIn(BaseModel):
     code: str | None = None
@@ -136,6 +153,38 @@ def dashboard():
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
+@app.get("/api/legacy/status")
+def legacy_status():
+    return LEGACY_IMPORT_STATUS
+
+@app.get("/api/legacy/tables")
+def legacy_tables():
+    with db() as c:
+        return read_legacy_tables(c)
+
+@app.get("/api/legacy/tables/{table_name}")
+def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
+    with db() as c:
+        tables = read_legacy_tables(c)
+        match = next((t for t in tables if t["name"] == table_name), None)
+        if not match:
+            raise HTTPException(404, "Tabla original no encontrada.")
+        actual = "legacy__" + table_name
+        quoted = '"' + actual.replace('"', '""') + '"'
+        cols = match["columns"]
+        where = ""
+        params = []
+        if q:
+            where = " WHERE " + " OR ".join('CAST("' + col.replace('"','""') + '" AS TEXT) LIKE ?' for col in cols)
+            params = [f"%{q}%"] * len(cols)
+        total = c.execute(f"SELECT COUNT(*) FROM {quoted}{where}", params).fetchone()[0]
+        safe_limit = max(1, min(limit, 250))
+        safe_offset = max(0, offset)
+        rows = c.execute(f"SELECT * FROM {quoted}{where} LIMIT ? OFFSET ?",
+                         params + [safe_limit, safe_offset]).fetchall()
+        return {"table": table_name, "columns": cols, "rows": [dict(r) for r in rows],
+                "total": total, "offset": safe_offset, "limit": safe_limit}
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 @app.get("/")
