@@ -553,7 +553,10 @@ async function submitEditor(e){
     result=await api('original/stock-docs/'+editorType,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if($('ePostNow').checked)result=await api('original/stock-docs/'+editorType+'/'+result.id+'/post',{method:'POST'});
   }
-  closeEditor();$('moduleInfo').textContent='Documento guardado. Persistencia remota: '+(result.persisted?'confirmada':'pendiente de sincronización');
+  const actionType=editorType;
+  closeEditor();
+  const syncLabel=result.persisted===true?'confirmada':result.persisted===false?'pendiente de sincronización':result.success===true?'confirmada en el servicio de usuarios':'confirmada';
+  $('moduleInfo').textContent=(actionType==='usuarios'||actionType==='usuarios-edit'?'Usuario guardado. ':'Documento guardado. ')+'Persistencia: '+syncLabel;
   loadTable();
  }catch(err){$('moduleInfo').textContent='No se pudo guardar: '+err.message}
 }
