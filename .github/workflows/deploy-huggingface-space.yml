@@ -166,7 +166,7 @@ jobs:
               print("Could not retrieve Space runtime logs:", type(exc).__name__, str(exc)[:500])
           PY
 
-      - name: Verify deployed API and database
+      - name: Verify deployed interface, API and database
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
@@ -174,16 +174,29 @@ jobs:
           python - <<'PY'
           import json, os, time, urllib.request, urllib.error
           owner, name = os.environ["HF_SPACE_ID"].split("/", 1)
-          url = f"https://{owner}-{name}.hf.space/api/health"
+          base = f"https://{owner}-{name}.hf.space"
           headers = {"Authorization": "Bearer " + os.environ["HF_TOKEN"]}
           last_error = "Space did not become healthy"
           for attempt in range(6):
               try:
-                  req = urllib.request.Request(url, headers=headers)
-                  with urllib.request.urlopen(req, timeout=5) as response:
+                  page_req = urllib.request.Request(base + "/", headers=headers)
+                  with urllib.request.urlopen(page_req, timeout=5) as response:
+                      page = response.read().decode("utf-8", "replace")
+                      assert response.status == 200
+                      assert "text/html" in response.headers.get("Content-Type", "")
+                      assert "loginForm" in page and "CONTROL SYSTEM 240" in page
+                  auth_req = urllib.request.Request(base + "/api/auth/me", headers=headers)
+                  try:
+                      urllib.request.urlopen(auth_req, timeout=5)
+                      raise SystemExit("Unauthenticated API access was unexpectedly allowed")
+                  except urllib.error.HTTPError as exc:
+                      if exc.code != 401:
+                          raise
+                  health_req = urllib.request.Request(base + "/api/health", headers=headers)
+                  with urllib.request.urlopen(health_req, timeout=5) as response:
                       data = json.loads(response.read())
-                  if data.get("ok") is True or data.get("status") == "ok":
-                      print(json.dumps(data, ensure_ascii=False))
+                  if data.get("ok") is True and data.get("tables", 0) > 0 and data.get("products", 0) > 0:
+                      print(json.dumps({"interface":"ok","login_form":"present","auth_guard":"ok","health":data}, ensure_ascii=False))
                       break
                   last_error = "Unexpected health response: " + repr(data)[:300]
               except urllib.error.HTTPError as exc:
@@ -194,5 +207,5 @@ jobs:
                   last_error = type(exc).__name__ + ": " + str(exc)[:180]
               time.sleep(5)
           else:
-              raise SystemExit("Space health check failed: " + last_error)
+              raise SystemExit("Space verification failed: " + last_error)
           PY
