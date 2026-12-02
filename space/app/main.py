@@ -304,7 +304,7 @@ class ReceiptCreateIn(BaseModel):
     items: list[ReceiptItemIn] = Field(min_length=1)
 
 def require_admin(request: Request):
-    if os.getenv("CS240_AUTH_REQUIRED", "0") == "1":
+    if os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         user = getattr(request.state, "current_user", None)
         if not user or not user.get("admin"):
             raise HTTPException(403, "Esta operación requiere permisos de administrador.")
@@ -318,7 +318,7 @@ async def require_original_user(request: Request, call_next):
     protected = request.url.path.startswith("/api/") and request.url.path not in {
         "/api/health", "/api/auth/login"
     }
-    if protected and os.getenv("CS240_AUTH_REQUIRED", "0") == "1":
+    if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         header = request.headers.get("authorization", "")
         token = header[7:].strip() if header.lower().startswith("bearer ") else ""
         token_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
@@ -377,7 +377,7 @@ def login(credentials: LoginIn):
 def auth_me(request: Request):
     user = getattr(request.state, "current_user", None)
     if user is None:
-        return {"authenticated": os.getenv("CS240_AUTH_REQUIRED", "0") != "1", "user": None}
+        return {"authenticated": os.getenv("CS240_AUTH_REQUIRED", "1") != "1", "user": None}
     return {"authenticated": True, "user": user}
 
 @app.post("/api/auth/logout")
