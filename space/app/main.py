@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets
+import os, sqlite3, hashlib, secrets, base64, gzip
 from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import contextmanager
@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
@@ -21,6 +22,9 @@ ACCESS_DB_PATH = Path(_configured_access) if _configured_access else (
     DATA_DIR / "data.CAB" if (DATA_DIR / "data.CAB").is_file() else APP_ROOT / "data.CAB"
 )
 LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://mpejkdzuofwsbdjitonr.supabase.co").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d")
+PERSISTENCE_STATUS = {"provider": "Supabase", "enabled": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "restored": False, "saved": False}
 app = FastAPI(title="Control System 240 API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -56,8 +60,66 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
         CREATE TABLE IF NOT EXISTS web_sessions(
           token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
-          admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL);
+          admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT);
         """)
+        columns = {r[1] for r in c.execute("PRAGMA table_info(web_sessions)")}
+        if "supabase_token" not in columns:
+            c.execute("ALTER TABLE web_sessions ADD COLUMN supabase_token TEXT")
+
+def supabase_rpc(function_name: str, payload: dict, session_token: str | None = None):
+    headers = {"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"}
+    if session_token:
+        headers["x-cs240-session"] = session_token
+    response = httpx.post(
+        f"{SUPABASE_URL}/rest/v1/rpc/{function_name}",
+        headers=headers, json=payload, timeout=45.0
+    )
+    response.raise_for_status()
+    return response.json()
+
+def restore_database_from_supabase(session_token: str) -> bool:
+    try:
+        result = supabase_rpc("cs240_db_load", {}, session_token)
+        if not result.get("available"):
+            PERSISTENCE_STATUS["restored"] = False
+            return False
+        compressed = base64.b64decode(result["database_base64"])
+        digest = hashlib.sha256(compressed).hexdigest()
+        if digest != result.get("sha256"):
+            raise ValueError("El respaldo remoto no supera la comprobación SHA-256.")
+        raw = gzip.decompress(compressed)
+        temp_path = DB_PATH.with_suffix(".restore.tmp")
+        temp_path.write_bytes(raw)
+        temp_path.replace(DB_PATH)
+        PERSISTENCE_STATUS["restored"] = True
+        PERSISTENCE_STATUS["sha256"] = digest
+        return True
+    except Exception as exc:
+        PERSISTENCE_STATUS["restore_error"] = str(exc)[:300]
+        return False
+
+def persist_database(session_token: str | None) -> bool:
+    if not session_token or not DB_PATH.exists():
+        PERSISTENCE_STATUS["saved"] = False
+        return False
+    try:
+        compressed = gzip.compress(DB_PATH.read_bytes(), compresslevel=6)
+        digest = hashlib.sha256(compressed).hexdigest()
+        result = supabase_rpc(
+            "cs240_db_save",
+            {"p_database_base64": base64.b64encode(compressed).decode("ascii"), "p_sha256": digest},
+            session_token
+        )
+        if not result.get("success"):
+            raise RuntimeError(result.get("error", "No se pudo guardar el respaldo remoto."))
+        PERSISTENCE_STATUS["saved"] = True
+        PERSISTENCE_STATUS["sha256"] = digest
+        PERSISTENCE_STATUS.pop("save_error", None)
+        return True
+    except Exception as exc:
+        PERSISTENCE_STATUS["saved"] = False
+        PERSISTENCE_STATUS["save_error"] = str(exc)[:300]
+        return False
 
 @app.on_event("startup")
 def startup():
