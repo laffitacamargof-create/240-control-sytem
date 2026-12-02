@@ -50,6 +50,7 @@ jobs:
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
           CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
+          CS240_SUPABASE_SYNC: "0"
         run: pytest -q space/tests
 
       - name: Install Hugging Face Hub client
