@@ -1,0 +1,139 @@
+import os, sqlite3
+from pathlib import Path
+from datetime import datetime, timezone
+from contextlib import contextmanager
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
+app = FastAPI(title="Control System 240 API", version="0.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+@contextmanager
+def db():
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+def init_db():
+    with db() as c:
+        c.executescript("""
+        PRAGMA foreign_keys=ON;
+        CREATE TABLE IF NOT EXISTS products(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT NOT NULL,
+          category TEXT DEFAULT '', unit TEXT DEFAULT 'unidad',
+          price REAL NOT NULL DEFAULT 0 CHECK(price>=0), stock REAL NOT NULL DEFAULT 0,
+          active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sales(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, total REAL NOT NULL,
+          payment_method TEXT NOT NULL DEFAULT 'cash', created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sale_items(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER NOT NULL REFERENCES sales(id),
+          product_id INTEGER NOT NULL REFERENCES products(id), quantity REAL NOT NULL,
+          unit_price REAL NOT NULL, line_total REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
+        """)
+
+@app.on_event("startup")
+def startup(): init_db()
+
+class ProductIn(BaseModel):
+    code: str | None = None
+    name: str = Field(min_length=1, max_length=180)
+    category: str = ""
+    unit: str = "unidad"
+    price: float = Field(ge=0)
+    stock: float = 0
+
+class SaleLine(BaseModel):
+    product_id: int
+    quantity: float = Field(gt=0)
+
+class SaleIn(BaseModel):
+    items: list[SaleLine] = Field(min_length=1)
+    payment_method: str = "cash"
+
+@app.get("/api/health")
+def health():
+    return {"status":"ok","service":"Control System 240","version":app.version,
+            "database":"sqlite","database_path":str(DB_PATH)}
+
+@app.get("/api/products")
+def list_products(q: str = ""):
+    with db() as c:
+        rows=c.execute("""SELECT * FROM products WHERE active=1 AND
+        (name LIKE ? OR code LIKE ? OR category LIKE ?) ORDER BY name""",
+        (f"%{q}%",f"%{q}%",f"%{q}%")).fetchall()
+    return [dict(x) for x in rows]
+
+@app.post("/api/products",status_code=201)
+def add_product(p: ProductIn):
+    try:
+        with db() as c:
+            cur=c.execute("""INSERT INTO products(code,name,category,unit,price,stock,created_at)
+            VALUES(?,?,?,?,?,?,?)""",(p.code or None,p.name.strip(),p.category,p.unit,p.price,p.stock,
+            datetime.now(timezone.utc).isoformat()))
+            row=c.execute("SELECT * FROM products WHERE id=?",(cur.lastrowid,)).fetchone()
+        return dict(row)
+    except sqlite3.IntegrityError as e:
+        raise HTTPException(409,"El código de producto ya existe o los datos no son válidos.") from e
+
+@app.get("/api/sales")
+def list_sales(limit: int=50):
+    with db() as c:
+        rows=c.execute("SELECT * FROM sales ORDER BY id DESC LIMIT ?",(max(1,min(limit,200)),)).fetchall()
+    return [dict(x) for x in rows]
+
+@app.post("/api/sales",status_code=201)
+def add_sale(s: SaleIn):
+    now=datetime.now(timezone.utc).isoformat()
+    with db() as c:
+        resolved=[]; total=0.0
+        for item in s.items:
+            p=c.execute("SELECT * FROM products WHERE id=? AND active=1",(item.product_id,)).fetchone()
+            if not p: raise HTTPException(404,f"Producto {item.product_id} no encontrado.")
+            if p["stock"] < item.quantity: raise HTTPException(409,f"Existencia insuficiente: {p['name']}.")
+            line=round(float(p["price"])*item.quantity,2); total+=line
+            resolved.append((p,item.quantity,line))
+        cur=c.execute("INSERT INTO sales(total,payment_method,created_at) VALUES(?,?,?)",
+                      (round(total,2),s.payment_method,now))
+        sale_id=cur.lastrowid
+        for p,qty,line in resolved:
+            c.execute("INSERT INTO sale_items(sale_id,product_id,quantity,unit_price,line_total) VALUES(?,?,?,?,?)",
+                      (sale_id,p["id"],qty,p["price"],line))
+            c.execute("UPDATE products SET stock=stock-? WHERE id=?",(qty,p["id"]))
+    return {"id":sale_id,"total":round(total,2),"payment_method":s.payment_method,
+            "created_at":now,"items":len(resolved)}
+
+@app.get("/api/sales/{sale_id}")
+def sale_detail(sale_id:int):
+    with db() as c:
+        sale=c.execute("SELECT * FROM sales WHERE id=?",(sale_id,)).fetchone()
+        if not sale: raise HTTPException(404,"Venta no encontrada.")
+        items=c.execute("""SELECT si.*,p.name,p.code FROM sale_items si JOIN products p
+        ON p.id=si.product_id WHERE si.sale_id=?""",(sale_id,)).fetchall()
+    return {"sale":dict(sale),"items":[dict(x) for x in items]}
+
+@app.get("/api/dashboard")
+def dashboard():
+    with db() as c:
+        pc=c.execute("SELECT COUNT(*) n FROM products WHERE active=1").fetchone()["n"]
+        s=c.execute("SELECT COUNT(*) n,COALESCE(SUM(total),0) total FROM sales").fetchone()
+        stock=c.execute("SELECT COALESCE(SUM(stock),0) n FROM products WHERE active=1").fetchone()["n"]
+    return {"products":pc,"sales_count":s["n"],"sales_total":round(s["total"],2),"stock_units":stock}
+
+app.mount("/static",StaticFiles(directory="static"),name="static")
+@app.get("/")
+def home(): return FileResponse("static/index.html")

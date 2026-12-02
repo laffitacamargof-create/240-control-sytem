@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Control System 240</title>
+<style>
+:root{font-family:Inter,system-ui,Arial;color:#172033;background:#f3f5f9}*{box-sizing:border-box}body{margin:0}
+header{background:#14243b;color:white;padding:22px max(20px,calc((100% - 1120px)/2))}
+main{max-width:1120px;margin:26px auto;padding:0 18px}.muted{color:#69758a}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.card,section{background:white;border:1px solid #e2e7ef;border-radius:12px;padding:18px}.value{font-size:28px;font-weight:700;margin-top:8px}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0}
+button{border:0;border-radius:8px;background:#2457a6;color:white;padding:10px 14px;cursor:pointer}
+button.secondary{background:#e8edf5;color:#23334d}input{padding:10px;border:1px solid #ccd4e0;border-radius:8px;max-width:100%}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:10px;border-bottom:1px solid #edf0f5}.hidden{display:none}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px}}
+</style></head><body><header><strong>CONTROL SYSTEM 240</strong><div style="color:#c5d1e1">Gestión comercial · Panel web</div></header>
+<main><h1>Resumen general</h1><p class="muted">Panel conectado a la API.</p><div class="cards">
+<div class="card"><div class="muted">Productos activos</div><div class="value" id="products">—</div></div>
+<div class="card"><div class="muted">Ventas registradas</div><div class="value" id="sales">—</div></div>
+<div class="card"><div class="muted">Importe acumulado</div><div class="value" id="total">—</div></div>
+<div class="card"><div class="muted">Unidades en existencia</div><div class="value" id="stock">—</div></div></div>
+<nav><button onclick="show('inventory')">Inventario</button><button onclick="show('salesview')">Ventas</button><button class="secondary" onclick="refresh()">Actualizar</button></nav>
+<section id="inventory"><h2>Inventario</h2><div class="row"><input id="search" placeholder="Buscar producto o código"><button onclick="loadProducts()">Buscar</button></div><div id="productlist">Cargando…</div></section>
+<section id="salesview" class="hidden"><h2>Últimas ventas</h2><div id="saleslist">Cargando…</div></section><p class="muted" id="status" role="status"></p></main>
+<script>
+const money=n=>new Intl.NumberFormat('es',{style:'currency',currency:'USD'}).format(n||0);
+async function api(path){const r=await fetch('/api/'+path);if(!r.ok)throw Error(await r.text());return r.json()}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function refresh(){try{const d=await api('dashboard');products.textContent=d.products;sales.textContent=d.sales_count;total.textContent=money(d.sales_total);stock.textContent=d.stock_units;await loadProducts();await loadSales();status.textContent='API conectada'}catch(e){status.textContent='Error: '+e.message}}
+async function loadProducts(){const q=encodeURIComponent(search.value);const a=await api('products?q='+q);productlist.innerHTML=a.length?'<table><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Existencia</th></tr></thead><tbody>'+a.map(p=>'<tr><td>'+esc(p.code||'—')+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.category)+'</td><td>'+money(p.price)+'</td><td>'+p.stock+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay productos registrados.</p>'}
+async function loadSales(){const a=await api('sales');saleslist.innerHTML=a.length?'<table><thead><tr><th>N.º</th><th>Fecha</th><th>Pago</th><th>Total</th></tr></thead><tbody>'+a.map(s=>'<tr><td>'+s.id+'</td><td>'+new Date(s.created_at).toLocaleString()+'</td><td>'+esc(s.payment_method)+'</td><td>'+money(s.total)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay ventas registradas.</p>'}
+function show(id){inventory.classList.toggle('hidden',id!=='inventory');salesview.classList.toggle('hidden',id!=='salesview')}refresh();
+</script></body></html>
