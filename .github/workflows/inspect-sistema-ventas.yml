@@ -74,7 +74,35 @@ jobs:
                 mdb-schema "$f" mysql || true
               fi
             done
+            echo
+            echo "## Saved Access queries"
+            mdb-queries "$f" || true
           } > output/ACCESS_SCHEMA_REPORT.md
+
+      - name: Exercise real data.CAB importer without exporting records
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-access-import
+          CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
+        run: |
+          python - <<'PY'
+          import os, sqlite3
+          from pathlib import Path
+          from app.legacy_access import import_access, read_legacy_tables
+          db_dir = Path(os.environ["CS240_DATA_DIR"])
+          db_dir.mkdir(parents=True, exist_ok=True)
+          con = sqlite3.connect(db_dir / "import-test.sqlite3")
+          result = import_access(os.environ["CS240_ACCESS_DB"], con)
+          if not result.get("imported") and not result.get("already_current"):
+              raise SystemExit(f"Import failed: {result}")
+          tables = read_legacy_tables(con)
+          required = {"Productos", "Familias", "Departamentos", "Ventas", "Ventas_Detalle", "Recepciones"}
+          missing = required - {t["name"] for t in tables}
+          if missing:
+              raise SystemExit(f"Required source tables missing: {sorted(missing)}")
+          print(f"Access import successful: {len(tables)} tables")
+          print("Table row counts: " + ", ".join(f"{t['name']}={t['rows']}" for t in tables))
+          PY
 
       - name: Upload private workflow artifacts
         uses: actions/upload-artifact@v4
