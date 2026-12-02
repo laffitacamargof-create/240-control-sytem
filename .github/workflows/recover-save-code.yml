@@ -1,0 +1,48 @@
+name: Recover Sistema Ventas source archive
+
+on:
+  push:
+    branches:
+      - recovery/extract-save-code
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private repository
+        uses: actions/checkout@v4
+
+      - name: Install archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full unrar-free
+
+      - name: Locate and extract RAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$(find . -type f -iname 'sistema de venta.rar' -print -quit)"
+          test -n "$ARCHIVE"
+          mkdir -p recovered-source
+          if 7z x -y "-o$PWD/recovered-source" "$ARCHIVE"; then
+            echo "Extraction completed with 7z"
+          else
+            find recovered-source -mindepth 1 -delete
+            unrar-free -x "$ARCHIVE" recovered-source/
+          fi
+          find recovered-source -type f -printf '%P\t%s bytes\n' | sort > recovered-source/MANIFEST.txt
+          echo "Extracted files: $(find recovered-source -type f | wc -l)"
+          echo "Source-like files:"
+          find recovered-source -type f \( -iname '*.cs' -o -iname '*.vb' -o -iname '*.resx' -o -iname '*.xaml' -o -iname '*.sql' -o -iname '*.config' -o -iname '*.csproj' -o -iname '*.sln' \) -printf '%P\n' | sort
+
+      - name: Package recovered source as private workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistema-ventas-recovered-source
+          path: recovered-source/
+          if-no-files-found: error
+          retention-days: 7
