@@ -11,7 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -169,6 +169,19 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class ElaborationItemIn(BaseModel):
+    code: int
+    department_id: int
+    quantity: float = Field(gt=0)
+
+class ElaborationCreateIn(BaseModel):
+    output_code: int
+    department_id: int
+    output_quantity: float = Field(gt=0)
+    date: str | None = None
+    notes: str = ""
+    items: list[ElaborationItemIn] = Field(min_length=1)
 
 class RecipeDocItemIn(BaseModel):
     recipe_id: int
@@ -480,6 +493,56 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/elaborations")
+def original_elaborations(limit: int = 100):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Elaboraciones_Hechas'").fetchone():
+            return []
+        rows=c.execute('''SELECT h.*,p.Nombre AS Producto,d.Departamento AS DepartamentoNombre,
+          (SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Lineas
+          FROM legacy__Elaboraciones_Hechas h
+          LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(h.Codigo AS TEXT)
+          LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+          ORDER BY CAST(h.IdEH AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+        return [dict(x) for x in rows]
+
+@app.get("/api/original/elaborations/{elaboration_id}")
+def original_elaboration_detail(elaboration_id: int):
+    with db() as c:
+        header=c.execute("SELECT * FROM legacy__Elaboraciones_Hechas WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,)).fetchone()
+        if not header: raise HTTPException(404,"Elaboración no encontrada.")
+        items=c.execute('''SELECT x.*,p.Nombre,p.PCosto,u.UM AS Unidad,d.Departamento AS DepartamentoNombre
+          FROM legacy__Elaboraciones_Hechas_Detalle x
+          LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+          LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+          LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)
+          WHERE CAST(x.IdEH AS INTEGER)=?''',(elaboration_id,)).fetchall()
+        return {"header":dict(header),"items":[dict(x) for x in items]}
+
+@app.post("/api/original/elaborations",status_code=201)
+def original_elaboration_create(payload: ElaborationCreateIn,request: Request):
+    try:
+        with db() as c:
+            elaboration_id=create_elaboration(c,output_code=payload.output_code,department_id=payload.department_id,
+                output_quantity=payload.output_quantity,doc_date=payload.date or "",notes=payload.notes,
+                items=[x.model_dump() for x in payload.items])
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":elaboration_id,"status":"draft","persisted":persisted}
+
+@app.post("/api/original/elaborations/{elaboration_id}/post")
+def original_elaboration_post(elaboration_id: int,request: Request):
+    try:
+        with db() as c:
+            post_elaboration(c,elaboration_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":elaboration_id,"status":"inventariada","persisted":persisted}
 
 @app.get("/api/original/recipe-docs/{doc_type}")
 def original_recipe_docs(doc_type: str, limit: int = 100):
