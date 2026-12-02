@@ -103,7 +103,21 @@ def persist_database(session_token: str | None) -> bool:
         PERSISTENCE_STATUS["saved"] = False
         return False
     try:
-        compressed = gzip.compress(DB_PATH.read_bytes(), compresslevel=6)
+        backup_path = DB_PATH.with_suffix(".backup.tmp")
+        source_db = sqlite3.connect(DB_PATH)
+        backup_db = sqlite3.connect(backup_path)
+        try:
+            source_db.backup(backup_db)
+            backup_db.execute("DELETE FROM web_sessions")
+            backup_db.execute('DROP TABLE IF EXISTS "legacy__Usuarios"')
+            backup_db.execute('DROP TABLE IF EXISTS "legacy__Config"')
+            backup_db.commit()
+        finally:
+            backup_db.close()
+            source_db.close()
+        raw_backup = backup_path.read_bytes()
+        backup_path.unlink(missing_ok=True)
+        compressed = gzip.compress(raw_backup, compresslevel=6)
         digest = hashlib.sha256(compressed).hexdigest()
         result = supabase_rpc(
             "cs240_db_save",
@@ -248,6 +262,7 @@ def add_product(p: ProductIn, request: Request):
             VALUES(?,?,?,?,?,?,?)""",(p.code or None,p.name.strip(),p.category,p.unit,p.price,p.stock,
             datetime.now(timezone.utc).isoformat()))
             row=c.execute("SELECT * FROM products WHERE id=?",(cur.lastrowid,)).fetchone()
+        persist_database(getattr(request.state, "supabase_token", None))
         return dict(row)
     except sqlite3.IntegrityError as e:
         raise HTTPException(409,"El código de producto ya existe o los datos no son válidos.") from e
@@ -276,6 +291,7 @@ def add_sale(s: SaleIn, request: Request):
             c.execute("INSERT INTO sale_items(sale_id,product_id,quantity,unit_price,line_total) VALUES(?,?,?,?,?)",
                       (sale_id,p["id"],qty,p["price"],line))
             c.execute("UPDATE products SET stock=stock-? WHERE id=?",(qty,p["id"]))
+    persist_database(getattr(request.state, "supabase_token", None))
     return {"id":sale_id,"total":round(total,2),"payment_method":s.payment_method,
             "created_at":now,"items":len(resolved)}
 
