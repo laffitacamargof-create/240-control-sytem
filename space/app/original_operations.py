@@ -204,3 +204,88 @@ def post_sale(c, sale_id: int) -> list[dict]:
           (sale_id,int(line["IdCartaTecnica"])))
     c.execute("UPDATE legacy__Ventas SET Inventariada='True' WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
     return []
+
+def create_stock_doc(c, doc_type: str, *, department_id: int, origin_department_id: int | None,
+                     client: str, notes: str, doc_date: str, items: list[dict]) -> int:
+    config={
+      "salidas":("Salidas","IdSalida","Salidas_Detalle","IdSalida"),
+      "mermas":("Mermas","IdMerma","Mermas_Detalle","IdMerma"),
+      "transferencias":("Transferencias","IdTransferencia","Transferencias_Detalle","IdTransferencia")
+    }
+    if doc_type not in config:
+        raise ValueError("Tipo de movimiento no válido.")
+    header_table,id_col,detail_table,detail_fk=config[doc_type]
+    if not exists(c,header_table) or not exists(c,detail_table):
+        raise ValueError(f"No están cargadas las tablas de {doc_type}.")
+    if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(department_id,)).fetchone():
+        raise ValueError("El departamento no existe.")
+    source_dept=origin_department_id if doc_type=="transferencias" else department_id
+    if doc_type=="transferencias":
+        if source_dept is None or source_dept==department_id:
+            raise ValueError("El origen y el destino deben ser departamentos diferentes.")
+        if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(source_dept,)).fetchone():
+            raise ValueError("El departamento de origen no existe.")
+    if not items:
+        raise ValueError("El movimiento debe contener al menos un producto.")
+    stock={(x["department_id"],x["code"]):x for x in calculate_stock(c)}
+    totals={}
+    for item in items:
+        code=int(item["code"]); qty=float(item["quantity"])
+        if qty<=0:
+            raise ValueError("Ningún producto puede tener una cantidad menor o igual a cero.")
+        if not c.execute("SELECT 1 FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(code,)).fetchone():
+            raise ValueError(f"El producto {code} no existe.")
+        key=(source_dept,code); totals[key]=totals.get(key,0.0)+qty
+    for (dept,code),qty in totals.items():
+        available=stock.get((dept,code),{}).get("stock",0.0)
+        if qty>available+1e-8:
+            raise ValueError(f"Existencia insuficiente para el producto {code}: disponible {available:.4f}, solicitado {qty:.4f}.")
+    doc_id=next_id(c,header_table,id_col)
+    if doc_type=="salidas":
+        c.execute('''INSERT INTO legacy__Salidas(IdSalida,Departamento,Cliente,Fecha,Inventariada,Observaciones)
+          VALUES(?,?,?,?,?,?)''',(doc_id,department_id,client,doc_date or date.today().isoformat(),"False",notes))
+    elif doc_type=="mermas":
+        c.execute('''INSERT INTO legacy__Mermas(IdMerma,Departamento,Fecha,Inventariada,Observaciones)
+          VALUES(?,?,?,?,?)''',(doc_id,department_id,doc_date or date.today().isoformat(),"False",notes))
+    else:
+        c.execute('''INSERT INTO legacy__Transferencias(IdTransferencia,Fecha,Origen,Departamento,Inventariada,Observaciones)
+          VALUES(?,?,?,?,?,?)''',(doc_id,doc_date or date.today().isoformat(),source_dept,department_id,"False",notes))
+    for item in items:
+        code=int(item["code"]); qty=float(item["quantity"])
+        cost=stock.get((source_dept,code),{}).get("unit_cost",0.0)
+        c.execute(f'''INSERT INTO legacy__{detail_table}({detail_fk},Codigo,PCosto,Cantidad)
+          VALUES(?,?,?,?)''',(doc_id,code,cost,qty))
+    return doc_id
+
+def post_stock_doc(c, doc_type: str, doc_id: int) -> None:
+    config={
+      "salidas":("Salidas","IdSalida","Salidas_Detalle","IdSalida","Departamento"),
+      "mermas":("Mermas","IdMerma","Mermas_Detalle","IdMerma","Departamento"),
+      "transferencias":("Transferencias","IdTransferencia","Transferencias_Detalle","IdTransferencia","Origen")
+    }
+    if doc_type not in config:
+        raise ValueError("Tipo de movimiento no válido.")
+    header_table,id_col,detail_table,detail_fk,dept_col=config[doc_type]
+    header=c.execute(f'SELECT * FROM legacy__{header_table} WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,)).fetchone()
+    if not header:
+        raise LookupError("Documento no encontrado.")
+    if as_true(header["Inventariada"]):
+        raise ValueError("El documento ya fue inventariado y no puede modificarse.")
+    details=c.execute(f'SELECT Codigo,Cantidad FROM legacy__{detail_table} WHERE CAST("{detail_fk}" AS INTEGER)=?',(doc_id,)).fetchall()
+    if not details:
+        raise ValueError("No se puede inventariar un documento vacío.")
+    dept=int(float(header[dept_col] or 0))
+    required={}
+    for item in details:
+        key=(dept,int(float(item["Codigo"] or 0)))
+        required[key]=required.get(key,0.0)+float(item["Cantidad"] or 0)
+    stock={(x["department_id"],x["code"]):x["stock"] for x in calculate_stock(c)}
+    missing=[]
+    for (department,code),qty in required.items():
+        available=stock.get((department,code),0.0)
+        if qty<=0 or qty>available+1e-8:
+            missing.append((code,qty,available))
+    if missing:
+        raise ValueError("Existencia insuficiente al inventariar: "+", ".join(
+            f"producto {code}: solicitado {qty:.4f}, disponible {available:.4f}" for code,qty,available in missing))
+    c.execute(f'UPDATE legacy__{header_table} SET Inventariada="True" WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,))
