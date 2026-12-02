@@ -91,7 +91,7 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
 
     result = []
     sql = '''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,p.IdFamilia,
-                    d.IdDpto,d.Departamento,u.UM,f.Familia
+                    d.IdDpto,d.Departamento,u.UM AS Unidad,f.Familia
              FROM legacy__Productos p
              CROSS JOIN legacy__Departamentos d
              LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
@@ -113,7 +113,7 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
         result.append({
             "department_id":dept_id, "department":row["Departamento"],
             "code":product_code, "name":row["Nombre"], "unit_id":row["UM"],
-            "unit":row["UM"], "family_id":row["IdFamilia"], "family":row["Familia"],
+            "unit":row["Unidad"], "family_id":row["IdFamilia"], "family":row["Familia"],
             "stock":saldo, "stock_min":_num(row["StockMin"]), "active":active,
             "unit_cost":cost, "stock_value":saldo*cost,
         })
