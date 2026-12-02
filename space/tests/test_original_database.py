@@ -35,9 +35,10 @@ def test_real_data_cab_bootstrap_and_original_views():
         # Verify the original receipt posting rule: drafts do not affect stock; posting does.
         departments = client.get("/api/original/departments").json()
         product = client.get("/api/original/products").json()[0]
-        dept_id = departments[0]["id"]
+        product_code = int(product["code"])
+        dept_id = int(departments[0]["id"])
         before = next(x["stock"] for x in client.get("/api/original/stock").json()
-                      if x["code"] == product["code"] and x["department_id"] == dept_id)
+                      if x["code"] == product_code and x["department_id"] == dept_id)
         receipt = client.post("/api/original/receipts", json={
             "department_id": dept_id, "supplier": "CI validation",
             "notes": "temporary integration test",
