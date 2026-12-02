@@ -100,7 +100,7 @@ jobs:
         run: pytest -q space/tests
 
       - name: Install Hugging Face Hub client
-        run: python -m pip install --upgrade huggingface_hub
+        run: python -m pip install --upgrade "huggingface_hub<2.0,>=1.16.1"
 
       - name: Upload server to private Hugging Face Space
         env:
