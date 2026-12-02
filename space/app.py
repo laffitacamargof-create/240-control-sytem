@@ -36,14 +36,3 @@ application = server
 demo = server
 setattr(__main__, "demo", server)
 
-if __name__ == "__main__":
-    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-    print("CS240 Space ports:", {"PORT": os.getenv("PORT"), "GRADIO_SERVER_PORT": os.getenv("GRADIO_SERVER_PORT"), "GRADIO_HOT_RELOAD": os.getenv("GRADIO_HOT_RELOAD")}, flush=True)
-    server.launch(
-        server_name="0.0.0.0",
-        server_port=int(os.getenv("PORT", "7860")),
-        show_error=True,
-        prevent_thread_lock=False,
-        ssr_mode=False,
-        footer_links=[],
-    )
