@@ -11,6 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
+from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
@@ -527,6 +528,48 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/reports/{report_type}")
+def original_report(report_type: str, year: int | None = None, month: int | None = None,
+                    department_id: int | None = None, code: int | None = None, limit: int = 100):
+    with db() as c:
+        if report_type=="ventas-periodo":
+            return sales_period(c,year,month)
+        if report_type=="compras-periodo":
+            return purchases_period(c,year,month)
+        if report_type=="top-ventas":
+            return top_sales(c,limit)
+        if report_type in {"ipv","stock-productos","existencias"}:
+            return inventory_value(c,department_id)
+        if report_type=="submayor":
+            if code is None or department_id is None:
+                raise HTTPException(400,"El submayor requiere código de producto y departamento.")
+            return inventory_ledger(c,code,department_id)
+        if report_type=="ventas-periodo-detallado":
+            rows=c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
+              r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
+              CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
+              FROM legacy__Ventas v
+              JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
+              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+              WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
+              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
+            return [dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
+                    (month is None or int(str(x["Fecha"])[5:7] or 0)==month)]
+        if report_type=="salidas-periodo":
+            rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
+              COUNT(DISTINCT h.IdSalida) AS Documentos,
+              SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
+              SUM(CAST(x.Cantidad AS REAL)) AS Unidades
+              FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
+              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+              LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
+              WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
+              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''').fetchall()
+            return [dict(x) for x in rows if (year is None or str(x["Periodo"])[:4]==str(year)) and
+                    (month is None or int(str(x["Periodo"])[5:7] or 0)==month)]
+    raise HTTPException(404,"Informe no encontrado.")
 
 @app.get("/api/original/pos")
 def original_pos_sales(limit: int=200):
