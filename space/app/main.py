@@ -134,6 +134,10 @@ def dashboard():
         stock=c.execute("SELECT COALESCE(SUM(stock),0) n FROM products WHERE active=1").fetchone()["n"]
     return {"products":pc,"sales_count":s["n"],"sales_total":round(s["total"],2),"stock_units":stock}
 
-app.mount("/static",StaticFiles(directory="static"),name="static")
+APP_ROOT = Path(__file__).resolve().parent.parent
+STATIC_DIR = APP_ROOT / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
 @app.get("/")
-def home(): return FileResponse("static/index.html")
+def home():
+    return FileResponse(str(STATIC_DIR / "index.html"))
