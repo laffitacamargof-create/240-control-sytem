@@ -595,6 +595,10 @@ def update_recipe(c, recipe_id: int, **data) -> None:
     if int(data["printer"]) not in (0,1,2): raise ValueError("La impresora debe ser 0, 1 o 2.")
     if c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE (Codigo=? OR lower(Nombre)=lower(?)) AND CAST(IdCartaTecnica AS INTEGER)<>?",(code,name,recipe_id)).fetchone():
         raise ValueError("El código o nombre ya está utilizado.")
+    if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(int(data["department_id"]),)).fetchone():
+        raise ValueError("El departamento no existe.")
+    if not c.execute("SELECT 1 FROM legacy__Familias WHERE CAST(IdFamilia AS INTEGER)=?",(int(data["family_id"]),)).fetchone():
+        raise ValueError("La familia no existe.")
     if not data["components"]: raise ValueError("La carta técnica debe contener ingredientes.")
     prepared=[]
     for item in data["components"]:
@@ -602,6 +606,8 @@ def update_recipe(c, recipe_id: int, **data) -> None:
         if qty<=0: raise ValueError("Las cantidades de ingredientes deben ser mayores que cero.")
         if not c.execute("SELECT 1 FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(product_code,)).fetchone():
             raise ValueError(f"El ingrediente {product_code} no existe.")
+        if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(dept,)).fetchone():
+            raise ValueError(f"El departamento del ingrediente {product_code} no existe.")
         prepared.append((dept,product_code,qty))
     salary_unit=float(data["salary_unit"]); salary_percent=float(data["salary_percent"])
     if salary_percent>0: salary_unit=0
