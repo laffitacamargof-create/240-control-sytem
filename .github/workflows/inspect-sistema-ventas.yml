@@ -78,6 +78,11 @@ jobs:
             echo "## Saved Access queries"
             mdb-queries data.CAB || true
           } > output/ACCESS_SCHEMA_REPORT.md
+          mdb-queries -1 data.CAB | while IFS= read -r query; do
+            [ -n "$query" ] || continue
+            printf "\\n-- ===== %s =====\\n" "$query"
+            mdb-queries data.CAB "$query" || true
+          done > output/ACCESS_QUERIES.sql
 
       - name: Exercise real data.CAB importer without exporting records
         env:
