@@ -6,6 +6,7 @@ the commercial UI, API, middleware and startup lifecycle.
 """
 import os
 import sys
+import __main__
 from pathlib import Path
 
 import gradio as gr
@@ -35,3 +36,4 @@ def _launch_with_fastapi(*args, **kwargs):
 # The Space runtime calls demo.launch(); make that single Gradio launch serve
 # the existing FastAPI app instead of creating a second listener.
 demo.launch = _launch_with_fastapi
+setattr(__main__, "demo", demo)
