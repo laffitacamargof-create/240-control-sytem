@@ -1,15 +1,15 @@
 """Control System 240 Hugging Face Space entrypoint.
 
-The Gradio Space launcher starts one Blocks server. Its launch call is wrapped
-so Gradio mounts its routes onto the existing FastAPI application, preserving
-the commercial UI, API, middleware and startup lifecycle.
+The Space discovers a Gradio Blocks demo, while its launch hook starts the
+combined FastAPI + Gradio ASGI application on the Space's public port.
 """
+import logging
 import os
 import sys
-import __main__
 from pathlib import Path
 
 import gradio as gr
+import uvicorn
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -20,20 +20,31 @@ from app.main import app as fastapi_app
 with gr.Blocks(title="Control System 240") as demo:
     gr.Markdown("Control System 240")
 
-application = fastapi_app
-_original_launch = demo.launch
-_fastapi_lifespan = fastapi_app.router.lifespan_context
+application = gr.mount_gradio_app(fastapi_app, demo, path="/_gradio")
+_launch_started = False
 
 
-def _launch_with_fastapi(*args, **kwargs):
-    kwargs["_app"] = fastapi_app
-    app_kwargs = dict(kwargs.get("app_kwargs") or {})
-    app_kwargs.setdefault("lifespan", _fastapi_lifespan)
-    kwargs["app_kwargs"] = app_kwargs
-    return _original_launch(*args, **kwargs)
+def _launch_business_server(*args, **kwargs):
+    global _launch_started
+    if _launch_started:
+        return None
+    _launch_started = True
+    host = "0.0.0.0"
+    # HF Gradio's launcher may pass a reserved sidecar port; the custom ASGI
+    # app is exposed on the standard Spaces application port.
+    port = 7860
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    logging.info("Starting Control System 240 ASGI server on %s:%s", host, port)
+    return uvicorn.run(
+        application,
+        host=host,
+        port=port,
+        log_level=os.getenv("LOG_LEVEL", "info").lower(),
+        access_log=True,
+    )
 
 
-# The Space runtime calls demo.launch(); make that single Gradio launch serve
-# the existing FastAPI app instead of creating a second listener.
-demo.launch = _launch_with_fastapi
-setattr(__main__, "demo", demo)
+demo.launch = _launch_business_server
+
+if __name__ == "__main__":
+    demo.launch()
