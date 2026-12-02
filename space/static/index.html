@@ -83,7 +83,7 @@
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
-let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let reportFilters={};
+let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch('/api/'+path,{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
@@ -112,11 +112,11 @@ async function openModule(id){
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
   const masterIds=['departamentos','familias','unidades','red-cajas','razones-gastos'];
-  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
+  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','razones-gastos','punto-venta','submayor','backup','restore','usuarios','departamentos','familias','unidades','red-cajas'].includes(id)?'inline-block':'none';
-  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
+  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','razones-gastos','punto-venta','submayor','backup','restore','usuarios','departamentos','familias','unidades','red-cajas','cartas-tecnicas'].includes(id)?'inline-block':'none';
+  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
@@ -139,6 +139,8 @@ async function openModule(id){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
   }else if(id==='usuarios'){
     currentTable='__users';$('moduleInfo').textContent='Usuarios y permisos del sistema. Las contraseñas se guardan como hashes bcrypt en el almacenamiento privado.';loadTable();
+  }else if(id==='cartas-tecnicas'){
+    currentTable='__recipes';$('moduleInfo').textContent='Cartas técnicas, ingredientes por departamento, precio, salario e impresión.';loadTable();
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
     currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
   }else if(reportIds.includes(id)){
@@ -169,6 +171,46 @@ function renderDocumentTable(type,rows,columns){
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+function renderRecipeTable(rows){
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+' cartas técnicas';
+ $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ const page=rows.slice(offset,offset+pageSize);
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
+ const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+function addRecipeComponent(initial={}){
+ const box=$('eRecipeComponents');if(!box)return;
+ const row=document.createElement('div');row.className='recipe-component editorgrid';
+ row.innerHTML='<select class="rc-code">'+recipeCatalog.products.map(x=>'<option value="'+x.code+'" '+(Number(x.code)===Number(initial.code)?'selected':'')+'>'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select>'+
+  '<select class="rc-dept">'+recipeCatalog.departments.map(x=>'<option value="'+x.id+'" '+(Number(x.id)===Number(initial.department_id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>'+
+  '<input class="rc-qty" type="number" min="0.0001" step="0.0001" value="'+(initial.quantity??1)+'">'+
+  '<button type="button" class="actionbtn" onclick="this.parentElement.remove()">Quitar</button>';
+ box.appendChild(row);
+}
+async function editRecipe(id){
+ try{
+  const [detail,products,deps,families]=await Promise.all([api('original/recipes/'+id),api('original/products?active=true'),api('original/departments'),api('legacy/tables/Familias?limit=200')]);
+  const r=detail.recipe;recipeCatalog={products,departments:deps};editRecipeId=id;editorType='cartas-tecnicas-edit';$('editorTitle').textContent='Modificar carta técnica '+r.Codigo;
+  $('editorBody').innerHTML='<div><label>Código</label><input id="eRecipeCode" value="'+esc(r.Codigo)+'" required></div>'+
+   '<div><label>Nombre</label><input id="eRecipeName" value="'+esc(r.Nombre)+'" required></div>'+
+   '<div><label>Departamento</label><select id="eRecipeDepartment">'+deps.map(x=>'<option value="'+x.id+'" '+(Number(x.id)===Number(r.Departamento)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
+   '<div><label>Familia</label><select id="eRecipeFamily">'+families.rows.map(x=>'<option value="'+x.IdFamilia+'" '+(Number(x.IdFamilia)===Number(r.Familia)?'selected':'')+'>'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+   '<div><label>Precio de venta</label><input id="eRecipePrice" type="number" min="0.01" step="0.01" value="'+r.PVenta+'"></div>'+
+   '<div><label>Impresora (0, 1 o 2)</label><select id="eRecipePrinter"><option value="0">0 - Ninguna</option><option value="1">1 - Pizzería</option><option value="2">2 - Cocina</option></select></div>'+
+   '<div><label>Salario por unidad</label><input id="eSalaryUnit" type="number" min="0" step="0.01" value="'+(r.SalarioUnidad||0)+'"></div>'+
+   '<div><label>Salario por ciento</label><input id="eSalaryPercent" type="number" min="0" step="0.01" value="'+(r.SalarioPorciento||0)+'"></div>'+
+   '<div><label><input id="eRecipeActive" type="checkbox" '+(String(r.Activa).toLowerCase()==='true'?'checked':'')+' style="width:auto;min-height:0"> Activa</label></div>'+
+   '<div><label><input id="eRecipeKitchen" type="checkbox" '+(String(r.Cocina).toLowerCase()==='true'?'checked':'')+' style="width:auto;min-height:0"> Enviar a cocina</label></div>'+
+   '<div class="wide"><label>Ingredientes (producto, departamento, cantidad)</label><div id="eRecipeComponents"></div><button type="button" class="actionbtn" onclick="addRecipeComponent()">Añadir ingrediente</button></div>';
+  $('eRecipePrinter').value=String(r.Printer||0);detail.components.forEach(x=>addRecipeComponent(x));$('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudo abrir la carta técnica: '+e.message}
+}
+async function deleteRecipe(id){
+ if(!confirm('¿Eliminar esta carta técnica? Solo se permite si no está utilizada en ventas, cuentas casa, mermas o POS.'))return;
+ try{await api('original/recipes/'+id,{method:'DELETE'});$('moduleInfo').textContent='Carta técnica eliminada.';loadTable()}
+ catch(e){$('moduleInfo').textContent='No se pudo eliminar: '+e.message}
 }
 function renderMasterTable(type,rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
@@ -307,6 +349,11 @@ async function loadTable(){
     let rows=await api('original/receipts?limit=500');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
+  }
+  if(currentTable==='__recipes'){
+    let rows=await api('original/recipes');
+    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    renderRecipeTable(rows);return;
   }
   if(currentTable.startsWith('__master-')){
     const type=currentTable.slice(9);
@@ -467,6 +514,22 @@ async function openEditor(){
       (editorType==='cuentas-casa'?'<div><label>Precio de referencia</label><input id="ePrice" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>':'')+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">Se validan y descuentan los ingredientes de la carta técnica.</div></div>';
+  }else if(editorType==='cartas-tecnicas'){
+    const [recipes,products,deps,families]=await Promise.all([api('original/recipes'),api('original/products?active=true'),api('original/departments'),api('legacy/tables/Familias?limit=200')]);
+    recipeCatalog={products,departments:deps};editRecipeId=null;$('editorTitle').textContent='Nueva carta técnica';
+    const next=String(Math.max(0,...recipes.map(x=>Number(x.Codigo)||0))+1).padStart(6,'0');
+    body.innerHTML='<div><label>Código</label><input id="eRecipeCode" value="'+next+'" required></div>'+
+      '<div><label>Nombre</label><input id="eRecipeName" required></div>'+
+      '<div><label>Departamento</label><select id="eRecipeDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
+      '<div><label>Familia</label><select id="eRecipeFamily">'+families.rows.map(x=>'<option value="'+x.IdFamilia+'">'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+      '<div><label>Precio de venta</label><input id="eRecipePrice" type="number" min="0.01" step="0.01" value="1"></div>'+
+      '<div><label>Impresora</label><select id="eRecipePrinter"><option value="0">0 - Ninguna</option><option value="1">1 - Pizzería</option><option value="2">2 - Cocina</option></select></div>'+
+      '<div><label>Salario por unidad</label><input id="eSalaryUnit" type="number" min="0" step="0.01" value="0"></div>'+
+      '<div><label>Salario por ciento</label><input id="eSalaryPercent" type="number" min="0" step="0.01" value="0"></div>'+
+      '<div><label><input id="eRecipeActive" type="checkbox" checked style="width:auto;min-height:0"> Activa</label></div>'+
+      '<div><label><input id="eRecipeKitchen" type="checkbox" style="width:auto;min-height:0"> Enviar a cocina</label></div>'+
+      '<div class="wide"><label>Ingredientes (producto, departamento, cantidad)</label><div id="eRecipeComponents"></div><button type="button" class="actionbtn" onclick="addRecipeComponent()">Añadir ingrediente</button></div>';
+    addRecipeComponent();
   }else if(['departamentos','familias','unidades','razones-gastos','red-cajas'].includes(editorType)){
     if(editorType==='red-cajas'){
       const deps=await api('original/departments');
@@ -530,12 +593,26 @@ async function openEditor(){
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
 }
-function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null;editUserId=null;editMasterId=null}
+function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null;editUserId=null;editMasterId=null;editRecipeId=null}
 async function submitEditor(e){
  e.preventDefault();
  try{
   let result;
-  if(['departamentos','familias','unidades','razones-gastos','red-cajas'].includes(editorType)){
+  if(editorType==='cartas-tecnicas'||editorType==='cartas-tecnicas-edit'){
+    const components=[...document.querySelectorAll('.recipe-component')].map(row=>({
+      code:Number(row.querySelector('.rc-code').value),
+      department_id:Number(row.querySelector('.rc-dept').value),
+      quantity:Number(row.querySelector('.rc-qty').value)
+    }));
+    const payload={code:$('eRecipeCode').value,name:$('eRecipeName').value,
+      department_id:Number($('eRecipeDepartment').value),family_id:Number($('eRecipeFamily').value),
+      price:Number($('eRecipePrice').value),printer:Number($('eRecipePrinter').value),
+      salary_unit:Number($('eSalaryUnit').value||0),salary_percent:Number($('eSalaryPercent').value||0),
+      active:$('eRecipeActive').checked,kitchen:$('eRecipeKitchen').checked,components};
+    result=editorType==='cartas-tecnicas'
+      ?await api('original/recipes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      :await api('original/recipes/'+editRecipeId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  }else if(['departamentos','familias','unidades','razones-gastos','red-cajas'].includes(editorType)){
     const payload={name:$('eName').value,number:$('eNumber')?.value||'',ip:$('eIP')?.value||'',
       kind:$('eKind')?.value||'',department_id:$('eDepartment')?Number($('eDepartment').value):null};
     const path='original/master/'+editorType+(editMasterId?'/'+editMasterId:'');
