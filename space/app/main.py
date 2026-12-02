@@ -11,7 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -169,6 +169,16 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class ExpenseCreateIn(BaseModel):
+    reason_id: int
+    amount: float = Field(ge=0)
+    notes: str = ""
+    date: str | None = None
+    auto: bool = False
+
+class ExpenseReasonIn(BaseModel):
+    reason: str = Field(min_length=1,max_length=50)
 
 class ElaborationItemIn(BaseModel):
     code: int
@@ -493,6 +503,45 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/expense-reasons")
+def original_expense_reasons():
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__RazonGastos'").fetchone():
+            return []
+        return [dict(x) for x in c.execute("SELECT IdRazon,Razon FROM legacy__RazonGastos ORDER BY Razon")]
+
+@app.post("/api/original/expense-reasons",status_code=201)
+def original_expense_reason_create(payload: ExpenseReasonIn,request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            reason_id=create_expense_reason(c,payload.reason)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":reason_id,"persisted":persisted}
+
+@app.get("/api/original/expenses")
+def original_expenses(limit: int=200):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__OtrosGastos'").fetchone():
+            return []
+        rows=c.execute('''SELECT g.*,r.Razon AS RazonNombre FROM legacy__OtrosGastos g
+          LEFT JOIN legacy__RazonGastos r ON CAST(r.IdRazon AS TEXT)=CAST(g.Razon AS TEXT)
+          ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
+        return [dict(x) for x in rows]
+
+@app.post("/api/original/expenses",status_code=201)
+def original_expense_create(payload: ExpenseCreateIn,request: Request):
+    try:
+        with db() as c:
+            expense_id=create_expense(c,reason_id=payload.reason_id,amount=payload.amount,
+                notes=payload.notes,doc_date=payload.date or "",auto=payload.auto)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":expense_id,"persisted":persisted}
 
 @app.get("/api/original/elaborations")
 def original_elaborations(limit: int = 100):
