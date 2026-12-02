@@ -1,15 +1,16 @@
-"""Control System 240 entrypoint using Gradio Server mode.
+"""Control System 240 Hugging Face Space entrypoint.
 
-Gradio owns the Hugging Face Space server lifecycle; the original FastAPI
-routes, middleware and startup hooks are integrated into that server.
+Hugging Face's Gradio launcher discovers the demo variable. Its launch method
+is redirected to one Uvicorn process that serves the FastAPI business interface
+and mounts Gradio only as an auxiliary route.
 """
 import logging
 import os
 import sys
-import __main__
 from pathlib import Path
 
 import gradio as gr
+import uvicorn
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -17,22 +18,26 @@ if str(ROOT) not in sys.path:
 
 from app.main import app as fastapi_app
 
-server = gr.Server(
-    title="Control System 240",
-    description="Commercial management interface and API",
-    openapi_url=None,
-    docs_url=None,
-    redoc_url=None,
-)
+with gr.Blocks(title="Control System 240") as demo:
+    gr.Markdown("Control System 240")
 
-# Preserve every FastAPI route, including mounted static files and the root UI.
-server.router.routes.extend(fastapi_app.router.routes)
-server.router.on_startup.extend(fastapi_app.router.on_startup)
-server.router.on_shutdown.extend(fastapi_app.router.on_shutdown)
-for middleware in reversed(fastapi_app.user_middleware):
-    server.add_middleware(middleware.cls, **middleware.kwargs)
-server.exception_handlers.update(fastapi_app.exception_handlers)
-application = server
-demo = server
-setattr(__main__, "demo", server)
+application = gr.mount_gradio_app(fastapi_app, demo, path="/_gradio")
 
+
+def _launch_business_server(*args, **kwargs):
+    host = kwargs.get("server_name") or "0.0.0.0"
+    port = int(kwargs.get("server_port") or os.getenv("PORT", "7860"))
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    logging.info("Starting Control System 240 ASGI server on %s:%s", host, port)
+    return uvicorn.run(
+        application,
+        host=host,
+        port=port,
+        log_level=os.getenv("LOG_LEVEL", "info").lower(),
+        access_log=True,
+    )
+
+
+# The Space launcher calls demo.launch(); redirect that single launch to the
+# combined FastAPI + Gradio ASGI app instead of starting a second Gradio server.
+demo.launch = _launch_business_server
