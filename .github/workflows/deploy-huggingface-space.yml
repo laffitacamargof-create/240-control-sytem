@@ -159,8 +159,9 @@ jobs:
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
           space_id = os.environ["HF_SPACE_ID"]
-          api.restart_space(repo_id=space_id)
-          runtime = api.wait_for_space(repo_id=space_id, timeout=180, poll_interval=5)
+          requested = api.request_space_hardware(repo_id=space_id, hardware="cpu-basic")
+          print("Requested free CPU Basic hardware:", requested.hardware, requested.stage)
+          runtime = api.wait_for_space(repo_id=space_id, timeout=240, poll_interval=5)
           print("Space runtime stage after restart:", runtime.stage)
           for label, build in (("BUILD LOGS", True), ("RUNTIME LOGS", False)):
               try:
