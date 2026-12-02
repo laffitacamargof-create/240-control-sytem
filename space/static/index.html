@@ -253,6 +253,15 @@ async function openEditor(){
       '<div><label>Cantidad</label><input id="eQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">No se permite retirar o transferir más de la existencia disponible.</div></div>';
+    if(editorType==='transferencias'){
+      $('eOrigin').addEventListener('change',()=>{
+        const origin=Number($('eOrigin').value);
+        const current=Number($('eDepartment').value);
+        const available=deps.filter(x=>x.id!==origin);
+        $('eDepartment').innerHTML=available.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
+        if(available.some(x=>x.id===current))$('eDepartment').value=String(current);
+      });
+    }
   }else{return}
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
