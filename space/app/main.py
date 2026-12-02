@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets, base64, gzip
+import os, sqlite3, hashlib, secrets, base64, gzip, json
 from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import contextmanager
@@ -185,10 +185,19 @@ async def require_original_user(request: Request, call_next):
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
     try:
+        credential_file = Path(__file__).with_name("credential_hashes.json")
+        credential_records = json.loads(credential_file.read_text(encoding="utf-8"))
+        record = next((x for x in credential_records if x["username"].casefold() == credentials.username.strip().casefold()), None)
+        if not record:
+            raise HTTPException(401, "Usuario o contraseña incorrectos.")
+        import bcrypt
+        password_hash = bcrypt.hashpw(credentials.password.encode("utf-8"), record["password_hash"].encode("ascii")).decode("ascii")
         result = supabase_rpc("cs240_login", {
             "p_username": credentials.username.strip(),
-            "p_password": credentials.password
+            "p_password_hash": password_hash
         })
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(503, "No se pudo contactar el servicio de autenticación persistente.") from exc
     if result.get("error") or not result.get("access_token"):
