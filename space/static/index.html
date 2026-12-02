@@ -83,7 +83,7 @@
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
-let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let reportFilters={};
+let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch('/api/'+path,{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
@@ -111,11 +111,11 @@ async function openModule(id){
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
-  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore',...reportIds].includes(id)||m.virtual_view==='stock';
+  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios',...reportIds].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','razones-gastos','punto-venta','submayor','backup','restore'].includes(id)?'inline-block':'none';
-  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':'Nuevo';
+  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','razones-gastos','punto-venta','submayor','backup','restore','usuarios'].includes(id)?'inline-block':'none';
+  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
@@ -136,6 +136,8 @@ async function openModule(id){
     currentTable='__pos';$('moduleInfo').textContent='Punto de venta original: emisión de vales, cuenta casa y devoluciones.';loadTable();
   }else if(id==='backup'||id==='restore'){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
+  }else if(id==='usuarios'){
+    currentTable='__users';$('moduleInfo').textContent='Usuarios y permisos del sistema. Las contraseñas se guardan como hashes bcrypt en el almacenamiento privado.';loadTable();
   }else if(reportIds.includes(id)){
     currentTable='__report-'+id;$('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';loadTable();
   }else if(opts.length){
@@ -164,6 +166,30 @@ function renderDocumentTable(type,rows,columns){
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+function renderUserTable(rows){
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+' usuarios';
+ $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ const page=rows.slice(offset,offset+pageSize);
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay usuarios.</div>';return}
+ const body=page.map(r=>'<tr><td>'+esc(r.user_id)+'</td><td>'+esc(r.username)+'</td><td>'+esc(r.role)+'</td><td>'+(r.admin?'Sí':'No')+'</td><td>'+(r.active?'Activo':'Inactivo')+'</td><td><button class="actionbtn" onclick="editUser(\''+esc(r.user_id)+'\')">Editar</button> <button class="actionbtn" onclick="deleteUser(\''+esc(r.user_id)+'\')">Desactivar</button></td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>ID</th><th>Usuario</th><th>Rol</th><th>Administrador</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+async function editUser(id){
+ try{
+  const users=await api('admin/users');const u=users.find(x=>String(x.user_id)===String(id));if(!u)throw new Error('Usuario no encontrado');
+  editUserId=String(id);editorType='usuarios-edit';$('editorTitle').textContent='Modificar usuario '+u.username;
+  $('editorBody').innerHTML='<div class="wide"><label>Nombre de usuario</label><input id="eUsername" required maxlength="50" value="'+esc(u.username)+'"></div>'+
+    '<div class="wide"><label>Nueva contraseña (dejar vacía para conservarla)</label><input id="ePassword" type="password" autocomplete="new-password"></div>'+
+    '<div><label><input id="eAdmin" type="checkbox" '+(u.admin?'checked':'')+' style="width:auto;min-height:0"> Administrador</label></div>'+
+    '<div><label><input id="eActive" type="checkbox" '+(u.active?'checked':'')+' style="width:auto;min-height:0"> Usuario activo</label></div>';
+  $('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudo abrir el usuario: '+e.message}
+}
+async function deleteUser(id){
+ if(!confirm('¿Desactivar el usuario '+id+'?'))return;
+ try{await api('admin/users/'+encodeURIComponent(id),{method:'DELETE'});$('moduleInfo').textContent='Usuario desactivado.';loadTable()}
+ catch(e){$('moduleInfo').textContent='No se pudo desactivar: '+e.message}
 }
 function renderPOSTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' vales';
@@ -243,6 +269,11 @@ async function loadTable(){
     let rows=await api('original/receipts?limit=500');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
+  }
+  if(currentTable==='__users'){
+    const rows=await api('admin/users');
+    const filtered=q?rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q))):rows;
+    renderUserTable(filtered);return;
   }
   if(currentTable==='__backup'||currentTable==='__restore'){
     const status=await api('admin/database/status');
@@ -392,6 +423,12 @@ async function openEditor(){
       (editorType==='cuentas-casa'?'<div><label>Precio de referencia</label><input id="ePrice" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>':'')+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">Se validan y descuentan los ingredientes de la carta técnica.</div></div>';
+  }else if(editorType==='usuarios'){
+    $('editorTitle').textContent='Nuevo usuario';
+    body.innerHTML='<div class="wide"><label>Nombre de usuario</label><input id="eUsername" required maxlength="50"></div>'+
+      '<div class="wide"><label>Contraseña inicial (mínimo 8 caracteres)</label><input id="ePassword" type="password" required autocomplete="new-password"></div>'+
+      '<div><label><input id="eAdmin" type="checkbox" style="width:auto;min-height:0"> Administrador</label></div>'+
+      '<div><label><input id="eActive" type="checkbox" checked style="width:auto;min-height:0"> Usuario activo</label></div>';
   }else if(editorType==='submayor'){
     const [products,deps]=await Promise.all([api('original/products?active=true'),api('original/departments')]);
     $('editorTitle').textContent='Seleccionar producto y departamento';
@@ -437,12 +474,17 @@ async function openEditor(){
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
 }
-function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null}
+function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null;editUserId=null}
 async function submitEditor(e){
  e.preventDefault();
  try{
   let result;
-  if(editorType==='submayor'){
+  if(editorType==='usuarios'||editorType==='usuarios-edit'){
+    const password=$('ePassword').value;
+    const payload={user_id:editorType==='usuarios-edit'?editUserId:null,username:$('eUsername').value,
+      password:password||null,admin:$('eAdmin').checked,active:$('eActive').checked};
+    result=await api('admin/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  }else if(editorType==='submayor'){
     reportFilters={code:Number($('eReportCode').value),department_id:Number($('eReportDepartment').value)};
     closeEditor();$('moduleInfo').textContent='Submayor del producto '+reportFilters.code+' en el departamento '+reportFilters.department_id;loadTable();return;
   }else if(editorType==='productos'||editorType==='productos-edit'){
