@@ -11,7 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -167,6 +167,18 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class StockDocItemIn(BaseModel):
+    code: int
+    quantity: float = Field(gt=0)
+
+class StockDocCreateIn(BaseModel):
+    department_id: int
+    origin_department_id: int | None = None
+    client: str = ""
+    notes: str = ""
+    date: str | None = None
+    items: list[StockDocItemIn] = Field(min_length=1)
 
 class SaleItemOriginalIn(BaseModel):
     recipe_id: int
@@ -455,6 +467,55 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/stock-docs/{doc_type}")
+def original_stock_docs(doc_type: str, limit: int = 100):
+    config={"salidas":("Salidas","IdSalida"),"mermas":("Mermas","IdMerma"),"transferencias":("Transferencias","IdTransferencia")}
+    if doc_type not in config:
+        raise HTTPException(404,"Tipo de movimiento no encontrado.")
+    table,id_col=config[doc_type]
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? ",("legacy__"+table,)).fetchone():
+            return []
+        if doc_type=="transferencias":
+            sql='''SELECT h.*,o.Departamento AS OrigenNombre,d.Departamento AS DestinoNombre,
+              (SELECT COUNT(*) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS Lineas
+              FROM legacy__Transferencias h
+              LEFT JOIN legacy__Departamentos o ON CAST(o.IdDpto AS TEXT)=CAST(h.Origen AS TEXT)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+              ORDER BY CAST(h.IdTransferencia AS INTEGER) DESC LIMIT ?'''
+        else:
+            sql=f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
+              (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas
+              FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
+              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+              ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''
+        return [dict(x) for x in c.execute(sql,(max(1,min(limit,500)),))]
+
+@app.post("/api/original/stock-docs/{doc_type}",status_code=201)
+def original_stock_doc_create(doc_type: str, payload: StockDocCreateIn, request: Request):
+    try:
+        with db() as c:
+            doc_id=create_stock_doc(c,doc_type,department_id=payload.department_id,
+                origin_department_id=payload.origin_department_id,client=payload.client,
+                notes=payload.notes,doc_date=payload.date or "",
+                items=[x.model_dump() for x in payload.items])
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":doc_id,"status":"draft","persisted":persisted}
+
+@app.post("/api/original/stock-docs/{doc_type}/{doc_id}/post")
+def original_stock_doc_post(doc_type: str, doc_id: int, request: Request):
+    try:
+        with db() as c:
+            post_stock_doc(c,doc_type,doc_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":doc_id,"status":"inventariada","persisted":persisted}
 
 @app.get("/api/original/recipes")
 def original_recipes(department_id: int | None = None, active_only: bool = True):
