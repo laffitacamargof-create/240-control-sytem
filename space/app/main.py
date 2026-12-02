@@ -78,6 +78,8 @@ def supabase_rpc(function_name: str, payload: dict, session_token: str | None = 
     return response.json()
 
 def restore_database_from_supabase(session_token: str) -> bool:
+    if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
+        return False
     try:
         result = supabase_rpc("cs240_db_load", {}, session_token)
         if not result.get("available"):
@@ -99,6 +101,8 @@ def restore_database_from_supabase(session_token: str) -> bool:
         return False
 
 def persist_database(session_token: str | None) -> bool:
+    if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
+        return False
     if not session_token or not DB_PATH.exists():
         PERSISTENCE_STATUS["saved"] = False
         return False
