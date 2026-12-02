@@ -11,7 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -167,6 +167,28 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class SaleItemOriginalIn(BaseModel):
+    recipe_id: int
+    quantity: float = Field(gt=0)
+    unit_price: float | None = Field(default=None, ge=0)
+
+class SaleExtractionIn(BaseModel):
+    type: str = ""
+    amount: float = Field(ge=0)
+    notes: str = ""
+
+class SaleCreateOriginalIn(BaseModel):
+    department_id: int
+    date: str | None = None
+    notes: str = ""
+    total_cash: float | None = Field(default=None, ge=0)
+    total_transfer: float | None = Field(default=None, ge=0)
+    consignment: bool = False
+    client: str = ""
+    delivered_to: str = ""
+    items: list[SaleItemOriginalIn] = Field(min_length=1)
+    extractions: list[SaleExtractionIn] = []
 
 class ReceiptCreateIn(BaseModel):
     department_id: int
@@ -433,6 +455,98 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/recipes")
+def original_recipes(department_id: int | None = None, active_only: bool = True):
+    with db() as c:
+        rows=list_recipes(c,department_id)
+    if active_only:
+        rows=[r for r in rows if as_true(r["Activa"])]
+    return rows
+
+@app.get("/api/original/sales")
+def original_sales(year: int | None = None, month: int | None = None, limit: int = 100):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas'").fetchone():
+            return []
+        rows=c.execute('''SELECT v.*,d.Departamento AS DepartamentoNombre,
+          COALESCE((SELECT SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL))
+            FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Importe,
+          COALESCE((SELECT SUM(CAST(e.Cantidad AS REAL))
+            FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones
+          FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d
+          ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
+          ORDER BY CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+        result=[]
+        for row in rows:
+            item=dict(row)
+            if year is not None and str(item.get("Fecha",""))[:4] != str(year): continue
+            if month is not None and int(str(item.get("Fecha",""))[5:7] or 0) != month: continue
+            item["TOTAL"]=float(item["Importe"] or 0)-float(item["Extracciones"] or 0)
+            result.append(item)
+        return result
+
+@app.get("/api/original/sales/{sale_id}")
+def original_sale_detail(sale_id: int):
+    with db() as c:
+        header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+        if not header:
+            raise HTTPException(404,"Venta no encontrada.")
+        items=c.execute('''SELECT x.*,r.Codigo,r.Nombre,r.SalarioUnidad,r.SalarioPorciento
+          FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r
+          ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+          WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
+        extractions=c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
+        return {"header":dict(header),"items":[dict(x) for x in items],"extractions":[dict(x) for x in extractions]}
+
+@app.post("/api/original/sales", status_code=201)
+def original_sale_create(payload: SaleCreateOriginalIn, request: Request):
+    with db() as c:
+        recipes={int(float(x["IdCartaTecnica"])):x for x in list_recipes(c)}
+        total=sum(float((payload_item.unit_price if payload_item.unit_price is not None else recipes.get(payload_item.recipe_id,{}).get("PVenta",0)) or 0)*payload_item.quantity for payload_item in payload.items)
+        cash=payload.total_cash if payload.total_cash is not None else total
+        transfer=payload.total_transfer if payload.total_transfer is not None else max(0,total-cash)
+        if cash+transfer>total+0.01:
+            raise HTTPException(400,"Los pagos superan el importe de la venta.")
+        user=getattr(request.state,"current_user",None) or {}
+        try:
+            sale_id=create_sale(c,department_id=payload.department_id,doc_date=payload.date or "",
+                notes=payload.notes,total_cash=cash,total_transfer=transfer,
+                consignment=payload.consignment,client=payload.client,delivered_to=payload.delivered_to,
+                cashier=user.get("username","web"),
+                items=[x.model_dump() for x in payload.items],
+                extractions=[x.model_dump() for x in payload.extractions])
+        except ValueError as exc:
+            raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"status":"draft","amount":round(total,2),"persisted":persisted}
+
+@app.post("/api/original/sales/{sale_id}/post")
+def original_sale_post(sale_id: int, request: Request):
+    try:
+        with db() as c:
+            post_sale(c,sale_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"status":"inventariada","persisted":persisted}
+
+@app.post("/api/original/sales/{sale_id}/pay")
+def original_sale_pay(sale_id: int, amount: float, request: Request):
+    with db() as c:
+        header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+        if not header:
+            raise HTTPException(404,"Venta no encontrada.")
+        if not as_true(header["Consignacion"]):
+            raise HTTPException(409,"Solo se pueden registrar pagos de ventas por consignación.")
+        total=c.execute("SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0) FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()[0]
+        if amount<0 or amount>float(total or 0):
+            raise HTTPException(400,"El importe pagado no es válido.")
+        c.execute("UPDATE legacy__Ventas SET Pagado=? WHERE CAST(IdVenta AS INTEGER)=?",(amount,sale_id))
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"paid":amount,"persisted":persisted}
 
 @app.get("/api/original/receipts")
 def original_receipts(limit: int = 100):
