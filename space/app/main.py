@@ -8,13 +8,17 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .legacy_access import inspect_access, import_access, read_legacy_tables
+from .module_catalog import get_modules, get_module
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
-ACCESS_DB_PATH = Path(os.getenv("CS240_ACCESS_DB", str(DATA_DIR / "data.CAB")))
+_configured_access = os.getenv("CS240_ACCESS_DB")
+ACCESS_DB_PATH = Path(_configured_access) if _configured_access else (
+    DATA_DIR / "data.CAB" if (DATA_DIR / "data.CAB").is_file() else APP_ROOT / "data.CAB"
+)
 LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
 app = FastAPI(title="Control System 240 API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -153,6 +157,20 @@ def dashboard():
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
+@app.get("/api/modules")
+def modules():
+    return get_modules()
+
+@app.get("/api/modules/{module_id}")
+def module_detail(module_id: str):
+    module = get_module(module_id)
+    if not module:
+        raise HTTPException(404, "Módulo no encontrado.")
+    available = {t["name"] for t in legacy_tables()}
+    module["available_tables"] = [t for t in module["tables"] if t in available]
+    module["pending_tables"] = [t for t in module["tables"] if t not in available]
+    return module
+
 @app.get("/api/legacy/status")
 def legacy_status():
     return LEGACY_IMPORT_STATUS
