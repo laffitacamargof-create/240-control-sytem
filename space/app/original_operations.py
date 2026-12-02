@@ -326,7 +326,10 @@ def create_recipe_consumption_doc(c, doc_type: str, *, department_id: int, doc_d
             raise ValueError("Las cantidades deben ser mayores que cero.")
         if not c.execute("SELECT 1 FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?",(int(item["recipe_id"]),)).fetchone():
             raise ValueError(f"La carta técnica {item['recipe_id']} no tiene composición.")
-        prepared.append((int(item["recipe_id"]),float(item.get("unit_price",recipe["PVenta"] or 0)),qty))
+        price=item.get("unit_price")
+        if price is None:
+            price=recipe["PVenta"] or 0
+        prepared.append((int(item["recipe_id"]),float(price),qty))
     doc_id=next_id(c,header_table,id_col)
     c.execute(f'''INSERT INTO legacy__{header_table}({id_col},Fecha,Departamento,Inventariada,Observaciones)
       VALUES(?,?,?,?,?)''',(doc_id,doc_date or date.today().isoformat(),department_id,"False",notes))
