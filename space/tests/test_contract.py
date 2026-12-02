@@ -11,7 +11,7 @@ def test_health_and_dashboard(tmp_path, monkeypatch):
         assert dashboard.status_code == 200
         if main.ACCESS_DB_PATH.is_file():
             assert dashboard.json()["source"] == "data.CAB"
-            assert dashboard.json()["products"] == 187
+            assert dashboard.json()["products"] == sum(1 for p in client.get("/api/original/products").json() if p["active"])
         else:
             assert dashboard.json()["products"] == 0
 
