@@ -178,6 +178,13 @@ class ReceiptItemIn(BaseModel):
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
 
+class MasterDataIn(BaseModel):
+    name: str = Field(min_length=1,max_length=100)
+    number: str = ""
+    ip: str = ""
+    kind: str = ""
+    department_id: int | None = None
+
 class UserUpsertIn(BaseModel):
     user_id: str | None = None
     username: str = Field(min_length=3,max_length=50)
@@ -537,6 +544,101 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/master/{master_type}")
+def original_master_list(master_type: str):
+    config={"departamentos":("Departamentos","IdDpto"),"familias":("Familias","IdFamilia"),
+            "unidades":("UM","IdUM"),"razones-gastos":("RazonGastos","IdRazon"),
+            "red-cajas":("RedCajas","IdCaja")}
+    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
+    table,id_col=config[master_type]
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone(): return []
+        return [dict(x) for x in c.execute(f'SELECT * FROM legacy__{table} ORDER BY CAST("{id_col}" AS INTEGER)')]
+
+@app.post("/api/original/master/{master_type}",status_code=201)
+def original_master_create(master_type: str,payload: MasterDataIn,request: Request):
+    require_admin(request)
+    config={"departamentos":("Departamentos","IdDpto","Departamento"),
+            "familias":("Familias","IdFamilia","Familia"),
+            "unidades":("UM","IdUM","UM"),
+            "razones-gastos":("RazonGastos","IdRazon","Razon"),
+            "red-cajas":("RedCajas","IdCaja","Nombre")}
+    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
+    table,id_col,label_col=config[master_type]
+    try:
+        with db() as c:
+            if c.execute(f'SELECT 1 FROM legacy__{table} WHERE lower("{label_col}")=lower(?)',(payload.name.strip(),)).fetchone():
+                raise ValueError("Ya existe un registro con ese nombre.")
+            new_id=int(c.execute(f'SELECT COALESCE(MAX(CAST("{id_col}" AS INTEGER)),0)+1 FROM legacy__{table}').fetchone()[0])
+            if master_type=="red-cajas":
+                if not payload.ip.strip() or payload.department_id is None: raise ValueError("La caja requiere IP y departamento.")
+                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=?",(payload.ip.strip(),)).fetchone(): raise ValueError("La IP ya está en uso.")
+                c.execute("INSERT INTO legacy__RedCajas(IdCaja,Nombre,No,IP,Tipo,Departamento) VALUES(?,?,?,?,?,?)",
+                    (new_id,payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id)))
+            else:
+                c.execute(f'INSERT INTO legacy__{table}("{id_col}","{label_col}") VALUES(?,?)',(new_id,payload.name.strip()))
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":new_id,"persisted":persisted}
+
+@app.put("/api/original/master/{master_type}/{record_id}")
+def original_master_update(master_type: str,record_id: int,payload: MasterDataIn,request: Request):
+    require_admin(request)
+    config={"departamentos":("Departamentos","IdDpto","Departamento"),
+            "familias":("Familias","IdFamilia","Familia"),
+            "unidades":("UM","IdUM","UM"),
+            "razones-gastos":("RazonGastos","IdRazon","Razon"),
+            "red-cajas":("RedCajas","IdCaja","Nombre")}
+    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
+    table,id_col,label_col=config[master_type]
+    try:
+        with db() as c:
+            if not c.execute(f'SELECT 1 FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone():
+                raise LookupError("Registro no encontrado.")
+            if c.execute(f'SELECT 1 FROM legacy__{table} WHERE lower("{label_col}")=lower(?) AND CAST("{id_col}" AS INTEGER)<>?',(payload.name.strip(),record_id)).fetchone():
+                raise ValueError("Ya existe otro registro con ese nombre.")
+            if master_type=="red-cajas":
+                if payload.department_id is None or not payload.ip.strip(): raise ValueError("La caja requiere IP y departamento.")
+                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=? AND CAST(IdCaja AS INTEGER)<>?",(payload.ip.strip(),record_id)).fetchone(): raise ValueError("La IP ya está en uso.")
+                c.execute("UPDATE legacy__RedCajas SET Nombre=?,No=?,IP=?,Tipo=?,Departamento=? WHERE CAST(IdCaja AS INTEGER)=?",
+                    (payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id),record_id))
+            else:
+                c.execute(f'UPDATE legacy__{table} SET "{label_col}"=? WHERE CAST("{id_col}" AS INTEGER)=?',(payload.name.strip(),record_id))
+    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc: raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":record_id,"persisted":persisted}
+
+@app.delete("/api/original/master/{master_type}/{record_id}")
+def original_master_delete(master_type: str,record_id: int,request: Request):
+    require_admin(request)
+    config={"departamentos":("Departamentos","IdDpto"),"familias":("Familias","IdFamilia"),
+            "unidades":("UM","IdUM"),"razones-gastos":("RazonGastos","IdRazon"),
+            "red-cajas":("RedCajas","IdCaja")}
+    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
+    table,id_col=config[master_type]
+    try:
+        with db() as c:
+            row=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone()
+            if not row: raise LookupError("Registro no encontrado.")
+            if master_type=="departamentos" and record_id<=2: raise ValueError("Los dos departamentos base no se pueden eliminar.")
+            refs={"departamentos":[("Productos","Departamento"),("Recepciones","Departamento"),("Ventas","Departamento"),("Salidas","Departamento"),("Transferencias","Departamento"),("Mermas","Departamento")],
+                  "familias":[("Productos","IdFamilia"),("CartasTecnicas","Familia")],
+                  "unidades":[("Productos","UM")],
+                  "razones-gastos":[("OtrosGastos","Razon")],
+                  "red-cajas":[]}
+            for ref_table,ref_col in refs[master_type]:
+                if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+ref_table,)).fetchone():
+                    cols={x[1] for x in c.execute(f'PRAGMA table_info("legacy__{ref_table}")')}
+                    if ref_col in cols and c.execute(f'SELECT 1 FROM legacy__{ref_table} WHERE CAST("{ref_col}" AS INTEGER)=? LIMIT 1',(record_id,)).fetchone():
+                        raise ValueError(f"No se puede eliminar: el registro está utilizado en {ref_table}.")
+            c.execute(f'DELETE FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,))
+    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc: raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"success":True,"persisted":persisted}
 
 @app.get("/api/admin/users")
 def admin_users(request: Request):
