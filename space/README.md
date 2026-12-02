@@ -12,7 +12,7 @@ pinned: false
 
 # Control System 240
 
-Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio 6.10.0 sobre Python 3.12.12 y el modo `gradio.Server`, compatible con una interfaz HTML personalizada y rutas FastAPI. Gradio administra el ciclo de vida del servidor; la aplicación comercial y su API se ejecutan dentro del mismo servidor.
+Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio 6.10.0 sobre Python 3.12.12. El lanzador Gradio monta sus rutas sobre la aplicación FastAPI existente, de modo que la interfaz comercial, la API, el middleware y el inicio de la base de datos comparten un único servidor.
 
 ## Datos y autenticación
 
