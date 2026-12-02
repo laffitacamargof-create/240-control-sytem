@@ -41,3 +41,6 @@ def _launch_business_server(*args, **kwargs):
 # The Space launcher calls demo.launch(); redirect that single launch to the
 # combined FastAPI + Gradio ASGI app instead of starting a second Gradio server.
 demo.launch = _launch_business_server
+
+if __name__ == "__main__":
+    demo.launch()
