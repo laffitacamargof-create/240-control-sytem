@@ -155,7 +155,12 @@ jobs:
           import os, time
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
-          time.sleep(10)
+          space_id = os.environ["HF_SPACE_ID"]
+          api.restart_space(repo_id=space_id)
+          runtime = api.wait_for_space(repo_id=space_id, timeout=180, poll_interval=5)
+          print("Space runtime stage after restart:", runtime.stage)
+          if runtime.stage != "RUNNING":
+              raise SystemExit("Space did not reach RUNNING: " + runtime.stage)
           for label, build in (("BUILD LOGS", True), ("RUNTIME LOGS", False)):
               try:
                   lines = list(api.fetch_space_logs(repo_id=os.environ["HF_SPACE_ID"], build=build, follow=False))
