@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  test-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout deployment branch
@@ -28,6 +28,15 @@ jobs:
           test -d space || { echo "::error::Missing space/ deployment directory"; exit 1; }
           test -f space/Dockerfile || { echo "::error::Missing space/Dockerfile"; exit 1; }
           test -f space/README.md || { echo "::error::Missing space/README.md"; exit 1; }
+
+      - name: Install test dependencies
+        run: python -m pip install -r space/requirements.txt
+
+      - name: Run API integration tests
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
+        run: pytest -q space/tests
 
       - name: Install Hugging Face Hub client
         run: python -m pip install --upgrade huggingface_hub
@@ -48,7 +57,7 @@ jobs:
               folder_path="space",
               repo_id=os.environ["HF_SPACE_ID"],
               repo_type="space",
-              commit_message="Deploy Control System 240 server from GitHub Actions",
+              commit_message="Deploy tested Control System 240 web server",
               ignore_patterns=[
                   ".git/**", ".github/**", "**/*.mdb", "**/*.MDB",
                   "**/*.cab", "**/*.CAB", "**/*.rar", "**/*.exe",
