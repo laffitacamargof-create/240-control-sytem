@@ -551,3 +551,81 @@ def pos_sale_detail(c, sale_id: int) -> dict | None:
       WHERE CAST(d.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
     returns=c.execute("SELECT * FROM legacy__POS_Devolucion WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
     return {"header":dict(header),"items":[dict(x) for x in items],"returns":[dict(x) for x in returns]}
+
+def create_recipe(c, *, code: str, name: str, department_id: int, family_id: int,
+                  price: float, printer: int, salary_unit: float, salary_percent: float,
+                  active: bool, kitchen: bool, components: list[dict]) -> int:
+    if not exists(c,"CartasTecnicas") or not exists(c,"CartasTecnicas_Detalle"):
+        raise ValueError("No están cargadas las tablas de cartas técnicas.")
+    code=code.strip(); name=name.strip()
+    if not code or not name: raise ValueError("Código y nombre son obligatorios.")
+    if price<=0: raise ValueError("El precio de venta debe ser mayor que cero.")
+    if printer not in (0,1,2): raise ValueError("La impresora debe ser 0, 1 o 2.")
+    if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(department_id,)).fetchone():
+        raise ValueError("El departamento no existe.")
+    if not c.execute("SELECT 1 FROM legacy__Familias WHERE CAST(IdFamilia AS INTEGER)=?",(family_id,)).fetchone():
+        raise ValueError("La familia no existe.")
+    if c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE Codigo=? OR lower(Nombre)=lower(?)",(code,name)).fetchone():
+        raise ValueError("El código o nombre ya está utilizado.")
+    if not components: raise ValueError("La carta técnica debe contener ingredientes.")
+    prepared=[]
+    for item in components:
+        product_code=int(item["code"]); dept=int(item["department_id"]); qty=float(item["quantity"])
+        if qty<=0: raise ValueError("Las cantidades de ingredientes deben ser mayores que cero.")
+        if not c.execute("SELECT 1 FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(product_code,)).fetchone():
+            raise ValueError(f"El ingrediente {product_code} no existe.")
+        if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(dept,)).fetchone():
+            raise ValueError(f"El departamento del ingrediente {product_code} no existe.")
+        prepared.append((dept,product_code,qty))
+    recipe_id=next_id(c,"CartasTecnicas","IdCartaTecnica")
+    salary_unit=0.0 if salary_percent>0 else salary_unit
+    salary_percent=0.0 if salary_unit>0 else salary_percent
+    c.execute('''INSERT INTO legacy__CartasTecnicas(IdCartaTecnica,Codigo,Departamento,Familia,Nombre,PVenta,Printer,SalarioUnidad,SalarioPorciento,Activa,Cocina)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)''',(recipe_id,code,department_id,family_id,name,price,printer,salary_unit,salary_percent,
+      "True" if active else "False","True" if kitchen else "False"))
+    c.executemany("INSERT INTO legacy__CartasTecnicas_Detalle(IdCartaTecnica,Departamento,Codigo,Cantidad) VALUES(?,?,?,?)",
+                  [(recipe_id,dept,product_code,qty) for dept,product_code,qty in prepared])
+    return recipe_id
+
+def update_recipe(c, recipe_id: int, **data) -> None:
+    row=c.execute("SELECT * FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,)).fetchone()
+    if not row: raise LookupError("Carta técnica no encontrada.")
+    code=str(data["code"]).strip(); name=str(data["name"]).strip()
+    if float(data["price"])<=0: raise ValueError("El precio de venta debe ser mayor que cero.")
+    if int(data["printer"]) not in (0,1,2): raise ValueError("La impresora debe ser 0, 1 o 2.")
+    if c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE (Codigo=? OR lower(Nombre)=lower(?)) AND CAST(IdCartaTecnica AS INTEGER)<>?",(code,name,recipe_id)).fetchone():
+        raise ValueError("El código o nombre ya está utilizado.")
+    if not data["components"]: raise ValueError("La carta técnica debe contener ingredientes.")
+    prepared=[]
+    for item in data["components"]:
+        product_code=int(item["code"]); dept=int(item["department_id"]); qty=float(item["quantity"])
+        if qty<=0: raise ValueError("Las cantidades de ingredientes deben ser mayores que cero.")
+        if not c.execute("SELECT 1 FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(product_code,)).fetchone():
+            raise ValueError(f"El ingrediente {product_code} no existe.")
+        prepared.append((dept,product_code,qty))
+    salary_unit=float(data["salary_unit"]); salary_percent=float(data["salary_percent"])
+    if salary_percent>0: salary_unit=0
+    else: salary_percent=0
+    c.execute('''UPDATE legacy__CartasTecnicas SET Codigo=?,Departamento=?,Familia=?,Nombre=?,PVenta=?,Printer=?,
+      SalarioUnidad=?,SalarioPorciento=?,Activa=?,Cocina=? WHERE CAST(IdCartaTecnica AS INTEGER)=?''',
+      (code,int(data["department_id"]),int(data["family_id"]),name,float(data["price"]),int(data["printer"]),
+       salary_unit,salary_percent,"True" if data["active"] else "False","True" if data["kitchen"] else "False",recipe_id))
+    c.execute("DELETE FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,))
+    c.executemany("INSERT INTO legacy__CartasTecnicas_Detalle(IdCartaTecnica,Departamento,Codigo,Cantidad) VALUES(?,?,?,?)",
+                  [(recipe_id,dept,product_code,qty) for dept,product_code,qty in prepared])
+
+def delete_recipe(c, recipe_id: int) -> None:
+    row=c.execute("SELECT Codigo FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,)).fetchone()
+    if not row: raise LookupError("Carta técnica no encontrada.")
+    code=str(row["Codigo"])
+    refs=[("Ventas_Detalle","IdCartaTecnica"),("CuentasCasa_Detalle","IdCartaTecnica"),
+          ("MermasCT_Detalle","IdCartaTecnica"),("POS_Detalle","Codigo")]
+    for table,column in refs:
+        if exists(c,table):
+            if column=="Codigo":
+                used=c.execute(f'SELECT 1 FROM legacy__{table} WHERE Codigo=? LIMIT 1',(code,)).fetchone()
+            else:
+                used=c.execute(f'SELECT 1 FROM legacy__{table} WHERE CAST("{column}" AS INTEGER)=? LIMIT 1',(recipe_id,)).fetchone()
+            if used: raise ValueError(f"No se puede eliminar: la carta técnica está utilizada en {table}.")
+    c.execute("DELETE FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,))
+    c.execute("DELETE FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,))
