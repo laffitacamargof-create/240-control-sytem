@@ -412,8 +412,14 @@ class SaleIn(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"Control System 240","version":app.version,
-            "database":"sqlite","database_path":str(DB_PATH),"persistence":PERSISTENCE_STATUS}
+    with db() as c:
+        tables=int(c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'").fetchone()[0])
+        has_products=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
+        products=int(c.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) if has_products else 0
+    ready=tables>0 and products>0
+    return {"ok":ready,"status":"ok" if ready else "degraded","service":"Control System 240",
+            "version":app.version,"database":"sqlite","source":ACCESS_DB_PATH.name if ACCESS_DB_PATH.exists() else None,
+            "tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
 
 @app.get("/api/products")
 def list_products(q: str = ""):
