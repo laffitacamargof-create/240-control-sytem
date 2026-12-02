@@ -32,13 +32,4 @@ for middleware in reversed(fastapi_app.user_middleware):
     server.add_middleware(middleware.cls, **middleware.kwargs)
 server.exception_handlers.update(fastapi_app.exception_handlers)
 application = server
-
-if __name__ == "__main__":
-    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-    server.launch(
-        server_name="0.0.0.0",
-        server_port=int(os.getenv("PORT", "7860")),
-        show_error=True,
-        ssr_mode=False,
-        footer_links=[],
-    )
+demo = server
