@@ -11,6 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -153,6 +154,32 @@ def startup():
             "imported": False,
             "error": str(exc),
         }
+
+class OriginalProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+    unit_id: int
+    unit_cost: float = Field(ge=0)
+    stock_min: float = Field(ge=0)
+    family_id: int
+    active: bool = True
+
+class ReceiptItemIn(BaseModel):
+    code: int
+    quantity: float = Field(gt=0)
+    unit_cost: float = Field(ge=0)
+
+class ReceiptCreateIn(BaseModel):
+    department_id: int
+    supplier: str = Field(default="", max_length=100)
+    notes: str = ""
+    date: str | None = None
+    items: list[ReceiptItemIn] = Field(min_length=1)
+
+def require_admin(request: Request):
+    if os.getenv("CS240_AUTH_REQUIRED", "0") == "1":
+        user = getattr(request.state, "current_user", None)
+        if not user or not user.get("admin"):
+            raise HTTPException(403, "Esta operación requiere permisos de administrador.")
 
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=50)
@@ -365,6 +392,95 @@ def original_products(q: str = "", active: bool | None = None):
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
+
+@app.post("/api/original/products", status_code=201)
+def original_product_create(payload: OriginalProductIn, request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            product = create_original_product(c, name=payload.name, unit_id=payload.unit_id,
+                cost=payload.unit_cost, stock_min=payload.stock_min,
+                family_id=payload.family_id, active=payload.active)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    persist_database(getattr(request.state, "supabase_token", None))
+    return {"product":product,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.put("/api/original/products/{code}")
+def original_product_update(code: int, payload: OriginalProductIn, request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            product = update_original_product(c, code, name=payload.name, unit_id=payload.unit_id,
+                cost=payload.unit_cost, stock_min=payload.stock_min,
+                family_id=payload.family_id, active=payload.active)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    persist_database(getattr(request.state, "supabase_token", None))
+    return {"product":product,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.delete("/api/original/products/{code}")
+def original_product_delete(code: int, request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            delete_original_product(c, code)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    persist_database(getattr(request.state, "supabase_token", None))
+    return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/receipts")
+def original_receipts(limit: int = 100):
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Recepciones'").fetchone():
+            return []
+        rows=c.execute('''SELECT r.*,d.Departamento AS DepartamentoNombre,
+          (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas
+          FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d
+          ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
+          ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+        return [dict(x) for x in rows]
+
+@app.get("/api/original/receipts/{receipt_id}")
+def original_receipt_detail(receipt_id: int):
+    with db() as c:
+        header=c.execute("SELECT * FROM legacy__Recepciones WHERE CAST(IdRecepcion AS INTEGER)=?",(receipt_id,)).fetchone()
+        if not header:
+            raise HTTPException(404,"Recepción no encontrada.")
+        details=c.execute('''SELECT d.*,p.Nombre,p.UM,u.UM AS Unidad
+          FROM legacy__Recepciones_Detalle d LEFT JOIN legacy__Productos p
+          ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+          LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+          WHERE CAST(d.IdRecepcion AS INTEGER)=?''',(receipt_id,)).fetchall()
+        return {"header":dict(header),"items":[dict(x) for x in details]}
+
+@app.post("/api/original/receipts", status_code=201)
+def original_receipt_create(payload: ReceiptCreateIn, request: Request):
+    try:
+        with db() as c:
+            receipt_id=create_receipt(c,department_id=payload.department_id,supplier=payload.supplier,
+                notes=payload.notes,doc_date=payload.date or "",items=[x.model_dump() for x in payload.items])
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":receipt_id,"status":"draft","persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.post("/api/original/receipts/{receipt_id}/post")
+def original_receipt_post(receipt_id: int, request: Request):
+    try:
+        with db() as c:
+            post_receipt(c,receipt_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":receipt_id,"status":"inventariada","persisted":PERSISTENCE_STATUS.get("saved",False)}
 
 @app.get("/api/original/stock")
 def original_stock(department: int | None = None, code: int | None = None, active_only: bool = False):
