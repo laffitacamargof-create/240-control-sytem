@@ -1,30 +1,127 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Control System 240</title>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control System 240</title>
 <style>
-:root{font-family:Inter,system-ui,Arial;color:#172033;background:#f3f5f9}*{box-sizing:border-box}body{margin:0}
-header{background:#14243b;color:white;padding:22px max(20px,calc((100% - 1120px)/2))}
-main{max-width:1120px;margin:26px auto;padding:0 18px}.muted{color:#69758a}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-.card,section{background:white;border:1px solid #e2e7ef;border-radius:12px;padding:18px}.value{font-size:28px;font-weight:700;margin-top:8px}
-nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0}
-button{border:0;border-radius:8px;background:#2457a6;color:white;padding:10px 14px;cursor:pointer}
-button.secondary{background:#e8edf5;color:#23334d}input{padding:10px;border:1px solid #ccd4e0;border-radius:8px;max-width:100%}
-table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:10px;border-bottom:1px solid #edf0f5}.hidden{display:none}
-@media(max-width:600px){table{font-size:13px}th,td{padding:7px}}
-</style></head><body><header><strong>CONTROL SYSTEM 240</strong><div style="color:#c5d1e1">Gestión comercial · Panel web</div></header>
-<main><h1>Resumen general</h1><p class="muted">Panel conectado a la API.</p><div class="cards">
-<div class="card"><div class="muted">Productos activos</div><div class="value" id="products">—</div></div>
-<div class="card"><div class="muted">Ventas registradas</div><div class="value" id="sales">—</div></div>
-<div class="card"><div class="muted">Importe acumulado</div><div class="value" id="total">—</div></div>
-<div class="card"><div class="muted">Unidades en existencia</div><div class="value" id="stock">—</div></div></div>
-<nav><button onclick="show('inventory')">Inventario</button><button onclick="show('salesview')">Ventas</button><button class="secondary" onclick="refresh()">Actualizar</button></nav>
-<section id="inventory"><h2>Inventario</h2><div class="row"><input id="search" placeholder="Buscar producto o código"><button onclick="loadProducts()">Buscar</button></div><div id="productlist">Cargando…</div></section>
-<section id="salesview" class="hidden"><h2>Últimas ventas</h2><div id="saleslist">Cargando…</div></section><p class="muted" id="status" role="status"></p></main>
+:root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:flex;flex-direction:column}
+.titlebar{height:38px;background:#173b5b;color:#fff;display:flex;align-items:center;padding:0 14px;gap:10px;border-bottom:1px solid #0d2a43}
+.brand{font-weight:bold;font-size:15px;letter-spacing:.2px}.build{color:#b8c8d6;font-size:11px}.user{margin-left:auto;color:#dce7ef}
+.menubar{background:#f5f6f7;border-bottom:1px solid #b8c0c8;display:flex;gap:2px;padding:3px 8px;flex-wrap:wrap}
+.menu{position:relative}.menu summary{list-style:none;padding:7px 12px;cursor:pointer;border:1px solid transparent}.menu summary::-webkit-details-marker{display:none}.menu[open] summary,.menu summary:hover{background:#e4edf5;border-color:#a8bacb}
+.dropdown{position:absolute;z-index:20;top:31px;left:0;min-width:220px;background:#fff;border:1px solid #aeb8c2;box-shadow:0 5px 15px #0002;padding:4px}
+.dropdown button{display:block;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;color:#27394b;cursor:pointer;font:inherit}
+.dropdown button:hover{background:#e7f0f8}.sep{height:1px;background:#d7dde3;margin:4px 2px}
+.toolbar{height:40px;background:linear-gradient(#fff,#e9edf1);border-bottom:1px solid #c4cbd2;display:flex;align-items:center;gap:5px;padding:4px 10px;flex-wrap:wrap}
+.tool{border:1px solid #c1c9d1;background:#f8fafb;color:#2d4053;border-radius:3px;padding:6px 11px;cursor:pointer}.tool:hover{background:#e5eef6;border-color:#90a8bc}
+.statusline{margin-left:auto;color:#526578;font-size:11px}
+.workspace{padding:14px;flex:1;max-width:1500px;width:100%;margin:0 auto}
+.alert{display:none;padding:9px 12px;background:#fff2cf;border:1px solid #e3c879;color:#755619;margin:0 0 12px}
+.panel{background:#fff;border:1px solid #c7cfd7;box-shadow:0 1px 2px #0000000b}
+.panelhead{background:linear-gradient(#f8fafc,#e9eef3);border-bottom:1px solid #c7cfd7;padding:10px 14px;display:flex;align-items:center;gap:12px}
+.panelhead h1{font-size:16px;margin:0;color:#24435e;font-weight:600}.panelbody{padding:14px}
+.welcome{font-size:18px;color:#24435e;margin:2px 0 5px}.muted{color:#6c7885}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.card{border:1px solid #d5dce3;background:#fafbfd;padding:12px 14px}.card label{display:block;color:#657383;font-size:11px}.card strong{display:block;font-size:23px;color:#23435f;margin-top:7px;font-weight:600}
+.sectiontitle{font-size:13px;font-weight:bold;color:#28445f;border-bottom:1px solid #d9e0e6;padding-bottom:7px;margin:16px 0 10px}
+.toolbar2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.toolbar2 input,.toolbar2 select{height:30px;border:1px solid #bcc7d1;padding:5px 8px;min-width:180px;background:white}
+.btn{height:30px;padding:0 13px;border:1px solid #9aabba;background:#edf2f6;color:#28445f;cursor:pointer}.btn.primary{background:#244d70;color:#fff;border-color:#173b5b}.btn:hover{filter:brightness(.97)}
+.gridwrap{overflow:auto;border:1px solid #cbd3db;max-height:calc(100vh - 290px)}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}th{position:sticky;top:0;background:#e7edf3;color:#30495f;text-align:left;font-weight:bold;border-bottom:1px solid #bdc8d2;padding:8px}td{border-bottom:1px solid #e3e7eb;padding:7px 8px;max-width:340px;overflow:hidden;text-overflow:ellipsis}tr:nth-child(even) td{background:#fafbfc}tr:hover td{background:#edf5fb}
+.empty{padding:35px 15px;text-align:center;color:#697988}.badge{font-size:11px;padding:3px 7px;background:#e7edf3;color:#38556e;border:1px solid #cbd5df}
+.footer{background:#edf0f3;border-top:1px solid #c3cbd3;padding:6px 12px;color:#596a79;font-size:11px;display:flex;gap:14px}
+@media(max-width:650px){.workspace{padding:8px}.statusline{width:100%;margin:2px 0}.gridwrap{max-height:60vh}.toolbar{height:auto}.user{display:none}.menu summary{padding:7px 8px}}
+</style></head>
+<body><div class="app">
+<header class="titlebar"><span class="brand">CONTROL SYSTEM 240</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span></header>
+<nav class="menubar" id="menubar">
+<details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
+<details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
+<details class="menu"><summary>Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
+<details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
+<details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
+<details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
+</nav>
+<div class="toolbar">
+<button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
+<button class="tool" onclick="openModule('recepciones')">Recepciones</button>
+<button class="tool" onclick="openModule('transferencias')">Transferencias</button>
+<button class="tool" onclick="openModule('ventas')">Ventas</button>
+<button class="tool" onclick="openModule('salidas')">Salidas</button>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button>
+<span class="statusline" id="connection">Conectando con el servidor…</span>
+</div>
+<main class="workspace">
+<div class="alert" id="dbAlert"></div>
+<section class="panel" id="homePanel">
+<div class="panelhead"><h1>Resumen general</h1><span class="badge">Control System 240</span></div>
+<div class="panelbody">
+<div class="welcome">Sistema de gestión comercial</div><div class="muted">Panel principal del programa. Seleccione una opción del menú para abrir un módulo.</div>
+<div class="cards">
+<div class="card"><label>Productos activos</label><strong id="products">—</strong></div>
+<div class="card"><label>Ventas registradas</label><strong id="sales">—</strong></div>
+<div class="card"><label>Importe de ventas</label><strong id="total">—</strong></div>
+<div class="card"><label>Unidades en existencia</label><strong id="stock">—</strong></div>
+</div>
+<div class="sectiontitle">Base de datos original</div>
+<div id="legacyStatus" class="muted">Comprobando disponibilidad de data.CAB…</div>
+<div class="sectiontitle">Módulos disponibles</div>
+<div id="moduleSummary" class="muted">Cargando menú original…</div>
+</div></section>
+<section class="panel" id="modulePanel" style="display:none">
+<div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
+<div class="panelbody">
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
+<div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
+<div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
+</div></section>
+</main>
+<footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
+</div>
 <script>
-const money=n=>new Intl.NumberFormat('es',{style:'currency',currency:'USD'}).format(n||0);
-async function api(path){const r=await fetch('/api/'+path);if(!r.ok)throw Error(await r.text());return r.json()}
-function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function refresh(){try{const d=await api('dashboard');products.textContent=d.products;sales.textContent=d.sales_count;total.textContent=money(d.sales_total);stock.textContent=d.stock_units;await loadProducts();await loadSales();status.textContent='API conectada'}catch(e){status.textContent='Error: '+e.message}}
-async function loadProducts(){const q=encodeURIComponent(search.value);const a=await api('products?q='+q);productlist.innerHTML=a.length?'<table><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Existencia</th></tr></thead><tbody>'+a.map(p=>'<tr><td>'+esc(p.code||'—')+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.category)+'</td><td>'+money(p.price)+'</td><td>'+p.stock+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay productos registrados.</p>'}
-async function loadSales(){const a=await api('sales');saleslist.innerHTML=a.length?'<table><thead><tr><th>N.º</th><th>Fecha</th><th>Pago</th><th>Total</th></tr></thead><tbody>'+a.map(s=>'<tr><td>'+s.id+'</td><td>'+new Date(s.created_at).toLocaleString()+'</td><td>'+esc(s.payment_method)+'</td><td>'+money(s.total)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No hay ventas registradas.</p>'}
-function show(id){inventory.classList.toggle('hidden',id!=='inventory');salesview.classList.toggle('hidden',id!=='salesview')}refresh();
+const $=id=>document.getElementById(id);
+let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
+async function api(path){const r=await fetch('/api/'+path);if(!r.ok)throw new Error(await r.text());return r.json()}
+async function init(){
+ try{
+  const [health,dash,legacy,menu]=await Promise.all([api('health'),api('dashboard'),api('legacy/status'),api('modules')]);
+  $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
+  $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
+  modules=menu;renderMenus();
+  const count=legacy.table_count||0;
+  if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
+  else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
+  $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
+ }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
+}
+function renderMenus(){
+ for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
+}
+function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
+async function openModule(id){
+ try{
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
+  $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
+  const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+  $('tableSelect').disabled=!opts.length;$('moduleInfo').textContent=opts.length?'Tablas originales asociadas a este módulo. Vista de datos importados en modo consulta.': 'La estructura del formulario original está identificada; sus operaciones todavía están en proceso de adaptación web.';
+  if(opts.length){currentTable=opts[0];loadTable()}else{$('tableArea').innerHTML='<div class="empty">No hay una tabla de este módulo cargada desde data.CAB.</div>';$('moduleCount').textContent=(m.pending_tables||[]).join(', ')||'Sin tabla asociada'}
+ }catch(e){$('moduleInfo').textContent=e.message}
+}
+async function loadTable(){
+ if(!currentModule)return;
+ currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
+ const q=encodeURIComponent($('searchBox').value||'');
+ try{
+  const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+q+'&offset='+offset+'&limit='+pageSize);
+  totalRows=d.total;$('moduleCount').textContent=totalRows+' registros';
+  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+  if(!d.rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
+  $('tableArea').innerHTML='<table><thead><tr>'+d.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map(row=>'<tr>'+d.columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(row[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ }catch(e){$('tableArea').innerHTML='<div class="empty">No se pudo cargar la tabla: '+esc(e.message)+'</div>'}
+}
+function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
+function refreshCurrent(){if(currentModule)loadTable();else init()}
+function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
+init();
 </script></body></html>
