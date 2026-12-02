@@ -83,7 +83,7 @@
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
-let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;
+let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch('/api/'+path,{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
@@ -152,6 +152,36 @@ function renderDocumentTable(type,rows,columns){
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
+function renderProductTable(rows){
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ const page=rows.slice(offset,offset+pageSize);
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
+ const body=page.map(r=>'<tr>'+
+  '<td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.family)+'</td>'+
+  '<td>'+esc(r.stock_total)+'</td><td>'+esc(r.stock_min)+'</td><td>'+esc(r.unit_cost)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
+  '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+async function editProduct(code){
+ try{
+  const [all,um,fam]=await Promise.all([api('original/products?q='+encodeURIComponent(code)),api('legacy/tables/UM?limit=100'),api('legacy/tables/Familias?limit=100')]);
+  const p=all.find(x=>Number(x.code)===Number(code));if(!p)throw new Error('Producto no encontrado');
+  editorType='productos-edit';editProductCode=Number(code);$('editorTitle').textContent='Modificar producto No. '+code;
+  $('editorBody').innerHTML='<div class="wide"><label>Nombre del producto</label><input id="eName" required maxlength="50" value="'+esc(p.name)+'"></div>'+
+    '<div><label>Unidad de medida</label><select id="eUnit">'+um.rows.map(x=>'<option value="'+esc(x.IdUM)+'" '+(Number(x.IdUM)===Number(p.unit_id)?'selected':'')+'>'+esc(x.UM)+'</option>').join('')+'</select></div>'+
+    '<div><label>Familia</label><select id="eFamily">'+fam.rows.map(x=>'<option value="'+esc(x.IdFamilia)+'" '+(Number(x.IdFamilia)===Number(p.family_id)?'selected':'')+'>'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+    '<div><label>Costo unitario</label><input id="eCost" type="number" min="0.0001" step="0.01" value="'+p.unit_cost+'" required></div>'+
+    '<div><label>Stock mínimo</label><input id="eMin" type="number" min="0" step="0.01" value="'+p.stock_min+'" required></div>'+
+    '<div class="wide"><label><input id="eActive" type="checkbox" '+(p.active?'checked':'')+' style="width:auto;min-height:0"> Producto activo</label></div>';
+  $('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudo abrir el producto: '+e.message}
+}
+async function deleteProduct(code){
+ if(!confirm('¿Eliminar el producto '+code+'? Solo se permite si no tiene movimientos ni recetas asociadas.'))return;
+ try{await api('original/products/'+code,{method:'DELETE'});$('moduleInfo').textContent='Producto eliminado.';loadTable()}
+ catch(e){$('moduleInfo').textContent='No se pudo eliminar: '+e.message}
+}
 async function loadTable(){
  if(!currentModule)return;
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
@@ -170,8 +200,7 @@ async function loadTable(){
   }
   if(currentModule.id==='productos'){
     const all=await api('original/products?q='+encodeURIComponent($('searchBox').value||''));
-    const rows=all.map(r=>({'Código':r.code,'Nombre':r.name,'Unidad':r.unit,'Familia':r.family,'Existencia total':r.stock_total,'Stock mínimo':r.stock_min,'Costo':r.unit_cost,'Activo':r.active?'Sí':'No'}));
-    renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),rows.length);return;
+    renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
     let rows=await api('original/sales?limit=500');
@@ -266,16 +295,17 @@ async function openEditor(){
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
 }
-function closeEditor(){$('editorVeil').style.display='none';editorType=null}
+function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null}
 async function submitEditor(e){
  e.preventDefault();
  try{
   let result;
-  if(editorType==='productos'){
-    result=await api('original/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      name:$('eName').value,unit_id:Number($('eUnit').value),family_id:Number($('eFamily').value),
-      unit_cost:Number($('eCost').value),stock_min:Number($('eMin').value),active:$('eActive').checked
-    })});
+  if(editorType==='productos'||editorType==='productos-edit'){
+    const payload={name:$('eName').value,unit_id:Number($('eUnit').value),family_id:Number($('eFamily').value),
+      unit_cost:Number($('eCost').value),stock_min:Number($('eMin').value),active:$('eActive').checked};
+    result=editorType==='productos'
+      ?await api('original/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      :await api('original/products/'+editProductCode,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   }else if(editorType==='recepciones'){
     result=await api('original/receipts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       department_id:Number($('eDepartment').value),date:$('eDate').value,supplier:$('eSupplier').value,
