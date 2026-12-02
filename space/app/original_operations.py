@@ -63,6 +63,9 @@ def delete_product(c, code: int) -> None:
     for table,column in refs:
         if exists(c,table):
             q='"legacy__'+table+'"'
+            columns={r[1] for r in c.execute(f"PRAGMA table_info({q})")}
+            if column not in columns:
+                continue
             n=c.execute(f'SELECT COUNT(*) FROM {q} WHERE CAST("{column}" AS INTEGER)=?',(code,)).fetchone()[0]
             if n:
                 raise ValueError(f"No se puede eliminar: el producto está utilizado en {table}.")
