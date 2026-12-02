@@ -11,7 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -169,6 +169,17 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class RecipeDocItemIn(BaseModel):
+    recipe_id: int
+    quantity: float = Field(gt=0)
+    unit_price: float | None = Field(default=None, ge=0)
+
+class RecipeDocCreateIn(BaseModel):
+    department_id: int
+    date: str | None = None
+    notes: str = ""
+    items: list[RecipeDocItemIn] = Field(min_length=1)
 
 class StockDocItemIn(BaseModel):
     code: int
@@ -469,6 +480,46 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/recipe-docs/{doc_type}")
+def original_recipe_docs(doc_type: str, limit: int = 100):
+    config={"cuentas-casa":("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle"),
+            "mermas-ct":("MermasCT","IdMermaCT","MermasCT_Detalle")}
+    if doc_type not in config:
+        raise HTTPException(404,"Tipo de documento no encontrado.")
+    table,id_col,detail_table=config[doc_type]
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+            return []
+        rows=c.execute(f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
+          (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas
+          FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
+          ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+          ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+        return [dict(x) for x in rows]
+
+@app.post("/api/original/recipe-docs/{doc_type}",status_code=201)
+def original_recipe_doc_create(doc_type: str,payload: RecipeDocCreateIn,request: Request):
+    try:
+        with db() as c:
+            doc_id=create_recipe_consumption_doc(c,doc_type,department_id=payload.department_id,
+                doc_date=payload.date or "",notes=payload.notes,items=[x.model_dump() for x in payload.items])
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":doc_id,"status":"draft","persisted":persisted}
+
+@app.post("/api/original/recipe-docs/{doc_type}/{doc_id}/post")
+def original_recipe_doc_post(doc_type: str,doc_id: int,request: Request):
+    try:
+        with db() as c:
+            post_recipe_consumption_doc(c,doc_type,doc_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":doc_id,"status":"inventariada","persisted":persisted}
 
 @app.get("/api/original/stock-docs/{doc_type}")
 def original_stock_docs(doc_type: str, limit: int = 100):
