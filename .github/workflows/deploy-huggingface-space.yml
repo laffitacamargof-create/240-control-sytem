@@ -149,6 +149,23 @@ jobs:
           print("Gradio application and private Access database uploaded.")
           PY
 
+      - name: Capture Hugging Face runtime logs
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          try:
+              logs = api.fetch_space_logs(repo_id=os.environ["HF_SPACE_ID"], follow=False)
+              lines = list(logs)
+              print("\\n".join(lines[-200:]) if lines else "No runtime logs returned.")
+          except Exception as exc:
+              print("Could not retrieve Space runtime logs:", type(exc).__name__, str(exc)[:500])
+          PY
+
       - name: Verify deployed API and database
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
