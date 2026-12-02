@@ -62,9 +62,6 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r space/requirements.txt
 
-      - name: Install Gradio SDK for entrypoint smoke test
-        run: python -m pip install "gradio==5.12.0"
-
       - name: Smoke-test the actual Hugging Face entrypoint
         env:
           PYTHONPATH: space
@@ -149,7 +146,7 @@ jobs:
           print("Gradio application and private Access database uploaded.")
           PY
 
-      - name: Restart Space and capture startup logs
+      - name: Capture Hugging Face startup logs
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
@@ -158,16 +155,10 @@ jobs:
           import os, time
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
-          space_id = os.environ["HF_SPACE_ID"]
-          try:
-              api.restart_space(repo_id=space_id)
-              print("Requested a clean Space restart.")
-          except Exception as exc:
-              print("Space restart request:", type(exc).__name__, str(exc)[:300])
-          time.sleep(25)
+          time.sleep(10)
           for label, build in (("BUILD LOGS", True), ("RUNTIME LOGS", False)):
               try:
-                  lines = list(api.fetch_space_logs(repo_id=space_id, build=build, follow=False))
+                  lines = list(api.fetch_space_logs(repo_id=os.environ["HF_SPACE_ID"], build=build, follow=False))
                   print(f"===== {label} =====")
                   print("\\n".join(lines[-160:]) if lines else "No logs returned.")
               except Exception as exc:
