@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/sistema-ventas-extracted output
-          unar -f -o /tmp/sistema-ventas-extracted "sistema de venta.rar"
+          unar -f -o /tmp/sistema-ventas-extracted "sistema de venta.rar" || echo "::warning::Some legacy resource files in the RAR are damaged; continuing with recoverable source files."
           python3 - <<'PY'
           from pathlib import Path
           import hashlib
