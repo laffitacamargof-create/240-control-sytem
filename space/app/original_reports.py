@@ -8,14 +8,21 @@ def _has(c, name: str) -> bool:
 def sales_period(c, year=None, month=None):
     if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
         return []
-    rows=c.execute('''SELECT substr(v.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
-      COUNT(DISTINCT v.IdVenta) AS Documentos,
-      SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe,
-      COALESCE(SUM((SELECT SUM(CAST(e.Cantidad AS REAL)) FROM legacy__Ventas_Extracciones e
-        WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER))),0) AS Extracciones
+    rows=c.execute('''WITH sale_amounts AS (
+        SELECT IdVenta,SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)) AS Importe
+        FROM legacy__Ventas_Detalle GROUP BY IdVenta
+      ), sale_extractions AS (
+        SELECT IdVenta,SUM(CAST(Cantidad AS REAL)) AS Extracciones
+        FROM legacy__Ventas_Extracciones GROUP BY IdVenta
+      )
+      SELECT substr(v.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
+        COUNT(DISTINCT v.IdVenta) AS Documentos,
+        SUM(COALESCE(a.Importe,0)) AS Importe,
+        SUM(COALESCE(e.Extracciones,0)) AS Extracciones
       FROM legacy__Ventas v
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-      LEFT JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+      LEFT JOIN sale_amounts a ON CAST(a.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+      LEFT JOIN sale_extractions e ON CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
       GROUP BY substr(v.Fecha,1,7),d.Departamento
       ORDER BY Periodo DESC,Departamento''').fetchall()
