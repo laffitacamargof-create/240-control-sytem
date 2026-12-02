@@ -110,11 +110,11 @@ async function openModule(id){
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
-  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct'].includes(id)||m.virtual_view==='stock';
+  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones'].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct'].includes(id)?'inline-block':'none';
-  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':'Nuevo';
+  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones'].includes(id)?'inline-block':'none';
+  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
@@ -127,6 +127,8 @@ async function openModule(id){
     currentTable='__'+id;$('moduleInfo').textContent='Movimiento original de inventario. El sistema valida las existencias en el departamento de origen antes de inventariar.';loadTable();
   }else if(['cuentas-casa','ajustes','mermas-ct'].includes(id)){
     currentTable='__recipe-'+(id==='ajustes'?'cuentas-casa':id);$('moduleInfo').textContent='Documento de consumo basado en cartas técnicas. Al inventariar, el sistema valida y descuenta sus ingredientes.';loadTable();
+  }else if(id==='elaboraciones'){
+    currentTable='__elaborations';$('moduleInfo').textContent='Elaboración de productos: consume materias primas en sus departamentos y aumenta el producto terminado en el departamento de destino.';loadTable();
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
   }else{
@@ -147,7 +149,7 @@ function renderDocumentTable(type,rows,columns){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
-  const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT'}[type];const id=r[idField];
+  const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
   const action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
@@ -213,6 +215,11 @@ async function loadTable(){
     let rows=await api('original/receipts?limit=500');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
+  }
+  if(currentTable==='__elaborations'){
+    let rows=await api('original/elaborations?limit=500');
+    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
     const type=currentTable.slice(9);
@@ -365,7 +372,7 @@ async function submitEditor(e){
 }
 async function postDocument(type,id){
  try{
-  const path=(type==='sales'||type==='receipts')?'original/'+type+'/'+id+'/post':(['cuentas-casa','mermas-ct'].includes(type)?'original/recipe-docs/'+type+'/'+id+'/post':'original/stock-docs/'+type+'/'+id+'/post');
+  const path=(type==='sales'||type==='receipts'||type==='elaboraciones')?'original/'+(type==='elaboraciones'?'elaborations':type)+'/'+id+'/post':(['cuentas-casa','mermas-ct'].includes(type)?'original/recipe-docs/'+type+'/'+id+'/post':'original/stock-docs/'+type+'/'+id+'/post');
   await api(path,{method:'POST'});$('moduleInfo').textContent='Documento '+id+' inventariado correctamente.';loadTable()
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
