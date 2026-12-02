@@ -29,7 +29,7 @@ server.router.routes.extend(fastapi_app.router.routes)
 server.router.on_startup.extend(fastapi_app.router.on_startup)
 server.router.on_shutdown.extend(fastapi_app.router.on_shutdown)
 for middleware in reversed(fastapi_app.user_middleware):
-    server.add_middleware(middleware.cls, **middleware.options)
+    server.add_middleware(middleware.cls, **middleware.kwargs)
 server.exception_handlers.update(fastapi_app.exception_handlers)
 application = server
 
