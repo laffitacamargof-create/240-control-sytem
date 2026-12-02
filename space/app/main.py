@@ -1,10 +1,10 @@
-import os, sqlite3
+import os, sqlite3, hashlib, secrets
 from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import contextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .legacy_access import inspect_access, import_access, read_legacy_tables
@@ -53,6 +53,9 @@ def init_db():
           product_id INTEGER NOT NULL REFERENCES products(id), quantity REAL NOT NULL,
           unit_price REAL NOT NULL, line_total REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
+        CREATE TABLE IF NOT EXISTS web_sessions(
+          token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
+          admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL);
         """)
 
 @app.on_event("startup")
@@ -69,6 +72,75 @@ def startup():
             "imported": False,
             "error": str(exc),
         }
+
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    password: str = Field(min_length=1, max_length=100)
+
+@app.middleware("http")
+async def require_original_user(request: Request, call_next):
+    protected = request.url.path.startswith("/api/") and request.url.path not in {
+        "/api/health", "/api/auth/login"
+    }
+    if protected and os.getenv("CS240_AUTH_REQUIRED", "0") == "1":
+        header = request.headers.get("authorization", "")
+        token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+        token_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
+        user = None
+        if token_hash:
+            with db() as c:
+                user = c.execute(
+                    "SELECT user_id,username,admin,expires_at FROM web_sessions WHERE token_hash=?",
+                    (token_hash,)
+                ).fetchone()
+        if not user or user["expires_at"] <= datetime.now(timezone.utc).isoformat():
+            return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
+        request.state.current_user = {
+            "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"])
+        }
+    return await call_next(request)
+
+@app.post("/api/auth/login")
+def login(credentials: LoginIn):
+    with db() as c:
+        has_users = c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Usuarios'"
+        ).fetchone()
+        if not has_users:
+            raise HTTPException(503, "data.CAB no está cargada; no se puede validar el usuario original.")
+        row = c.execute(
+            'SELECT "IdUsuario","Usuario","Clave","Admin" FROM "legacy__Usuarios" '
+            'WHERE lower("Usuario")=lower(?) AND CAST("Clave" AS TEXT)=? LIMIT 1',
+            (credentials.username.strip(), credentials.password)
+        ).fetchone()
+        if not row:
+            raise HTTPException(401, "Usuario o contraseña incorrectos.")
+        token = secrets.token_urlsafe(36)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        from datetime import timedelta
+        expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+        admin_value = str(row["Admin"]).strip().lower() in {"true","1","-1","yes"}
+        c.execute("INSERT INTO web_sessions(token_hash,user_id,username,admin,expires_at) VALUES(?,?,?,?,?)",
+                  (token_hash, str(row["IdUsuario"]), row["Usuario"], int(admin_value), expires))
+        return {"access_token":token,"token_type":"bearer",
+                "user":{"id":str(row["IdUsuario"]),"username":row["Usuario"],"admin":admin_value}}
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = getattr(request.state, "current_user", None)
+    if user is None:
+        return {"authenticated": os.getenv("CS240_AUTH_REQUIRED", "0") != "1", "user": None}
+    return {"authenticated": True, "user": user}
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    if token:
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        with db() as c:
+            c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
+    return {"success": True}
 
 class ProductIn(BaseModel):
     code: str | None = None
@@ -178,12 +250,14 @@ def legacy_status():
 @app.get("/api/legacy/tables")
 def legacy_tables():
     with db() as c:
-        return read_legacy_tables(c)
+        return [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
 
 @app.get("/api/legacy/tables/{table_name}")
 def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
     with db() as c:
-        tables = read_legacy_tables(c)
+        if table_name in {"Usuarios", "Config"}:
+            raise HTTPException(403, "Esta tabla contiene información sensible y no se expone como consulta genérica.")
+        tables = [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
         match = next((t for t in tables if t["name"] == table_name), None)
         if not match:
             raise HTTPException(404, "Tabla original no encontrada.")
