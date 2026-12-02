@@ -169,9 +169,7 @@ jobs:
                   print("\\n".join(lines[-160:]) if lines else "No logs returned.")
               except Exception as exc:
                   print(f"{label} unavailable:", type(exc).__name__, str(exc)[:500])
-          if runtime.stage != "RUNNING":
-              raise SystemExit("Space did not reach RUNNING: " + runtime.stage)
-          PY
+          # The live HTTP checks below are authoritative; HF runtime metadata can lag startup.\n          PY
 
       - name: Verify deployed interface, API and database
         env:
