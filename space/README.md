@@ -4,7 +4,7 @@ emoji: 🧾
 colorFrom: blue
 colorTo: indigo
 sdk: gradio
-sdk_version: 5.12.0
+sdk_version: 6.10.0
 python_version: "3.12.12"
 app_file: app.py
 pinned: false
@@ -12,7 +12,7 @@ pinned: false
 
 # Control System 240
 
-Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio SDK sobre Python 3.12.12, versión compatible con ZeroGPU. El proceso ASGI que escucha en el puerto asignado por Hugging Face sirve la interfaz comercial y la API FastAPI. El SDK Gradio proporciona el entorno Python administrado; no se inicia un segundo servidor Gradio.
+Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio 6.10.0 sobre Python 3.12.12 y el modo `gradio.Server`, compatible con una interfaz HTML personalizada y rutas FastAPI. Gradio administra el ciclo de vida del servidor; la aplicación comercial y su API se ejecutan dentro del mismo servidor.
 
 ## Datos y autenticación
 
