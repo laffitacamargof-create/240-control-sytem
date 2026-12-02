@@ -59,6 +59,12 @@ def init_db():
           product_id INTEGER NOT NULL REFERENCES products(id), quantity REAL NOT NULL,
           unit_price REAL NOT NULL, line_total REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
+        CREATE TABLE IF NOT EXISTS legacy__POS(
+          IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
+        CREATE TABLE IF NOT EXISTS legacy__POS_Detalle(
+          IdVenta TEXT, Codigo TEXT, PVenta TEXT, Cantidad TEXT);
+        CREATE TABLE IF NOT EXISTS legacy__POS_Devolucion(
+          IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
         CREATE TABLE IF NOT EXISTS web_sessions(
           token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
           admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT);
