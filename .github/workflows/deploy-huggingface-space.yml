@@ -149,21 +149,29 @@ jobs:
           print("Gradio application and private Access database uploaded.")
           PY
 
-      - name: Capture Hugging Face runtime logs
+      - name: Restart Space and capture startup logs
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
         run: |
           python - <<'PY'
-          import os
+          import os, time
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
+          space_id = os.environ["HF_SPACE_ID"]
           try:
-              logs = api.fetch_space_logs(repo_id=os.environ["HF_SPACE_ID"], follow=False)
-              lines = list(logs)
-              print("\\n".join(lines[-200:]) if lines else "No runtime logs returned.")
+              api.restart_space(repo_id=space_id)
+              print("Requested a clean Space restart.")
           except Exception as exc:
-              print("Could not retrieve Space runtime logs:", type(exc).__name__, str(exc)[:500])
+              print("Space restart request:", type(exc).__name__, str(exc)[:300])
+          time.sleep(25)
+          for label, build in (("BUILD LOGS", True), ("RUNTIME LOGS", False)):
+              try:
+                  lines = list(api.fetch_space_logs(repo_id=space_id, build=build, follow=False))
+                  print(f"===== {label} =====")
+                  print("\\n".join(lines[-160:]) if lines else "No logs returned.")
+              except Exception as exc:
+                  print(f"{label} unavailable:", type(exc).__name__, str(exc)[:500])
           PY
 
       - name: Verify deployed interface, API and database
@@ -200,7 +208,7 @@ jobs:
                       break
                   last_error = "Unexpected health response: " + repr(data)[:300]
               except urllib.error.HTTPError as exc:
-                  last_error = f"HTTP {exc.code}"
+                  last_error = f"{base} request HTTP {exc.code}"
                   if exc.code in (401, 403):
                       raise SystemExit("HF_TOKEN cannot access the private Space: " + last_error)
               except Exception as exc:
