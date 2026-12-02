@@ -36,13 +36,20 @@ jobs:
           test -f space/Dockerfile || { echo "::error::Missing space/Dockerfile"; exit 1; }
           test -f space/README.md || { echo "::error::Missing space/README.md"; exit 1; }
 
+      - name: Install Access database reader
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mdbtools
+
       - name: Install test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r space/requirements.txt
 
-      - name: Run API integration tests
+      - name: Run API integration tests against the original database
         env:
           PYTHONPATH: space
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
+          CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
+          CS240_AUTH_REQUIRED: "0"
         run: pytest -q space/tests
 
       - name: Install Hugging Face Hub client
