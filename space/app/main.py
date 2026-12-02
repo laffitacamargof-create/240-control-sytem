@@ -1,6 +1,6 @@
 import os, sqlite3, hashlib, secrets, base64, gzip, json
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -547,6 +547,8 @@ def database_backup(request: Request):
 def database_restore(request: Request):
     require_admin(request)
     token=getattr(request.state,"supabase_token",None)
+    if not token:
+        raise HTTPException(401,"Sesión no válida.")
     restored=restore_database_from_supabase(token)
     if not restored:
         raise HTTPException(503,"No existe un respaldo remoto disponible o no se pudo restaurar.")
@@ -556,7 +558,7 @@ def database_restore(request: Request):
     with db() as c:
         c.execute('''INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token)
           VALUES(?,?,?,?,?,?)''',(token_hash,str(user.get("id","1")),user.get("username","admin"),
-          1 if user.get("admin") else 0,(datetime.now(timezone.utc)).isoformat(),token))
+          1 if user.get("admin") else 0,(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat(),token))
     return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
 
 @app.get("/api/original/reports/{report_type}")
