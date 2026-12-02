@@ -108,21 +108,53 @@ async function openModule(id){
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
-  $('tableSelect').disabled=!opts.length;$('moduleInfo').textContent=opts.length?'Tablas originales asociadas a este módulo. Vista de datos importados en modo consulta.': 'La estructura del formulario original está identificada; sus operaciones todavía están en proceso de adaptación web.';
-  if(opts.length){currentTable=opts[0];loadTable()}else{$('tableArea').innerHTML='<div class="empty">No hay una tabla de este módulo cargada desde data.CAB.</div>';$('moduleCount').textContent=(m.pending_tables||[]).join(', ')||'Sin tabla asociada'}
+  $('tableSelect').disabled=!opts.length;
+  if(m.virtual_view==='stock'){
+    currentTable='__stock';
+    $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
+    loadTable();
+  }else if(opts.length){
+    currentTable=opts[0];
+    $('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';
+    loadTable();
+  }else{
+    $('moduleInfo').textContent='La estructura del formulario original está identificada; esta operación aún está pendiente de adaptación.';
+    $('tableArea').innerHTML='<div class="empty">No hay una tabla disponible para este módulo.</div>';
+    $('moduleCount').textContent=(m.pending_tables||[]).join(', ')||'Sin tabla asociada';
+  }
  }catch(e){$('moduleInfo').textContent=e.message}
+}
+function renderTable(columns,rows,total){
+ totalRows=total;$('moduleCount').textContent=totalRows+' registros';
+ $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(row[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
 async function loadTable(){
  if(!currentModule)return;
- currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
- const q=encodeURIComponent($('searchBox').value||'');
+ const q=($('searchBox').value||'').trim().toLocaleLowerCase();
  try{
-  const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+q+'&offset='+offset+'&limit='+pageSize);
-  totalRows=d.total;$('moduleCount').textContent=totalRows+' registros';
-  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
-  if(!d.rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
-  $('tableArea').innerHTML='<table><thead><tr>'+d.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map(row=>'<tr>'+d.columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(row[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
- }catch(e){$('tableArea').innerHTML='<div class="empty">No se pudo cargar la tabla: '+esc(e.message)+'</div>'}
+  if(currentModule.virtual_view==='stock'){
+    let rows=await api('original/stock?active_only=true');
+    if(currentModule.id==='stock-productos'){
+      const grouped=new Map();
+      for(const r of rows){const k=r.code;const x=grouped.get(k)||{Código:k,Producto:r.name,Unidad:r.unit,Familia:r.family,Existencia:0,StockMin:r.stock_min,Costo:r.unit_cost,Valor:0};x.Existencia+=r.stock;x.Valor+=r.stock_value;grouped.set(k,x)}
+      rows=[...grouped.values()];
+    }else{
+      rows=rows.map(r=>({'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value}));
+    }
+    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    const total=rows.length;renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
+  }
+  if(currentModule.id==='productos'){
+    const all=await api('original/products?q='+encodeURIComponent($('searchBox').value||''));
+    const rows=all.map(r=>({'Código':r.code,'Nombre':r.name,'Unidad':r.unit,'Familia':r.family,'Existencia total':r.stock_total,'Stock mínimo':r.stock_min,'Costo':r.unit_cost,'Activo':r.active?'Sí':'No'}));
+    renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),rows.length);return;
+  }
+  currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
+  const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
+  renderTable(d.columns,d.rows,d.total);
+ }catch(e){$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>'}
 }
 function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
