@@ -15,7 +15,8 @@ Reconstrucción web del sistema comercial original OptimaVentas, preparada para 
 ## Datos y autenticación
 
 - Importa data.CAB al iniciar y conserva las tablas Access en SQLite.
-- La autenticación utiliza las cuentas originales del sistema. Los verificadores bcrypt se mantienen en el backend privado; las contraseñas no se envían a Supabase.
+- La autenticación utiliza las cuentas originales del sistema y un registro privado de usuarios en Supabase. El backend obtiene el verificador bcrypt mediante una clave de servicio privada y nunca envía contraseñas en texto claro a Supabase.
+- La administración de usuarios permite crear, actualizar, desactivar y asignar permisos; las contraseñas nuevas se transforman a bcrypt antes de guardarse.
 - El respaldo SQLite se comprime y sincroniza con el proyecto privado de Supabase Control System 240.
 - Los respaldos remotos excluyen la tabla original de usuarios, la configuración privada y las sesiones activas.
 - Al iniciar sesión, el servidor restaura el último respaldo disponible. Después de cada operación de escritura, guarda una nueva versión.
