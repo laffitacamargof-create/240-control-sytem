@@ -1,0 +1,59 @@
+name: Deploy Control System 240 to Hugging Face
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "space/**"
+      - ".github/workflows/deploy-huggingface-space.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controlsystem240-hf-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout deployment branch
+        uses: actions/checkout@v4
+
+      - name: Validate deployment source
+        run: |
+          test -d space || { echo "::error::Missing space/ deployment directory"; exit 1; }
+          test -f space/Dockerfile || { echo "::error::Missing space/Dockerfile"; exit 1; }
+          test -f space/README.md || { echo "::error::Missing space/README.md"; exit 1; }
+
+      - name: Install Hugging Face Hub client
+        run: python -m pip install --upgrade huggingface_hub
+
+      - name: Upload server to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN repository secret is not configured")
+          api = HfApi(token=token)
+          api.upload_folder(
+              folder_path="space",
+              repo_id=os.environ["HF_SPACE_ID"],
+              repo_type="space",
+              commit_message="Deploy Control System 240 server from GitHub Actions",
+              ignore_patterns=[
+                  ".git/**", ".github/**", "**/*.mdb", "**/*.MDB",
+                  "**/*.cab", "**/*.CAB", "**/*.rar", "**/*.exe",
+                  "**/*.dll", "**/*.pdb", "**/.env", "**/*secret*"
+              ],
+          )
+          print("Upload completed.")
+          PY
