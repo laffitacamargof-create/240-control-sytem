@@ -26,6 +26,7 @@ ACCESS_DB_PATH = Path(_configured_access) if _configured_access else (
 LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://mpejkdzuofwsbdjitonr.supabase.co").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d")
+CS240_APP_AUTH_KEY = "6HcYQru0dHhaMW2yfJDsvKCxTOxG9ICM9tD37-N7-oU"
 PERSISTENCE_STATUS = {"provider": "Supabase", "enabled": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "restored": False, "saved": False}
 app = FastAPI(title="Control System 240 API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -307,13 +308,14 @@ async def require_original_user(request: Request, call_next):
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
     try:
-        credential_file = Path(__file__).with_name("credential_hashes.json")
-        credential_records = json.loads(credential_file.read_text(encoding="utf-8"))
-        record = next((x for x in credential_records if x["username"].casefold() == credentials.username.strip().casefold()), None)
-        if not record:
+        credential = supabase_rpc("cs240_get_user_credential", {
+            "p_username": credentials.username.strip(),
+            "p_app_key": CS240_APP_AUTH_KEY
+        })
+        if credential.get("error") or not credential.get("password_hash"):
             raise HTTPException(401, "Usuario o contraseña incorrectos.")
         import bcrypt
-        password_hash = bcrypt.hashpw(credentials.password.encode("utf-8"), record["password_hash"].encode("ascii")).decode("ascii")
+        password_hash = bcrypt.hashpw(credentials.password.encode("utf-8"), credential["password_hash"].encode("ascii")).decode("ascii")
         result = supabase_rpc("cs240_login", {
             "p_username": credentials.username.strip(),
             "p_password_hash": password_hash
