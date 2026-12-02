@@ -31,3 +31,25 @@ def test_real_data_cab_bootstrap_and_original_views():
         login = client.post("/api/auth/login", json={"username":user["Usuario"],"password":user["Clave"]})
         assert login.status_code == 200, login.text
         assert login.json()["user"]["username"] == user["Usuario"]
+
+        # Verify the original receipt posting rule: drafts do not affect stock; posting does.
+        departments = client.get("/api/original/departments").json()
+        product = client.get("/api/original/products").json()[0]
+        dept_id = departments[0]["id"]
+        before = next(x["stock"] for x in client.get("/api/original/stock").json()
+                      if x["code"] == product["code"] and x["department_id"] == dept_id)
+        receipt = client.post("/api/original/receipts", json={
+            "department_id": dept_id, "supplier": "CI validation",
+            "notes": "temporary integration test",
+            "items": [{"code": product["code"], "quantity": 2, "unit_cost": 1.25}]
+        })
+        assert receipt.status_code == 201, receipt.text
+        receipt_id = receipt.json()["id"]
+        draft_stock = next(x["stock"] for x in client.get("/api/original/stock").json()
+                           if x["code"] == product["code"] and x["department_id"] == dept_id)
+        assert draft_stock == before
+        posted = client.post("/api/original/receipts/" + str(receipt_id) + "/post")
+        assert posted.status_code == 200, posted.text
+        after = next(x["stock"] for x in client.get("/api/original/stock").json()
+                     if x["code"] == product["code"] and x["department_id"] == dept_id)
+        assert abs(after - before - 2) < 1e-6
