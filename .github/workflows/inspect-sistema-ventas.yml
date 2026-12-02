@@ -76,7 +76,7 @@ jobs:
             done
             echo
             echo "## Saved Access queries"
-            mdb-queries "$f" || true
+            mdb-queries data.CAB || true
           } > output/ACCESS_SCHEMA_REPORT.md
 
       - name: Exercise real data.CAB importer without exporting records
