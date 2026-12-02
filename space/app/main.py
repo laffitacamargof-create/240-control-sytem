@@ -158,7 +158,7 @@ def startup():
 class OriginalProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
     unit_id: int
-    unit_cost: float = Field(ge=0)
+    unit_cost: float = Field(gt=0)
     stock_min: float = Field(ge=0)
     family_id: int
     active: bool = True
