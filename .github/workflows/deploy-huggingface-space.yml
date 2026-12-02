@@ -149,28 +149,26 @@ jobs:
           print("Gradio application and private Access database uploaded.")
           PY
 
-      - name: Capture Hugging Face startup logs
+      - name: Wait for Hugging Face startup and capture logs
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
         run: |
           python - <<'PY'
-          import os, time
+          import os
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
           space_id = os.environ["HF_SPACE_ID"]
-          requested = api.request_space_hardware(repo_id=space_id, hardware="cpu-basic")
-          print("Requested free CPU Basic hardware:", requested.hardware, requested.stage)
-          runtime = api.wait_for_space(repo_id=space_id, timeout=240, poll_interval=5)
-          print("Space runtime stage after restart:", runtime.stage)
+          runtime = api.wait_for_space(repo_id=space_id, timeout=180, poll_interval=5)
+          print("Space runtime stage:", runtime.stage)
           for label, build in (("BUILD LOGS", True), ("RUNTIME LOGS", False)):
               try:
-                  lines = list(api.fetch_space_logs(repo_id=os.environ["HF_SPACE_ID"], build=build, follow=False))
+                  lines = list(api.fetch_space_logs(repo_id=space_id, build=build, follow=False))
                   print(f"===== {label} =====")
                   print("\\n".join(lines[-160:]) if lines else "No logs returned.")
               except Exception as exc:
                   print(f"{label} unavailable:", type(exc).__name__, str(exc)[:500])
-          # The live HTTP checks below are authoritative; HF runtime metadata can lag startup.\n          PY
+          PY
 
       - name: Verify deployed interface, API and database
         env:
