@@ -449,3 +449,26 @@ def post_elaboration(c, elaboration_id: int) -> None:
     if missing:
         raise ValueError("Existencia insuficiente: "+ "; ".join(missing))
     c.execute("UPDATE legacy__Elaboraciones_Hechas SET Inventariada='True' WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,))
+
+def create_expense(c, *, reason_id: int, amount: float, notes: str, doc_date: str, auto: bool=False) -> int:
+    if not exists(c,"OtrosGastos") or not exists(c,"RazonGastos"):
+        raise ValueError("No están cargadas las tablas originales de gastos.")
+    if amount<0:
+        raise ValueError("El importe no puede ser negativo.")
+    if not c.execute("SELECT 1 FROM legacy__RazonGastos WHERE CAST(IdRazon AS INTEGER)=?",(reason_id,)).fetchone():
+        raise ValueError("La razón del gasto no existe.")
+    expense_id=next_id(c,"OtrosGastos","IdGastos")
+    c.execute('''INSERT INTO legacy__OtrosGastos(IdGastos,Fecha,Razon,Monto,Observaciones,Auto)
+      VALUES(?,?,?,?,?,?)''',(expense_id,doc_date or date.today().isoformat(),reason_id,amount,notes,"True" if auto else "False"))
+    return expense_id
+
+def create_expense_reason(c, reason: str) -> int:
+    if not exists(c,"RazonGastos"):
+        raise ValueError("No está cargado el clasificador de razones de gastos.")
+    if not reason.strip():
+        raise ValueError("La razón del gasto no puede estar vacía.")
+    if c.execute("SELECT 1 FROM legacy__RazonGastos WHERE lower(Razon)=lower(?)",(reason.strip(),)).fetchone():
+        raise ValueError("Ya existe esa razón de gasto.")
+    reason_id=next_id(c,"RazonGastos","IdRazon")
+    c.execute("INSERT INTO legacy__RazonGastos(IdRazon,Razon) VALUES(?,?)",(reason_id,reason.strip()))
+    return reason_id
