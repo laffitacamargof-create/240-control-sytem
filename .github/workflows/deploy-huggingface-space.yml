@@ -36,6 +36,15 @@ jobs:
           test -f space/Dockerfile || { echo "::error::Missing space/Dockerfile"; exit 1; }
           test -f space/README.md || { echo "::error::Missing space/README.md"; exit 1; }
 
+      - name: Validate frontend JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          html = open('space/static/index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          open('/tmp/controlsystem240.js', 'w', encoding='utf-8').write('\n'.join(scripts))
+          PY
+          node --check /tmp/controlsystem240.js
       - name: Install Access database reader
         run: |
           sudo apt-get update
