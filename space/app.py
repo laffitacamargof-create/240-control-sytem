@@ -6,6 +6,7 @@ routes, middleware and startup hooks are integrated into that server.
 import logging
 import os
 import sys
+import __main__
 from pathlib import Path
 
 import gradio as gr
@@ -33,13 +34,16 @@ for middleware in reversed(fastapi_app.user_middleware):
 server.exception_handlers.update(fastapi_app.exception_handlers)
 application = server
 demo = server
+setattr(__main__, "demo", server)
 
 if __name__ == "__main__":
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    print("CS240 Space ports:", {"PORT": os.getenv("PORT"), "GRADIO_SERVER_PORT": os.getenv("GRADIO_SERVER_PORT"), "GRADIO_HOT_RELOAD": os.getenv("GRADIO_HOT_RELOAD")}, flush=True)
     server.launch(
         server_name="0.0.0.0",
         server_port=int(os.getenv("PORT", "7860")),
         show_error=True,
+        prevent_thread_lock=False,
         ssr_mode=False,
         footer_links=[],
     )
