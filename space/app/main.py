@@ -101,8 +101,10 @@ def restore_database_from_supabase(session_token: str) -> bool:
         PERSISTENCE_STATUS["restore_error"] = str(exc)[:300]
         return False
 
-def persist_database(session_token: str | None) -> bool:
+def persist_database(session_token: str | None, force: bool = False) -> bool:
     if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
+        return False
+    if not force and os.getenv("CS240_SYNC_WRITES", "1") == "0":
         return False
     if not session_token or not DB_PATH.exists():
         PERSISTENCE_STATUS["saved"] = False
@@ -275,7 +277,7 @@ def login(credentials: LoginIn):
         c.execute("INSERT INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token) VALUES(?,?,?,?,?,?)",
                   (token_hash, str(user["id"]), user["username"], int(bool(user["admin"])), expires, token))
     if not restored:
-        persist_database(token)
+        persist_database(token, force=True)
     return {"access_token":token,"token_type":"bearer","user":user,
             "database_restored":restored,"persistence":PERSISTENCE_STATUS}
 @app.get("/api/auth/me")
