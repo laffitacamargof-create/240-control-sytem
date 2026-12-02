@@ -53,3 +53,30 @@ def test_real_data_cab_bootstrap_and_original_views():
         after = next(x["stock"] for x in client.get("/api/original/stock").json()
                      if x["code"] == product["code"] and x["department_id"] == dept_id)
         assert abs(after - before - 2) < 1e-6
+
+        # Exercise recipe-based sale posting and ingredient stock deduction.
+        with main.db() as connection:
+            stock_map = {(x["department_id"],x["code"]):x["stock"] for x in main.calculate_stock(connection)}
+            selected = None
+            for recipe in main.list_recipes(connection):
+                if not main.as_true(recipe["Activa"]):
+                    continue
+                components = connection.execute("SELECT Departamento,Codigo,Cantidad FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?",(int(recipe["IdCartaTecnica"]),)).fetchall()
+                if components and all(stock_map.get((int(float(x["Departamento"] or 0)),int(float(x["Codigo"] or 0))),0) >= float(x["Cantidad"] or 0)*0.01 for x in components):
+                    selected = (recipe,components)
+                    break
+        assert selected is not None, "No active recipe has sufficient stock for the test quantity"
+        recipe,components = selected
+        sale = client.post("/api/original/sales", json={
+            "department_id": int(float(recipe["Departamento"])),
+            "notes": "temporary integration test",
+            "items": [{"recipe_id": int(recipe["IdCartaTecnica"]), "quantity": 0.01}]
+        })
+        assert sale.status_code == 201, sale.text
+        sale_id = sale.json()["id"]
+        posted_sale = client.post("/api/original/sales/" + str(sale_id) + "/post")
+        assert posted_sale.status_code == 200, posted_sale.text
+        first_component = components[0]
+        dept_code = (int(float(first_component["Departamento"])),int(float(first_component["Codigo"])))
+        after_sale = {(x["department_id"],x["code"]):x["stock"] for x in client.get("/api/original/stock").json()}
+        assert after_sale[dept_code] < stock_map[dept_code]
