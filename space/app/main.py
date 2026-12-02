@@ -12,7 +12,7 @@ from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -177,6 +177,24 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class RecipeComponentIn(BaseModel):
+    code: int
+    department_id: int
+    quantity: float = Field(gt=0)
+
+class RecipeUpsertIn(BaseModel):
+    code: str = Field(min_length=1,max_length=30)
+    name: str = Field(min_length=1,max_length=100)
+    department_id: int
+    family_id: int
+    price: float = Field(gt=0)
+    printer: int = Field(ge=0,le=2)
+    salary_unit: float = Field(ge=0)
+    salary_percent: float = Field(ge=0)
+    active: bool = True
+    kitchen: bool = False
+    components: list[RecipeComponentIn] = Field(min_length=1)
 
 class MasterDataIn(BaseModel):
     name: str = Field(min_length=1,max_length=100)
@@ -798,6 +816,57 @@ def original_pos_return(sale_id: int,payload: POSReturnIn,request: Request):
         raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":sale_id,"returned":True,"persisted":persisted}
+
+@app.get("/api/original/recipes/{recipe_id}")
+def original_recipe_detail(recipe_id: int):
+    with db() as c:
+        recipe=c.execute("SELECT * FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,)).fetchone()
+        if not recipe: raise HTTPException(404,"Carta técnica no encontrada.")
+        rows=c.execute('''SELECT d.Departamento AS department_id,d.Codigo AS code,p.Nombre AS name,
+          d.Cantidad AS quantity,u.UM AS unit,dp.Departamento AS department_name,p.PCosto AS unit_cost
+          FROM legacy__CartasTecnicas_Detalle d
+          LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+          LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+          LEFT JOIN legacy__Departamentos dp ON CAST(dp.IdDpto AS TEXT)=CAST(d.Departamento AS TEXT)
+          WHERE CAST(d.IdCartaTecnica AS INTEGER)=?''',(recipe_id,)).fetchall()
+        return {"recipe":dict(recipe),"components":[dict(x) for x in rows]}
+
+@app.post("/api/original/recipes",status_code=201)
+def original_recipe_create(payload: RecipeUpsertIn,request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            recipe_id=create_recipe(c,code=payload.code,name=payload.name,department_id=payload.department_id,
+                family_id=payload.family_id,price=payload.price,printer=payload.printer,
+                salary_unit=payload.salary_unit,salary_percent=payload.salary_percent,
+                active=payload.active,kitchen=payload.kitchen,components=[x.model_dump() for x in payload.components])
+    except ValueError as exc: raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":recipe_id,"persisted":persisted}
+
+@app.put("/api/original/recipes/{recipe_id}")
+def original_recipe_update(recipe_id: int,payload: RecipeUpsertIn,request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            update_recipe(c,recipe_id,code=payload.code,name=payload.name,department_id=payload.department_id,
+                family_id=payload.family_id,price=payload.price,printer=payload.printer,
+                salary_unit=payload.salary_unit,salary_percent=payload.salary_percent,
+                active=payload.active,kitchen=payload.kitchen,components=[x.model_dump() for x in payload.components])
+    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc: raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":recipe_id,"persisted":persisted}
+
+@app.delete("/api/original/recipes/{recipe_id}")
+def original_recipe_delete(recipe_id: int,request: Request):
+    require_admin(request)
+    try:
+        with db() as c: delete_recipe(c,recipe_id)
+    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc: raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"success":True,"persisted":persisted}
 
 @app.get("/api/original/expense-reasons")
 def original_expense_reasons():
