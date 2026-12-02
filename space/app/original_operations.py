@@ -472,3 +472,82 @@ def create_expense_reason(c, reason: str) -> int:
     reason_id=next_id(c,"RazonGastos","IdRazon")
     c.execute("INSERT INTO legacy__RazonGastos(IdRazon,Razon) VALUES(?,?)",(reason_id,reason.strip()))
     return reason_id
+
+def create_pos_sale(c, *, doc_date: str, total_cash: float, total_transfer: float,
+                    account_house: bool, items: list[dict]) -> int:
+    if not exists(c,"POS") or not exists(c,"POS_Detalle"):
+        raise ValueError("El punto de venta no está inicializado.")
+    if not items:
+        raise ValueError("El vale debe contener al menos un artículo.")
+    prepared=[]
+    total=0.0
+    for item in items:
+        code=str(item["code"]).strip()
+        recipe=c.execute("SELECT Codigo,PVenta,Nombre FROM legacy__CartasTecnicas WHERE Codigo=?",(code,)).fetchone()
+        if not recipe:
+            raise ValueError(f"No existe el artículo POS {code}.")
+        qty=float(item["quantity"])
+        if qty<=0:
+            raise ValueError("Las cantidades deben ser mayores que cero.")
+        price=0.0 if account_house else float(item.get("unit_price") if item.get("unit_price") is not None else recipe["PVenta"] or 0)
+        if price<0:
+            raise ValueError("El precio no puede ser negativo.")
+        total+=price*qty
+        prepared.append((code,price,qty))
+    if total_cash<0 or total_transfer<0:
+        raise ValueError("Los pagos no pueden ser negativos.")
+    if account_house:
+        total_cash=0; total_transfer=0
+    if total_cash+total_transfer>total+0.01:
+        raise ValueError("Los pagos superan el importe del vale.")
+    sale_id=next_id(c,"POS","IdVenta")
+    c.execute("INSERT INTO legacy__POS(IdVenta,Fecha,TotalEfectivo,TotalTransferencia) VALUES(?,?,?,?)",
+              (sale_id,doc_date or date.today().isoformat(),total_cash,total_transfer))
+    c.executemany("INSERT INTO legacy__POS_Detalle(IdVenta,Codigo,PVenta,Cantidad) VALUES(?,?,?,?)",
+                  [(sale_id,code,price,qty) for code,price,qty in prepared])
+    return sale_id
+
+def return_pos_sale(c, sale_id: int, *, doc_date: str, total_cash: float,
+                    total_transfer: float, items: list[dict]) -> None:
+    sale=c.execute("SELECT * FROM legacy__POS WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+    if not sale:
+        raise LookupError("Vale POS no encontrado.")
+    if not items:
+        raise ValueError("La devolución debe contener al menos un artículo.")
+    prepared=[]
+    for item in items:
+        code=str(item["code"]).strip(); qty=float(item["quantity"])
+        if qty<=0:
+            raise ValueError("La cantidad devuelta debe ser mayor que cero.")
+        detail=c.execute("SELECT Cantidad FROM legacy__POS_Detalle WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=?",(sale_id,code)).fetchone()
+        if not detail:
+            raise ValueError(f"El artículo {code} no pertenece al vale.")
+        remaining=float(detail["Cantidad"] or 0)
+        if qty>remaining+1e-8:
+            raise ValueError(f"La devolución de {code} supera la cantidad vendida.")
+        prepared.append((code,qty))
+    if total_cash<0 or total_transfer<0:
+        raise ValueError("Los importes devueltos no pueden ser negativos.")
+    c.execute("INSERT INTO legacy__POS_Devolucion(IdVenta,Fecha,TotalEfectivo,TotalTransferencia) VALUES(?,?,?,?)",
+              (sale_id,doc_date or date.today().isoformat(),total_cash,total_transfer))
+    for code,qty in prepared:
+        c.execute("UPDATE legacy__POS_Detalle SET Cantidad=CAST(Cantidad AS REAL)-? WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=?",
+                  (qty,sale_id,code))
+
+def list_pos_sales(c, limit: int=200) -> list[dict]:
+    rows=c.execute('''SELECT p.*,
+      COALESCE((SELECT SUM(CAST(d.PVenta AS REAL)*CAST(d.Cantidad AS REAL)) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS Importe,
+      COALESCE((SELECT SUM(CAST(r.TotalEfectivo AS REAL)) FROM legacy__POS_Devolucion r WHERE CAST(r.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS EfectivoDevuelto,
+      COALESCE((SELECT SUM(CAST(r.TotalTransferencia AS REAL)) FROM legacy__POS_Devolucion r WHERE CAST(r.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS TransferenciaDevuelta,
+      (SELECT COUNT(*) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)) AS Lineas
+      FROM legacy__POS p ORDER BY CAST(p.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
+    return [dict(x) for x in rows]
+
+def pos_sale_detail(c, sale_id: int) -> dict | None:
+    header=c.execute("SELECT * FROM legacy__POS WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+    if not header: return None
+    items=c.execute('''SELECT d.*,r.Nombre FROM legacy__POS_Detalle d
+      LEFT JOIN legacy__CartasTecnicas r ON r.Codigo=d.Codigo
+      WHERE CAST(d.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
+    returns=c.execute("SELECT * FROM legacy__POS_Devolucion WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
+    return {"header":dict(header),"items":[dict(x) for x in items],"returns":[dict(x) for x in returns]}
