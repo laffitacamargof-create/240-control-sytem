@@ -299,3 +299,81 @@ def post_stock_doc(c, doc_type: str, doc_id: int) -> None:
         raise ValueError("Existencia insuficiente al inventariar: "+", ".join(
             f"producto {code}: solicitado {qty:.4f}, disponible {available:.4f}" for code,qty,available in missing))
     c.execute(f'UPDATE legacy__{header_table} SET Inventariada="True" WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,))
+
+def create_recipe_consumption_doc(c, doc_type: str, *, department_id: int, doc_date: str,
+                                  notes: str, items: list[dict]) -> int:
+    config={
+      "cuentas-casa":("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","IdCuentaCasa","CuentasCasa_Detalle_Codigos","IdCuentaCasa"),
+      "mermas-ct":("MermasCT","IdMermaCT","MermasCT_Detalle","IdMermaCT","MermasCT_Detalle_Codigos","IdMermaCT")
+    }
+    if doc_type not in config:
+        raise ValueError("Tipo de documento no válido.")
+    header_table,id_col,detail_table,detail_fk,codes_table,codes_fk=config[doc_type]
+    for table in (header_table,detail_table,codes_table):
+        if not exists(c,table):
+            raise ValueError(f"Falta la tabla original {table}.")
+    if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(department_id,)).fetchone():
+        raise ValueError("El departamento no existe.")
+    if not items:
+        raise ValueError("El documento debe contener al menos una carta técnica.")
+    prepared=[]
+    for item in items:
+        recipe=c.execute("SELECT * FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(int(item["recipe_id"]),)).fetchone()
+        if not recipe or not as_true(recipe["Activa"]):
+            raise ValueError(f"La carta técnica {item['recipe_id']} no existe o está inactiva.")
+        qty=float(item["quantity"])
+        if qty<=0:
+            raise ValueError("Las cantidades deben ser mayores que cero.")
+        if not c.execute("SELECT 1 FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?",(int(item["recipe_id"]),)).fetchone():
+            raise ValueError(f"La carta técnica {item['recipe_id']} no tiene composición.")
+        prepared.append((int(item["recipe_id"]),float(item.get("unit_price",recipe["PVenta"] or 0)),qty))
+    doc_id=next_id(c,header_table,id_col)
+    c.execute(f'''INSERT INTO legacy__{header_table}({id_col},Fecha,Departamento,Inventariada,Observaciones)
+      VALUES(?,?,?,?,?)''',(doc_id,doc_date or date.today().isoformat(),department_id,"False",notes))
+    if doc_type=="cuentas-casa":
+        c.executemany(f'''INSERT INTO legacy__{detail_table}({detail_fk},IdCartaTecnica,PVenta,Cantidad)
+          VALUES(?,?,?,?)''',[(doc_id,recipe_id,price,qty) for recipe_id,price,qty in prepared])
+    else:
+        c.executemany(f'''INSERT INTO legacy__{detail_table}({detail_fk},IdCartaTecnica,Cantidad)
+          VALUES(?,?,?)''',[(doc_id,recipe_id,qty) for recipe_id,price,qty in prepared])
+    return doc_id
+
+def post_recipe_consumption_doc(c, doc_type: str, doc_id: int) -> None:
+    config={
+      "cuentas-casa":("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","IdCuentaCasa","CuentasCasa_Detalle_Codigos"),
+      "mermas-ct":("MermasCT","IdMermaCT","MermasCT_Detalle","IdMermaCT","MermasCT_Detalle_Codigos")
+    }
+    if doc_type not in config:
+        raise ValueError("Tipo de documento no válido.")
+    header_table,id_col,detail_table,detail_fk,codes_table=config[doc_type]
+    header=c.execute(f'SELECT * FROM legacy__{header_table} WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,)).fetchone()
+    if not header:
+        raise LookupError("Documento no encontrado.")
+    if as_true(header["Inventariada"]):
+        raise ValueError("El documento ya fue inventariado y no puede modificarse.")
+    details=c.execute(f'SELECT IdCartaTecnica,Cantidad FROM legacy__{detail_table} WHERE CAST("{detail_fk}" AS INTEGER)=?',(doc_id,)).fetchall()
+    if not details:
+        raise ValueError("No se puede inventariar un documento vacío.")
+    stock={(x["department_id"],x["code"]):x["stock"] for x in calculate_stock(c)}
+    required={}
+    for line in details:
+        components=c.execute('''SELECT Departamento,Codigo,Cantidad FROM legacy__CartasTecnicas_Detalle
+          WHERE CAST(IdCartaTecnica AS INTEGER)=?''',(int(line["IdCartaTecnica"]),)).fetchall()
+        for component in components:
+            key=(int(float(component["Departamento"] or 0)),int(float(component["Codigo"] or 0)))
+            required[key]=required.get(key,0.0)+float(line["Cantidad"] or 0)*float(component["Cantidad"] or 0)
+    missing=[]
+    for (dept,code),qty in required.items():
+        available=stock.get((dept,code),0.0)
+        if qty>available+1e-8:
+            product=c.execute("SELECT Nombre FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(code,)).fetchone()
+            missing.append(f"{product[0] if product else code}: necesita {qty:.4f}, disponible {available:.4f}")
+    if missing:
+        raise ValueError("Existencia insuficiente: "+ "; ".join(missing))
+    c.execute(f'DELETE FROM legacy__{codes_table} WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,))
+    c.execute(f'''INSERT INTO legacy__{codes_table}({id_col},IdCartaTecnica,Departamento,Codigo,Cantidad)
+      SELECT d.{detail_fk},d.IdCartaTecnica,c.Departamento,c.Codigo,c.Cantidad
+      FROM legacy__{detail_table} d INNER JOIN legacy__CartasTecnicas_Detalle c
+      ON CAST(c.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
+      WHERE CAST(d.{detail_fk} AS INTEGER)=?''',(doc_id,))
+    c.execute(f'UPDATE legacy__{header_table} SET Inventariada="True" WHERE CAST("{id_col}" AS INTEGER)=?',(doc_id,))
