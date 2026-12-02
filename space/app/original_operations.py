@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import date
 from typing import Any
+from .original_logic import calculate_stock
 
 def exists(c, table: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", ("legacy__"+table,)).fetchone() is not None
@@ -99,3 +100,107 @@ def post_receipt(c, receipt_id: int) -> None:
         c.execute("UPDATE legacy__Productos SET PCosto=? WHERE CAST(Codigo AS INTEGER)=?",
                   (float(item["PCosto"] or 0),int(item["Codigo"])))
     c.execute("UPDATE legacy__Recepciones SET Inventariada='True' WHERE CAST(IdRecepcion AS INTEGER)=?",(receipt_id,))
+
+def list_recipes(c, department_id: int | None = None) -> list[dict]:
+    if not exists(c,"CartasTecnicas"):
+        return []
+    sql='''SELECT r.IdCartaTecnica,r.Codigo,r.Departamento,d.Departamento AS DepartamentoNombre,
+      r.Familia,f.Familia AS FamiliaNombre,r.Nombre,r.PVenta,r.SalarioUnidad,r.SalarioPorciento,
+      r.Cocina,r.Activa
+      FROM legacy__CartasTecnicas r
+      LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
+      LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
+      ORDER BY r.Codigo'''
+    rows=[dict(x) for x in c.execute(sql)]
+    if department_id is not None:
+        rows=[r for r in rows if int(float(r["Departamento"] or 0))==int(department_id)]
+    return rows
+
+def create_sale(c, *, department_id: int, doc_date: str, notes: str,
+                total_cash: float, total_transfer: float, consignment: bool,
+                client: str, delivered_to: str, cashier: str, items: list[dict],
+                extractions: list[dict] | None = None) -> int:
+    if not exists(c,"Ventas") or not exists(c,"Ventas_Detalle"):
+        raise ValueError("No están cargadas las tablas originales de ventas.")
+    if not c.execute("SELECT 1 FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(department_id,)).fetchone():
+        raise ValueError("El departamento no existe.")
+    if not items:
+        raise ValueError("La venta debe contener al menos una carta técnica.")
+    if consignment and (not client.strip() or not delivered_to.strip()):
+        raise ValueError("Las ventas por consignación requieren Cliente y Entregado.")
+    prepared=[]
+    for item in items:
+        recipe=c.execute("SELECT * FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(int(item["recipe_id"]),)).fetchone()
+        if not recipe:
+            raise ValueError(f"La carta técnica {item['recipe_id']} no existe.")
+        if not as_true(recipe["Activa"]):
+            raise ValueError(f"La carta técnica {item['recipe_id']} está inactiva.")
+        qty=float(item["quantity"])
+        if qty<=0:
+            raise ValueError("Ningún producto puede tener una cantidad menor o igual que cero.")
+        price=float(item.get("unit_price") if item.get("unit_price") is not None else recipe["PVenta"] or 0)
+        if price<0:
+            raise ValueError("El precio de venta no puede ser negativo.")
+        salary_unit=float(recipe["SalarioUnidad"] or 0)
+        salary_percent=float(recipe["SalarioPorciento"] or 0)
+        salary=salary_unit*qty if salary_unit>0 else (price*qty*salary_percent/100 if salary_percent>0 else 0)
+        prepared.append({"recipe_id":int(item["recipe_id"]),"price":price,"quantity":qty,"salary":salary})
+    sale_id=next_id(c,"Ventas","IdVenta")
+    c.execute('''INSERT INTO legacy__Ventas
+      (IdVenta,Departamento,Fecha,Inventariada,Observaciones,TotalEfectivo,TotalTransferencia,
+       Consignacion,Pagado,Cliente,Entregado,Cajero)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
+      (sale_id,department_id,doc_date or date.today().isoformat(),"False",notes,
+       total_cash,total_transfer,"True" if consignment else "False",0,
+       client,delivered_to,cashier))
+    c.executemany('''INSERT INTO legacy__Ventas_Detalle(IdVenta,IdCartaTecnica,PVenta,Cantidad,Salario)
+      VALUES(?,?,?,?,?)''',[(sale_id,x["recipe_id"],x["price"],x["quantity"],x["salary"]) for x in prepared])
+    for item in (extractions or []):
+        amount=float(item.get("amount",0))
+        if amount<0:
+            raise ValueError("Las extracciones no pueden ser negativas.")
+        c.execute('''INSERT INTO legacy__Ventas_Extracciones(IdVenta,Fecha,Tipo,Cantidad,Observaciones)
+          VALUES(?,?,?,?,?)''',(sale_id,doc_date or date.today().isoformat(),item.get("type",""),amount,item.get("notes","")))
+    return sale_id
+
+def post_sale(c, sale_id: int) -> list[dict]:
+    header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+    if not header:
+        raise LookupError("Venta no encontrada.")
+    if as_true(header["Inventariada"]):
+        raise ValueError("La venta ya fue inventariada y no puede modificarse.")
+    details=c.execute("SELECT IdCartaTecnica,Cantidad FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
+    if not details:
+        raise ValueError("No se puede inventariar una venta vacía.")
+    stock={(x["department_id"],x["code"]):x["stock"] for x in calculate_stock(c)}
+    required={}
+    for line in details:
+        components=c.execute('''SELECT Departamento,Codigo,Cantidad FROM legacy__CartasTecnicas_Detalle
+          WHERE CAST(IdCartaTecnica AS INTEGER)=?''',(int(line["IdCartaTecnica"]),)).fetchall()
+        if not components:
+            raise ValueError(f"La carta técnica {line['IdCartaTecnica']} no tiene composición.")
+        for component in components:
+            key=(int(float(component["Departamento"] or 0)),int(float(component["Codigo"] or 0)))
+            required[key]=required.get(key,0.0)+float(line["Cantidad"] or 0)*float(component["Cantidad"] or 0)
+    missing=[]
+    for (dept,code),qty in required.items():
+        available=stock.get((dept,code),0.0)
+        if available+1e-8<qty:
+            product=c.execute("SELECT Nombre FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(code,)).fetchone()
+            deptrow=c.execute("SELECT Departamento FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(dept,)).fetchone()
+            missing.append({"department_id":dept,"department":deptrow[0] if deptrow else str(dept),
+                "code":code,"product":product[0] if product else str(code),
+                "required":qty,"available":available,"difference":available-qty})
+    if missing:
+        raise ValueError("Existencia insuficiente: " + "; ".join(
+            f"{x['product']} ({x['department']}): necesita {x['required']:.4f}, disponible {x['available']:.4f}"
+            for x in missing))
+    c.execute("DELETE FROM legacy__Ventas_Detalle_Codigos WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
+    for line in details:
+        c.execute('''INSERT INTO legacy__Ventas_Detalle_Codigos
+          (IdVenta,IdCartaTecnica,Departamento,Codigo,Cantidad)
+          SELECT ?,IdCartaTecnica,Departamento,Codigo,Cantidad
+          FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?''',
+          (sale_id,int(line["IdCartaTecnica"])))
+    c.execute("UPDATE legacy__Ventas SET Inventariada='True' WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
+    return []
