@@ -529,6 +529,36 @@ def original_product_delete(code: int, request: Request):
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
 
+@app.get("/api/admin/database/status")
+def database_status(request: Request):
+    require_admin(request)
+    return dict(PERSISTENCE_STATUS)
+
+@app.post("/api/admin/database/backup")
+def database_backup(request: Request):
+    require_admin(request)
+    token=getattr(request.state,"supabase_token",None)
+    saved=persist_database(token,force=True)
+    if not saved:
+        raise HTTPException(503,"No se pudo confirmar el respaldo remoto. Comprueba la conexión con Supabase.")
+    return {"success":True,"sha256":PERSISTENCE_STATUS.get("sha256"),"saved":True}
+
+@app.post("/api/admin/database/restore")
+def database_restore(request: Request):
+    require_admin(request)
+    token=getattr(request.state,"supabase_token",None)
+    restored=restore_database_from_supabase(token)
+    if not restored:
+        raise HTTPException(503,"No existe un respaldo remoto disponible o no se pudo restaurar.")
+    init_db()
+    user=getattr(request.state,"current_user",None) or {}
+    token_hash=hashlib.sha256(token.encode()).hexdigest()
+    with db() as c:
+        c.execute('''INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token)
+          VALUES(?,?,?,?,?,?)''',(token_hash,str(user.get("id","1")),user.get("username","admin"),
+          1 if user.get("admin") else 0,(datetime.now(timezone.utc)).isoformat(),token))
+    return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
+
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None, limit: int = 100):
