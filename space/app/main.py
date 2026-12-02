@@ -178,6 +178,13 @@ class ReceiptItemIn(BaseModel):
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
 
+class UserUpsertIn(BaseModel):
+    user_id: str | None = None
+    username: str = Field(min_length=3,max_length=50)
+    password: str | None = None
+    admin: bool = False
+    active: bool = True
+
 class POSItemIn(BaseModel):
     code: str = Field(min_length=1,max_length=30)
     quantity: float = Field(gt=0)
@@ -530,6 +537,54 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/admin/users")
+def admin_users(request: Request):
+    require_admin(request)
+    token=getattr(request.state,"supabase_token",None)
+    result=supabase_rpc("cs240_list_users",{},token)
+    if isinstance(result,dict) and result.get("error"):
+        raise HTTPException(403,"No tienes permiso para administrar usuarios.")
+    return result
+
+@app.post("/api/admin/users",status_code=201)
+def admin_user_upsert(payload: UserUpsertIn,request: Request):
+    require_admin(request)
+    token=getattr(request.state,"supabase_token",None)
+    password_hash=None
+    if payload.password:
+        if len(payload.password)<8:
+            raise HTTPException(400,"La contraseña nueva debe tener al menos 8 caracteres.")
+        import bcrypt
+        password_hash=bcrypt.hashpw(payload.password.encode("utf-8"),bcrypt.gensalt(rounds=12)).decode("ascii")
+    elif not payload.user_id:
+        raise HTTPException(400,"La contraseña es obligatoria para un usuario nuevo.")
+    result=supabase_rpc("cs240_user_upsert",{
+        "p_user_id":payload.user_id,
+        "p_username":payload.username,
+        "p_password_hash":password_hash,
+        "p_admin":payload.admin,
+        "p_active":payload.active
+    },token)
+    if isinstance(result,dict) and result.get("error"):
+        raise HTTPException(400,result["error"])
+    return result
+
+@app.delete("/api/admin/users/{user_id}")
+def admin_user_disable(user_id: str,request: Request):
+    require_admin(request)
+    token=getattr(request.state,"supabase_token",None)
+    users=supabase_rpc("cs240_list_users",{},token)
+    user=next((x for x in users if x.get("user_id")==user_id),None) if isinstance(users,list) else None
+    if not user:
+        raise HTTPException(404,"Usuario no encontrado.")
+    result=supabase_rpc("cs240_user_upsert",{
+        "p_user_id":user_id,"p_username":user["username"],"p_password_hash":None,
+        "p_admin":user["admin"],"p_active":False
+    },token)
+    if isinstance(result,dict) and result.get("error"):
+        raise HTTPException(400,result["error"])
+    return {"success":True,"user_id":user_id,"active":False}
 
 @app.get("/api/admin/database/status")
 def database_status(request: Request):
