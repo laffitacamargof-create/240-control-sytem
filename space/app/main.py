@@ -11,7 +11,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -175,6 +175,24 @@ class ReceiptItemIn(BaseModel):
     code: int
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)
+
+class POSItemIn(BaseModel):
+    code: str = Field(min_length=1,max_length=30)
+    quantity: float = Field(gt=0)
+    unit_price: float | None = Field(default=None,ge=0)
+
+class POSCreateIn(BaseModel):
+    date: str | None = None
+    total_cash: float = Field(ge=0)
+    total_transfer: float = Field(ge=0)
+    account_house: bool = False
+    items: list[POSItemIn] = Field(min_length=1)
+
+class POSReturnIn(BaseModel):
+    date: str | None = None
+    total_cash: float = Field(ge=0)
+    total_transfer: float = Field(ge=0)
+    items: list[POSItemIn] = Field(min_length=1)
 
 class ExpenseCreateIn(BaseModel):
     reason_id: int
@@ -509,6 +527,43 @@ def original_product_delete(code: int, request: Request):
         raise HTTPException(409, str(exc)) from exc
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
+
+@app.get("/api/original/pos")
+def original_pos_sales(limit: int=200):
+    with db() as c:
+        return list_pos_sales(c,limit)
+
+@app.get("/api/original/pos/{sale_id}")
+def original_pos_detail(sale_id: int):
+    with db() as c:
+        result=pos_sale_detail(c,sale_id)
+        if result is None: raise HTTPException(404,"Vale POS no encontrado.")
+        return result
+
+@app.post("/api/original/pos",status_code=201)
+def original_pos_create(payload: POSCreateIn,request: Request):
+    try:
+        with db() as c:
+            sale_id=create_pos_sale(c,doc_date=payload.date or "",total_cash=payload.total_cash,
+                total_transfer=payload.total_transfer,account_house=payload.account_house,
+                items=[x.model_dump() for x in payload.items])
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"persisted":persisted}
+
+@app.post("/api/original/pos/{sale_id}/return")
+def original_pos_return(sale_id: int,payload: POSReturnIn,request: Request):
+    try:
+        with db() as c:
+            return_pos_sale(c,sale_id,doc_date=payload.date or "",total_cash=payload.total_cash,
+                total_transfer=payload.total_transfer,items=[x.model_dump() for x in payload.items])
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"returned":True,"persisted":persisted}
 
 @app.get("/api/original/expense-reasons")
 def original_expense_reasons():
