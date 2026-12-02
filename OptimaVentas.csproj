@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>OptimaVentas</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>True</UseWindowsForms>
+    <TargetFramework>net45</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="OptimaVentas.exe.licenses" />
+    <EmbeddedResource Include="OptimaVentas.exe.licenses" LogicalName="OptimaVentas.exe.licenses" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Data" />
+    <Reference Include="DevExpress.XtraEditors.v11.1" />
+    <Reference Include="DevExpress.XtraGrid.v11.1" />
+    <Reference Include="DevExpress.Printing.v11.1.Core" />
+    <Reference Include="DevExpress.XtraCharts.v11.1.UI" />
+    <Reference Include="DevExpress.Utils.v11.1" />
+    <Reference Include="DevExpress.Data.v11.1" />
+    <Reference Include="DevExpress.XtraPrinting.v11.1" />
+    <Reference Include="Interop.Word" />
+    <Reference Include="DevExpress.XtraCharts.v11.1" />
+    <Reference Include="ICSharpCode.SharpZipLib" />
+  </ItemGroup>
+</Project>
