@@ -153,7 +153,7 @@ async def require_original_user(request: Request, call_next):
         if token_hash:
             with db() as c:
                 user = c.execute(
-                    "SELECT user_id,username,admin,expires_at FROM web_sessions WHERE token_hash=?",
+                    "SELECT user_id,username,admin,expires_at,supabase_token FROM web_sessions WHERE token_hash=?",
                     (token_hash,)
                 ).fetchone()
         if not user or user["expires_at"] <= datetime.now(timezone.utc).isoformat():
@@ -161,33 +161,35 @@ async def require_original_user(request: Request, call_next):
         request.state.current_user = {
             "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"])
         }
+        request.state.supabase_token = user["supabase_token"]
     return await call_next(request)
 
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
+    try:
+        result = supabase_rpc("cs240_login", {
+            "p_username": credentials.username.strip(),
+            "p_password": credentials.password
+        })
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo contactar el servicio de autenticación persistente.") from exc
+    if result.get("error") or not result.get("access_token"):
+        raise HTTPException(401, "Usuario o contraseña incorrectos.")
+    token = result["access_token"]
+    user = result["user"]
+    restored = restore_database_from_supabase(token)
+    init_db()
+    from datetime import timedelta
+    expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
     with db() as c:
-        has_users = c.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Usuarios'"
-        ).fetchone()
-        if not has_users:
-            raise HTTPException(503, "data.CAB no está cargada; no se puede validar el usuario original.")
-        row = c.execute(
-            'SELECT "IdUsuario","Usuario","Clave","Admin" FROM "legacy__Usuarios" '
-            'WHERE lower("Usuario")=lower(?) AND CAST("Clave" AS TEXT)=? LIMIT 1',
-            (credentials.username.strip(), credentials.password)
-        ).fetchone()
-        if not row:
-            raise HTTPException(401, "Usuario o contraseña incorrectos.")
-        token = secrets.token_urlsafe(36)
-        token_hash = hashlib.sha256(token.encode()).hexdigest()
-        from datetime import timedelta
-        expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
-        admin_value = str(row["Admin"]).strip().lower() in {"true","1","-1","yes"}
-        c.execute("INSERT INTO web_sessions(token_hash,user_id,username,admin,expires_at) VALUES(?,?,?,?,?)",
-                  (token_hash, str(row["IdUsuario"]), row["Usuario"], int(admin_value), expires))
-        return {"access_token":token,"token_type":"bearer",
-                "user":{"id":str(row["IdUsuario"]),"username":row["Usuario"],"admin":admin_value}}
-
+        c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
+        c.execute("INSERT INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token) VALUES(?,?,?,?,?,?)",
+                  (token_hash, str(user["id"]), user["username"], int(bool(user["admin"])), expires, token))
+    if not restored:
+        persist_database(token)
+    return {"access_token":token,"token_type":"bearer","user":user,
+            "database_restored":restored,"persistence":PERSISTENCE_STATUS}
 @app.get("/api/auth/me")
 def auth_me(request: Request):
     user = getattr(request.state, "current_user", None)
@@ -200,6 +202,10 @@ def auth_logout(request: Request):
     header = request.headers.get("authorization", "")
     token = header[7:].strip() if header.lower().startswith("bearer ") else ""
     if token:
+        try:
+            supabase_rpc("cs240_logout", {}, token)
+        except Exception:
+            pass
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         with db() as c:
             c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
@@ -224,7 +230,7 @@ class SaleIn(BaseModel):
 @app.get("/api/health")
 def health():
     return {"status":"ok","service":"Control System 240","version":app.version,
-            "database":"sqlite","database_path":str(DB_PATH)}
+            "database":"sqlite","database_path":str(DB_PATH),"persistence":PERSISTENCE_STATUS}
 
 @app.get("/api/products")
 def list_products(q: str = ""):
@@ -235,7 +241,7 @@ def list_products(q: str = ""):
     return [dict(x) for x in rows]
 
 @app.post("/api/products",status_code=201)
-def add_product(p: ProductIn):
+def add_product(p: ProductIn, request: Request):
     try:
         with db() as c:
             cur=c.execute("""INSERT INTO products(code,name,category,unit,price,stock,created_at)
@@ -253,7 +259,7 @@ def list_sales(limit: int=50):
     return [dict(x) for x in rows]
 
 @app.post("/api/sales",status_code=201)
-def add_sale(s: SaleIn):
+def add_sale(s: SaleIn, request: Request):
     now=datetime.now(timezone.utc).isoformat()
     with db() as c:
         resolved=[]; total=0.0
