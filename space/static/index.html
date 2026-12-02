@@ -110,11 +110,11 @@ async function openModule(id){
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
-  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones'].includes(id)||m.virtual_view==='stock';
+  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos'].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones'].includes(id)?'inline-block':'none';
-  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':'Nuevo';
+  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','razones-gastos'].includes(id)?'inline-block':'none';
+  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
@@ -129,6 +129,8 @@ async function openModule(id){
     currentTable='__recipe-'+(id==='ajustes'?'cuentas-casa':id);$('moduleInfo').textContent='Documento de consumo basado en cartas técnicas. Al inventariar, el sistema valida y descuenta sus ingredientes.';loadTable();
   }else if(id==='elaboraciones'){
     currentTable='__elaborations';$('moduleInfo').textContent='Elaboración de productos: consume materias primas en sus departamentos y aumenta el producto terminado en el departamento de destino.';loadTable();
+  }else if(id==='otros-gastos'){
+    currentTable='__expenses';$('moduleInfo').textContent='Registro de gastos por razón, fecha, importe y observaciones.';loadTable();
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
   }else{
@@ -215,6 +217,12 @@ async function loadTable(){
     let rows=await api('original/receipts?limit=500');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
+  }
+  if(currentTable==='__expenses'){
+    let rows=await api('original/expenses?limit=1000');
+    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
+    renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
     let rows=await api('original/elaborations?limit=500');
@@ -318,6 +326,17 @@ async function openEditor(){
       (editorType==='cuentas-casa'?'<div><label>Precio de referencia</label><input id="ePrice" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>':'')+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">Se validan y descuentan los ingredientes de la carta técnica.</div></div>';
+  }else if(editorType==='otros-gastos'){
+    const reasons=await api('original/expense-reasons');
+    $('editorTitle').textContent='Nuevo gasto';
+    body.innerHTML='<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div><label>Razón del gasto</label><select id="eReason">'+reasons.map(x=>'<option value="'+x.IdRazon+'">'+esc(x.Razon)+'</option>').join('')+'</select></div>'+
+      '<div><label>Importe</label><input id="eAmount" type="number" min="0" step="0.01" value="0"></div>'+
+      '<div><label><input id="eAuto" type="checkbox" style="width:auto;min-height:0"> Automático</label></div>'+
+      '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>';
+  }else if(editorType==='razones-gastos'){
+    $('editorTitle').textContent='Nueva razón de gasto';
+    body.innerHTML='<div class="wide"><label>Descripción</label><input id="eReasonName" maxlength="50" required></div>';
   }else if(editorType==='elaboraciones'){
     const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
     $('editorTitle').textContent='Nueva elaboración';
@@ -360,6 +379,13 @@ async function submitEditor(e){
       items:[{recipe_id:Number($('eRecipe').value),quantity:Number($('eQuantity').value),unit_price:Number($('ePrice').value)}]
     })});
     if($('ePostNow').checked)await api('original/sales/'+result.id+'/post',{method:'POST'});
+  }else if(editorType==='otros-gastos'){
+    result=await api('original/expenses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      reason_id:Number($('eReason').value),amount:Number($('eAmount').value),date:$('eDate').value,
+      notes:$('eNotes').value,auto:$('eAuto').checked
+    })});
+  }else if(editorType==='razones-gastos'){
+    result=await api('original/expense-reasons',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:$('eReasonName').value})});
   }else if(editorType==='elaboraciones'){
     result=await api('original/elaborations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       output_code:Number($('eOutput').value),department_id:Number($('eDepartment').value),
