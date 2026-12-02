@@ -225,7 +225,7 @@ function renderMasterTable(type,rows){
 }
 async function editMaster(type,id){
  try{
-  const rows=await api('original/master/'+type);const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM',razones-gastos:'IdRazon','red-cajas':'IdCaja'}[type];
+  const rows=await api('original/master/'+type);const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM','razones-gastos':'IdRazon','red-cajas':'IdCaja'}[type];
   const row=rows.find(x=>Number(x[idField])===Number(id));if(!row)throw new Error('Registro no encontrado');
   editorType=type;editMasterId=Number(id);$('editorTitle').textContent='Modificar '+type;
   if(type==='red-cajas'){
