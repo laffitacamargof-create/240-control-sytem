@@ -173,7 +173,7 @@ function renderDocumentTable(type,rows,columns){
 function renderMasterTable(type,rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
- const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM',razones-gastos:'IdRazon','red-cajas':'IdCaja'}[type];
+ const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM','razones-gastos':'IdRazon','red-cajas':'IdCaja'}[type];
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay registros.</div>';return}
  const cols=Object.keys(page[0]);
@@ -194,7 +194,7 @@ async function editMaster(type,id){
       '<div class="wide"><label>IP</label><input id="eIP" value="'+esc(row.IP)+'" required></div>'+
       '<div class="wide"><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'" '+(Number(x.id)===Number(row.Departamento)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';
   }else{
-    const field={departamentos:'Departamento',familias:'Familia',unidades:'UM',razones-gastos:'Razon'}[type];
+    const field={departamentos:'Departamento',familias:'Familia',unidades:'UM','razones-gastos':'Razon'}[type];
     $('editorBody').innerHTML='<div class="wide"><label>Nombre</label><input id="eName" value="'+esc(row[field])+'" required></div>';
   }
   $('editorVeil').style.display='flex';
