@@ -18,6 +18,8 @@ def as_true(value: Any) -> bool:
     return str(value).strip().lower() in {"true","1","-1","yes","si","sí"}
 
 def create_product(c, *, name: str, unit_id: int, cost: float, stock_min: float, family_id: int, active: bool=True) -> dict:
+    if cost <= 0:
+        raise ValueError("El precio de costo debe ser mayor que cero.")
     if not exists(c,"Productos") or not exists(c,"UM") or not exists(c,"Familias"):
         raise ValueError("No está cargado el catálogo original.")
     if not c.execute("SELECT 1 FROM legacy__UM WHERE CAST(IdUM AS TEXT)=?",(str(unit_id),)).fetchone():
@@ -33,6 +35,8 @@ def create_product(c, *, name: str, unit_id: int, cost: float, stock_min: float,
     return dict(row)
 
 def update_product(c, code: int, *, name: str, unit_id: int, cost: float, stock_min: float, family_id: int, active: bool) -> dict:
+    if cost <= 0:
+        raise ValueError("El precio de costo debe ser mayor que cero.")
     current=c.execute('SELECT * FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?',(code,)).fetchone()
     if not current:
         raise LookupError("Producto no encontrado.")
@@ -83,6 +87,9 @@ def create_receipt(c, *, department_id: int, supplier: str, notes: str, doc_date
                  VALUES(?,?,?,?,?,?)''',(receipt_id,doc_date or date.today().isoformat(),"False",department_id,notes,supplier))
     c.executemany('''INSERT INTO legacy__Recepciones_Detalle(IdRecepcion,Codigo,PCosto,Cantidad)
                      VALUES(?,?,?,?)''',[(receipt_id,int(x["code"]),float(x["unit_cost"]),float(x["quantity"])) for x in items])
+    for item in items:
+        c.execute("UPDATE legacy__Productos SET PCosto=? WHERE CAST(Codigo AS INTEGER)=?",
+                  (float(item["unit_cost"]),int(item["code"])))
     return receipt_id
 
 def post_receipt(c, receipt_id: int) -> None:
