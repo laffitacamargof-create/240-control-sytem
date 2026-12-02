@@ -12,7 +12,7 @@ pinned: false
 
 # Control System 240
 
-Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio SDK sobre Python 3.12.12, versión compatible con ZeroGPU. El proceso ASGI que escucha en el puerto 7860 sirve la interfaz comercial y la API FastAPI; Gradio se mantiene montado como ruta auxiliar.
+Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio SDK sobre Python 3.12.12, versión compatible con ZeroGPU. El proceso ASGI que escucha en el puerto asignado por Hugging Face sirve la interfaz comercial y la API FastAPI. El SDK Gradio proporciona el entorno Python administrado; no se inicia un segundo servidor Gradio.
 
 ## Datos y autenticación
 
@@ -23,6 +23,6 @@ Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el
 
 ## Módulos
 
-La interfaz web reconstruida se sirve en `/` y la API FastAPI se conserva bajo `/api`. Gradio se monta en `/_gradio` como capa compatible con el SDK de Spaces; no reemplaza la interfaz comercial.
+La interfaz web reconstruida se sirve en `/` y la API FastAPI se conserva bajo `/api`. El acceso está protegido por autenticación; las rutas privadas requieren una sesión válida.
 
 La equivalencia completa con todos los formularios, reportes, POS, arqueos y administración del programa original continúa en desarrollo. No debe presentarse como paridad total hasta verificar esos módulos.
