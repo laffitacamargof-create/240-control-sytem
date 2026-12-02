@@ -19,3 +19,5 @@ automáticamente archivos Access.
 
 Para persistencia, configurar almacenamiento persistente y la variable
 `CS240_DATA_DIR=/data`. Sin volumen persistente, los datos pueden perderse al reiniciar.
+
+Pruebas automatizadas: verificación de salud, panel, alta de producto, venta, descuento de inventario y rechazo de sobreventa.
