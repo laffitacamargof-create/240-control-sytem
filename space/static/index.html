@@ -27,6 +27,7 @@
 .btn{height:30px;padding:0 13px;border:1px solid #9aabba;background:#edf2f6;color:#28445f;cursor:pointer}.btn.primary{background:#244d70;color:#fff;border-color:#173b5b}.btn:hover{filter:brightness(.97)}
 .gridwrap{overflow:auto;border:1px solid #cbd3db;max-height:calc(100vh - 290px)}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}th{position:sticky;top:0;background:#e7edf3;color:#30495f;text-align:left;font-weight:bold;border-bottom:1px solid #bdc8d2;padding:8px}td{border-bottom:1px solid #e3e7eb;padding:7px 8px;max-width:340px;overflow:hidden;text-overflow:ellipsis}tr:nth-child(even) td{background:#fafbfc}tr:hover td{background:#edf5fb}
 .empty{padding:35px 15px;text-align:center;color:#697988}.badge{font-size:11px;padding:3px 7px;background:#e7edf3;color:#38556e;border:1px solid #cbd5df}
+.editorveil{display:none;position:fixed;inset:0;background:#0e263d99;z-index:80;align-items:center;justify-content:center;padding:14px}.editorbox{background:#fff;width:min(620px,100%);max-height:90vh;overflow:auto;border:1px solid #9eacb9;box-shadow:0 15px 45px #0004}.editorhead{background:#173b5b;color:#fff;padding:12px 16px;font-weight:bold;display:flex;justify-content:space-between}.editorbody{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}.editorbody label{display:block;color:#526477;margin-bottom:4px}.editorbody input,.editorbody select,.editorbody textarea{width:100%;min-height:32px;padding:6px;border:1px solid #bcc7d1;background:#fff}.editorbody .wide{grid-column:1/-1}.editoractions{padding:0 16px 16px;display:flex;justify-content:flex-end;gap:8px}.editorhint{font-size:11px;color:#667788}.actionbtn{border:1px solid #9aabba;background:#edf2f6;color:#28445f;padding:4px 8px;cursor:pointer}.actionbtn.primary{background:#244d70;color:#fff}
 .footer{background:#edf0f3;border-top:1px solid #c3cbd3;padding:6px 12px;color:#596a79;font-size:11px;display:flex;gap:14px}
 @media(max-width:650px){.workspace{padding:8px}.statusline{width:100%;margin:2px 0}.gridwrap{max-height:60vh}.toolbar{height:auto}.user{display:none}.menu summary{padding:7px 8px}}
 </style></head>
@@ -69,11 +70,12 @@
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="openEditor()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
 </div></section>
+<div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form></div></div>
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
