@@ -96,6 +96,9 @@ class DesktopBridge:
         if path.stat().st_size > MAX_DATABASE_BYTES:
             raise RuntimeError("La base de datos supera el límite de 64 MiB.")
         data = path.read_bytes()
+        current = self._request("auth/me", token)
+        if str(current.get("selected_business_id") or "") != str(business_id):
+            raise RuntimeError("El negocio seleccionado cambió. Vuelve a seleccionarlo antes de sincronizar.")
         result = self._request("local/database/import", token, method="POST", data=data)
         return result
 
@@ -111,7 +114,7 @@ class DesktopBridge:
 
     def change_local_password(self):
         old = ask_secret("Contraseña local actual:")
-        if old is None or not verify_local_password(old):
+        if old is None or not verify_local_password(self.local_username, old):
             return {"success": False, "error": "Contraseña local incorrecta."}
         new = ask_secret("Nueva contraseña local:")
         if not new or len(new) < 10:
@@ -119,7 +122,10 @@ class DesktopBridge:
         save_local_password(self.local_username, new)
         return {"success": True}
 
-    def recover_local_password(self):
+    def recover_local_password(self, username=None):
+        username = username or self.local_username
+        if not username:
+            return {"success": False, "error": "Indica la cuenta local que deseas recuperar."}
         entered = ask_secret("Llave maestra de recuperación:")
         if not entered:
             return {"success": False}
@@ -129,7 +135,7 @@ class DesktopBridge:
         new = ask_secret("Nueva contraseña local:")
         if not new or len(new) < 10:
             return {"success": False, "error": "Usa al menos 10 caracteres."}
-        save_local_password(self.local_username, new)
+        save_local_password(username, new)
         return {"success": True}
 
 def setup_first_run(root):
@@ -188,7 +194,8 @@ def unlock():
             messagebox.showerror(APP_NAME, "Contraseña incorrecta.")
     def recover():
         bridge = DesktopBridge()
-        result = bridge.recover_local_password()
+        bridge.local_username = username_entry.get().strip()
+        result = bridge.recover_local_password(bridge.local_username)
         if result.get("success"):
             messagebox.showinfo(APP_NAME, "Contraseña local actualizada.")
         elif result.get("error"):
