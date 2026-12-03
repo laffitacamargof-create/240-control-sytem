@@ -79,7 +79,7 @@
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">CONTROL SYSTEM 240 · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca las credenciales registradas en data.CAB.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">CONTROL SYSTEM 240 · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca las credenciales registradas en data.CAB.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
@@ -89,10 +89,21 @@ const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFra
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
 async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function showBusinessPicker(businesses){
+ $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
+ const box=$('businessChoices');box.innerHTML='';
+ if(!Array.isArray(businesses)||!businesses.length){$('businessError').textContent='Esta cuenta no tiene negocios activos autorizados.';return}
+ businesses.forEach(b=>{const button=document.createElement('button');button.type='button';button.textContent=b.name;button.style.cssText='display:block;width:100%;margin:8px 0;padding:12px;text-align:left;background:#244d70;color:white;border:0;cursor:pointer';button.onclick=()=>chooseBusiness(b.id);box.appendChild(button)});
+}
+async function chooseBusiness(id){
+ $('businessError').textContent='Abriendo negocio…';
+ try{const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');$('businessVeil').style.display='none';await init()}
+ catch(e){$('businessError').textContent=e.message}
+}
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'}$('loginVeil').style.display='none'}catch(e){$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'}if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
@@ -709,8 +720,8 @@ async function postDocument(type,id){
 function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
 function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';$('loginVeil').style.display='none';await init()}catch(err){$('loginError').textContent=err.message}});
-async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';showHome()}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
+async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 init();
 </script></body></html>
