@@ -5,6 +5,7 @@ on:
     branches: [feature/local-desktop-business-sync]
     paths:
       - "desktop/**"
+      - "space/**"
       - ".github/workflows/build-desktop-windows.yml"
 permissions:
   contents: read
