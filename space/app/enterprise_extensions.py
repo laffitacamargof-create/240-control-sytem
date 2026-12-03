@@ -174,6 +174,7 @@ def _external_auth(request: Request, required: str):
         con.close()
         raise
 
+@router.get("/external/v1/read/{resource}")
 @router.get("/api/integrations/read/{resource}")
 def general_read(resource: str, request: Request, limit: int = 100, offset: int = 0):
     scope_map = {"catalog":"read:catalog","sales":"read:sales","inventory":"read:inventory","reports":"read:reports"}
