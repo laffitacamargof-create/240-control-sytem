@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 from app.main import app
 application = app
+demo = app
 
 if __name__ == "__main__":
     # Let Gradio/Hugging Face choose the host and port from its environment.
