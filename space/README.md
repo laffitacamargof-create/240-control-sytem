@@ -3,20 +3,18 @@ title: Control System 240
 emoji: 🧾
 colorFrom: blue
 colorTo: indigo
-sdk: gradio
-sdk_version: 6.10.0
-python_version: "3.12.12"
-app_file: app.py
+sdk: docker
+app_port: 7860
 pinned: false
 ---
 
 # Control System 240
 
-Reconstrucción web del sistema comercial original OptimaVentas. El Space usa el SDK Gradio para ser compatible con el hardware ZeroGPU disponible; El Space utiliza Gradio 6.10.0 sobre Python 3.12.12. El lanzador Gradio monta sus rutas sobre la aplicación FastAPI existente, de modo que la interfaz comercial, la API, el middleware y el inicio de la base de datos comparten un único servidor.
+Reconstrucción web del sistema comercial original OptimaVentas. Este Space usa Docker para ejecutar FastAPI directamente; no depende del lanzador de Gradio. La interfaz web, la API, la autenticación y la importación de Access comparten el mismo proceso ASGI.
 
 ## Datos y autenticación
 
-- Importa `data.CAB` al iniciar y conserva las tablas Access en SQLite.
+- Importa de forma de solo lectura `data.CAB` al iniciar y conserva las tablas Access en SQLite.
 - La autenticación usa el registro privado de usuarios de Supabase.
 - Mantener este Space privado: contiene la base de datos empresarial `data.CAB`.
 - Configurar las variables y secretos de Supabase en Settings → Variables and secrets.
