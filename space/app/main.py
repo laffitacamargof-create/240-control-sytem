@@ -399,6 +399,17 @@ def login(credentials: LoginIn):
 class SelectBusinessIn(BaseModel):
     business_id: str = Field(min_length=1, max_length=64)
 
+class BusinessCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    code: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+
+class ChainCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    username: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=10, max_length=128)
+    business_name: str = Field(min_length=2, max_length=120)
+    business_code: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+
 @app.get("/api/auth/businesses")
 def list_account_businesses(request: Request):
     token = getattr(request.state, "supabase_token", None)
@@ -442,6 +453,45 @@ def select_business(payload: SelectBusinessIn, request: Request):
                 persist_database(token, force=True)
         _RESTORED_BUSINESSES.add(payload.business_id)
     return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
+
+@app.post("/api/admin/businesses", status_code=201)
+def create_business(payload: BusinessCreateIn, request: Request):
+    require_admin(request)
+    token = getattr(request.state, "supabase_token", None)
+    if not token:
+        raise HTTPException(401, "Sesión no válida.")
+    try:
+        result = supabase_rpc("cs240_create_business",
+            {"p_name": payload.name.strip(), "p_code": payload.code.strip().upper()}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo crear el negocio en la nube.") from exc
+    if not result.get("success"):
+        code = result.get("error", "creation_failed")
+        raise HTTPException(409, "No se pudo crear el negocio: " + str(code))
+    return result
+
+@app.post("/api/admin/chains", status_code=201)
+def create_chain(payload: ChainCreateIn, request: Request):
+    require_admin(request)
+    token = getattr(request.state, "supabase_token", None)
+    if not token:
+        raise HTTPException(401, "Sesión no válida.")
+    import bcrypt
+    password_hash = bcrypt.hashpw(payload.password.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("ascii")
+    try:
+        result = supabase_rpc("cs240_create_chain", {
+            "p_name": payload.name.strip(),
+            "p_login_username": payload.username.strip().lower(),
+            "p_password_hash": password_hash,
+            "p_business_name": payload.business_name.strip(),
+            "p_business_code": payload.business_code.strip().upper()
+        }, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo crear la cadena en la nube.") from exc
+    if not result.get("success"):
+        code = result.get("error", "creation_failed")
+        raise HTTPException(409, "No se pudo crear la cadena: " + str(code))
+    return result
 
 @app.post("/api/local/database/import")
 async def import_local_business_database(request: Request):
