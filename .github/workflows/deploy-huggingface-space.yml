@@ -156,7 +156,6 @@ jobs:
                   )
               except Exception:
                   pass
-          api.restart_space(repo_id=space_id, factory_reboot=True)
           print("Gradio application and private Access database uploaded.")
           PY
 
