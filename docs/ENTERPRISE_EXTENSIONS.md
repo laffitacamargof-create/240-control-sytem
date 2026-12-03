@@ -8,9 +8,7 @@ Cada negocio usa su propio directorio lógico: `businesses/<business_id>/`. El m
 - `PUT /api/business/interface`: guarda una versión declarativa; requiere sesión de administrador.
 - `DELETE /api/business/interface`: elimina la copia local y vuelve a modo estándar.
 
-Repositorio privado de paquetes de interfaz creado para este proyecto: `francilaffita1027/controlsystem240-business-ui` (Hugging Face Dataset privado, plan Free). El Space debe tener los secretos `HF_TOKEN` (permiso de lectura/escritura sobre ese dataset) y `CS240_CUSTOM_UI_REPO=francilaffita1027/controlsystem240-business-ui`. Sin ellos, el servidor solo conserva el manifiesto en su almacenamiento local efímero y avisa que no existe persistencia duradera.
-
-El archivo Access y la interfaz son artefactos separados: `data.CAB` no se modifica al guardar una interfaz. Cada manifiesto se identifica por el ID del negocio y tiene su propio camino remoto.
+Repositorio privado creado para el paquete completo de cada negocio: `francilaffita1027/controlsystem240-business-ui` (Hugging Face Dataset privado, plan Free). En el mismo repositorio, cada negocio usa `businesses/<business_id>/data.CAB` y `businesses/<business_id>/interface/manifest.json`. El backend archiva el `data.CAB` validado en ese repositorio y lo restaura al seleccionar el negocio si no hay snapshot SQLite disponible. El Space debe tener el secreto `HF_TOKEN` con permiso de lectura/escritura sobre ese Dataset y la variable `CS240_CUSTOM_UI_REPO=francilaffita1027/controlsystem240-business-ui`. Sin esos ajustes, el servidor solo conserva los archivos en almacenamiento local efímero y la API devuelve una advertencia de persistencia.
 
 ## API general de lectura
 
