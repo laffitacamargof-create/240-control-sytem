@@ -8,7 +8,7 @@ def test_backend_secret_is_not_embedded():
     assert "6HcYQru0dHhaMW2yfJDsvKCxTOxG9ICM9tD37-N7-oU" not in source
 
 def test_business_selection_never_imports_one_global_access_file():
-    source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
     assert 'business_access = DATA_DIR / "businesses" / payload.business_id / "data.CAB"' in source
     start = source.index('@app.post("/api/auth/select-business")')
     end = source.index('@app.post("/api/admin/businesses"', start)
@@ -16,13 +16,13 @@ def test_business_selection_never_imports_one_global_access_file():
     assert 'import_access(ACCESS_DB_PATH, connection)' not in selection_route
 
 def test_local_database_sync_is_scoped_to_selected_business():
-    source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
     assert '@app.post("/api/local/database/import")' in source
     assert 'business_id = user.get("selected_business_id")' in source
     assert 'persisted = persist_database(token, force=True)' in source
 
 def test_chain_and_business_provisioning_routes_exist():
-    source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
     assert '@app.post("/api/admin/businesses", status_code=201)' in source
     assert '@app.post("/api/admin/chains", status_code=201)' in source
     assert 'supabase_rpc("cs240_create_business"' in source
