@@ -428,6 +428,11 @@ def select_business(payload: SelectBusinessIn, request: Request):
     if payload.business_id not in _RESTORED_BUSINESSES:
         restored = restore_database_from_supabase(token)
         if not restored:
+            try:
+                with db() as connection:
+                    import_access(ACCESS_DB_PATH, connection)
+            except Exception as exc:
+                LEGACY_IMPORT_STATUS["business_import_error"] = str(exc)[:300]
             persist_database(token, force=True)
         _RESTORED_BUSINESSES.add(payload.business_id)
     return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
