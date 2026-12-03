@@ -30,22 +30,32 @@ def ask_secret(prompt: str):
 def derive(password: str, salt: bytes) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS).hex()
 
-def save_local_password(password: str):
+def load_local_accounts():
+    if not AUTH_FILE.exists():
+        return {}
+    try:
+        data = json.loads(AUTH_FILE.read_text(encoding="utf-8"))
+        if "users" in data:
+            return data["users"]
+        # Upgrade the initial single-user format.
+        return {"administrador": {"salt": data["salt"], "password_hash": data["password_hash"]}}
+    except Exception:
+        return {}
+
+def save_local_password(username: str, password: str):
     APP_DIR.mkdir(parents=True, exist_ok=True)
+    users = load_local_accounts()
     salt = secrets.token_bytes(16)
-    AUTH_FILE.write_text(json.dumps({
-        "version": 1, "salt": salt.hex(), "password_hash": derive(password, salt)
-    }), encoding="utf-8")
+    users[username] = {"salt": salt.hex(), "password_hash": derive(password, salt)}
+    AUTH_FILE.write_text(json.dumps({"version": 2, "users": users}), encoding="utf-8")
     try:
         os.chmod(AUTH_FILE, 0o600)
     except OSError:
         pass
 
-def verify_local_password(password: str) -> bool:
-    if not AUTH_FILE.exists():
-        return False
+def verify_local_password(username: str, password: str) -> bool:
     try:
-        data = json.loads(AUTH_FILE.read_text(encoding="utf-8"))
+        data = load_local_accounts()[username]
         return secrets.compare_digest(derive(password, bytes.fromhex(data["salt"])), data["password_hash"])
     except Exception:
         return False
@@ -57,6 +67,7 @@ def gateway(path: str) -> str:
 class DesktopBridge:
     def __init__(self):
         self.window = None
+        self.local_username = ""
 
     def _request(self, path, token, method="GET", payload=None, data=None):
         headers = {"Authorization": "Bearer " + token}
@@ -105,7 +116,7 @@ class DesktopBridge:
         new = ask_secret("Nueva contraseña local:")
         if not new or len(new) < 10:
             return {"success": False, "error": "Usa al menos 10 caracteres."}
-        save_local_password(new)
+        save_local_password(self.local_username, new)
         return {"success": True}
 
     def recover_local_password(self):
@@ -118,12 +129,16 @@ class DesktopBridge:
         new = ask_secret("Nueva contraseña local:")
         if not new or len(new) < 10:
             return {"success": False, "error": "Usa al menos 10 caracteres."}
-        save_local_password(new)
+        save_local_password(self.local_username, new)
         return {"success": True}
 
 def setup_first_run(root):
     messagebox.showinfo(APP_NAME, "Primer inicio: crea la contraseña local y registra la llave maestra de recuperación en el almacén seguro de Windows. No se guarda en el código fuente.")
-    password = ask_secret("Crea la contraseña local de esta computadora:")
+    username = simpledialog.askstring(APP_NAME, "Nombre de la cuenta local:", parent=root)
+    if not username or len(username.strip()) < 3:
+        messagebox.showerror(APP_NAME, "El nombre de la cuenta local debe tener al menos 3 caracteres.")
+        return False
+    password = ask_secret("Crea la contraseña local de esta cuenta:")
     if not password or len(password) < 10:
         messagebox.showerror(APP_NAME, "La contraseña debe tener al menos 10 caracteres.")
         return False
@@ -131,7 +146,7 @@ def setup_first_run(root):
     if not master or len(master) < 10:
         messagebox.showerror(APP_NAME, "La llave maestra no cumple el mínimo de seguridad.")
         return False
-    save_local_password(password)
+    save_local_password(username.strip(), password)
     keyring.set_password("ControlSystem240", "master-recovery", master)
     return True
 
@@ -151,18 +166,23 @@ def unlock():
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="CONTROL SYSTEM 240", style="Title.TLabel").pack(anchor="w")
     ttk.Label(frame, text="Aplicación empresarial local y nube").pack(anchor="w", pady=(4, 22))
+    ttk.Label(frame, text="Cuenta local").pack(anchor="w")
+    username_entry = ttk.Entry(frame, width=42)
+    username_entry.pack(fill="x", pady=(6, 10))
     ttk.Label(frame, text="Contraseña local").pack(anchor="w")
     entry = ttk.Entry(frame, show="*", width=42)
     entry.pack(fill="x", pady=(6, 14))
-    state = {"ok": False}
+    state = {"ok": False, "username": ""}
     def accept():
         if not AUTH_FILE.exists():
             if setup_first_run(root):
                 state["ok"] = True
+                state["username"] = next(iter(load_local_accounts()))
                 root.destroy()
             return
-        if verify_local_password(entry.get()):
+        if verify_local_password(username_entry.get().strip(), entry.get()):
             state["ok"] = True
+            state["username"] = username_entry.get().strip()
             root.destroy()
         else:
             messagebox.showerror(APP_NAME, "Contraseña incorrecta.")
@@ -176,9 +196,9 @@ def unlock():
     ttk.Button(frame, text="Entrar", command=accept).pack(fill="x")
     ttk.Button(frame, text="Olvidé mi contraseña", command=recover).pack(fill="x", pady=(8, 0))
     entry.bind("<Return>", lambda _e: accept())
-    entry.focus_set()
+    username_entry.focus_set()
     root.mainloop()
-    return state["ok"]
+    return state if state["ok"] else None
 
 INJECTED_UI = r"""
 (() => {
@@ -200,9 +220,11 @@ INJECTED_UI = r"""
 """
 
 def main():
-    if not unlock():
+    unlocked = unlock()
+    if not unlocked:
         return
     bridge = DesktopBridge()
+    bridge.local_username = unlocked["username"]
     window = webview.create_window(APP_NAME, CLOUD_URL, js_api=bridge,
                                    width=1440, height=900, min_size=(980, 640))
     bridge.window = window
