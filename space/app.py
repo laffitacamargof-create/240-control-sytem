@@ -3,14 +3,19 @@ import os
 import sys
 from pathlib import Path
 
-# Gradio 6 custom HTML frontends on Spaces use the proxy directly; disable SSR.
+# Run a custom HTML frontend behind the Spaces proxy without SSR/hot reload.
 os.environ.setdefault("GRADIO_SSR_MODE", "false")
+os.environ.setdefault("GRADIO_HOT_RELOAD", "false")
 
-# Import ZeroGPU before Gradio/FastAPI so its runtime patch is installed first.
+# ZeroGPU startup probe; this function is never called by the application.
 try:
     import spaces
+
+    @spaces.GPU(duration=1)
+    def _zerogpu_startup_probe():
+        return None
 except ImportError:
-    spaces = None
+    pass
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -20,13 +25,5 @@ from app.main import app
 application = app
 demo = app
 
-# ZeroGPU scans registered Gradio handlers, not merely module-level functions.
-# This undocumented no-op endpoint satisfies that scan and is never invoked.
-if spaces is not None:
-    @app.api(name="zerogpu_startup_probe", api_visibility="undocumented")
-    @spaces.GPU
-    def _zerogpu_startup_probe():
-        return None
-
-# Hugging Face's Gradio launcher starts the exported demo; do not call launch()
-# here as well, which would create competing asyncio event loops.
+if __name__ == "__main__":
+    demo.launch(server_name="0.0.0.0", server_port=7860, show_error=True, ssr_mode=False)
