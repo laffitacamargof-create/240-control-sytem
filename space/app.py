@@ -20,7 +20,12 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.main import app
+from app.main import app, startup
+
+# Gradio's Spaces launcher does not reliably execute FastAPI startup hooks
+# when it wraps a raw Server. Initialize SQLite and import data.CAB on import.
+startup()
+
 application = app
 demo = app
 
