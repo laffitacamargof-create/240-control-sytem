@@ -19,6 +19,14 @@ AUTH_FILE = APP_DIR / "local-auth.json"
 PBKDF2_ROUNDS = 310_000
 MAX_DATABASE_BYTES = 64 * 1024 * 1024
 
+def ask_secret(prompt: str):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        return simpledialog.askstring(APP_NAME, prompt, show="*", parent=root)
+    finally:
+        root.destroy()
+
 def derive(password: str, salt: bytes) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS).hex()
 
@@ -91,23 +99,23 @@ class DesktopBridge:
         })
 
     def change_local_password(self):
-        old = simpledialog.askstring(APP_NAME, "Contraseña local actual:", show="*")
+        old = ask_secret("Contraseña local actual:")
         if old is None or not verify_local_password(old):
             return {"success": False, "error": "Contraseña local incorrecta."}
-        new = simpledialog.askstring(APP_NAME, "Nueva contraseña local:", show="*")
+        new = ask_secret("Nueva contraseña local:")
         if not new or len(new) < 10:
             return {"success": False, "error": "Usa al menos 10 caracteres."}
         save_local_password(new)
         return {"success": True}
 
     def recover_local_password(self):
-        entered = simpledialog.askstring(APP_NAME, "Llave maestra de recuperación:", show="*")
+        entered = ask_secret("Llave maestra de recuperación:")
         if not entered:
             return {"success": False}
         stored = keyring.get_password("ControlSystem240", "master-recovery")
         if not stored or not secrets.compare_digest(entered, stored):
             return {"success": False, "error": "Llave maestra no válida en este equipo."}
-        new = simpledialog.askstring(APP_NAME, "Nueva contraseña local:", show="*")
+        new = ask_secret("Nueva contraseña local:")
         if not new or len(new) < 10:
             return {"success": False, "error": "Usa al menos 10 caracteres."}
         save_local_password(new)
@@ -115,12 +123,12 @@ class DesktopBridge:
 
 def setup_first_run(root):
     messagebox.showinfo(APP_NAME, "Primer inicio: crea la contraseña local y registra la llave maestra de recuperación en el almacén seguro de Windows. No se guarda en el código fuente.")
-    password = simpledialog.askstring(APP_NAME, "Crea la contraseña local de esta computadora:", show="*")
+    password = ask_secret("Crea la contraseña local de esta computadora:")
     if not password or len(password) < 10:
         messagebox.showerror(APP_NAME, "La contraseña debe tener al menos 10 caracteres.")
         return False
-    master = simpledialog.askstring(APP_NAME, "Introduce la llave maestra de recuperación:", show="*")
-    if not master or len(master) < 12:
+    master = ask_secret("Introduce la llave maestra de recuperación:")
+    if not master or len(master) < 10:
         messagebox.showerror(APP_NAME, "La llave maestra no cumple el mínimo de seguridad.")
         return False
     save_local_password(password)
@@ -149,8 +157,10 @@ def unlock():
     state = {"ok": False}
     def accept():
         if not AUTH_FILE.exists():
-            if not setup_first_run(root):
-                return
+            if setup_first_run(root):
+                state["ok"] = True
+                root.destroy()
+            return
         if verify_local_password(entry.get()):
             state["ok"] = True
             root.destroy()
