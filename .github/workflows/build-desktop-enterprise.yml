@@ -1,6 +1,12 @@
 name: Build Control System 240 Desktop
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/local-desktop-business-sync
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-desktop-enterprise.yml"
   push:
     branches:
       - feature/local-desktop-business-sync
