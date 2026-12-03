@@ -1,4 +1,8 @@
-"""Control System 240 ASGI entrypoint for Hugging Face Docker Spaces."""
+"""Control System 240 Gradio Server entrypoint.
+
+The FastAPI routes, middleware, and lifecycle hooks are registered directly
+on gradio.Server in app.main. Gradio launches this ASGI server on port 7860.
+"""
 import sys
 from pathlib import Path
 
@@ -8,8 +12,8 @@ if str(ROOT) not in sys.path:
 
 from app.main import app
 
+demo = app
 application = app
 
 if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("app.main:app", host="0.0.0.0", port=7860, proxy_headers=True)
+    demo.launch(server_name="0.0.0.0", server_port=7860)
