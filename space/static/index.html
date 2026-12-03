@@ -30,6 +30,127 @@
 .editorveil{display:none;position:fixed;inset:0;background:#0e263d99;z-index:80;align-items:center;justify-content:center;padding:14px}.editorbox{background:#fff;width:min(620px,100%);max-height:90vh;overflow:auto;border:1px solid #9eacb9;box-shadow:0 15px 45px #0004}.editorhead{background:#173b5b;color:#fff;padding:12px 16px;font-weight:bold;display:flex;justify-content:space-between}.editorbody{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}.editorbody label{display:block;color:#526477;margin-bottom:4px}.editorbody input,.editorbody select,.editorbody textarea{width:100%;min-height:32px;padding:6px;border:1px solid #bcc7d1;background:#fff}.editorbody .wide{grid-column:1/-1}.editoractions{padding:0 16px 16px;display:flex;justify-content:flex-end;gap:8px}.editorhint{font-size:11px;color:#667788}.actionbtn{border:1px solid #9aabba;background:#edf2f6;color:#28445f;padding:4px 8px;cursor:pointer}.actionbtn.primary{background:#244d70;color:#fff}
 .footer{background:#edf0f3;border-top:1px solid #c3cbd3;padding:6px 12px;color:#596a79;font-size:11px;display:flex;gap:14px}
 @media(max-width:650px){.workspace{padding:8px}.statusline{width:100%;margin:2px 0}.gridwrap{max-height:60vh}.toolbar{height:auto}.user{display:none}.menu summary{padding:7px 8px}}
+
+/* Enterprise UI refresh — presentation layer only; application logic remains unchanged. */
+:root{
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:#172536;background:#f3f6fa;font-size:14px;color-scheme:light;
+  --ink:#172536;--muted:#718096;--line:#e4eaf1;--navy:#10243b;--blue:#2563eb;
+  --surface:#fff;--soft:#f7f9fc;--shadow:0 12px 32px rgba(15,35,60,.06)
+}
+html{background:#f3f6fa}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#edf3fa 0,#f5f7fb 220px,#f5f7fb 100%)}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.titlebar{height:68px;min-height:68px;background:linear-gradient(110deg,#0e2238,#173b5b 68%,#1c4c70);color:#fff;padding:0 clamp(16px,3vw,34px);gap:13px;border:0;box-shadow:0 5px 18px rgba(10,31,53,.16)}
+.brand{font-size:15px;font-weight:800;letter-spacing:.11em}
+.brand:before{content:"";display:inline-block;width:10px;height:10px;margin-right:11px;border-radius:3px;background:#62b4ff;box-shadow:0 0 0 5px rgba(98,180,255,.13);vertical-align:1px}
+.build{font-size:12px;color:#b9cce0;border-left:1px solid rgba(255,255,255,.2);padding-left:14px}
+.user{font-size:12px;color:#d6e4f2}
+.logout{border-radius:9px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);padding:8px 13px}
+.menubar{background:#fff;border:0;border-bottom:1px solid var(--line);padding:0 clamp(12px,3vw,30px);gap:5px;min-height:54px;align-items:center;box-shadow:0 3px 10px rgba(15,35,60,.025)}
+.menu summary{padding:10px 14px;border-radius:9px;color:#53657a;font-weight:650;font-size:13px}
+.menu[open] summary,.menu summary:hover{background:#edf4ff;border-color:transparent;color:#1e55a5}
+.dropdown{top:43px;min-width:230px;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 42px rgba(15,35,60,.16);padding:7px;z-index:40}
+.dropdown button{border-radius:8px;padding:10px 11px;color:#34465b;font-size:13px}
+.dropdown button:hover{background:#eff5ff;color:#1d4ed8}
+.toolbar{height:auto;min-height:60px;background:rgba(255,255,255,.72);border-bottom:1px solid var(--line);padding:10px clamp(12px,3vw,30px);gap:8px}
+.tool{border:1px solid #e0e7f0;background:#fff;color:#34465b;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:650;transition:background .15s,border-color .15s,transform .15s}
+.tool:hover{background:#eff5ff;border-color:#b9d0f2;transform:translateY(-1px)}
+.statusline{font-size:12px;color:#64748b}
+.workspace{width:min(100%,1500px);padding:clamp(14px,2.5vw,30px);margin:0 auto}
+.alert{border-radius:11px;padding:12px 15px}
+.panel{border:1px solid #e5eaf1;border-radius:16px;box-shadow:var(--shadow);overflow:hidden;background:#fff}
+.panelhead{background:#fff;border-bottom:1px solid #edf1f5;padding:18px 22px;min-height:62px}
+.panelhead h1{font-size:16px;font-weight:750;letter-spacing:-.02em;color:#1b2e45}
+.panelbody{padding:clamp(16px,2.5vw,26px)}
+.welcome{font-size:24px;font-weight:780;letter-spacing:-.04em;color:#152a43;margin:2px 0 7px}
+.muted{color:#718096}
+.cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:22px 0 28px}
+.card{position:relative;overflow:hidden;border:1px solid #e7edf4;border-radius:13px;background:linear-gradient(145deg,#fff,#f9fbfe);padding:18px 19px;min-height:112px;box-shadow:0 4px 14px rgba(20,42,70,.035)}
+.card:after{content:"";position:absolute;width:72px;height:72px;border-radius:50%;right:-24px;top:-28px;background:rgba(59,130,246,.055)}
+.card label{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#718096;font-weight:700}
+.card strong{font-size:28px;letter-spacing:-.04em;color:#173b5b;margin-top:12px;font-weight:780}
+.sectiontitle{font-size:12px;text-transform:uppercase;letter-spacing:.075em;font-weight:800;color:#52657b;border-bottom:1px solid #e8edf3;padding-bottom:10px;margin:24px 0 13px}
+.toolbar2{gap:9px;margin-bottom:14px}
+.toolbar2 input,.toolbar2 select{height:40px;border:1px solid #dce4ee;border-radius:9px;padding:7px 11px;min-width:180px;color:#26384d;background:#fff;outline:none}
+.toolbar2 input:focus,.toolbar2 select:focus,.editorbody input:focus,.editorbody select:focus,.editorbody textarea:focus,.loginbody input:focus{border-color:#77a7f5;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.btn{height:39px;padding:0 15px;border:1px solid #dce4ee;border-radius:9px;background:#f7f9fc;color:#34465b;font-weight:650;font-size:12px}
+.btn.primary{background:#245fc5;color:#fff;border-color:#245fc5;box-shadow:0 4px 10px rgba(37,99,235,.15)}
+.btn:hover{filter:brightness(.98);transform:translateY(-1px)}
+.gridwrap{border:1px solid #e5eaf1;border-radius:11px;max-height:calc(100vh - 310px);background:#fff}
+table{font-size:12px}
+th{background:#f4f7fb;color:#506176;border-bottom:1px solid #e2e8f0;padding:12px 11px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{border-bottom:1px solid #edf1f5;padding:11px;max-width:340px;color:#33465b}
+tr:nth-child(even) td{background:#fbfcfe}
+tr:hover td{background:#f1f6ff}
+.empty{padding:48px 15px;color:#718096}
+.badge{border:1px solid #dce8fa;background:#eff5ff;color:#2d5d9d;border-radius:999px;padding:5px 10px;font-weight:700}
+.editorveil{backdrop-filter:blur(5px);background:rgba(10,27,47,.56)}
+.editorbox{border:1px solid #e1e8f0;border-radius:16px;box-shadow:0 24px 70px rgba(4,20,40,.28)}
+.editorhead{background:linear-gradient(110deg,#10243b,#1c4c70);padding:16px 19px}
+.editorbody{padding:20px;gap:14px}
+.editorbody label{font-size:12px;font-weight:650;color:#53657a}
+.editorbody input,.editorbody select,.editorbody textarea{border:1px solid #dce4ee;border-radius:8px;padding:8px 10px;color:#25384e}
+.editoractions{padding:0 20px 20px}
+.actionbtn{border:1px solid #dce4ee;border-radius:8px;padding:7px 11px}
+.actionbtn.primary{background:#245fc5;border-color:#245fc5}
+.footer{background:#fff;border-top:1px solid #e5eaf1;padding:11px clamp(14px,3vw,30px);color:#718096;font-size:11px;flex-wrap:wrap}
+.loginveil{background:radial-gradient(ellipse at 20% 10%,rgba(50,105,180,.35),transparent 45%),rgba(8,25,44,.84);backdrop-filter:blur(7px);z-index:100}
+.loginbox{width:min(440px,100%);border:1px solid rgba(255,255,255,.35);border-radius:18px;overflow:hidden;box-shadow:0 28px 90px rgba(0,0,0,.3)}
+.loginhead{background:linear-gradient(110deg,#10243b,#1d5279);padding:22px 24px;font-size:15px;letter-spacing:.015em}
+.loginbody{padding:24px}
+.loginbody .muted{line-height:1.6}
+.loginbody label{font-size:12px;font-weight:700;color:#53657a;margin:16px 0 7px}
+.loginbody input{height:44px;border:1px solid #dce4ee;border-radius:9px;padding:8px 12px;font:inherit;outline:none}
+.loginbody button{height:44px;border:0;border-radius:9px;background:#245fc5;font-weight:700;letter-spacing:.01em;box-shadow:0 5px 14px rgba(37,99,235,.2)}
+.loginerror{font-size:12px}
+#businessChoices button{border-radius:9px!important;padding:13px 15px!important;font-weight:650!important;background:#245fc5!important}
+@media(max-width:760px){
+ .titlebar{height:auto;min-height:62px;padding:12px 15px;flex-wrap:wrap;gap:8px}
+ .brand{font-size:13px}.build{font-size:10px;padding-left:9px}
+ .user{display:none}
+ .menubar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px 10px}
+ .menu summary{text-align:center;padding:10px 5px;font-size:12px}
+ .dropdown{top:42px;min-width:min(240px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
+ .menu:nth-child(3n) .dropdown{left:auto;right:0}
+ .toolbar{display:flex;overflow-x:auto;flex-wrap:nowrap;padding:9px 10px;scrollbar-width:thin}
+ .tool{flex:0 0 auto;padding:9px 11px}
+ .statusline{flex:0 0 100%;margin:2px 0 0;order:10}
+ .workspace{padding:12px}
+ .panel{border-radius:13px}
+ .panelhead{padding:15px 16px;flex-wrap:wrap;gap:8px}
+ .panelbody{padding:15px}
+ .welcome{font-size:21px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:17px 0 23px}
+ .card{padding:14px;min-height:98px;border-radius:11px}
+ .card strong{font-size:23px}
+ .sectiontitle{margin:21px 0 11px}
+ .toolbar2{display:flex}
+ .toolbar2 input,.toolbar2 select{min-width:0;flex:1 1 100%;width:100%;height:42px}
+ .toolbar2 .btn{flex:1 1 auto;height:40px}
+ #modulePanel .panelbody>.toolbar2:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #modulePanel .panelbody>.toolbar2:first-child input,
+ #modulePanel .panelbody>.toolbar2:first-child select{grid-column:1/-1}
+ #modulePanel .panelbody>.toolbar2:first-child .btn{width:100%;padding:0 8px}
+ .gridwrap{max-height:58vh;border-radius:9px}
+ table{font-size:11px}
+ th,td{padding:10px 9px}
+ .editorbox{max-height:94vh;border-radius:13px}
+ .editorbody{grid-template-columns:1fr;padding:16px;gap:12px}
+ .editorbody .wide{grid-column:auto}
+ .editoractions{padding:0 16px 16px}
+ .footer{gap:7px 13px}
+}
+@media(max-width:390px){
+ .cards{grid-template-columns:1fr 1fr}
+ .card{padding:12px}
+ .card label{font-size:10px}
+ .card strong{font-size:21px}
+ .brand{letter-spacing:.07em}
+ .build{border:0;padding-left:0;width:100%}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style></head>
 <body><div class="app">
 <header class="titlebar"><span class="brand">CONTROL SYSTEM 240</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
