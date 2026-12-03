@@ -335,7 +335,7 @@ class LoginIn(BaseModel):
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     protected = request.url.path.startswith("/api/") and request.url.path not in {
-        "/api/health", "/api/auth/login", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/me", "/api/auth/logout"
+        "/api/health", "/api/auth/login"
     }
     if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
@@ -357,7 +357,7 @@ async def require_original_user(request: Request, call_next):
         request.state.supabase_token = user["supabase_token"]
         if user["selected_business_id"]:
             _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
-        else:
+        elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
             return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
 
