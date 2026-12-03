@@ -217,12 +217,13 @@ def _mcp_tools():
 
 @router.post("/mcp")
 async def mcp_endpoint(request: Request):
-    business_id = request.headers.get("x-cs240-business-id", "").strip()
-    if not business_id or any(x in business_id for x in ("/", "\\\\", "..")):
-        raise HTTPException(400, "Falta x-cs240-business-id válido.")
-    request.state.current_user = {"selected_business_id": business_id, "admin": False}
     body = await request.json()
     method = body.get("method")
+    if method == "tools/call":
+        business_id = request.headers.get("x-cs240-business-id", "").strip()
+        if not business_id or "/" in business_id or "\\\\" in business_id or ".." in business_id:
+            raise HTTPException(400, "Falta x-cs240-business-id válido.")
+        request.state.current_user = {"selected_business_id": business_id, "admin": False}
     request_id = body.get("id")
     def ok(result): return {"jsonrpc":"2.0","id":request_id,"result":result}
     def error(code, message): return {"jsonrpc":"2.0","id":request_id,"error":{"code":code,"message":message}}
