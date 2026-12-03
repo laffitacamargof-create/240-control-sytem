@@ -151,9 +151,14 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
         PERSISTENCE_STATUS["save_error"] = str(exc)[:300]
         return False
 
+_STARTUP_COMPLETE = False
+
 @app.on_event("startup")
 def startup():
-    global LEGACY_IMPORT_STATUS
+    """Initialize the business database exactly once per server process."""
+    global LEGACY_IMPORT_STATUS, _STARTUP_COMPLETE
+    if _STARTUP_COMPLETE:
+        return
     init_db()
     try:
         with db() as connection:
@@ -165,6 +170,8 @@ def startup():
             "imported": False,
             "error": str(exc),
         }
+    finally:
+        _STARTUP_COMPLETE = True
 
 class OriginalProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -1247,3 +1254,11 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 @app.get("/")
 def home():
     return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
+
+# Gradio Server registers its own root handler. Put the business UI route first
+# so "/" serves the reconstructed Control System interface, not Gradio's shell.
+for _route_index, _route in enumerate(app.router.routes):
+    if getattr(_route, "path", None) == "/" and getattr(_route, "name", None) == "home":
+        app.router.routes.insert(0, app.router.routes.pop(_route_index))
+        break
+
