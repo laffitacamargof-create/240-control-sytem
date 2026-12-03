@@ -177,6 +177,11 @@ def _external_auth(request: Request, required: str):
 @router.get("/external/v1/read/{resource}")
 @router.get("/api/integrations/read/{resource}")
 def general_read(resource: str, request: Request, limit: int = 100, offset: int = 0):
+    if not getattr(request.state, "current_user", None):
+        business_id = request.headers.get("x-cs240-business-id", "").strip()
+        if not business_id or any(x in business_id for x in ("/", "\\\\", "..")):
+            raise HTTPException(400, "Falta x-cs240-business-id válido.")
+        request.state.current_user = {"selected_business_id": business_id, "admin": False}
     scope_map = {"catalog":"read:catalog","sales":"read:sales","inventory":"read:inventory","reports":"read:reports"}
     if resource not in scope_map:
         raise HTTPException(404,"Recurso de lectura no disponible.")
