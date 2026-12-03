@@ -121,6 +121,7 @@ jobs:
           # Gradio custom frontend and writable ephemeral SQLite path on free ZeroGPU.
           for key, value in {
               "GRADIO_SSR_MODE": "false",
+              "GRADIO_HOT_RELOAD": "false",
               "CS240_DATA_DIR": "/tmp/cs240-data",
           }.items():
               try:
