@@ -2,6 +2,7 @@ import os, sqlite3, hashlib, secrets, base64, gzip, json
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
+from contextvars import ContextVar
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -17,6 +18,10 @@ from .original_operations import create_product as create_original_product, upda
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
+_REQUEST_DB_PATH = ContextVar("cs240_request_db_path", default=None)
+_RESTORED_BUSINESSES = set()
+def active_db_path():
+    return _REQUEST_DB_PATH.get() or DB_PATH
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
 _configured_access = os.getenv("CS240_ACCESS_DB")
@@ -34,7 +39,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @contextmanager
 def db():
-    con = sqlite3.connect(DB_PATH)
+    con = sqlite3.connect(active_db_path())
     con.row_factory = sqlite3.Row
     try:
         yield con
@@ -70,11 +75,14 @@ def init_db():
           IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
         CREATE TABLE IF NOT EXISTS web_sessions(
           token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
-          admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT);
+          admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT,
+          selected_business_id TEXT);
         """)
         columns = {r[1] for r in c.execute("PRAGMA table_info(web_sessions)")}
         if "supabase_token" not in columns:
             c.execute("ALTER TABLE web_sessions ADD COLUMN supabase_token TEXT")
+        if "selected_business_id" not in columns:
+            c.execute("ALTER TABLE web_sessions ADD COLUMN selected_business_id TEXT")
 
 def supabase_rpc(function_name: str, payload: dict, session_token: str | None = None):
     headers = {"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"}
@@ -100,9 +108,11 @@ def restore_database_from_supabase(session_token: str) -> bool:
         if digest != result.get("sha256"):
             raise ValueError("El respaldo remoto no supera la comprobación SHA-256.")
         raw = gzip.decompress(compressed)
-        temp_path = DB_PATH.with_suffix(".restore.tmp")
+        target_db = active_db_path()
+        target_db.parent.mkdir(parents=True, exist_ok=True)
+        temp_path = target_db.with_suffix(".restore.tmp")
         temp_path.write_bytes(raw)
-        temp_path.replace(DB_PATH)
+        temp_path.replace(target_db)
         PERSISTENCE_STATUS["restored"] = True
         PERSISTENCE_STATUS["sha256"] = digest
         return True
@@ -115,12 +125,13 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
         return False
     if not force and os.getenv("CS240_SYNC_WRITES", "1") == "0":
         return False
-    if not session_token or not DB_PATH.exists():
+    if not session_token or not active_db_path().exists():
         PERSISTENCE_STATUS["saved"] = False
         return False
     try:
-        backup_path = DB_PATH.with_suffix(".backup.tmp")
-        source_db = sqlite3.connect(DB_PATH)
+        target_db = active_db_path()
+        backup_path = target_db.with_suffix(".backup.tmp")
+        source_db = sqlite3.connect(target_db)
         backup_db = sqlite3.connect(backup_path)
         try:
             source_db.backup(backup_db)
@@ -324,7 +335,7 @@ class LoginIn(BaseModel):
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     protected = request.url.path.startswith("/api/") and request.url.path not in {
-        "/api/health", "/api/auth/login"
+        "/api/health", "/api/auth/login", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/me", "/api/auth/logout"
     }
     if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
@@ -334,32 +345,33 @@ async def require_original_user(request: Request, call_next):
         if token_hash:
             with db() as c:
                 user = c.execute(
-                    "SELECT user_id,username,admin,expires_at,supabase_token FROM web_sessions WHERE token_hash=?",
+                    "SELECT user_id,username,admin,expires_at,supabase_token,selected_business_id FROM web_sessions WHERE token_hash=?",
                     (token_hash,)
                 ).fetchone()
         if not user or user["expires_at"] <= datetime.now(timezone.utc).isoformat():
             return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
         request.state.current_user = {
-            "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"])
+            "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
+            "selected_business_id": user["selected_business_id"]
         }
         request.state.supabase_token = user["supabase_token"]
+        if user["selected_business_id"]:
+            _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
+        else:
+            return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
 
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
     try:
         credential = supabase_rpc("cs240_get_user_credential", {
-            "p_username": credentials.username.strip(),
-            "p_app_key": CS240_APP_AUTH_KEY
+            "p_username": credentials.username.strip(), "p_app_key": CS240_APP_AUTH_KEY
         })
         if credential.get("error") or not credential.get("password_hash"):
             raise HTTPException(401, "Usuario o contraseña incorrectos.")
         import bcrypt
         password_hash = bcrypt.hashpw(credentials.password.encode("utf-8"), credential["password_hash"].encode("ascii")).decode("ascii")
-        result = supabase_rpc("cs240_login", {
-            "p_username": credentials.username.strip(),
-            "p_password_hash": password_hash
-        })
+        result = supabase_rpc("cs240_login", {"p_username": credentials.username.strip(), "p_password_hash": password_hash})
     except HTTPException:
         raise
     except Exception as exc:
@@ -368,25 +380,64 @@ def login(credentials: LoginIn):
         raise HTTPException(401, "Usuario o contraseña incorrectos.")
     token = result["access_token"]
     user = result["user"]
-    restored = restore_database_from_supabase(token)
-    init_db()
-    from datetime import timedelta
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id) VALUES(?,?,?,?,?,?,NULL)",
+                  (token_hash, str(user["id"]), user["username"], int(bool(user["admin"])), expires, token))
+    try:
+        businesses = supabase_rpc("cs240_list_chain_businesses", {}, token)
+        if isinstance(businesses, dict) and businesses.get("error"):
+            raise RuntimeError(businesses["error"])
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo cargar la lista de negocios de la cuenta.") from exc
+    return {"access_token":token,"token_type":"bearer","user":user,"businesses":businesses,
+            "business_required":True}
+
+class SelectBusinessIn(BaseModel):
+    business_id: str = Field(min_length=1, max_length=64)
+
+@app.get("/api/auth/businesses")
+def list_account_businesses(request: Request):
+    token = getattr(request.state, "supabase_token", None)
+    if not token:
+        raise HTTPException(401, "Sesión no válida.")
+    result = supabase_rpc("cs240_list_chain_businesses", {}, token)
+    if isinstance(result, dict) and result.get("error"):
+        raise HTTPException(403, "No se pudieron consultar los negocios autorizados.")
+    return {"businesses":result}
+
+@app.post("/api/auth/select-business")
+def select_business(payload: SelectBusinessIn, request: Request):
+    token = getattr(request.state, "supabase_token", None)
+    if not token:
+        raise HTTPException(401, "Sesión no válida.")
+    try:
+        selected = supabase_rpc("cs240_select_business", {"p_business_id":payload.business_id}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo seleccionar el negocio.") from exc
+    if not selected.get("success"):
+        raise HTTPException(403, "El negocio no pertenece a esta cuenta o está inactivo.")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     with db() as c:
-        c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
-        c.execute("INSERT INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token) VALUES(?,?,?,?,?,?)",
-                  (token_hash, str(user["id"]), user["username"], int(bool(user["admin"])), expires, token))
-    if not restored:
-        persist_database(token, force=True)
-    return {"access_token":token,"token_type":"bearer","user":user,
-            "database_restored":restored,"persistence":PERSISTENCE_STATUS}
+        c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
+    db_path = DATA_DIR / "businesses" / payload.business_id / "controlsystem240.sqlite3"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    _REQUEST_DB_PATH.set(db_path)
+    init_db()
+    if payload.business_id not in _RESTORED_BUSINESSES:
+        restored = restore_database_from_supabase(token)
+        if not restored:
+            persist_database(token, force=True)
+        _RESTORED_BUSINESSES.add(payload.business_id)
+    return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
+
 @app.get("/api/auth/me")
 def auth_me(request: Request):
     user = getattr(request.state, "current_user", None)
     if user is None:
         return {"authenticated": os.getenv("CS240_AUTH_REQUIRED", "1") != "1", "user": None}
-    return {"authenticated": True, "user": user}
+    return {"authenticated": True, "user": user, "business_selected": bool(user.get("selected_business_id")), "selected_business_id": user.get("selected_business_id")}
 
 @app.post("/api/auth/logout")
 def auth_logout(request: Request):
