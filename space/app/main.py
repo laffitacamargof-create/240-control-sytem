@@ -1427,7 +1427,34 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 @app.get("/")
 def home():
-    return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    extension_bootstrap = """
+<script id="cs240-business-interface-loader">
+(async()=>{
+  const token=sessionStorage.getItem('cs240_access_token')||'';
+  if(!token)return;
+  try{
+    const response=await fetch('/api/business/interface',{headers:{Authorization:'Bearer '+token}});
+    if(!response.ok)return;
+    const selection=await response.json();
+    document.documentElement.dataset.cs240Interface=selection.mode||'default';
+    if(selection.mode==='custom'&&selection.config){
+      const theme=selection.config.theme||{};
+      for(const [key,value] of Object.entries(theme)){
+        if(typeof value==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(value))
+          document.documentElement.style.setProperty('--cs240-'+key.replace(/[^a-z0-9-]/gi,''),value);
+      }
+      document.dispatchEvent(new CustomEvent('cs240:business-interface-ready',{detail:selection.config}));
+    }else{
+      document.dispatchEvent(new CustomEvent('cs240:business-interface-default'));
+    }
+  }catch(_error){document.documentElement.dataset.cs240Interface='default';}
+})();
+</script>
+"""
+    if "</body>" in html:
+        html = html.replace("</body>", extension_bootstrap + "</body>", 1)
+    return HTMLResponse(html)
 
 # Gradio Server registers its own root handler. Put the business UI route first
 # so "/" serves the reconstructed Control System interface, not Gradio's shell.
