@@ -151,14 +151,16 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
         PERSISTENCE_STATUS["save_error"] = str(exc)[:300]
         return False
 
-_STARTUP_COMPLETE = False
-
 @app.on_event("startup")
 def startup():
-    """Initialize the business database exactly once per server process."""
-    global LEGACY_IMPORT_STATUS, _STARTUP_COMPLETE
-    if _STARTUP_COMPLETE:
-        return
+    """Initialize the currently configured SQLite file and import the Access source.
+
+    Do not use a process-wide one-shot flag here: tests, worker reconfiguration and
+    recovery can point DB_PATH at a different SQLite file in the same process.
+    init_db() is idempotent, and import_access() uses the source fingerprint stored
+    in each SQLite database to avoid re-importing unchanged Access data.
+    """
+    global LEGACY_IMPORT_STATUS
     init_db()
     try:
         with db() as connection:
@@ -170,8 +172,6 @@ def startup():
             "imported": False,
             "error": str(exc),
         }
-    finally:
-        _STARTUP_COMPLETE = True
 
 class OriginalProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
