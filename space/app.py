@@ -5,7 +5,6 @@ from pathlib import Path
 
 # Run a custom HTML frontend behind the Spaces proxy without SSR/hot reload.
 os.environ.setdefault("GRADIO_SSR_MODE", "false")
-os.environ.setdefault("GRADIO_HOT_RELOAD", "false")
 
 # ZeroGPU startup probe; this function is never called by the application.
 try:
