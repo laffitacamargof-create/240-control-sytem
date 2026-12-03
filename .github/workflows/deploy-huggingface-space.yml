@@ -118,12 +118,16 @@ jobs:
           info = api.repo_info(repo_id=space_id, repo_type="space")
           if not getattr(info, "private", False):
               raise SystemExit("Refusing to upload the business database: the Space must remain private.")
-          # Gradio 6 server-mode custom frontends need SSR disabled behind the Spaces proxy.
-          try:
-              api.delete_space_variable(repo_id=space_id, key="GRADIO_SSR_MODE")
-          except Exception:
-              pass
-          api.add_space_variable(repo_id=space_id, key="GRADIO_SSR_MODE", value="false")
+          # Gradio custom frontend and writable ephemeral SQLite path on free ZeroGPU.
+          for key, value in {
+              "GRADIO_SSR_MODE": "false",
+              "CS240_DATA_DIR": "/tmp/cs240-data",
+          }.items():
+              try:
+                  api.delete_space_variable(repo_id=space_id, key=key)
+              except Exception:
+                  pass
+              api.add_space_variable(repo_id=space_id, key=key, value=value)
           api.upload_folder(
               folder_path="space",
               repo_id=space_id,
