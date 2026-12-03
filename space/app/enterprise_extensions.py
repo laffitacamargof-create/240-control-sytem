@@ -1,0 +1,243 @@
+"""Per-business UI extensions, read-only API keys and MCP transport.
+
+The business database and its UI package are separate files under the same
+business directory. UI packages are versioned and never execute arbitrary code.
+"""
+from __future__ import annotations
+import hashlib, json, os, secrets, sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+router = APIRouter()
+DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
+SAFE_TABLES = {
+    "Productos": "legacy__Productos",
+    "Departamentos": "legacy__Departamentos",
+    "Ventas": "legacy__Ventas",
+    "Ventas_Detalle": "legacy__Ventas_Detalle",
+    "Compras": "legacy__Compras",
+    "Compras_Detalle": "legacy__Compras_Detalle",
+    "CartasTecnicas": "legacy__CartasTecnicas",
+    "POS": "legacy__POS",
+}
+SENSITIVE = {"Usuarios", "Config", "app_sessions", "web_sessions"}
+
+def _business_id(request: Request) -> str:
+    user = getattr(request.state, "current_user", None) or {}
+    value = str(user.get("selected_business_id") or "")
+    if not value or any(x in value for x in ("/", "\\", "..")):
+        raise HTTPException(409, "Seleccione un negocio válido.")
+    return value
+
+def _db_path(request: Request) -> Path:
+    return DATA_DIR / "businesses" / _business_id(request) / "controlsystem240.sqlite3"
+
+def _open(request: Request):
+    path = _db_path(request)
+    if not path.is_file():
+        raise HTTPException(404, "Base de datos del negocio no inicializada.")
+    con = sqlite3.connect(path)
+    con.row_factory = sqlite3.Row
+    return con
+
+def _init_keys(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS cs240_external_clients(
+      token_hash TEXT PRIMARY KEY, client_name TEXT NOT NULL,
+      scopes TEXT NOT NULL, created_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)""")
+    con.commit()
+
+class UIConfig(BaseModel):
+    name: str = Field(default="Interfaz personalizada", min_length=1, max_length=80)
+    version: str = Field(default="1.0.0", max_length=30)
+    theme: dict[str, str] = Field(default_factory=dict)
+    layout: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    enabled_modules: list[str] = Field(default_factory=list, max_length=100)
+    custom_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+
+class ClientGrant(BaseModel):
+    client_name: str = Field(min_length=2, max_length=100)
+    scopes: list[str] = Field(default_factory=lambda: ["read:catalog","read:sales"])
+
+def _save_hf(path: Path, relpath: str):
+    token = os.getenv("HF_TOKEN", "")
+    repo = os.getenv("CS240_CUSTOM_UI_REPO", "")
+    if not token or not repo:
+        return {"persisted": False, "storage": "local", "warning": "Configura HF_TOKEN y CS240_CUSTOM_UI_REPO para persistencia duradera."}
+    try:
+        from huggingface_hub import HfApi
+        HfApi(token=token).upload_file(
+            path_or_fileobj=str(path), path_in_repo=relpath,
+            repo_id=repo, repo_type="dataset",
+            commit_message="Save per-business custom interface"
+        )
+        return {"persisted": True, "storage": "huggingface-private-dataset"}
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo guardar la interfaz en el almacenamiento privado: " + type(exc).__name__)
+
+def _load_hf(relpath: str, target: Path):
+    token = os.getenv("HF_TOKEN", "")
+    repo = os.getenv("CS240_CUSTOM_UI_REPO", "")
+    if not token or not repo:
+        return False
+    try:
+        from huggingface_hub import hf_hub_download
+        source = hf_hub_download(repo_id=repo, repo_type="dataset", filename=relpath, token=token)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(Path(source).read_bytes())
+        return True
+    except Exception:
+        return False
+
+def _ui_path(request: Request) -> Path:
+    return DATA_DIR / "businesses" / _business_id(request) / "interface" / "manifest.json"
+
+@router.get("/api/business/interface")
+def get_interface(request: Request):
+    path = _ui_path(request)
+    if not path.exists():
+        _load_hf(f"businesses/{_business_id(request)}/interface/manifest.json", path)
+    if path.exists():
+        try:
+            config = json.loads(path.read_text("utf-8"))
+            return {"mode":"custom","config":config}
+        except Exception:
+            raise HTTPException(409, "La interfaz personalizada está dañada; desactívela para volver a la interfaz estándar.")
+    return {"mode":"default","source":"github"}
+
+@router.put("/api/business/interface")
+def put_interface(payload: UIConfig, request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador autorizado del negocio puede personalizar la interfaz.")
+    path = _ui_path(request)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = payload.model_dump()
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(content, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
+    temp.replace(path)
+    result = _save_hf(path, f"businesses/{_business_id(request)}/interface/manifest.json")
+    return {"success":True,"mode":"custom","business_id":_business_id(request),**result}
+
+@router.delete("/api/business/interface")
+def delete_interface(request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador autorizado puede restaurar la interfaz estándar.")
+    path = _ui_path(request)
+    if path.exists():
+        path.unlink()
+    return {"success":True,"mode":"default","source":"github",
+            "note":"El manifiesto remoto puede seguir existiendo; use restore_default=true para desactivar la versión remota."}
+
+@router.post("/api/integrations/clients")
+def create_client_grant(payload: ClientGrant, request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "La autorización de integraciones requiere administrador.")
+    allowed = {"read:catalog","read:sales","read:inventory","read:reports","read:legacy"}
+    if not payload.scopes or not set(payload.scopes).issubset(allowed):
+        raise HTTPException(400, "Permisos no válidos. Solo se admiten permisos de lectura.")
+    token = "cs240_ro_" + secrets.token_urlsafe(36)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    con = _open(request)
+    try:
+        _init_keys(con)
+        con.execute("INSERT INTO cs240_external_clients(token_hash,client_name,scopes,created_at) VALUES(?,?,?,?)",
+                    (digest,payload.client_name,json.dumps(payload.scopes),
+                     datetime.now(timezone.utc).isoformat()))
+        con.commit()
+    finally:
+        con.close()
+    return {"client_name":payload.client_name,"access_token":token,"scopes":payload.scopes,
+            "warning":"Copia esta clave ahora; no volverá a mostrarse."}
+
+def _external_auth(request: Request, required: str):
+    header = request.headers.get("authorization","")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    if not token.startswith("cs240_ro_"):
+        raise HTTPException(401,"Se requiere una clave de integración autorizada.")
+    con = _open(request)
+    try:
+        _init_keys(con)
+        row = con.execute("SELECT * FROM cs240_external_clients WHERE token_hash=? AND revoked=0",
+                          (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+        if not row:
+            raise HTTPException(401,"Clave revocada o inválida.")
+        scopes = set(json.loads(row["scopes"]))
+        if required not in scopes and "read:legacy" not in scopes:
+            raise HTTPException(403,"El cliente no tiene autorización para esta lectura.")
+        return con, row["client_name"]
+    except Exception:
+        con.close()
+        raise
+
+@router.get("/api/integrations/read/{resource}")
+def general_read(resource: str, request: Request, limit: int = 100, offset: int = 0):
+    scope_map = {"catalog":"read:catalog","sales":"read:sales","inventory":"read:inventory","reports":"read:reports"}
+    if resource not in scope_map:
+        raise HTTPException(404,"Recurso de lectura no disponible.")
+    con, client = _external_auth(request, scope_map[resource])
+    try:
+        table_map = {
+          "catalog": ("legacy__Productos", "Codigo"),
+          "sales": ("legacy__Ventas", "IdVenta"),
+          "inventory": ("legacy__Productos", "Codigo"),
+          "reports": ("legacy__POS", "IdVenta"),
+        }
+        table, order_col = table_map[resource]
+        exists = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone()
+        if not exists:
+            return {"resource":resource,"items":[],"total":0,"client":client}
+        safe_limit=max(1,min(limit,250)); safe_offset=max(0,offset)
+        quoted='"'+table.replace('"','""')+'"'
+        rows=con.execute(f'SELECT * FROM {quoted} ORDER BY "{order_col}" DESC LIMIT ? OFFSET ?',
+                         (safe_limit,safe_offset)).fetchall()
+        total=con.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
+        return {"resource":resource,"items":[dict(x) for x in rows],"total":total,
+                "limit":safe_limit,"offset":safe_offset,"client":client,"read_only":True}
+    finally:
+        con.close()
+
+def _mcp_tools():
+    return [
+      {"name":"list_resources","description":"Lista recursos empresariales de solo lectura autorizados para este negocio.","inputSchema":{"type":"object","properties":{},"additionalProperties":False}},
+      {"name":"read_resource","description":"Lee catálogo, ventas, inventario o informes dentro de los permisos concedidos.","inputSchema":{"type":"object","properties":{"resource":{"type":"string","enum":["catalog","sales","inventory","reports"]},"limit":{"type":"integer","minimum":1,"maximum":250},"offset":{"type":"integer","minimum":0}},"required":["resource"],"additionalProperties":False}}
+    ]
+
+@router.post("/mcp")
+async def mcp_endpoint(request: Request):
+    body = await request.json()
+    method = body.get("method")
+    request_id = body.get("id")
+    def ok(result): return {"jsonrpc":"2.0","id":request_id,"result":result}
+    def error(code, message): return {"jsonrpc":"2.0","id":request_id,"error":{"code":code,"message":message}}
+    if method == "initialize":
+        return ok({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"control-system-240","version":"1.0.0"}})
+    if method == "notifications/initialized":
+        return {}
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools":_mcp_tools()})
+    if method == "tools/call":
+        params=body.get("params",{}); name=params.get("name"); args=params.get("arguments",{})
+        if name == "list_resources":
+            return ok({"content":[{"type":"text","text":json.dumps({"resources":["catalog","sales","inventory","reports"],"read_only":True},ensure_ascii=False)}]})
+        if name == "read_resource":
+            resource=args.get("resource")
+            if resource not in {"catalog","sales","inventory","reports"}:
+                return error(-32602,"Recurso no válido.")
+            # Call the same authenticated read-only handler.
+            from starlette.datastructures import QueryParams
+            request.scope["query_string"]=f"limit={max(1,min(int(args.get('limit',100)),250))}&offset={max(0,int(args.get('offset',0)))}".encode()
+            try:
+                data=general_read(resource,request,max(1,min(int(args.get("limit",100)),250)),max(0,int(args.get("offset",0))))
+                return ok({"content":[{"type":"text","text":json.dumps(data,ensure_ascii=False,default=str)}]})
+            except HTTPException as exc:
+                return error(-32000,exc.detail)
+        return error(-32601,"Herramienta MCP no encontrada.")
+    return error(-32601,"Método MCP no soportado.")
