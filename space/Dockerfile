@@ -18,7 +18,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
 
 COPY . /app
 
-RUN mkdir -p /data
+RUN mkdir -p /data && chmod 777 /data
 
 EXPOSE 7860
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860", "--proxy-headers"]
