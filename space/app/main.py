@@ -408,14 +408,14 @@ class SelectBusinessIn(BaseModel):
 
 class BusinessCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
-    code: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    code: str | None = Field(default=None, min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
 
 class ChainCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     username: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
     password: str = Field(min_length=10, max_length=128)
     business_name: str = Field(min_length=2, max_length=120)
-    business_code: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    business_code: str | None = Field(default=None, min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
 
 @app.get("/api/auth/businesses")
 def list_account_businesses(request: Request):
@@ -471,8 +471,9 @@ def create_business(payload: BusinessCreateIn, request: Request):
     if not token:
         raise HTTPException(401, "Sesión no válida.")
     try:
+        business_code = (payload.code or ("NEG-" + secrets.token_hex(4).upper())).strip().upper()
         result = supabase_rpc("cs240_create_business",
-            {"p_name": payload.name.strip(), "p_code": payload.code.strip().upper()}, token)
+            {"p_name": payload.name.strip(), "p_code": business_code}, token)
     except Exception as exc:
         raise HTTPException(503, "No se pudo crear el negocio en la nube.") from exc
     if not result.get("success"):
@@ -488,13 +489,14 @@ def create_chain(payload: ChainCreateIn, request: Request):
         raise HTTPException(401, "Sesión no válida.")
     import bcrypt
     password_hash = bcrypt.hashpw(payload.password.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("ascii")
+    business_code = (payload.business_code or ("NEG-" + secrets.token_hex(4).upper())).strip().upper()
     try:
         result = supabase_rpc("cs240_create_chain", {
             "p_name": payload.name.strip(),
             "p_login_username": payload.username.strip().lower(),
             "p_password_hash": password_hash,
             "p_business_name": payload.business_name.strip(),
-            "p_business_code": payload.business_code.strip().upper()
+            "p_business_code": business_code
         }, token)
     except Exception as exc:
         raise HTTPException(503, "No se pudo crear la cadena en la nube.") from exc
