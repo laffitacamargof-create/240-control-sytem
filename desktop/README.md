@@ -4,10 +4,11 @@ Aplicación local Windows que protege el acceso con una contraseña independient
 
 ## Qué hace esta primera versión
 - Puerta de acceso local con contraseña almacenada mediante PBKDF2-HMAC-SHA256 y salt aleatorio.
-- Recuperación local mediante una llave maestra que el administrador introduce durante el primer inicio. Se guarda en Windows Credential Manager mediante `keyring`; nunca se incluye en el código ni en el ejecutable.
+- Cuentas locales múltiples, cada una con su propia contraseña PBKDF2. La contraseña se puede cambiar y cada cuenta se puede recuperar con la llave maestra.
+- La llave maestra se introduce en el primer inicio y se guarda en Windows Credential Manager mediante `keyring`; nunca se incluye en el código ni en el ejecutable. Debe registrarse en cada perfil Windows donde se instale la aplicación.
 - Abre la plataforma web empresarial dentro de la aplicación.
 - Añade controles de escritorio para sincronizar el archivo Access del negocio seleccionado, añadir negocios, crear cadenas y cambiar la contraseña local.
-- La sincronización envía el archivo por HTTPS al endpoint privado del negocio seleccionado; el servidor valida/importa la base y guarda el snapshot del negocio.
+- La sincronización envía el archivo por HTTPS al endpoint privado del negocio seleccionado; el servidor valida/importa la base, guarda el snapshot SQLite por negocio y el gateway la archiva en el bucket privado Supabase `cs240-business-data/<business_id>/data.CAB`.
 
 ## Requisitos
 Windows 10/11 de 64 bits y Python 3.11 para desarrollo.
@@ -31,3 +32,13 @@ El ejecutable aparecerá en `dist\ControlSystem240\ControlSystem240.exe` (onedir
 - La llave maestra no está embebida; se registra al primer inicio en el almacén de credenciales de Windows.
 - Cada sincronización requiere una sesión web autenticada y un negocio seleccionado.
 - La API web debe desplegarse antes de usar las acciones de sincronización y creación de cadenas/negocios.
+
+## Secretos necesarios antes de desplegar el backend actualizado
+
+El código ya no contiene la antigua llave de aplicación incrustada. Antes de desplegar `space/app/main.py`, configura `CS240_APP_AUTH_KEY` como secreto del Space y actualiza el hash correspondiente en `cs240_private.app_keys`. El gateway de Supabase necesita `HF_SPACE_TOKEN` para acceder al Space privado y `SUPABASE_SERVICE_ROLE_KEY` para archivar el fichero original en el bucket privado. No publiques esos valores ni los introduzcas en este repositorio.
+
+El esquema SQL de cadenas, negocios y almacenamiento privado está en `supabase/migrations/`. Las migraciones de provisión y bucket ya se ejecutaron en el proyecto Supabase conectado, pero el nuevo gateway de almacenamiento todavía debe desplegarse después de verificar los secretos. Hasta entonces, no uses el botón de sincronización como si la copia original ya estuviera archivada en la nube.
+
+## Estado de la compilación
+
+La compilación Windows se realiza en GitHub Actions sobre Windows 2022/Windows-latest. El ejecutable requiere Microsoft Edge WebView2 Runtime, que suele estar presente en Windows 10/11 actualizado. La compilación no equivale a una prueba interactiva en una computadora real.
