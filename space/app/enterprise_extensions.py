@@ -156,8 +156,7 @@ def create_client_grant(payload: ClientGrant, request: Request):
             "warning":"Copia esta clave ahora; no volverá a mostrarse."}
 
 def _external_auth(request: Request, required: str):
-    header = request.headers.get("authorization","")
-    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    token = request.headers.get("x-cs240-integration-key", "").strip()
     if not token.startswith("cs240_ro_"):
         raise HTTPException(401,"Se requiere una clave de integración autorizada.")
     con = _open(request)
@@ -210,6 +209,10 @@ def _mcp_tools():
 
 @router.post("/mcp")
 async def mcp_endpoint(request: Request):
+    business_id = request.headers.get("x-cs240-business-id", "").strip()
+    if not business_id or any(x in business_id for x in ("/", "\\\\", "..")):
+        raise HTTPException(400, "Falta x-cs240-business-id válido.")
+    request.state.current_user = {"selected_business_id": business_id, "admin": False}
     body = await request.json()
     method = body.get("method")
     request_id = body.get("id")
