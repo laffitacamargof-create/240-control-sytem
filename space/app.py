@@ -6,8 +6,8 @@ from pathlib import Path
 # Gradio 6 custom HTML frontends on Spaces use the proxy directly; disable SSR.
 os.environ.setdefault("GRADIO_SSR_MODE", "false")
 
-# ZeroGPU rejects CPU-only Gradio Spaces unless it detects a GPU-decorated probe.
-# This probe is never called, so it does not reserve or consume GPU time.
+# ZeroGPU requires at least one decorated probe, even for CPU-only applications.
+# This probe is never invoked and therefore does not allocate GPU time.
 try:
     import spaces
 
@@ -25,6 +25,5 @@ from app.main import app
 application = app
 demo = app
 
-if __name__ == "__main__":
-    # Let Gradio/Hugging Face choose the host and port from its environment.
-    app.launch(show_error=True)
+# Hugging Face's Gradio launcher starts the exported demo. Do not call launch()
+# here as well: double-launching creates competing asyncio event loops.
