@@ -14,7 +14,7 @@ from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 
-DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/data" if Path("/data").exists() else "/tmp/cs240-data"))
+DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
 APP_ROOT = Path(__file__).resolve().parent.parent
