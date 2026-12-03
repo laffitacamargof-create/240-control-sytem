@@ -31,7 +31,7 @@ ACCESS_DB_PATH = Path(_configured_access) if _configured_access else (
 LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://mpejkdzuofwsbdjitonr.supabase.co").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d")
-CS240_APP_AUTH_KEY = "6HcYQru0dHhaMW2yfJDsvKCxTOxG9ICM9tD37-N7-oU"
+CS240_APP_AUTH_KEY = os.getenv("CS240_APP_AUTH_KEY", "")
 PERSISTENCE_STATUS = {"provider": "Supabase", "enabled": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "restored": False, "saved": False}
 import gradio as gr
 app = gr.Server()
@@ -363,6 +363,8 @@ async def require_original_user(request: Request, call_next):
 
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
+    if not CS240_APP_AUTH_KEY:
+        raise HTTPException(503, "El servicio de autenticación necesita configurar CS240_APP_AUTH_KEY como secreto.")
     try:
         credential = supabase_rpc("cs240_get_user_credential", {
             "p_username": credentials.username.strip(), "p_app_key": CS240_APP_AUTH_KEY
@@ -428,14 +430,61 @@ def select_business(payload: SelectBusinessIn, request: Request):
     if payload.business_id not in _RESTORED_BUSINESSES:
         restored = restore_database_from_supabase(token)
         if not restored:
-            try:
-                with db() as connection:
-                    import_access(ACCESS_DB_PATH, connection)
-            except Exception as exc:
-                LEGACY_IMPORT_STATUS["business_import_error"] = str(exc)[:300]
-            persist_database(token, force=True)
+            # Never import a single global Access file into every business.
+            # Each business must receive its own source through /api/local/database/import.
+            business_access = DATA_DIR / "businesses" / payload.business_id / "data.CAB"
+            if business_access.is_file():
+                try:
+                    with db() as connection:
+                        import_access(business_access, connection)
+                except Exception as exc:
+                    LEGACY_IMPORT_STATUS["business_import_error"] = str(exc)[:300]
+                persist_database(token, force=True)
         _RESTORED_BUSINESSES.add(payload.business_id)
     return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
+
+@app.post("/api/local/database/import")
+async def import_local_business_database(request: Request):
+    """Receive one business' own Access database from its paired desktop client."""
+    user = getattr(request.state, "current_user", None) or {}
+    business_id = user.get("selected_business_id")
+    token = getattr(request.state, "supabase_token", None)
+    if not business_id or not token:
+        raise HTTPException(409, "Primero debe seleccionar un negocio.")
+    raw = await request.body()
+    if not raw or len(raw) > 64 * 1024 * 1024:
+        raise HTTPException(413, "El archivo está vacío o supera el límite de 64 MiB.")
+    business_dir = DATA_DIR / "businesses" / str(business_id)
+    business_dir.mkdir(parents=True, exist_ok=True)
+    staged = business_dir / "data.CAB.uploading"
+    source = business_dir / "data.CAB"
+    try:
+        staged.write_bytes(raw)
+        info = inspect_access(staged)
+        if not info.get("available"):
+            raise HTTPException(422, "No se pudo validar el archivo Access. Compruebe que sea el data.CAB de este negocio y que mdbtools esté disponible.")
+        staged.replace(source)
+        with db() as connection:
+            imported = import_access(source, connection)
+        if not imported.get("available"):
+            raise HTTPException(422, "No se pudo importar la base de datos.")
+        persisted = persist_database(token, force=True)
+        return {
+            "success": True,
+            "business_id": str(business_id),
+            "sha256": info.get("sha256"),
+            "size_bytes": info.get("size_bytes"),
+            "tables": info.get("table_count"),
+            "imported": imported.get("imported", False),
+            "already_current": imported.get("already_current", False),
+            "persisted": persisted
+        }
+    except HTTPException:
+        staged.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        staged.unlink(missing_ok=True)
+        raise HTTPException(500, "Falló la importación segura de la base de datos.") from exc
 
 @app.get("/api/auth/me")
 def auth_me(request: Request):
