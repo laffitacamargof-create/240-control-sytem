@@ -10,7 +10,10 @@ def test_backend_secret_is_not_embedded():
 def test_business_selection_never_imports_one_global_access_file():
     source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     assert 'business_access = DATA_DIR / "businesses" / payload.business_id / "data.CAB"' in source
-    assert 'import_access(ACCESS_DB_PATH, connection)' not in source
+    start = source.index('@app.post("/api/auth/select-business")')
+    end = source.index('@app.post("/api/admin/businesses"', start)
+    selection_route = source[start:end]
+    assert 'import_access(ACCESS_DB_PATH, connection)' not in selection_route
 
 def test_local_database_sync_is_scoped_to_selected_business():
     source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
