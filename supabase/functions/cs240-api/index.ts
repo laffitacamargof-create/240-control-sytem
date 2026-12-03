@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
   const isHealth = path.split("?")[0] === "/api/health" && method === "GET";
   const isIntegration = integrationPath;
   const userBearer = req.headers.get("Authorization") ?? "";
-  if (!isLogin && !isHealth && !isIntegration && !/^Bearer\\s+\\S+$/i.test(userBearer)) return json({ detail: "Se requiere una sesión válida." }, 401);
+  if (!isLogin && !isHealth && !isIntegration && !/^Bearer\s+\S+$/i.test(userBearer)) return json({ detail: "Se requiere una sesión válida." }, 401);
 
   const target = new URL(HF_ORIGIN + path);
   const headers = new Headers({ "Authorization": "Bearer " + hfToken, "Accept": req.headers.get("Accept") ?? "application/json" });
