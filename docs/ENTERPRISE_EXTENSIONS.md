@@ -24,13 +24,12 @@ Content-Type: application/json
 {"client_name":"Asistente IA del cliente","scopes":["read:catalog","read:sales","read:inventory"]}
 ```
 
-La respuesta contiene una clave de integración que se muestra una sola vez. El cliente debe guardarla en su gestor seguro de secretos. Revocar una clave requiere implementar el panel de revocación (la tabla ya conserva el estado `revoked`; no se expone un endpoint público de revocación todavía).
+La respuesta contiene una clave de integración que se muestra una sola vez. El cliente debe guardarla en su gestor seguro de secretos. El administrador puede consultar y revocar integraciones mediante `GET /api/integrations/clients` y `DELETE /api/integrations/clients/{id}`.
 
 Lectura independiente de la sesión web:
 
 ```http
 GET /external/v1/read/catalog?limit=100
-Authorization: Bearer <sesion-web-si-se-usa-api-interna>
 x-cs240-integration-key: <clave-de-integracion>
 x-cs240-business-id: <id-del-negocio>
 ```
