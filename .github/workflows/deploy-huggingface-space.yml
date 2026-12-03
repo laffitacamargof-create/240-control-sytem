@@ -115,6 +115,8 @@ jobs:
           info = api.repo_info(repo_id=space_id, repo_type="space")
           if not getattr(info, "private", False):
               raise SystemExit("Refusing to upload the business database: the Space must remain private.")
+          # FastAPI is deployed as a Docker Space; CPU Basic is the free tier.
+          api.request_space_hardware(repo_id=space_id, hardware="cpu-basic")
           api.upload_folder(
               folder_path="space",
               repo_id=space_id,
@@ -133,7 +135,7 @@ jobs:
               repo_type="space",
               commit_message="Attach original Access database to private Space",
           )
-          for stale in ("Dockerfile", "dockerfile", "server.js", "package.json", "apt.txt"):
+          for stale in ("dockerfile", "server.js", "package.json", "apt.txt"):
               try:
                   api.delete_file(
                       path_in_repo=stale,
