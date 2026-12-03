@@ -20,6 +20,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r desktop/requirements.txt
+      - name: Validate backend and desktop integration source
+        run: |
+          python -m py_compile space/app.py space/app/main.py desktop/src/control_system_desktop.py
+          pip install pytest
+          pytest -q space/tests/test_business_isolation_contract.py
       - name: Build executable
         working-directory: desktop
         run: |
