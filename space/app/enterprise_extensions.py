@@ -103,6 +103,8 @@ def get_interface(request: Request):
     if path.exists():
         try:
             config = json.loads(path.read_text("utf-8"))
+            if config.get("disabled") is True:
+                return {"mode":"default","source":"github"}
             return {"mode":"custom","config":config}
         except Exception:
             raise HTTPException(409, "La interfaz personalizada está dañada; desactívela para volver a la interfaz estándar.")
@@ -128,10 +130,10 @@ def delete_interface(request: Request):
     if not user.get("admin"):
         raise HTTPException(403, "Solo el administrador autorizado puede restaurar la interfaz estándar.")
     path = _ui_path(request)
-    if path.exists():
-        path.unlink()
-    return {"success":True,"mode":"default","source":"github",
-            "note":"El manifiesto remoto puede seguir existiendo; use restore_default=true para desactivar la versión remota."}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"disabled":True,"version":"1"}), encoding="utf-8")
+    result = _save_hf(path, f"businesses/{_business_id(request)}/interface/manifest.json")
+    return {"success":True,"mode":"default","source":"github",**result}
 
 @router.post("/api/integrations/clients")
 def create_client_grant(payload: ClientGrant, request: Request):
@@ -250,3 +252,35 @@ async def mcp_endpoint(request: Request):
                 return error(-32000,exc.detail)
         return error(-32601,"Herramienta MCP no encontrada.")
     return error(-32601,"Método MCP no soportado.")
+
+
+@router.get("/api/integrations/clients")
+def list_client_grants(request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador puede consultar integraciones.")
+    con = _open(request)
+    try:
+        _init_keys(con)
+        rows = con.execute("SELECT substr(token_hash,1,16) AS id,client_name,scopes,created_at,revoked FROM cs240_external_clients ORDER BY created_at DESC").fetchall()
+        return [{"id":r["id"],"client_name":r["client_name"],"scopes":json.loads(r["scopes"]),"created_at":r["created_at"],"revoked":bool(r["revoked"])} for r in rows]
+    finally:
+        con.close()
+
+@router.delete("/api/integrations/clients/{client_id}")
+def revoke_client_grant(client_id: str, request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador puede revocar integraciones.")
+    if len(client_id) < 12 or not all(ch in "0123456789abcdef" for ch in client_id.lower()):
+        raise HTTPException(400, "Identificador de integración no válido.")
+    con = _open(request)
+    try:
+        _init_keys(con)
+        result = con.execute("UPDATE cs240_external_clients SET revoked=1 WHERE substr(token_hash,1,16)=?",(client_id[:16],))
+        con.commit()
+        if result.rowcount == 0:
+            raise HTTPException(404, "Integración no encontrada.")
+        return {"success":True,"revoked":True,"client_id":client_id[:16]}
+    finally:
+        con.close()
