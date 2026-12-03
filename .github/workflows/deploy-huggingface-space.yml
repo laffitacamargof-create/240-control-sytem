@@ -119,9 +119,12 @@ jobs:
           if not getattr(info, "private", False):
               raise SystemExit("Refusing to upload the business database: the Space must remain private.")
           # Gradio custom frontend and writable ephemeral SQLite path on free ZeroGPU.
+          try:
+              api.delete_space_variable(repo_id=space_id, key="GRADIO_HOT_RELOAD")
+          except Exception:
+              pass
           for key, value in {
               "GRADIO_SSR_MODE": "false",
-              "GRADIO_HOT_RELOAD": "false",
               "CS240_DATA_DIR": "/tmp/cs240-data",
           }.items():
               try:
