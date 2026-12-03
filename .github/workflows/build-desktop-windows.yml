@@ -24,11 +24,8 @@ jobs:
         working-directory: desktop
         run: |
           pyinstaller --noconfirm --clean --windowed --name ControlSystem240 --collect-all webview --collect-all keyring src/control_system_desktop.py
-      - name: Package executable
-        shell: pwsh
-        run: Compress-Archive -Path desktop/dist/ControlSystem240 -DestinationPath ControlSystem240-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: ControlSystem240-Windows
-          path: ControlSystem240-Windows.zip
+          path: desktop/dist/ControlSystem240
           retention-days: 30
