@@ -13,7 +13,7 @@ from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
-from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf
+from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
@@ -453,6 +453,8 @@ def select_business(payload: SelectBusinessIn, request: Request):
                 # Never import a single global Access file into every business.
                 # Each business must receive its own source through /api/local/database/import.
                 business_access = DATA_DIR / "businesses" / payload.business_id / "data.CAB"
+                if not business_access.is_file():
+                    restore_business_file_from_hf(payload.business_id, business_access)
                 if business_access.is_file():
                     try:
                         with db() as connection:
