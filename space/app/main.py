@@ -327,7 +327,7 @@ async def require_original_user(request: Request, call_next):
         "/api/health", "/api/auth/login"
     }
     if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
-        header = request.headers.get("authorization", "")
+        header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
         token = header[7:].strip() if header.lower().startswith("bearer ") else ""
         token_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
         user = None
