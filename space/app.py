@@ -1,8 +1,7 @@
 """Control System 240 Hugging Face Space entrypoint.
 
-Use Gradio 6 Server mode as the single ASGI server. The existing FastAPI
-application contributes its routes, startup handlers, middleware and exception
-handlers; Hugging Face's Gradio launcher owns the process lifecycle.
+Gradio owns the single server process. The business FastAPI routes, middleware,
+startup hooks and shutdown hooks are mounted into the Gradio Server app.
 """
 import sys
 from pathlib import Path
@@ -15,22 +14,21 @@ if str(ROOT) not in sys.path:
 
 from app.main import app as fastapi_app
 
-# Gradio Server is a FastAPI application with the Gradio 6 runtime integrated.
-# It is designed for custom HTML frontends and custom FastAPI routes on Spaces.
 demo = gr.Server()
 
-# Transfer the existing application's routes and lifecycle hooks without
-# starting a second Uvicorn process or monkey-patching demo.launch().
+# Copy route definitions.
 demo.include_router(fastapi_app.router)
 
-# Preserve the middleware stack configured by the business API.
+# IMPORTANT: include_router() does not transfer the source app's startup hooks.
+# Without these, SQLite is never initialized and data.CAB is never imported.
+demo.router.on_startup.extend(fastapi_app.router.on_startup)
+demo.router.on_shutdown.extend(fastapi_app.router.on_shutdown)
+
+# Preserve middleware and exception handling from the business API.
 for middleware in reversed(fastapi_app.user_middleware):
     demo.add_middleware(middleware.cls, **middleware.kwargs)
-
-# Preserve custom exception handlers.
 demo.exception_handlers.update(fastapi_app.exception_handlers)
 
-# Keep a stable name for the CI smoke test.
 application = demo
 
 if __name__ == "__main__":
