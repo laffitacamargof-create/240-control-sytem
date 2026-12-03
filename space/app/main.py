@@ -28,7 +28,8 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "https://mpejkdzuofwsbdjitonr.supabase.
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d")
 CS240_APP_AUTH_KEY = "6HcYQru0dHhaMW2yfJDsvKCxTOxG9ICM9tD37-N7-oU"
 PERSISTENCE_STATUS = {"provider": "Supabase", "enabled": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "restored": False, "saved": False}
-app = FastAPI(title="Control System 240 API", version="0.1.0")
+import gradio as gr
+app = gr.Server(title="Control System 240 API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 @contextmanager
