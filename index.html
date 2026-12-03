@@ -845,4 +845,53 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginEr
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 init();
-</script></body></html>
+</script><script id="cs240-business-interface-loader">
+(()=>{
+ if(window.__cs240InterfaceLoader)return;window.__cs240InterfaceLoader=true;
+ const gateway='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
+ let loadedKey='';
+ const render=async()=>{
+  const token=sessionStorage.getItem('cs240_access_token')||'';
+  if(!token)return;
+  const business=sessionStorage.getItem('cs240_selected_business_id')||'';
+  const key=token+'|'+business;
+  if(key===loadedKey)return;
+  try{
+   const url=gateway+'?path='+encodeURIComponent('/api/business/interface');
+   const response=await fetch(url,{headers:{Authorization:'Bearer '+token}});
+   if(!response.ok)return;
+   const selection=await response.json();
+   loadedKey=key;
+   document.documentElement.dataset.cs240Interface=selection.mode||'default';
+   const host=document.getElementById('cs240-custom-interface');
+   if(host)host.remove();
+   if(selection.mode==='custom'&&selection.config){
+    const config=selection.config,theme=config.theme||{};
+    for(const [name,value] of Object.entries(theme)){
+     if(typeof value==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(value))
+      document.documentElement.style.setProperty('--cs240-'+name.replace(/[^a-z0-9-]/gi,''),value);
+    }
+    const panel=document.createElement('section');panel.id='cs240-custom-interface';
+    panel.style.cssText='margin:18px 0;padding:16px;border:1px solid #d6deea;border-radius:12px;background:var(--cs240-surface,#fff)';
+    const heading=document.createElement('h2');heading.textContent=config.name||'Espacio personalizado';panel.appendChild(heading);
+    for(const item of (Array.isArray(config.layout)?config.layout:[])){
+     if(!item||typeof item!=='object')continue;
+     const card=document.createElement('article');card.style.cssText='margin:10px 0;padding:12px;border:1px solid #e1e7ef;border-radius:9px';
+     const title=document.createElement('h3');title.textContent=String(item.title||item.label||'Módulo personalizado');card.appendChild(title);
+     if(item.description){const p=document.createElement('p');p.textContent=String(item.description);card.appendChild(p);}
+     if(item.text){const p=document.createElement('p');p.textContent=String(item.text);card.appendChild(p);}
+     panel.appendChild(card);
+    }
+    const target=document.querySelector('main')||document.body;target.appendChild(panel);
+    document.dispatchEvent(new CustomEvent('cs240:business-interface-ready',{detail:config}));
+   }else{
+    document.dispatchEvent(new CustomEvent('cs240:business-interface-default'));
+   }
+  }catch(_error){document.documentElement.dataset.cs240Interface='default';}
+ };
+ const observer=new MutationObserver(()=>{if(sessionStorage.getItem('cs240_access_token'))render()});
+ observer.observe(document.documentElement,{childList:true,subtree:true});
+ setInterval(render,1200);
+})();
+</script>
+</body></html>
