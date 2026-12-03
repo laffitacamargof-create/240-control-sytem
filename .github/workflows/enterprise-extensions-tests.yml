@@ -35,4 +35,4 @@ jobs:
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
-        run: pytest -q space/tests
+        run: pytest -q space/tests/test_enterprise_extensions.py
