@@ -1,0 +1,38 @@
+name: Validate enterprise extensions
+on:
+  push:
+    branches:
+      - feature/local-desktop-business-sync
+    paths:
+      - "space/**"
+      - "docs/ENTERPRISE_EXTENSIONS.md"
+      - ".github/workflows/enterprise-extensions-tests.yml"
+  pull_request:
+    branches:
+      - feature/local-desktop-business-sync
+    paths:
+      - "space/**"
+      - ".github/workflows/enterprise-extensions-tests.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: space/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r space/requirements.txt
+      - name: Compile Python modules
+        run: python -m compileall -q space/app space/tests
+      - name: Run test suite
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
+          CS240_AUTH_REQUIRED: "0"
+          CS240_SUPABASE_SYNC: "0"
+        run: pytest -q space/tests
