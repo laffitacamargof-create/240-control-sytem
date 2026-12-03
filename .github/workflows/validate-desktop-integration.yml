@@ -1,0 +1,35 @@
+name: Validate Control System 240 desktop integration
+on:
+  push:
+    branches: [feature/local-desktop-business-sync]
+    paths:
+      - "space/**"
+      - "desktop/**"
+      - "supabase/**"
+      - ".github/workflows/validate-desktop-integration.yml"
+permissions:
+  contents: read
+jobs:
+  source-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile backend and desktop Python
+        run: |
+          python -m py_compile space/app.py space/app/main.py desktop/src/control_system_desktop.py
+      - name: Run business isolation contract tests
+        run: |
+          python -m pip install pytest
+          pytest -q space/tests/test_business_isolation_contract.py
+      - name: Validate JavaScript in the cloud UI
+        run: |
+          python - <<'PY'
+          import re
+          html = open("space/static/index.html", encoding="utf-8").read()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          open("/tmp/cs240-ui.js", "w", encoding="utf-8").write("\n".join(scripts))
+          PY
+          node --check /tmp/cs240-ui.js
