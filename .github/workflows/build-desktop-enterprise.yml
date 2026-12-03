@@ -1,0 +1,39 @@
+name: Build Control System 240 Desktop
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/local-desktop-business-sync
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-desktop-enterprise.yml"
+permissions:
+  contents: read
+  actions: write
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: desktop/requirements.txt
+      - name: Install desktop dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r desktop/requirements.txt
+      - name: Compile source
+        run: python -m py_compile desktop/src/control_system_desktop.py
+      - name: Build Windows application
+        run: pyinstaller --noconfirm --clean --windowed --name ControlSystem240 --collect-all webview --collect-all keyring desktop/src/control_system_desktop.py
+      - name: Package executable
+        shell: pwsh
+        run: Compress-Archive -Path dist/ControlSystem240 -DestinationPath ControlSystem240-Windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ControlSystem240-Windows
+          path: ControlSystem240-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
