@@ -111,6 +111,9 @@ def _load_hf(relpath: str, target: Path):
     except Exception:
         return False
 
+def restore_business_file_from_hf(business_id: str, target: Path) -> bool:
+    return _load_hf(f"businesses/{business_id}/data.CAB", target)
+
 def _ui_path(request: Request) -> Path:
     return DATA_DIR / "businesses" / _business_id(request) / "interface" / "manifest.json"
 
