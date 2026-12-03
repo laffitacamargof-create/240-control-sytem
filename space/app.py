@@ -1,8 +1,4 @@
-"""Control System 240 Gradio Server entrypoint.
-
-The FastAPI routes, middleware, and lifecycle hooks are registered directly
-on gradio.Server in app.main. Gradio launches this ASGI server on port 7860.
-"""
+"""Control System 240 Gradio Server entrypoint for Hugging Face Spaces."""
 import os
 import sys
 from pathlib import Path
@@ -16,8 +12,6 @@ if str(ROOT) not in sys.path:
 
 from app.main import app
 
-demo = app
-application = app
-
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", server_port=7860, show_error=True)
+    # Let Gradio/Hugging Face choose the host and port from its environment.
+    app.launch(show_error=True)
