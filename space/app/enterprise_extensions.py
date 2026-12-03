@@ -78,6 +78,25 @@ def _save_hf(path: Path, relpath: str):
     except Exception as exc:
         raise HTTPException(503, "No se pudo guardar la interfaz en el almacenamiento privado: " + type(exc).__name__)
 
+def archive_business_file_to_hf(business_id: str, source: Path):
+    """Store the raw Access file in the same private per-business HF dataset as its UI."""
+    token = os.getenv("HF_TOKEN", "")
+    repo = os.getenv("CS240_CUSTOM_UI_REPO", "")
+    if not token or not repo:
+        return {"persisted": False, "storage": "not-configured",
+                "warning": "Falta HF_TOKEN o CS240_CUSTOM_UI_REPO en los secretos/variables del Space."}
+    try:
+        from huggingface_hub import HfApi
+        HfApi(token=token).upload_file(
+            path_or_fileobj=str(source),
+            path_in_repo=f"businesses/{business_id}/data.CAB",
+            repo_id=repo, repo_type="dataset",
+            commit_message=f"Archive Access database for business {business_id}"
+        )
+        return {"persisted": True, "storage": "huggingface-private-dataset"}
+    except Exception as exc:
+        return {"persisted": False, "storage": "upload-failed", "warning": type(exc).__name__}
+
 def _load_hf(relpath: str, target: Path):
     token = os.getenv("HF_TOKEN", "")
     repo = os.getenv("CS240_CUSTOM_UI_REPO", "")
