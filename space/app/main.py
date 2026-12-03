@@ -454,8 +454,12 @@ def auth_logout(request: Request):
         except Exception:
             pass
         token_hash = hashlib.sha256(token.encode()).hexdigest()
-        with db() as c:
-            c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
+        db_context = _REQUEST_DB_PATH.set(None)
+        try:
+            with db() as c:
+                c.execute("DELETE FROM web_sessions WHERE token_hash=?", (token_hash,))
+        finally:
+            _REQUEST_DB_PATH.reset(db_context)
     return {"success": True}
 
 class ProductIn(BaseModel):
