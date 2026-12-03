@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import httpx
@@ -1246,4 +1246,4 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 @app.get("/")
 def home():
-    return FileResponse(str(STATIC_DIR / "index.html"))
+    return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
