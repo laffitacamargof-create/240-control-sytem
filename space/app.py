@@ -24,7 +24,7 @@ demo = app
 # This undocumented no-op endpoint satisfies that scan and is never invoked.
 if spaces is not None:
     @app.api(name="zerogpu_startup_probe", api_visibility="undocumented")
-    @spaces.GPU(duration=1)
+    @spaces.GPU
     def _zerogpu_startup_probe():
         return None
 
