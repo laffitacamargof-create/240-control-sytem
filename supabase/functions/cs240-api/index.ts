@@ -12,7 +12,7 @@ function cors(origin: string | null): Headers {
   const h = new Headers({
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization,Content-Type",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type,x-cs240-integration-key,x-cs240-business-id",
     "Access-Control-Max-Age": "600",
   });
   if (origin && allowedOrigin(origin)) h.set("Access-Control-Allow-Origin", origin);
@@ -29,14 +29,16 @@ Deno.serve(async (req: Request) => {
 
   const incoming = new URL(req.url);
   const path = incoming.searchParams.get("path") ?? "";
-  if (!path.startsWith("/api/") || path.includes("..") || path.includes("\\") || path.length > 1024) return json({ detail: "Ruta API no permitida." }, 404);
+  const integrationPath = path === "/mcp" || path.startsWith("/external/v1/read/");
+  if (!(path.startsWith("/api/") || integrationPath) || path.includes("..") || path.includes("\\") || path.length > 1024) return json({ detail: "Ruta API no permitida." }, 404);
   const method = req.method.toUpperCase();
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return json({ detail: "Método no permitido." }, 405);
 
   const isLogin = path.split("?")[0] === "/api/auth/login" && method === "POST";
   const isHealth = path.split("?")[0] === "/api/health" && method === "GET";
+  const isIntegration = integrationPath;
   const userBearer = req.headers.get("Authorization") ?? "";
-  if (!isLogin && !isHealth && !/^Bearer\s+\S+$/i.test(userBearer)) return json({ detail: "Se requiere una sesión válida." }, 401);
+  if (!isLogin && !isHealth && !isIntegration && !/^Bearer\\s+\\S+$/i.test(userBearer)) return json({ detail: "Se requiere una sesión válida." }, 401);
 
   const target = new URL(HF_ORIGIN + path);
   const headers = new Headers({ "Authorization": "Bearer " + hfToken, "Accept": req.headers.get("Accept") ?? "application/json" });
