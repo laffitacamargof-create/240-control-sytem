@@ -334,6 +334,7 @@ class LoginIn(BaseModel):
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
+    db_context_token = None
     protected = request.url.path.startswith("/api/") and request.url.path not in {
         "/api/health", "/api/auth/login"
     }
@@ -356,10 +357,16 @@ async def require_original_user(request: Request, call_next):
         }
         request.state.supabase_token = user["supabase_token"]
         if user["selected_business_id"]:
-            _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
+            db_context_token = _REQUEST_DB_PATH.set(
+                DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3"
+            )
         elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
             return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
-    return await call_next(request)
+    try:
+        return await call_next(request)
+    finally:
+        if db_context_token is not None:
+            _REQUEST_DB_PATH.reset(db_context_token)
 
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
@@ -436,23 +443,26 @@ def select_business(payload: SelectBusinessIn, request: Request):
         c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
     db_path = DATA_DIR / "businesses" / payload.business_id / "controlsystem240.sqlite3"
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    _REQUEST_DB_PATH.set(db_path)
-    init_db()
-    if payload.business_id not in _RESTORED_BUSINESSES:
-        restored = restore_database_from_supabase(token)
-        if not restored:
-            # Never import a single global Access file into every business.
-            # Each business must receive its own source through /api/local/database/import.
-            business_access = DATA_DIR / "businesses" / payload.business_id / "data.CAB"
-            if business_access.is_file():
-                try:
-                    with db() as connection:
-                        import_access(business_access, connection)
-                except Exception as exc:
-                    LEGACY_IMPORT_STATUS["business_import_error"] = str(exc)[:300]
-                persist_database(token, force=True)
-        _RESTORED_BUSINESSES.add(payload.business_id)
-    return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
+    db_context_token = _REQUEST_DB_PATH.set(db_path)
+    try:
+        init_db()
+        if payload.business_id not in _RESTORED_BUSINESSES:
+            restored = restore_database_from_supabase(token)
+            if not restored:
+                # Never import a single global Access file into every business.
+                # Each business must receive its own source through /api/local/database/import.
+                business_access = DATA_DIR / "businesses" / payload.business_id / "data.CAB"
+                if business_access.is_file():
+                    try:
+                        with db() as connection:
+                            import_access(business_access, connection)
+                    except Exception as exc:
+                        LEGACY_IMPORT_STATUS["business_import_error"] = str(exc)[:300]
+                    persist_database(token, force=True)
+            _RESTORED_BUSINESSES.add(payload.business_id)
+        return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
+    finally:
+        _REQUEST_DB_PATH.reset(db_context_token)
 
 @app.post("/api/admin/businesses", status_code=201)
 def create_business(payload: BusinessCreateIn, request: Request):
