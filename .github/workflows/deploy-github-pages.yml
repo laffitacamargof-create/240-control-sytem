@@ -28,7 +28,19 @@ jobs:
           mkdir -p _site
           cp -R space/static/. _site/
           test -s _site/index.html
-          ! find _site -type f \( -iname '*.cab' -o -iname '*.mdb' -o -iname '*.env' \) | grep .
+          python - <<'PY'
+          from pathlib import Path
+          forbidden = [p for p in Path('_site').rglob('*') if p.is_file() and p.suffix.lower() in {'.cab', '.mdb', '.env'}]
+          if forbidden:
+              raise SystemExit(f'Private files found in Pages artifact: {forbidden}')
+          PY
+          python - <<'PY'
+          import re
+          html = Path('_site/index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          Path('/tmp/cs240-pages.js').write_text('\n'.join(scripts), encoding='utf-8')
+          PY
+          node --check /tmp/cs240-pages.js
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
