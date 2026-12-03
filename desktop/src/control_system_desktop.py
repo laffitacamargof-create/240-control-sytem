@@ -122,6 +122,18 @@ class DesktopBridge:
         save_local_password(self.local_username, new)
         return {"success": True}
 
+    def create_local_account(self):
+        username = simpledialog.askstring(APP_NAME, "Nombre de la nueva cuenta local:")
+        if not username or len(username.strip()) < 3:
+            return {"success": False, "error": "El nombre debe tener al menos 3 caracteres."}
+        if username.strip() in load_local_accounts():
+            return {"success": False, "error": "Ya existe esa cuenta local."}
+        password = ask_secret("Contraseña de la nueva cuenta local (mínimo 10 caracteres):")
+        if not password or len(password) < 10:
+            return {"success": False, "error": "La contraseña debe tener al menos 10 caracteres."}
+        save_local_password(username.strip(), password)
+        return {"success": True}
+
     def recover_local_password(self, username=None):
         username = username or self.local_username
         if not username:
@@ -221,6 +233,7 @@ INJECTED_UI = r"""
  add('Sincronizar data.CAB',async()=>{try{const me=await fetch('https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fauth%2Fme',{headers:{Authorization:'Bearer '+auth()}}).then(r=>r.json());if(!me.selected_business_id)throw new Error('Selecciona primero un negocio');const result=await window.pywebview.api.sync_database(auth(),me.selected_business_id);if(result.cancelled)return;alert('Sincronización: '+(result.persisted?'guardada en la nube':'importada; revisa el estado de persistencia')+' · '+(result.tables||0)+' tablas');}catch(e){alert('No se pudo sincronizar: '+e.message)}});
  add('Añadir negocio',async()=>{const name=prompt('Nombre del nuevo negocio:');if(!name)return;const code=prompt('Código de identificación (único):');if(!code)return;try{const r=await api('admin/businesses',{name,code});alert('Negocio creado. Identificación: '+r.business_id);location.reload()}catch(e){alert('No se pudo crear: '+e.message)}});
  add('Nueva cadena',async()=>{const name=prompt('Nombre de la cadena:');if(!name)return;const username=prompt('Usuario web de la cadena:');if(!username)return;const password=prompt('Contraseña web de la cadena (mínimo 10 caracteres):');if(!password)return;const business_name=prompt('Nombre del primer negocio:');if(!business_name)return;const business_code=prompt('Identificación del primer negocio:');if(!business_code)return;try{const r=await api('admin/chains',{name,username,password,business_name,business_code});alert('Cadena creada. Código: '+r.chain_code+' · Negocio: '+r.business_id);location.reload()}catch(e){alert('No se pudo crear: '+e.message)}});
+ add('Añadir cuenta local',async()=>{const r=await window.pywebview.api.create_local_account();alert(r.success?'Cuenta local creada':(r.error||'Operación cancelada'))});
  add('Cambiar contraseña local',async()=>{const r=await window.pywebview.api.change_local_password();alert(r.success?'Contraseña local cambiada':(r.error||'Operación cancelada'))});
  document.body.appendChild(bar);
 })();
