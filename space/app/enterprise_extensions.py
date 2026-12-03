@@ -157,7 +157,7 @@ def create_client_grant(payload: ClientGrant, request: Request):
     return {"client_name":payload.client_name,"access_token":token,"scopes":payload.scopes,
             "warning":"Copia esta clave ahora; no volverá a mostrarse."}
 
-def _external_auth(request: Request, required: str):
+def _external_auth(request: Request, required: str | None):
     token = request.headers.get("x-cs240-integration-key", "").strip()
     if not token.startswith("cs240_ro_"):
         raise HTTPException(401,"Se requiere una clave de integración autorizada.")
@@ -169,7 +169,7 @@ def _external_auth(request: Request, required: str):
         if not row:
             raise HTTPException(401,"Clave revocada o inválida.")
         scopes = set(json.loads(row["scopes"]))
-        if required not in scopes and "read:legacy" not in scopes:
+        if required and required not in scopes and "read:legacy" not in scopes:
             raise HTTPException(403,"El cliente no tiene autorización para esta lectura.")
         return con, row["client_name"]
     except Exception:
@@ -238,6 +238,8 @@ async def mcp_endpoint(request: Request):
     if method == "tools/call":
         params=body.get("params",{}); name=params.get("name"); args=params.get("arguments",{})
         if name == "list_resources":
+            con, _client = _external_auth(request, None)
+            con.close()
             return ok({"content":[{"type":"text","text":json.dumps({"resources":["catalog","sales","inventory","reports"],"read_only":True},ensure_ascii=False)}]})
         if name == "read_resource":
             resource=args.get("resource")
