@@ -1,0 +1,77 @@
+name: Migrate demo CAB to private Hugging Face business storage
+
+on:
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - ".github/workflows/migrate-demo-cab-to-dataset.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cs240-demo-cab-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: rebuild/sistema-ventas-web-api
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Hugging Face client
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Copy demo CAB into its business-scoped private dataset path
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SPACE_ID: francilaffita1027/controlsystem240
+          DATA_REPO_ID: francilaffita1027/240-control-system-data
+          DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
+        run: |
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          from huggingface_hub import HfApi, hf_hub_download
+
+          token = os.environ["HF_TOKEN"]
+          space_id = os.environ["SPACE_ID"]
+          data_repo_id = os.environ["DATA_REPO_ID"]
+          business_id = os.environ["DEMO_BUSINESS_ID"]
+          api = HfApi(token=token)
+
+          api.create_repo(repo_id=data_repo_id, repo_type="dataset", private=True, exist_ok=True)
+          source = Path(hf_hub_download(
+              repo_id=space_id, repo_type="space", filename="data.CAB", token=token
+          ))
+          data = source.read_bytes()
+          if not data:
+              raise RuntimeError("El data.CAB de origen está vacío.")
+          destination = f"businesses/{business_id}/data.CAB"
+          api.upload_file(
+              path_or_fileobj=str(source),
+              path_in_repo=destination,
+              repo_id=data_repo_id,
+              repo_type="dataset",
+              commit_message="Store demo business CAB in its isolated data branch"
+          )
+          if not api.file_exists(repo_id=data_repo_id, repo_type="dataset", filename=destination):
+              raise RuntimeError("No se pudo verificar el archivo en el dataset privado.")
+          print({
+              "business_id": business_id,
+              "path": destination,
+              "bytes": len(data),
+              "sha256": hashlib.sha256(data).hexdigest()
+          })
+
+          # The Space uses this server-only token to read/write the private dataset.
+          api.add_space_secret(repo_id=space_id, key="CS240_HF_DATA_TOKEN", value=token)
+          api.add_space_variable(repo_id=space_id, key="CS240_DATA_REPO_ID", value=data_repo_id)
+          api.add_space_variable(repo_id=space_id, key="CS240_DEMO_BUSINESS_ID", value=business_id)
+          print("Space secret and business storage variables configured.")
+          PY
