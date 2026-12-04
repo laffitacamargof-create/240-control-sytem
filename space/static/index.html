@@ -728,9 +728,9 @@ async function openEditor(){
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El sistema valida existencias de cada ingrediente antes de descontarlas.</div></div>';
     mountLineItems('eSaleLines','eAddSaleLine',recipes,{kind:'recipe',price:true});
     $('eAddSaleExtraction').addEventListener('click',addSaleExtraction);
-    const updateSaleTotal=()=>{const total=readLineItems('eSaleLines').reduce((sum,x)=>sum+x.quantity*x.unit_price,0);$('eCash').value=total.toFixed(2);$('eTransfer').value='0'};
+    const updateSaleTotal=()=>{const total=readLineItems('eSaleLines').reduce((sum,x)=>sum+x.quantity*x.unit_price,0);$('eCash').value=$('eConsignment').checked?'0':total.toFixed(2);$('eTransfer').value='0'};
     $('eSaleLines').addEventListener('input',updateSaleTotal);$('eSaleLines').addEventListener('change',updateSaleTotal);$('eSaleLines').addEventListener('click',updateSaleTotal);updateSaleTotal();
-    $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0}});
+    $('eConsignment').addEventListener('change',updateSaleTotal);
   }else if(['salidas','mermas','transferencias'].includes(editorType)){
     const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
     $('editorTitle').textContent=editorType==='salidas'?'Nueva salida':editorType==='mermas'?'Nueva merma':'Nueva transferencia';
