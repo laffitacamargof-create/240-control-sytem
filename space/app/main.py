@@ -1586,7 +1586,7 @@ def original_sale_pdf(sale_id: int):
             ORDER BY CAST(d.IdCartaTecnica AS INTEGER)
         """,(sale_id,)).fetchall()
         extractions=c.execute("""
-            SELECT Tipo,Monto,Observaciones FROM legacy__Ventas_Extracciones
+            SELECT Tipo,Cantidad,Observaciones FROM legacy__Ventas_Extracciones
             WHERE CAST(IdVenta AS INTEGER)=? ORDER BY rowid
         """,(sale_id,)).fetchall() if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone() else []
         department=c.execute("SELECT Departamento FROM legacy__Departamentos WHERE CAST(IdDpto AS TEXT)=CAST(? AS TEXT)",(header["Departamento"],)).fetchone()
@@ -1600,7 +1600,7 @@ def original_sale_pdf(sale_id: int):
            Paragraph("Fecha: "+escape(str(header["Fecha"] or "")),styles["Normal"]),
            Paragraph("Departamento: "+escape(str(department["Departamento"] if department else header["Departamento"] or "")),styles["Normal"]),
            Paragraph("Cliente: "+escape(str(header["Cliente"] or "")),styles["Normal"]),
-           Paragraph("Entregado a: "+escape(str(header["EntregadoA"] or "")),styles["Normal"]),
+           Paragraph("Entregado a: "+escape(str(header["Entregado"] or "")),styles["Normal"]),
            Paragraph("Consignación: "+("Sí" if as_true(header["Consignacion"]) else "No"),styles["Normal"]),
            Spacer(1,8)]
     data=[["Código","Artículo / carta técnica","Cantidad","Precio","Importe"]]
@@ -1625,7 +1625,7 @@ def original_sale_pdf(sale_id: int):
         story.append(Paragraph("Extracciones",styles["Heading3"]))
         extraction_data=[["Tipo","Observaciones","Importe"]]
         for row in extractions:
-            amount=float(row["Monto"] or 0);extraction_total+=amount
+            amount=float(row["Cantidad"] or 0);extraction_total+=amount
             extraction_data.append([escape(str(row["Tipo"] or "")),escape(str(row["Observaciones"] or "")),f"{amount:,.2f}"])
         story.append(Table(extraction_data,colWidths=[45*mm,95*mm,32*mm],style=TableStyle([
             ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#dce5ed")),
