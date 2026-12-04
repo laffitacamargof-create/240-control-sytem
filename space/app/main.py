@@ -1008,7 +1008,7 @@ def original_report(report_type: str, request: Request, year: int | None = None,
         if report_type=="top-ventas":
             return top_sales(c,limit)
         if report_type=="cuadre-caja":
-            return cash_reconciliation(c)
+            return [cash_reconciliation(c)]
         if report_type=="arqueo-cup":
             expected_cash = float(request.query_params.get("expected_cash", "0") or 0)
             counts = {key: request.query_params.get(key, "0") for key in (
