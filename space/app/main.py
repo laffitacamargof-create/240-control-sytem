@@ -601,7 +601,7 @@ def health():
         has_products=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
         products=int(c.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) if has_products else 0
     ready=tables>0 and products>0
-    return {"ok":ready,"status":"ok" if ready else "degraded","service":"Control System 240",
+    return {"ok":ready,"status":"ok" if ready else "degraded","service":"240 Control System",
             "version":app.version,"database":"sqlite","source":ACCESS_DB_PATH.name if ACCESS_DB_PATH.exists() else None,
             "tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
 
