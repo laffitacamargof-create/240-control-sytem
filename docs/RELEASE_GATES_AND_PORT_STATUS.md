@@ -10,7 +10,7 @@ This document distinguishes implemented code from release-ready behavior. Passin
 - Original inventory balance calculation and movement ledger.
 - Receipts, issues, transfers, losses, technical-card consumption, elaborations, sales, POS, and returns across the supported backend operations.
 - Multi-line document handling, including repeated recipe lines without duplicate component deductions.
-- Cash reconciliation, cash denominations, transfers, vouchers, refunds, and cash-close inventory using the original live POS `TEMP` table.
+- Cash reconciliation, cash denominations, transfers, vouchers, refunds, and cash-close inventory using the original `CuadreCaja_Load` reconstruction of `TEMP` from positive POS history, without mutating a shared temporary table.
 - Sale extractions, cumulative consignment payments, sale component availability check, and sale PDF output.
 - Original period-report date, department, and product filters.
 - Automatic daily expense generation, expense edit/delete, associated technical-card codes, and Access classifier import for units and families.
