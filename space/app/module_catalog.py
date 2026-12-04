@@ -42,6 +42,10 @@ MODULE_GROUPS = [
  ]},
  {"name":"Caja","items":[
   {"id":"cuadre-caja","name":"Cuadre de caja","form":"CuadreCaja","tables":["POS","POS_Detalle","POS_Devolucion"]},
+  {"id":"cuadre-caja-transferencias","name":"Detalle de transferencias","form":"CuadreCaja_Transferencias","tables":["POS"]},
+  {"id":"cuadre-caja-vales","name":"Detalle de vales","form":"CuadreCaja_Vales","tables":["POS","POS_Detalle","CartasTecnicas"]},
+  {"id":"cuadre-caja-devoluciones","name":"Detalle de devoluciones","form":"CuadreCaja_Devoluciones","tables":["POS_Devolucion"]},
+  {"id":"cuadre-caja-inventario","name":"Inventario de cierre","form":"CuadreCaja_Inventario","tables":["ConsultaExistencias","POS_Detalle"]},
   {"id":"borrar-caja","name":"Borrar caja","form":"Form1","tables":[]},
   {"id":"arqueo-cup","name":"Arqueo CUP","form":"ArqueoCUP","tables":["Ventas_BilletesMonedas"]}
  ]},
