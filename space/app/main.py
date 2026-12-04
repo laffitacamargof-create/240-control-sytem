@@ -1627,6 +1627,7 @@ async def mcp_endpoint(request: Request):
     if method == "tools/call":
         try:
             result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
+            structured_result = result if isinstance(result, dict) else {"items": result}
             ai_access = getattr(request.state, "ai_access", None)
             if ai_access:
                 row_count = len(result.get("rows", [])) if isinstance(result, dict) else (len(result) if isinstance(result, list) else 1)
@@ -1642,7 +1643,7 @@ async def mcp_endpoint(request: Request):
                 "jsonrpc": "2.0", "id": request_id,
                 "result": {
                     "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
-                    "structuredContent": result,
+                    "structuredContent": structured_result,
                     "isError": False
                 }
             })
