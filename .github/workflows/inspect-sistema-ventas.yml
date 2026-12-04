@@ -10,6 +10,7 @@ on:
       - "sistema de venta.rar"
       - "data.CAB"
       - "data.mdb"
+      - "docs/TENANT_ISOLATION_AND_PERSISTENCE.md"
   workflow_dispatch:
 
 permissions:
