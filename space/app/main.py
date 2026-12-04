@@ -24,13 +24,19 @@ DEMO_BUSINESS_ID = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-
 DEMO_DB_PATH = DATA_DIR / "businesses" / DEMO_BUSINESS_ID / "controlsystem240.sqlite3"
 _REQUEST_DB_PATH = ContextVar("cs240_request_db_path", default=None)
 _RESTORED_BUSINESSES = set()
+def is_auth_store_path(path: Path) -> bool:
+    resolved = path.resolve()
+    # The path-shape rule also supports isolated auth-store fixtures in tests.
+    return resolved == AUTH_DB_PATH.resolve() or (path.name == "sessions.sqlite3" and path.parent.name == "auth")
+
+
 def active_db_path():
     selected = _REQUEST_DB_PATH.get()
     if selected is not None:
         return selected
     # In unauthenticated CI/test mode, route legacy calls to the isolated demo
     # tenant. A test that overrides DB_PATH gets its own temporary tenant file.
-    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and DB_PATH.resolve() == AUTH_DB_PATH.resolve():
+    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and is_auth_store_path(DB_PATH):
         return DEMO_DB_PATH
     return DB_PATH
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -69,7 +75,7 @@ def init_db():
     """
     path = active_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    is_auth_store = path.resolve() == AUTH_DB_PATH.resolve()
+    is_auth_store = is_auth_store_path(path)
     with db() as c:
         c.execute("PRAGMA foreign_keys=ON")
         if is_auth_store:
@@ -238,7 +244,7 @@ def startup():
     # When CI overrides DB_PATH, initialize/import into that isolated temporary
     # tenant so the same API contract tests exercise real Access business tables.
     # Production keeps auth sessions and the demo tenant physically separate.
-    if DB_PATH.resolve() != AUTH_DB_PATH.resolve():
+    if not is_auth_store_path(DB_PATH):
         try:
             with db() as test_connection:
                 LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, test_connection)
