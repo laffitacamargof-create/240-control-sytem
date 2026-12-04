@@ -510,37 +510,41 @@ def create_chain(payload: ChainCreateIn, request: Request):
 
 @app.post("/api/local/database/import")
 async def import_local_business_database(request: Request):
-    """Receive one business' own Access database from its paired desktop client."""
+    """Import and archive one Access database inside its own isolated business context."""
     user = getattr(request.state, "current_user", None) or {}
-    business_id = user.get("selected_business_id")
+    business_id = str(user.get("selected_business_id") or "")
     token = getattr(request.state, "supabase_token", None)
     if not business_id or not token:
         raise HTTPException(409, "Primero debe seleccionar un negocio.")
     requested_business = request.headers.get("x-cs240-business-id", "").strip()
-    if requested_business and requested_business != str(business_id):
+    if requested_business and requested_business != business_id:
         raise HTTPException(409, "La sesión cambió de negocio; no se importó ningún archivo.")
     raw = await request.body()
     if not raw or len(raw) > 64 * 1024 * 1024:
         raise HTTPException(413, "El archivo está vacío o supera el límite de 64 MiB.")
-    business_dir = DATA_DIR / "businesses" / str(business_id)
+    business_dir = DATA_DIR / "businesses" / business_id
     business_dir.mkdir(parents=True, exist_ok=True)
     staged = business_dir / "data.CAB.uploading"
     source = business_dir / "data.CAB"
+    db_path = business_dir / "controlsystem240.sqlite3"
+    context_token = _REQUEST_DB_PATH.set(db_path)
     try:
         staged.write_bytes(raw)
         info = inspect_access(staged)
         if not info.get("available"):
-            raise HTTPException(422, "No se pudo validar el archivo Access. Compruebe que sea el data.CAB de este negocio y que mdbtools esté disponible.")
+            raise HTTPException(422, "No se pudo validar el archivo Access. Compruebe que sea una base Access válida y que mdbtools esté disponible.")
+        # Ensure the business database exists and is selected before importing.
+        init_db()
         staged.replace(source)
         with db() as connection:
             imported = import_access(source, connection)
         if not imported.get("available"):
             raise HTTPException(422, "No se pudo importar la base de datos.")
         persisted = persist_database(token, force=True)
-        huggingface_archive = archive_business_file_to_hf(str(business_id), source)
+        huggingface_archive = archive_business_file_to_hf(business_id, source)
         return {
             "success": True,
-            "business_id": str(business_id),
+            "business_id": business_id,
             "sha256": info.get("sha256"),
             "size_bytes": info.get("size_bytes"),
             "tables": info.get("table_count"),
@@ -555,6 +559,8 @@ async def import_local_business_database(request: Request):
     except Exception as exc:
         staged.unlink(missing_ok=True)
         raise HTTPException(500, "Falló la importación segura de la base de datos.") from exc
+    finally:
+        _REQUEST_DB_PATH.reset(context_token)
 
 @app.get("/api/auth/me")
 def auth_me(request: Request):
