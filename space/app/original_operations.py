@@ -90,9 +90,8 @@ def create_receipt(c, *, department_id: int, supplier: str, notes: str, doc_date
                  VALUES(?,?,?,?,?,?)''',(receipt_id,doc_date or date.today().isoformat(),"False",department_id,notes,supplier))
     c.executemany('''INSERT INTO legacy__Recepciones_Detalle(IdRecepcion,Codigo,PCosto,Cantidad)
                      VALUES(?,?,?,?)''',[(receipt_id,int(x["code"]),float(x["unit_cost"]),float(x["quantity"])) for x in items])
-    for item in items:
-        c.execute("UPDATE legacy__Productos SET PCosto=? WHERE CAST(Codigo AS INTEGER)=?",
-                  (float(item["unit_cost"]),int(item["code"])))
+    # A draft receipt must not mutate the active product cost. The original
+    # cost is applied atomically only when the receipt is inventoried.
     return receipt_id
 
 def post_receipt(c, receipt_id: int) -> None:
