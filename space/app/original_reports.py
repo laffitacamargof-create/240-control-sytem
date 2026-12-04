@@ -230,13 +230,16 @@ def cash_inventory_check(c, department_id: int = 2):
     """Reproduce CuadreCaja_Inventario using the posted stock query and POS TEMP rows."""
     stock = [item for item in calculate_stock(c, department=department_id) if item["active"]]
     sold = {}
-    # The original CuadreCaja_Inventario reads the live POS TEMP table,
-    # not the persisted POS_Detalle history.
-    if _has(c, "TEMP"):
+    # CuadreCaja_Load rebuilds TEMP from every positive POS_Detalle row
+    # before opening CuadreCaja_Inventario. Query that source directly so
+    # concurrent cloud sessions do not overwrite one shared TEMP table.
+    if _has(c, "POS") and _has(c, "POS_Detalle"):
         rows = c.execute("""
-            SELECT Codigo,SUM(CAST(Cant AS REAL)) AS Vendido
-            FROM legacy__TEMP
-            GROUP BY Codigo
+            SELECT x.Codigo,SUM(CAST(x.Cantidad AS REAL)) AS Vendido
+            FROM legacy__POS p
+            JOIN legacy__POS_Detalle x ON CAST(p.IdVenta AS TEXT)=CAST(x.IdVenta AS TEXT)
+            WHERE CAST(x.Cantidad AS REAL)>0
+            GROUP BY x.Codigo
         """).fetchall()
         sold = {int(float(row["Codigo"] or 0)): float(row["Vendido"] or 0) for row in rows}
     result = []
