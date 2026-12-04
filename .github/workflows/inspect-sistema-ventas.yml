@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - feature/local-desktop-business-sync
     paths:
       - ".github/workflows/inspect-sistema-ventas.yml"
       - "sistema de venta.rar"
@@ -109,29 +110,6 @@ jobs:
           print("Table row counts: " + ", ".join(f"{t['name']}={t['rows']}" for t in tables))
           PY
 
-      - name: Hash original user credentials for private application login
-        run: |
-          python -m pip install bcrypt
-          python - <<'PY'
-          import csv, io, json, subprocess, bcrypt
-          raw = subprocess.run(["mdb-export", "data.CAB", "Usuarios"], check=True,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
-          rows = list(csv.DictReader(io.StringIO(raw)))
-          result = []
-          for row in rows:
-              password = row.get("Clave") or ""
-              if not password:
-                  continue
-              result.append({
-                  "user_id": str(row.get("IdUsuario") or ""),
-                  "username": str(row.get("Usuario") or ""),
-                  "admin": str(row.get("Admin") or "").strip().lower() in {"true","1","-1","yes"},
-                  "password_hash": bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("ascii")
-              })
-          with open("output/USERS_SEED.json", "w", encoding="utf-8") as f:
-              json.dump(result, f, ensure_ascii=False)
-          print(f"Prepared {len(result)} password hashes. Plaintext credentials were not written to the artifact or logs.")
-          PY
       - name: Upload private workflow artifacts
         uses: actions/upload-artifact@v4
         with:
