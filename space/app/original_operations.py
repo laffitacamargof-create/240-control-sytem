@@ -715,3 +715,65 @@ def save_cash_count(c, sale_id: int, counts: dict[str, Any]) -> None:
     quoted = ",".join('"' + field + '"' for field in fields)
     placeholders = ",".join("?" for _ in fields)
     c.execute(f"INSERT INTO {table} ({quoted}) VALUES ({placeholders})", values)
+
+
+def list_associated_recipe_codes(c, recipe_id: int):
+    if not exists(c, "CartasTecnicas_Asociadas"):
+        raise ValueError("La tabla original CartasTecnicas_Asociadas no está disponible.")
+    if not c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?", (recipe_id,)).fetchone():
+        raise LookupError("Carta técnica no encontrada.")
+    rows = c.execute(
+        "SELECT IdCartaTecnica,Codigo FROM legacy__CartasTecnicas_Asociadas "
+        "WHERE CAST(IdCartaTecnica AS INTEGER)=? ORDER BY Codigo",
+        (recipe_id,)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def create_associated_recipe_code(c, recipe_id: int, code: str):
+    code = str(code or "").strip()
+    if not code or len(code) > 30:
+        raise ValueError("El código asociado debe tener entre 1 y 30 caracteres.")
+    if not exists(c, "CartasTecnicas_Asociadas"):
+        raise ValueError("La tabla original CartasTecnicas_Asociadas no está disponible.")
+    if not c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?", (recipe_id,)).fetchone():
+        raise LookupError("Carta técnica no encontrada.")
+    if c.execute("SELECT 1 FROM legacy__CartasTecnicas_Asociadas WHERE Codigo=?", (code,)).fetchone():
+        raise ValueError("Este código ya está asociado a otra carta técnica.")
+    if c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE Codigo=?", (code,)).fetchone():
+        raise ValueError("Este código ya es el código principal de una carta técnica.")
+    c.execute("INSERT INTO legacy__CartasTecnicas_Asociadas(IdCartaTecnica,Codigo) VALUES(?,?)", (recipe_id, code))
+    return {"IdCartaTecnica": recipe_id, "Codigo": code}
+
+
+def update_associated_recipe_code(c, recipe_id: int, old_code: str, new_code: str):
+    old_code = str(old_code or "").strip()
+    new_code = str(new_code or "").strip()
+    if not new_code or len(new_code) > 30:
+        raise ValueError("El código asociado debe tener entre 1 y 30 caracteres.")
+    current = c.execute(
+        "SELECT 1 FROM legacy__CartasTecnicas_Asociadas WHERE CAST(IdCartaTecnica AS INTEGER)=? AND Codigo=?",
+        (recipe_id, old_code)
+    ).fetchone()
+    if not current:
+        raise LookupError("Código asociado no encontrado en esta carta técnica.")
+    if new_code != old_code:
+        if c.execute("SELECT 1 FROM legacy__CartasTecnicas_Asociadas WHERE Codigo=?", (new_code,)).fetchone():
+            raise ValueError("Este código ya está asociado a otra carta técnica.")
+        if c.execute("SELECT 1 FROM legacy__CartasTecnicas WHERE Codigo=?", (new_code,)).fetchone():
+            raise ValueError("Este código ya es el código principal de una carta técnica.")
+    c.execute(
+        "UPDATE legacy__CartasTecnicas_Asociadas SET Codigo=? WHERE CAST(IdCartaTecnica AS INTEGER)=? AND Codigo=?",
+        (new_code, recipe_id, old_code)
+    )
+    return {"IdCartaTecnica": recipe_id, "Codigo": new_code}
+
+
+def delete_associated_recipe_code(c, recipe_id: int, code: str):
+    cur = c.execute(
+        "DELETE FROM legacy__CartasTecnicas_Asociadas WHERE CAST(IdCartaTecnica AS INTEGER)=? AND Codigo=?",
+        (recipe_id, str(code))
+    )
+    if cur.rowcount == 0:
+        raise LookupError("Código asociado no encontrado en esta carta técnica.")
+    return {"deleted": True, "recipe_id": recipe_id, "code": str(code)}
