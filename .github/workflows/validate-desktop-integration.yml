@@ -33,6 +33,7 @@ jobs:
           CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
+          CS240_APP_AUTH_KEY: "ci-only-test-signing-key-not-for-production"
         run: pytest -q space/tests
       - name: Validate JavaScript in the cloud UI
         run: |
