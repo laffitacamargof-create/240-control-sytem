@@ -305,7 +305,7 @@ function renderDocumentTable(type,rows,columns){
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
   let action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
   if(type==='sales'&&['true','1','-1','yes'].includes(String(r.Consignacion).toLowerCase())){
-   action+=' <button class="actionbtn" onclick="registerSalePayment('+Number(id)+','+Number(r.TOTAL||r.Importe||0)+','+Number(r.Pagado||0)+')">Registrar pago</button>';
+   action+=' <button class="actionbtn" onclick="registerSalePayment('+Number(id)+','+Number(r.Importe||0)+','+Number(r.Pagado||0)+')">Registrar pago</button>';
   }
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
  }).join('');
