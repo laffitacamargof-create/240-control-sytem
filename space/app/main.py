@@ -440,8 +440,18 @@ def select_business(payload: SelectBusinessIn, request: Request):
     if not selected.get("success"):
         raise HTTPException(403, "El negocio no pertenece a esta cuenta o está inactivo.")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    with db() as c:
-        c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
+    # Authentication sessions live in the isolated auth database, never in a tenant DB.
+    auth_context_token = _REQUEST_DB_PATH.set(None)
+    try:
+        with db() as c:
+            changed = c.execute(
+                "UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?",
+                (payload.business_id, token_hash)
+            ).rowcount
+        if changed != 1:
+            raise HTTPException(401, "La sesión ya no está disponible.")
+    finally:
+        _REQUEST_DB_PATH.reset(auth_context_token)
     db_path = DATA_DIR / "businesses" / payload.business_id / "controlsystem240.sqlite3"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db_context_token = _REQUEST_DB_PATH.set(db_path)
