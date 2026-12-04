@@ -29,3 +29,6 @@ La sincronización local requiere Windows encendido y sesión vigente. La instan
 ## Verificación necesaria antes de producción
 
 Las pruebas automatizadas cubren el aislamiento físico entre dos archivos SQLite, el almacén de autenticación, el snapshot por negocio y la eliminación de tablas sensibles del snapshot. Aún se requieren pruebas de aceptación con usuarios/negocios distintos, restauración después de reiniciar el Space, comparación completa de operaciones e informes contra el programa original y verificación del instalador en Windows real.
+
+
+The source archive inventory is generated in CI without exporting account credentials.
