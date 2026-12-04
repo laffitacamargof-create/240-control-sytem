@@ -28,3 +28,27 @@ def test_pos_ticket_and_partial_return(tmp_path, monkeypatch):
         after=client.get("/api/original/stock").json()
         assert len(before)==len(after)
         assert all(abs(x["stock"]-y["stock"])<1e-8 for x,y in zip(before,after))
+
+
+def test_pos_multi_item_ticket_and_multi_item_return(tmp_path, monkeypatch):
+    monkeypatch.setattr(main,"DB_PATH",tmp_path/"pos-multi.sqlite3")
+    with TestClient(main.app) as client:
+        recipes=[x for x in client.get("/api/original/recipes").json() if x.get("Codigo")][:2]
+        assert len(recipes)==2
+        items=[{"code":str(x["Codigo"]),"quantity":1,"unit_price":float(x["PVenta"] or 0)} for x in recipes]
+        total=sum(x["quantity"]*x["unit_price"] for x in items)
+        created=client.post("/api/original/pos",json={
+            "total_cash":total,"total_transfer":0,"items":items
+        })
+        assert created.status_code==201,created.text
+        sale_id=created.json()["id"]
+        detail=client.get("/api/original/pos/"+str(sale_id)).json()
+        assert len(detail["items"])==2
+        returned=client.post("/api/original/pos/"+str(sale_id)+"/return",json={
+            "total_cash":total/2,"total_transfer":0,
+            "items":[{"code":str(x["Codigo"]),"quantity":0.5} for x in recipes]
+        })
+        assert returned.status_code==200,returned.text
+        final=client.get("/api/original/pos/"+str(sale_id)).json()
+        assert len(final["returns"])==1
+        assert all(abs(float(x["Cantidad"])-0.5)<1e-8 for x in final["items"])
