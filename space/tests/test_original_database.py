@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app import main
 
 
-def test_real_data_cab_bootstrap_and_read_only_original_views():
+def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
     if not main.ACCESS_DB_PATH.is_file():
         pytest.skip("data.CAB is not mounted in this test environment")
     with TestClient(main.app) as client:
