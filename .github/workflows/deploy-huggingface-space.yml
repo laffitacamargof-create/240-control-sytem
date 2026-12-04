@@ -88,6 +88,7 @@ jobs:
           CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
+          CS240_APP_AUTH_KEY: "ci-only-test-signing-key-not-for-production"
           CS240_DEMO_BUSINESS_ID: "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0"
         run: |
           python - <<'PY'
@@ -119,6 +120,7 @@ jobs:
           CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
+          CS240_APP_AUTH_KEY: "ci-only-test-signing-key-not-for-production"
         run: pytest -q space/tests
 
       - name: Upload server to private Hugging Face Space
