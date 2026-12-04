@@ -1129,7 +1129,7 @@ def original_report(report_type: str, request: Request, year: int | None = None,
         if report_type=="submayor":
             if code is None or department_id is None:
                 raise HTTPException(400,"El submayor requiere código de producto y departamento.")
-            return inventory_ledger(c,code,department_id)
+            return inventory_ledger(c,code,department_id,date_from,date_to)
         if report_type=="ventas-periodo-detallado":
             return detailed_sales_period(c,date_from,date_to,department_id or 0)
         if report_type=="salidas-periodo":
