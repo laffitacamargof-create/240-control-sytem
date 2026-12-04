@@ -304,8 +304,11 @@ function renderDocumentTable(type,rows,columns){
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
   let action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
-  if(type==='sales'&&['true','1','-1','yes'].includes(String(r.Consignacion).toLowerCase())){
-   action+=' <button class="actionbtn" onclick="registerSalePayment('+Number(id)+','+Number(r.Importe||0)+','+Number(r.Pagado||0)+')">Registrar pago</button>';
+  if(type==='sales'){
+   action+=' <button class="actionbtn" onclick="showSaleInventoryCheck('+Number(id)+')">Chequear existencia</button>';
+   if(['true','1','-1','yes'].includes(String(r.Consignacion).toLowerCase())){
+    action+=' <button class="actionbtn" onclick="registerSalePayment('+Number(id)+','+Number(r.Importe||0)+','+Number(r.Pagado||0)+')">Registrar pago</button>';
+   }
   }
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
  }).join('');
@@ -352,6 +355,15 @@ async function deleteAssociatedCodeByValue(encoded){
  if(!confirm('¿Eliminar el código asociado '+code+'?'))return;
  try{await api('original/recipes/'+recipeId+'/associated-codes/'+encodeURIComponent(code),{method:'DELETE'});manageAssociatedCodes(recipeId)}
  catch(e){$('moduleInfo').textContent='No se pudo eliminar el código: '+e.message}
+}
+async function showSaleInventoryCheck(id){
+ try{
+  const rows=await api('original/sales/'+id+'/inventory-check');
+  $('editorTitle').textContent='Existencias requeridas · Venta '+id;
+  const body=rows.map(x=>'<tr class="'+(x.insufficient?'insufficient-stock':'')+'"><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.unit)+'</td><td>'+money(x.stock)+'</td><td>'+money(x.quantity_required)+'</td><td>'+money(x.available_after_sale)+'</td></tr>').join('');
+  $('editorBody').innerHTML='<div class="wide"><p>Comparación de existencias actuales con el consumo calculado por las cartas técnicas de esta venta. Las filas rosadas indican insuficiencia.</p><table><thead><tr><th>Código</th><th>Producto</th><th>Unidad</th><th>Existencia</th><th>Requerido</th><th>Final</th></tr></thead><tbody>'+(body||'<tr><td colspan="6">No hay componentes asociados a esta venta.</td></tr>')+'</tbody></table></div>';
+  $('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudo comprobar la existencia: '+e.message}
 }
 async function registerSalePayment(id,total,paid){
  const entered=prompt('Importe total acumulado pagado para la venta '+id+' (ya registrado: '+paid+'):',String(paid));
