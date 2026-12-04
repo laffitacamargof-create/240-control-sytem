@@ -5,13 +5,19 @@ from app import main
 def test_multi_line_receipt_draft_and_post_preserve_original_stock_and_cost_rules(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "multi-receipt.sqlite3")
     with TestClient(main.app) as client:
-        department = client.get("/api/original/departments").json()[0]["id"]
         products = [p for p in client.get("/api/original/products?active=true").json() if p["unit_cost"] > 0]
-        assert len(products) >= 2
-        chosen = products[:2]
-        before_stock = {p["code"]: next(x["stock"] for x in client.get("/api/original/stock").json()
-                                         if x["code"] == p["code"] and x["department_id"] == department)
-                        for p in chosen}
+        stock_rows = client.get("/api/original/stock").json()
+        departments = sorted({x["department_id"] for x in stock_rows}, key=str)
+        selected = None
+        for department_id in departments:
+            available_rows = {str(x["code"]): x for x in stock_rows if str(x["department_id"]) == str(department_id)}
+            candidates = [p for p in products if str(p["code"]) in available_rows]
+            if len(candidates) >= 2:
+                selected = (department_id, candidates[:2], available_rows)
+                break
+        assert selected is not None, "No department has two catalog products in the stock view"
+        department, chosen, stock_index = selected
+        before_stock = {p["code"]: float(stock_index[str(p["code"])]["stock"]) for p in chosen}
         before_cost = {p["code"]: p["unit_cost"] for p in chosen}
         payload = {
             "department_id": department, "supplier": "Multi-line integration",
@@ -47,14 +53,18 @@ def test_multi_line_receipt_draft_and_post_preserve_original_stock_and_cost_rule
 def test_multi_line_stock_movement_posts_each_line(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "multi-stock.sqlite3")
     with TestClient(main.app) as client:
-        department = client.get("/api/original/departments").json()[0]["id"]
-        stock = [x for x in client.get("/api/original/stock").json()
-                 if x["department_id"] == department and x["stock"] >= 1]
-        assert len(stock) >= 2
+        stock_rows = client.get("/api/original/stock").json()
+        by_department = {}
+        for row in stock_rows:
+            if float(row["stock"]) >= 1:
+                by_department.setdefault(str(row["department_id"]), []).append(row)
+        eligible = next(((key, rows) for key, rows in by_department.items() if len(rows) >= 2), None)
+        assert eligible is not None, "No department has two products with stock >= 1"
+        department, stock = eligible
         chosen = stock[:2]
         before = {x["code"]: x["stock"] for x in chosen}
         created = client.post("/api/original/stock-docs/mermas", json={
-            "department_id": department,
+            "department_id": int(department),
             "notes": "Two-line inventory movement",
             "items": [{"code": x["code"], "quantity": 0.1} for x in chosen]
         })
@@ -64,7 +74,7 @@ def test_multi_line_stock_movement_posts_each_line(tmp_path, monkeypatch):
         posted = client.post("/api/original/stock-docs/mermas/" + str(created.json()["id"]) + "/post")
         assert posted.status_code == 200, posted.text
         after = {x["code"]: x["stock"] for x in client.get("/api/original/stock").json()
-                 if x["department_id"] == department}
+                 if str(x["department_id"]) == str(department)}
         for x in chosen:
             assert abs(before[x["code"]] - after[x["code"]] - 0.1) < 1e-7
 
