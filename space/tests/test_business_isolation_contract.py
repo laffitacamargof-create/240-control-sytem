@@ -34,3 +34,19 @@ def test_desktop_source_has_per_account_local_passwords_and_private_sync():
     assert "PBKDF2_ROUNDS = 310_000" in source
     assert "def sync_database(self, token, business_id):" in source
     assert "master-recovery" in source
+
+def test_access_import_sets_and_resets_per_business_database_context():
+    source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
+    start = source.index('@app.post("/api/local/database/import")')
+    end = source.index('@app.get("/api/auth/me")', start)
+    route = source[start:end]
+    assert 'db_path = business_dir / "controlsystem240.sqlite3"' in route
+    assert 'context_token = _REQUEST_DB_PATH.set(db_path)' in route
+    assert 'with db() as connection:' in route
+    assert 'finally:' in route
+    assert '_REQUEST_DB_PATH.reset(context_token)' in route
+
+def test_background_sync_is_installed_with_desktop_application():
+    source = (ROOT / "desktop" / "installer" / "240-Control-System.iss").read_text(encoding="utf-8")
+    assert 'dist\\\\240Sync.exe' in source or 'dist\\240Sync.exe' in source
+    assert '{userstartup}' in source
