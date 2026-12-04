@@ -1,0 +1,77 @@
+name: Build and package 240 Control System Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/local-desktop-business-sync
+    paths:
+      - "desktop/**"
+      - "space/**"
+      - ".github/workflows/build-desktop-installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: desktop/requirements.txt
+
+      - name: Install Python dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r desktop/requirements.txt
+          python -m pip install -r space/requirements.txt
+
+      - name: Validate Python sources and focused tests
+        shell: pwsh
+        env:
+          PYTHONPATH: space
+        run: |
+          python -m py_compile desktop/src/control_system_desktop.py space/app.py space/app/main.py space/app/enterprise_extensions.py space/app/original_logic.py space/app/original_operations.py
+          python -m pytest -q space/tests/test_business_isolation_contract.py space/tests/test_enterprise_extensions.py
+
+      - name: Build desktop application
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name ControlSystem240 --collect-all webview --collect-all keyring desktop/src/control_system_desktop.py
+          if (!(Test-Path "dist/ControlSystem240/ControlSystem240.exe")) { throw "No se generó ControlSystem240.exe" }
+
+      - name: Download WebView2 Evergreen Bootstrapper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "desktop/installer" | Out-Null
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "desktop/installer/MicrosoftEdgeWebview2Setup.exe"
+          if ((Get-Item "desktop/installer/MicrosoftEdgeWebview2Setup.exe").Length -lt 100000) { throw "Descarga de WebView2 incompleta" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "No se encontró Inno Setup Compiler" }
+          & $iscc "desktop/installer/240-Control-System.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup terminó con error $LASTEXITCODE" }
+          if (!(Test-Path "dist/installer/240-Control-System-Setup.exe")) { throw "No se generó el instalador" }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: 240-Control-System-Windows-Installer
+          path: dist/installer/240-Control-System-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
