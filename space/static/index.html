@@ -512,9 +512,11 @@ async function loadTable(){
     let url='original/reports/'+type;
     if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='?code='+reportFilters.code+'&department_id='+reportFilters.department_id;
     if(type==='arqueo-cup'&&reportFilters.arqueo)url+='?'+new URLSearchParams(reportFilters.arqueo).toString();
-    const rows=await api(url);
+    const response=await api(url);
+    const rows=Array.isArray(response)?response:[response];
     const mapped=rows.map(r=>{
       const x={...r};
+      if(type==='arqueo-cup')delete x.counts;
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
@@ -687,12 +689,18 @@ async function openEditor(){
       '<div><label><input id="eActive" type="checkbox" checked style="width:auto;min-height:0"> Usuario activo</label></div>';
   }else if(editorType==='arqueo-cup'){
     const denominations=[5000,2000,1000,500,200,100,50,20,10,5,3,1];
+    const [reconciliation,saved]=await Promise.all([
+      api('original/reports/cuadre-caja'),
+      api('original/reports/arqueo-cup?id_venta=0&expected_cash=0')
+    ]);
+    const expected=Number(reconciliation?.[0]?.net_cash||0);
+    const counts=saved.counts||{};
     $('editorTitle').textContent='Arqueo de caja · CUP y USD';
-    body.innerHTML='<div class="wide"><label>Efectivo esperado en caja (CUP)</label><input id="eExpectedCash" type="number" min="0" step="0.01" value="0"></div>'+
-      denominations.map(d=>'<div><label>Billetes/monedas de '+d+' CUP</label><input id="eB'+d+'" type="number" min="0" step="1" value="0"></div>').join('')+
-      '<div><label>Importe contado en USD</label><input id="eUSDAmount" type="number" min="0" step="0.01" value="0"></div>'+
-      '<div><label>Tasa de cambio (CUP/USD)</label><input id="eUSDRate" type="number" min="0" step="0.0001" value="0"></div>'+
-      '<div class="wide editorhint">El cálculo convierte USD a CUP y compara el total contado con el efectivo esperado.</div>';
+    body.innerHTML='<div class="wide"><label>Efectivo esperado en caja (CUP)</label><input id="eExpectedCash" type="number" min="0" step="0.01" value="'+expected+'"></div>'+
+      denominations.map(d=>'<div><label>Billetes/monedas de '+d+' CUP</label><input id="eB'+d+'" type="number" min="0" step="1" value="'+Number(counts['B'+d+'CUP']||0)+'"></div>').join('')+
+      '<div><label>Importe contado en USD</label><input id="eUSDAmount" type="number" min="0" step="0.01" value="'+Number(counts.USDCantidad||0)+'"></div>'+
+      '<div><label>Tasa de cambio (CUP/USD)</label><input id="eUSDRate" type="number" min="0" step="0.0001" value="'+Number(counts.TC||0)+'"></div>'+
+      '<div class="wide editorhint">Los valores guardados del arqueo anterior se recuperan por el identificador de cierre 0. Al guardar, se sustituye ese registro.</div>';
   }else if(editorType==='submayor'){
     const [products,deps]=await Promise.all([api('original/products?active=true'),api('original/departments')]);
     $('editorTitle').textContent='Seleccionar producto y departamento';
@@ -768,10 +776,11 @@ async function submitEditor(e){
       password:password||null,admin:$('eAdmin').checked,active:$('eActive').checked};
     result=await api('admin/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   }else if(editorType==='arqueo-cup'){
-    const values={expected_cash:Number($('eExpectedCash').value||0),USDCantidad:Number($('eUSDAmount').value||0),TC:Number($('eUSDRate').value||0)};
+    const values={id_venta:0,expected_cash:Number($('eExpectedCash').value||0),USDCantidad:Number($('eUSDAmount').value||0),TC:Number($('eUSDRate').value||0)};
     for(const d of [5000,2000,1000,500,200,100,50,20,10,5,3,1])values['B'+d+'CUP']=Math.max(0,Math.trunc(Number($('eB'+d).value||0)));
-    reportFilters.arqueo=values;
-    closeEditor();$('moduleInfo').textContent='Arqueo calculado. Diferencia positiva: efectivo faltante; negativa: sobrante.';loadTable();return;
+    result=await api('original/reports/arqueo-cup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
+    reportFilters.arqueo={...values};
+    closeEditor();$('moduleInfo').textContent='Arqueo guardado. Diferencia positiva: efectivo faltante; negativa: sobrante. Persistencia remota: '+(result.persisted?'confirmada':'pendiente');loadTable();return;
   }else if(editorType==='submayor'){
     reportFilters={code:Number($('eReportCode').value),department_id:Number($('eReportDepartment').value)};
     closeEditor();$('moduleInfo').textContent='Submayor del producto '+reportFilters.code+' en el departamento '+reportFilters.department_id;loadTable();return;
