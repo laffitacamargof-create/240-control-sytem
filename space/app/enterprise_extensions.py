@@ -4,7 +4,7 @@ The business database and its UI package are separate files under the same
 business directory. UI packages are versioned and never execute arbitrary code.
 """
 from __future__ import annotations
-import hashlib, json, os, secrets, sqlite3
+import gzip, hashlib, json, os, secrets, sqlite3, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -126,6 +126,121 @@ def _load_hf(relpath: str, target: Path):
 
 def restore_business_file_from_hf(business_id: str, target: Path) -> bool:
     return _load_hf(f"businesses/{business_id}/data.CAB", target)
+
+def archive_business_database_to_hf(business_id: str, source: Path):
+    """Publish a consistent, scrubbed, compressed SQLite snapshot per business.
+
+    Versioned objects are uploaded before the manifest; an interrupted upload leaves
+    the previous manifest valid. Authentication sessions and Access user/config
+    tables are never included in the cloud business snapshot.
+    """
+    token = os.getenv("HF_TOKEN", "")
+    repo = os.getenv("CS240_CUSTOM_UI_REPO", "")
+    if not token or not repo:
+        return {"persisted": False, "storage": "not-configured"}
+    if not business_id or any(x in business_id for x in ("/", "\\\\", "..")):
+        raise ValueError("Identificador de negocio no válido.")
+    source = Path(source)
+    if not source.is_file():
+        return {"persisted": False, "storage": "missing-source"}
+    work = Path(tempfile.mkdtemp(prefix="cs240-snapshot-"))
+    try:
+        clean_db = work / "snapshot.sqlite3"
+        src = sqlite3.connect(source)
+        dst = sqlite3.connect(clean_db)
+        try:
+            src.backup(dst)
+            for table in ("web_sessions", "legacy__Usuarios", "legacy__Config"):
+                exists = dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+                if exists:
+                    quoted = '"' + table.replace('"', '""') + '"'
+                    dst.execute(f"DROP TABLE {quoted}")
+            dst.commit()
+        finally:
+            dst.close()
+            src.close()
+        compressed = work / "snapshot.sqlite3.gz"
+        with clean_db.open("rb") as input_file, compressed.open("wb") as output_file:
+            with gzip.GzipFile(fileobj=output_file, mode="wb", compresslevel=6, mtime=0) as gz:
+                while True:
+                    chunk = input_file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    gz.write(chunk)
+        digest = hashlib.sha256(compressed.read_bytes()).hexdigest()
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        object_path = f"businesses/{business_id}/database/{stamp}-{digest[:16]}.sqlite3.gz"
+        manifest = {
+            "business_id": business_id, "path": object_path, "sha256": digest,
+            "size_bytes": compressed.stat().st_size, "created_at": datetime.now(timezone.utc).isoformat(),
+            "format": "sqlite3+gzip", "version": 1
+        }
+        from huggingface_hub import HfApi
+        api = HfApi(token=token)
+        api.upload_file(path_or_fileobj=str(compressed), path_in_repo=object_path,
+                        repo_id=repo, repo_type="dataset",
+                        commit_message=f"Save isolated database snapshot for {business_id}")
+        manifest_file = work / "snapshot-manifest.json"
+        manifest_file.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        api.upload_file(path_or_fileobj=str(manifest_file),
+                        path_in_repo=f"businesses/{business_id}/database/manifest.json",
+                        repo_id=repo, repo_type="dataset",
+                        commit_message=f"Publish database snapshot manifest for {business_id}")
+        return {"persisted": True, "storage": "huggingface-private-dataset",
+                "sha256": digest, "size_bytes": manifest["size_bytes"], "path": object_path}
+    except Exception as exc:
+        return {"persisted": False, "storage": "upload-failed", "warning": type(exc).__name__}
+    finally:
+        import shutil
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def restore_business_database_from_hf(business_id: str, target: Path) -> bool:
+    """Restore only the selected business' last verified SQLite snapshot."""
+    token = os.getenv("HF_TOKEN", "")
+    repo = os.getenv("CS240_CUSTOM_UI_REPO", "")
+    if not token or not repo or not business_id:
+        return False
+    if any(x in business_id for x in ("/", "\\\\", "..")):
+        return False
+    work = Path(tempfile.mkdtemp(prefix="cs240-restore-"))
+    try:
+        from huggingface_hub import hf_hub_download
+        manifest_path = hf_hub_download(
+            repo_id=repo, repo_type="dataset",
+            filename=f"businesses/{business_id}/database/manifest.json", token=token
+        )
+        manifest = json.loads(Path(manifest_path).read_text("utf-8"))
+        expected_prefix = f"businesses/{business_id}/database/"
+        object_path = str(manifest.get("path", ""))
+        if manifest.get("business_id") != business_id or not object_path.startswith(expected_prefix):
+            return False
+        compressed_path = hf_hub_download(repo_id=repo, repo_type="dataset",
+                                           filename=object_path, token=token)
+        compressed = Path(compressed_path).read_bytes()
+        if hashlib.sha256(compressed).hexdigest() != manifest.get("sha256"):
+            raise ValueError("El snapshot no supera la verificación SHA-256.")
+        raw = gzip.decompress(compressed)
+        candidate = work / "restored.sqlite3"
+        candidate.write_bytes(raw)
+        check = sqlite3.connect(candidate)
+        try:
+            check.execute("PRAGMA quick_check").fetchone()
+            if check.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("La base restaurada no supera integrity_check.")
+        finally:
+            check.close()
+        target = Path(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp_target = target.with_suffix(".restore.tmp")
+        temp_target.write_bytes(raw)
+        temp_target.replace(target)
+        return True
+    except Exception:
+        return False
+    finally:
+        import shutil
+        shutil.rmtree(work, ignore_errors=True)
 
 def _ui_path(request: Request) -> Path:
     return DATA_DIR / "businesses" / _business_id(request) / "interface" / "manifest.json"
