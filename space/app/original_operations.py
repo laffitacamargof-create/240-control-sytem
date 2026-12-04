@@ -422,7 +422,8 @@ def create_elaboration(c, *, output_code: int, department_id: int, output_quanti
       VALUES(?,?,?,?,?,?,?)''',(elaboration_id,doc_date or date.today().isoformat(),department_id,output_code,output_quantity,notes,"False"))
     c.executemany("INSERT INTO legacy__Elaboraciones_Hechas_Detalle(IdEH,Departamento,Codigo,Cantidad) VALUES(?,?,?,?)",
                   [(elaboration_id,dept,code,qty) for dept,code,qty in prepared])
-    c.execute("UPDATE legacy__Productos SET PCosto=? WHERE CAST(Codigo AS INTEGER)=?",(total_cost,output_code))
+    # A draft elaboration does not change the finished product's active cost.
+    # Cost is recalculated from its actual components when the batch is posted.
     return elaboration_id
 
 def post_elaboration(c, elaboration_id: int) -> None:
@@ -447,6 +448,14 @@ def post_elaboration(c, elaboration_id: int) -> None:
             missing.append(f"{product[0] if product else code}: necesita {qty:.4f}, disponible {available:.4f}")
     if missing:
         raise ValueError("Existencia insuficiente: "+ "; ".join(missing))
+    output_code=int(float(header["Codigo"] or 0))
+    total_cost=0.0
+    for item in details:
+        product=c.execute("SELECT PCosto FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",
+                          (int(float(item["Codigo"] or 0)),)).fetchone()
+        total_cost+=float(product["PCosto"] or 0)*float(item["Cantidad"] or 0)
+    c.execute("UPDATE legacy__Productos SET PCosto=? WHERE CAST(Codigo AS INTEGER)=?",
+              (total_cost,output_code))
     c.execute("UPDATE legacy__Elaboraciones_Hechas SET Inventariada='True' WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,))
 
 def create_expense(c, *, reason_id: int, amount: float, notes: str, doc_date: str, auto: bool=False) -> int:
