@@ -27,6 +27,7 @@ def test_mcp_table_query_paginates_without_truncating(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "mcp-pages.sqlite3")
     main.init_db()
     with main.db() as connection:
+        connection.execute("CREATE TABLE _legacy_import_state (source_path TEXT, fingerprint TEXT, imported_at TEXT)")
         connection.execute("CREATE TABLE legacy__MCP_Test (Id INTEGER, Label TEXT)")
         connection.executemany(
             "INSERT INTO legacy__MCP_Test(Id, Label) VALUES(?, ?)",
