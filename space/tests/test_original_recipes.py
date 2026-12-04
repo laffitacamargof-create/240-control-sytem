@@ -34,3 +34,36 @@ def test_original_recipe_create_update_and_delete(tmp_path, monkeypatch):
         assert updated.status_code==200,updated.text
         deleted=client.delete("/api/original/recipes/"+str(recipe_id))
         assert deleted.status_code==200,deleted.text
+
+
+def test_associated_recipe_codes_create_update_delete_and_enforce_global_uniqueness(tmp_path, monkeypatch):
+    monkeypatch.setattr(main,"DB_PATH",tmp_path/"associated-recipes.sqlite3")
+    with TestClient(main.app) as client:
+        recipes=client.get("/api/original/recipes").json()
+        assert recipes
+        recipe_id=int(recipes[0]["IdCartaTecnica"])
+        code="CI-ASSOC-240"
+        created=client.post("/api/original/recipes/"+str(recipe_id)+"/associated-codes",json={"code":code})
+        assert created.status_code==201,created.text
+        assert created.json()["Codigo"]==code
+        listed=client.get("/api/original/recipes/"+str(recipe_id)+"/associated-codes")
+        assert listed.status_code==200
+        assert any(x["Codigo"]==code for x in listed.json())
+        duplicate=client.post("/api/original/recipes/"+str(recipe_id)+"/associated-codes",json={"code":code})
+        assert duplicate.status_code==400
+        updated=client.put("/api/original/recipes/"+str(recipe_id)+"/associated-codes/"+code,json={"code":"CI-ASSOC-241"})
+        assert updated.status_code==200,updated.text
+        deleted=client.delete("/api/original/recipes/"+str(recipe_id)+"/associated-codes/CI-ASSOC-241")
+        assert deleted.status_code==200,deleted.text
+        assert not client.get("/api/original/recipes/"+str(recipe_id)+"/associated-codes").json()
+
+
+def test_associated_recipe_code_cannot_duplicate_a_primary_recipe_code(tmp_path, monkeypatch):
+    monkeypatch.setattr(main,"DB_PATH",tmp_path/"associated-conflict.sqlite3")
+    with TestClient(main.app) as client:
+        recipes=client.get("/api/original/recipes").json()
+        assert len(recipes)>=2
+        recipe_id=int(recipes[0]["IdCartaTecnica"])
+        primary_code=str(recipes[1]["Codigo"])
+        response=client.post("/api/original/recipes/"+str(recipe_id)+"/associated-codes",json={"code":primary_code})
+        assert response.status_code==400
