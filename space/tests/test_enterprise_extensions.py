@@ -154,3 +154,11 @@ def test_auth_store_path_recognizes_isolated_test_fixture(tmp_path):
     tenant_fixture = tmp_path / "businesses" / "demo" / "controlsystem240.sqlite3"
     assert main.is_auth_store_path(auth_fixture)
     assert not main.is_auth_store_path(tenant_fixture)
+
+
+def test_custom_auth_store_fixture_is_not_redirected_to_demo(monkeypatch, tmp_path):
+    from app import main
+    auth_fixture = tmp_path / "auth" / "sessions.sqlite3"
+    monkeypatch.setattr(main, "DB_PATH", auth_fixture)
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    assert main.active_db_path() == auth_fixture
