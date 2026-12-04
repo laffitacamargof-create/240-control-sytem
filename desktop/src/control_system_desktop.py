@@ -1,4 +1,4 @@
-"""Control System 240 Desktop — local access gate + cloud business workspace.
+"""240 Control System Desktop — local access gate + cloud business workspace.
 
 The local password and recovery key are stored on this Windows profile only.
 No cloud credentials, master key, or business database are bundled in the executable.
@@ -11,7 +11,7 @@ import requests
 import keyring
 import webview
 
-APP_NAME = "Control System 240"
+APP_NAME = "240 Control System"
 CLOUD_URL = os.getenv("CS240_CLOUD_URL", "https://laffitacamargof-create.github.io/240-control-sytem/?v=desktop-20261203")
 API_GATEWAY = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api"
 APP_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "ControlSystem240"
@@ -182,7 +182,7 @@ def unlock():
     style.configure("TButton", font=("Segoe UI", 10), padding=9)
     frame = ttk.Frame(root, padding=28)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text="CONTROL SYSTEM 240", style="Title.TLabel").pack(anchor="w")
+    ttk.Label(frame, text="240 CONTROL SYSTEM", style="Title.TLabel").pack(anchor="w")
     ttk.Label(frame, text="Aplicación empresarial local y nube").pack(anchor="w", pady=(4, 22))
     ttk.Label(frame, text="Cuenta local").pack(anchor="w")
     username_entry = ttk.Entry(frame, width=42)
