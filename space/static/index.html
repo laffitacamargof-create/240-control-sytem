@@ -535,15 +535,16 @@ async function loadTable(){
   }
   if(currentTable.startsWith('__report-')){
     const type=currentTable.slice(9);
-    let url='original/reports/'+type;
-    if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='?code='+reportFilters.code+'&department_id='+reportFilters.department_id;
-    const rows=await api(url);
+    let url='v1/reports/'+type+'?offset='+offset+'&limit='+pageSize;
+    if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='&code='+reportFilters.code+'&department_id='+reportFilters.department_id;
+    const result=await api(url);
+    const rows=result.rows||[];
     const mapped=rows.map(r=>{
       const x={...r};
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
+    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=1000');
