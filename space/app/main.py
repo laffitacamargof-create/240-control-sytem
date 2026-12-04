@@ -14,7 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals, cash_transfer_details, cash_voucher_details, cash_refund_details, cash_inventory_check, stock_products, existencias_report, sale_inventory_check
 from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true, list_associated_recipe_codes, create_associated_recipe_code, update_associated_recipe_code, delete_associated_recipe_code, get_automatic_expense_config, save_automatic_expense_config, generate_automatic_expenses
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true, list_associated_recipe_codes, create_associated_recipe_code, update_associated_recipe_code, delete_associated_recipe_code, get_automatic_expense_config, save_automatic_expense_config, generate_automatic_expenses, update_expense, delete_expense
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1346,6 +1346,41 @@ def original_expenses(limit: int=200):
           LEFT JOIN legacy__RazonGastos r ON CAST(r.IdRazon AS TEXT)=CAST(g.Razon AS TEXT)
           ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
         return [dict(x) for x in rows]
+
+@app.get("/api/original/expenses/{expense_id}")
+def original_expense_detail(expense_id: int):
+    with db() as c:
+        row=c.execute("SELECT * FROM legacy__OtrosGastos WHERE CAST(IdGastos AS INTEGER)=?",(expense_id,)).fetchone()
+        if not row:
+            raise HTTPException(404,"Gasto no encontrado.")
+        return dict(row)
+
+
+@app.put("/api/original/expenses/{expense_id}")
+def original_expense_update(expense_id: int, payload: ExpenseCreateIn, request: Request):
+    try:
+        with db() as c:
+            update_expense(c, expense_id, reason_id=payload.reason_id, amount=payload.amount,
+                           notes=payload.notes, doc_date=payload.date or "")
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":expense_id,"persisted":persisted}
+
+
+@app.delete("/api/original/expenses/{expense_id}")
+def original_expense_delete(expense_id: int, request: Request):
+    try:
+        with db() as c:
+            result=delete_expense(c, expense_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    result["persisted"]=persisted
+    return result
+
 
 @app.post("/api/original/expenses",status_code=201)
 def original_expense_create(payload: ExpenseCreateIn,request: Request):
