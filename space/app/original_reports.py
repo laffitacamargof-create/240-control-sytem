@@ -259,13 +259,22 @@ def cash_inventory_check(c, department_id: int = 2):
 def stock_products(c):
     """Reproduce the original StockProductos query grouped across departments."""
     stock_rows = calculate_stock(c)
+    catalog = {}
+    if _has(c, "Productos"):
+        for row in c.execute("SELECT Codigo,Nombre,PCosto,StockMin FROM legacy__Productos"):
+            code = int(float(row["Codigo"] or 0))
+            catalog[code] = row
     grouped = {}
     for row in stock_rows:
         code = int(row["code"])
         if code not in grouped:
+            product = catalog.get(code)
+            if product is None:
+                continue
+            cost = float(str(product["PCosto"] or 0).replace(",", "."))
             grouped[code] = {
-                "code": code, "name": row["name"], "unit_cost": float(row["unit_cost"]),
-                "stock_min": float(row["stock_min"]), "stock": 0.0,
+                "code": code, "name": product["Nombre"], "unit_cost": cost,
+                "stock_min": float(str(product["StockMin"] or 0).replace(",", ".")), "stock": 0.0,
             }
         grouped[code]["stock"] += float(row["stock"])
     for row in grouped.values():
