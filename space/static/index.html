@@ -513,6 +513,7 @@ async function loadTable(){
     if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='?code='+reportFilters.code+'&department_id='+reportFilters.department_id;
     if(type==='arqueo-cup'&&reportFilters.arqueo)url+='?'+new URLSearchParams(reportFilters.arqueo).toString();
     if(type==='cuadre-caja-transferencias'&&reportFilters.showAllTransfers)url+='?show_all=true';
+    if(type==='existencias'&&reportFilters.showBoxes)url+='?show_boxes=true';
     const response=await api(url);
     const rows=Array.isArray(response)?response:[response];
     if(type==='cuadre-caja'&&rows[0]){
@@ -530,7 +531,14 @@ async function loadTable(){
     const mapped=rows.map(r=>{
       const x={...r};
       if(type==='arqueo-cup')delete x.counts;
-      if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
+      if(type==='stock-productos'){
+        return {'Código':r.code,'Producto':r.name,'Costo':r.unit_cost,'Stock mínimo':r.stock_min,'Existencia total':r.stock,'Valor':r.stock_value};
+      }
+      if(type==='ipv'||type==='existencias'){
+        x['Departamento']=r.department;x['Familia']=r.family;x['Código']=r.code;x['Producto']=r.name;x['Unidad']=r.unit;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;
+        if(type==='existencias'&&r.boxes!==undefined){x['Cajas']=r.boxes;x['Pico']=r.remainder;x['Carta técnica']=r.recipe||''}
+        delete x.department;delete x.family;delete x.code;delete x.name;delete x.unit;delete x.stock;delete x.unit_cost;delete x.stock_value;delete x.boxes;delete x.remainder;delete x.recipe;delete x.recipe_code;
+      }
       return x;
     });
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);
@@ -538,6 +546,11 @@ async function loadTable(){
       $('tableArea').insertAdjacentHTML('afterbegin','<label class="editorhint"><input id="showAllTransfers" type="checkbox" style="width:auto;min-height:0"> Mostrar todos los vales, no solo transferencias</label>');
       $('showAllTransfers').checked=!!reportFilters.showAllTransfers;
       $('showAllTransfers').addEventListener('change',event=>{reportFilters.showAllTransfers=event.target.checked;loadTable()});
+    }
+    if(type==='existencias'){
+      $('tableArea').insertAdjacentHTML('afterbegin','<label class="editorhint"><input id="showBoxes" type="checkbox" style="width:auto;min-height:0"> Mostrar cajas y pico por carta técnica</label>');
+      $('showBoxes').checked=!!reportFilters.showBoxes;
+      $('showBoxes').addEventListener('change',event=>{reportFilters.showBoxes=event.target.checked;loadTable()});
     }
     return;
   }
