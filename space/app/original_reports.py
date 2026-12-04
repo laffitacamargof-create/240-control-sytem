@@ -302,12 +302,6 @@ def existencias_report(c, show_boxes: bool = False):
     for row in stock:
         matches = [recipe for recipe in recipes if int(float(recipe["ComponentCode"] or 0)) == int(row["code"])]
         if not matches:
-            result.append({
-                "department": row["department"], "family": row["family"], "code": row["code"],
-                "name": row["name"], "unit": row["unit"], "stock": row["stock"],
-                "boxes": 0, "remainder": row["stock"], "unit_cost": row["unit_cost"],
-                "stock_value": row["stock_value"],
-            })
             continue
         for recipe in matches:
             quantity = float(recipe["ComponentQuantity"] or 0)
