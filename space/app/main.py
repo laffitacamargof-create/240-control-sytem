@@ -13,7 +13,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals, cash_transfer_details, cash_voucher_details, cash_refund_details, cash_inventory_check, stock_products, existencias_report, sale_inventory_check
+from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals, cash_transfer_details, cash_voucher_details, cash_refund_details, cash_inventory_check, stock_products, existencias_report, sale_inventory_check, purchase_period_summary, outbound_period_summary, sales_period_summary, detailed_sales_period
 from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true, list_associated_recipe_codes, create_associated_recipe_code, update_associated_recipe_code, delete_associated_recipe_code, get_automatic_expense_config, save_automatic_expense_config, generate_automatic_expenses, update_expense, delete_expense
 
@@ -1086,12 +1086,13 @@ def save_original_cash_count(payload: CashCountIn, request: Request):
 def original_report(report_type: str, request: Request, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None, limit: int = 100,
                     id_venta: int | None = None, show_all: bool = False,
-                    show_boxes: bool = False):
+                    show_boxes: bool = False, date_from: str | None = None,
+                    date_to: str | None = None, product_id: int | None = None):
     with db() as c:
         if report_type=="ventas-periodo":
-            return sales_period(c,year,month)
+            return [sales_period_summary(c,date_from,date_to,department_id or 0,product_id or 0)]
         if report_type=="compras-periodo":
-            return purchases_period(c,year,month)
+            return [purchase_period_summary(c,date_from,date_to,department_id or 0,code or 0)]
         if report_type=="top-ventas":
             return top_sales(c,limit)
         if report_type=="cuadre-caja":
@@ -1130,29 +1131,9 @@ def original_report(report_type: str, request: Request, year: int | None = None,
                 raise HTTPException(400,"El submayor requiere código de producto y departamento.")
             return inventory_ledger(c,code,department_id)
         if report_type=="ventas-periodo-detallado":
-            rows=c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-              r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
-              CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
-              FROM legacy__Ventas v
-              JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-              WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
-            return [dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
-                    (month is None or int(str(x["Fecha"])[5:7] or 0)==month)]
+            return detailed_sales_period(c,date_from,date_to,department_id or 0)
         if report_type=="salidas-periodo":
-            rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
-              COUNT(DISTINCT h.IdSalida) AS Documentos,
-              SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
-              SUM(CAST(x.Cantidad AS REAL)) AS Unidades
-              FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
-              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
-              LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
-              WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
-              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''').fetchall()
-            return [dict(x) for x in rows if (year is None or str(x["Periodo"])[:4]==str(year)) and
-                    (month is None or int(str(x["Periodo"])[5:7] or 0)==month)]
+            return [outbound_period_summary(c,date_from,date_to,department_id or 0,code or 0)]
     raise HTTPException(404,"Informe no encontrado.")
 
 @app.get("/api/original/pos")
