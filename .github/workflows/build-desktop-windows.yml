@@ -25,7 +25,7 @@ jobs:
         run: |
           python -m py_compile space/app.py space/app/main.py desktop/src/control_system_desktop.py
           pip install pytest
-          pytest -q space/tests/test_business_isolation_contract.py
+          pytest -q space/tests/test_business_isolation_contract.py desktop/tests/test_sync_service.py
       - name: Build executable
         working-directory: desktop
         run: |
