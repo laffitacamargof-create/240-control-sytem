@@ -14,7 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals
 from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -400,6 +400,24 @@ class ReceiptCreateIn(BaseModel):
     notes: str = ""
     date: str | None = None
     items: list[ReceiptItemIn] = Field(min_length=1)
+
+class CashCountIn(BaseModel):
+    id_venta: int = Field(default=0, ge=0)
+    expected_cash: float = Field(ge=0)
+    B5000CUP: int = Field(default=0, ge=0)
+    B2000CUP: int = Field(default=0, ge=0)
+    B1000CUP: int = Field(default=0, ge=0)
+    B500CUP: int = Field(default=0, ge=0)
+    B200CUP: int = Field(default=0, ge=0)
+    B100CUP: int = Field(default=0, ge=0)
+    B50CUP: int = Field(default=0, ge=0)
+    B20CUP: int = Field(default=0, ge=0)
+    B10CUP: int = Field(default=0, ge=0)
+    B5CUP: int = Field(default=0, ge=0)
+    B3CUP: int = Field(default=0, ge=0)
+    B1CUP: int = Field(default=0, ge=0)
+    USDCantidad: float = Field(default=0, ge=0)
+    TC: float = Field(default=0, ge=0)
 
 def require_admin(request: Request):
     if os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
@@ -1023,9 +1041,20 @@ def database_restore(request: Request):
           1 if user.get("admin") else 0,(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat(),token))
     return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
 
+@app.post("/api/original/reports/arqueo-cup")
+def save_original_cash_count(payload: CashCountIn, request: Request):
+    values = payload.model_dump(exclude={"id_venta", "expected_cash"})
+    with db() as c:
+        save_cash_count(c, payload.id_venta, values)
+        result = cash_count_totals(values, payload.expected_cash)
+    persisted = persist_database(getattr(request.state, "supabase_token", None))
+    return {**result, "id_venta": payload.id_venta, "saved": True, "persisted": persisted}
+
+
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, request: Request, year: int | None = None, month: int | None = None,
-                    department_id: int | None = None, code: int | None = None, limit: int = 100):
+                    department_id: int | None = None, code: int | None = None, limit: int = 100,
+                    id_venta: int | None = None):
     with db() as c:
         if report_type=="ventas-periodo":
             return sales_period(c,year,month)
@@ -1037,10 +1066,19 @@ def original_report(report_type: str, request: Request, year: int | None = None,
             return [cash_reconciliation(c)]
         if report_type=="arqueo-cup":
             expected_cash = float(request.query_params.get("expected_cash", "0") or 0)
-            counts = {key: request.query_params.get(key, "0") for key in (
-                "B5000CUP","B2000CUP","B1000CUP","B500CUP","B200CUP","B100CUP",
-                "B50CUP","B20CUP","B10CUP","B5CUP","B3CUP","B1CUP","USDCantidad","TC")}
-            return cash_count_totals(counts, expected_cash)
+            keys = ("B5000CUP","B2000CUP","B1000CUP","B500CUP","B200CUP","B100CUP",
+                    "B50CUP","B20CUP","B10CUP","B5CUP","B3CUP","B1CUP","USDCantidad","TC")
+            counts = {key: request.query_params.get(key, "0") for key in keys}
+            saved = False
+            if id_venta is not None:
+                exists_table = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_BilletesMonedas'").fetchone()
+                if exists_table:
+                    row = c.execute('SELECT * FROM legacy__Ventas_BilletesMonedas WHERE CAST(IdVenta AS INTEGER)=?', (id_venta,)).fetchone()
+                    if row:
+                        counts = {key: row[key] for key in keys}
+                        saved = True
+            return {**cash_count_totals(counts, expected_cash), "id_venta": id_venta,
+                    "saved": saved, "counts": counts}
         if report_type in {"ipv","stock-productos","existencias"}:
             return inventory_value(c,department_id)
         if report_type=="submayor":
