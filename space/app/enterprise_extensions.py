@@ -154,7 +154,7 @@ def archive_business_database_to_hf(business_id: str, source: Path):
         dst = sqlite3.connect(clean_db)
         try:
             src.backup(dst)
-            for table in ("web_sessions", "legacy__Usuarios", "legacy__Config"):
+            for table in ("web_sessions", "legacy__Usuarios", "legacy__Config", "cs240_mcp_sessions"):
                 exists = dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
                 if exists:
                     quoted = '"' + table.replace('"', '""') + '"'
