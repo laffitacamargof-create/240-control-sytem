@@ -516,6 +516,9 @@ async def import_local_business_database(request: Request):
     token = getattr(request.state, "supabase_token", None)
     if not business_id or not token:
         raise HTTPException(409, "Primero debe seleccionar un negocio.")
+    requested_business = request.headers.get("x-cs240-business-id", "").strip()
+    if requested_business and requested_business != str(business_id):
+        raise HTTPException(409, "La sesión cambió de negocio; no se importó ningún archivo.")
     raw = await request.body()
     if not raw or len(raw) > 64 * 1024 * 1024:
         raise HTTPException(413, "El archivo está vacío o supera el límite de 64 MiB.")
