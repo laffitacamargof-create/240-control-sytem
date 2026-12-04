@@ -68,7 +68,7 @@ def stable_file(path: Path):
 
 def upload(path: Path, token: str, business_id: str):
     url = GATEWAY + "?path=%2Fapi%2Flocal%2Fdatabase%2Fimport"
-    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/octet-stream"}
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/octet-stream", "X-CS240-Business-ID": business_id}
     with path.open("rb") as stream:
         response = requests.post(url, headers=headers, data=stream, timeout=(20, 240))
     if not response.ok:
