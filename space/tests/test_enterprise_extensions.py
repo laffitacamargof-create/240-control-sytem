@@ -99,6 +99,8 @@ def test_business_database_snapshot_isolated_versioned_and_scrubbed(tmp_path, mo
         INSERT INTO web_sessions VALUES ('session-secret');
         CREATE TABLE legacy__Usuarios(username TEXT);
         INSERT INTO legacy__Usuarios VALUES ('private-user');
+        CREATE TABLE cs240_mcp_sessions(session_id TEXT);
+        INSERT INTO cs240_mcp_sessions VALUES ('ephemeral-session');
     """)
     con.commit()
     con.close()
@@ -114,6 +116,7 @@ def test_business_database_snapshot_isolated_versioned_and_scrubbed(tmp_path, mo
     assert check.execute("SELECT name FROM products").fetchone()[0] == "Producto A"
     assert check.execute("SELECT name FROM sqlite_master WHERE name='web_sessions'").fetchone() is None
     assert check.execute("SELECT name FROM sqlite_master WHERE name='legacy__Usuarios'").fetchone() is None
+    assert check.execute("SELECT name FROM sqlite_master WHERE name='cs240_mcp_sessions'").fetchone() is None
     check.close()
     assert restore_business_database_from_hf("tenant-b", tmp_path / "wrong.sqlite3") is False
 
