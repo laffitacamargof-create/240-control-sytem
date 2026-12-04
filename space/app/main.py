@@ -362,16 +362,42 @@ async def require_original_user(request: Request, call_next):
                     (token_hash,)
                 ).fetchone()
         if not user or user["expires_at"] <= datetime.now(timezone.utc).isoformat():
-            return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
-        request.state.current_user = {
-            "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
-            "selected_business_id": user["selected_business_id"]
-        }
-        request.state.supabase_token = user["supabase_token"]
-        if user["selected_business_id"]:
-            _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
-        elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
-            return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
+            # External AI clients use a separate business-scoped token issued by the owner.
+            if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
+                try:
+                    ai_hash = hashlib.sha256(token.encode()).hexdigest()
+                    ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash})
+                except Exception:
+                    ai_access = {"valid": False}
+                if not ai_access.get("valid"):
+                    return JSONResponse({"detail":"Sesión o autorización de IA no válida o expirada."}, status_code=401)
+                request.state.ai_access = {
+                    "token_hash": ai_hash,
+                    "token_id": ai_access.get("token_id"),
+                    "business_id": ai_access.get("business_id"),
+                    "scopes": ai_access.get("scopes") or [],
+                    "label": ai_access.get("label", "AI client")
+                }
+                request.state.current_user = {
+                    "id": "ai:" + str(ai_access.get("token_id")),
+                    "username": ai_access.get("label", "AI client"),
+                    "admin": False,
+                    "selected_business_id": ai_access.get("business_id")
+                }
+                request.state.supabase_token = None
+                _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
+            else:
+                return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
+        else:
+            request.state.current_user = {
+                "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
+                "selected_business_id": user["selected_business_id"]
+            }
+            request.state.supabase_token = user["supabase_token"]
+            if user["selected_business_id"]:
+                _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
+            elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
+                return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
 
 @app.post("/api/auth/login")
@@ -1417,18 +1443,48 @@ def _mcp_tools():
         }
     ]
 
-def _mcp_tool_call(name: str, arguments: dict):
+def _require_ai_scope(request: Request | None, scope: str):
+    access = getattr(request.state, "ai_access", None) if request is not None else None
+    if access and scope not in access.get("scopes", []):
+        raise ValueError("La autorización de esta IA no incluye el permiso " + scope + ".")
+
+def _table_scope(table_name: str) -> str:
+    name = table_name.lower()
+    if any(term in name for term in ("producto", "existencia", "stock", "familia", "um", "departamento", "carta")):
+        return "read:inventory"
+    if any(term in name for term in ("venta", "pos", "devolucion", "caja")):
+        return "read:sales"
+    if any(term in name for term in ("compra", "recepcion", "proveedor")):
+        return "read:purchases"
+    if any(term in name for term in ("gasto", "ingreso", "pago", "efectivo", "transferencia", "cuenta")):
+        return "read:finance"
+    return "read:operations"
+
+def _report_scope(report_type: str) -> str:
+    if report_type in {"ventas-periodo", "top-ventas", "ventas-periodo-detallado"}:
+        return "read:sales"
+    if report_type == "compras-periodo":
+        return "read:purchases"
+    if report_type in {"ipv", "stock-productos", "existencias", "submayor"}:
+        return "read:inventory"
+    if report_type == "salidas-periodo":
+        return "read:operations"
+    return "read:operations"
+
+def _mcp_tool_call(name: str, arguments: dict, request: Request | None = None):
     arguments = arguments or {}
     if name == "get_dashboard":
+        _require_ai_scope(request, "read:dashboard")
         return dashboard()
     if name == "list_business_data_tables":
+        _require_ai_scope(request, "read:catalog")
         return _mcp_table_catalog()
     if name == "query_business_table":
+        table_name = str(arguments.get("table_name", ""))
+        _require_ai_scope(request, _table_scope(table_name))
         return _mcp_query_table(
-            str(arguments.get("table_name", "")),
-            str(arguments.get("q", "")),
-            int(arguments.get("offset", 0)),
-            int(arguments.get("limit", 100))
+            table_name, str(arguments.get("q", "")),
+            int(arguments.get("offset", 0)), int(arguments.get("limit", 100))
         )
     if name == "get_original_business_report":
         report_type = str(arguments.get("report_type", ""))
@@ -1439,12 +1495,67 @@ def _mcp_tool_call(name: str, arguments: dict):
         }
         if report_type not in allowed:
             raise ValueError("Tipo de informe no permitido.")
+        _require_ai_scope(request, _report_scope(report_type))
         return original_report(
             report_type, arguments.get("year"), arguments.get("month"),
             arguments.get("department_id"), arguments.get("code"),
             int(arguments.get("limit", 1000))
         )
     raise ValueError("Herramienta MCP desconocida.")
+
+class AiTokenCreateIn(BaseModel):
+    label: str = Field(min_length=2, max_length=80)
+    scopes: list[str] = Field(min_length=1)
+    expires_days: int = Field(default=30, ge=1, le=90)
+
+@app.post("/api/admin/ai-tokens")
+def admin_issue_ai_token(payload: AiTokenCreateIn, request: Request):
+    session_token = getattr(request.state, "supabase_token", None)
+    if not session_token:
+        raise HTTPException(401, "Se requiere una sesión administrativa.")
+    raw_token = "240ai_" + secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    allowed = {"read:dashboard", "read:catalog", "read:inventory", "read:sales",
+               "read:purchases", "read:finance", "read:operations"}
+    if not set(payload.scopes).issubset(allowed):
+        raise HTTPException(400, "Uno o más permisos no están permitidos.")
+    expires_at = (datetime.now(timezone.utc) + timedelta(days=payload.expires_days)).isoformat()
+    try:
+        result = supabase_rpc("cs240_issue_ai_token", {
+            "p_token_hash": token_hash, "p_label": payload.label,
+            "p_scopes": payload.scopes, "p_expires_at": expires_at
+        }, session_token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo registrar la autorización de IA.") from exc
+    if not result.get("success"):
+        raise HTTPException(403, "El usuario no tiene permisos para emitir autorizaciones de IA.")
+    return {**result, "token": raw_token, "warning": "Guarde este token ahora. No volverá a mostrarse."}
+
+@app.get("/api/admin/ai-tokens")
+def admin_list_ai_tokens(request: Request):
+    session_token = getattr(request.state, "supabase_token", None)
+    if not session_token:
+        raise HTTPException(401, "Se requiere una sesión administrativa.")
+    try:
+        result = supabase_rpc("cs240_list_ai_tokens", {}, session_token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudieron consultar las autorizaciones de IA.") from exc
+    if result.get("error"):
+        raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
+    return result
+
+@app.delete("/api/admin/ai-tokens/{token_id}")
+def admin_revoke_ai_token(token_id: str, request: Request):
+    session_token = getattr(request.state, "supabase_token", None)
+    if not session_token:
+        raise HTTPException(401, "Se requiere una sesión administrativa.")
+    try:
+        result = supabase_rpc("cs240_revoke_ai_token", {"p_token_id": token_id}, session_token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo revocar la autorización de IA.") from exc
+    if result.get("error"):
+        raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
+    return result
 
 @app.get("/api/v1/catalog")
 def api_v1_catalog():
@@ -1456,6 +1567,16 @@ def api_v1_catalog():
                     "stock-productos", "existencias", "submayor",
                     "ventas-periodo-detallado", "salidas-periodo"]
     }
+
+@app.get("/api/v1/reports/{report_type}")
+def api_v1_report(report_type: str, request: Request, year: int | None = None,
+                  month: int | None = None, department_id: int | None = None,
+                  code: int | None = None, limit: int = 1000):
+    try:
+        _require_ai_scope(request, _report_scope(report_type))
+        return original_report(report_type, year, month, department_id, code, max(1, min(limit, 1000)))
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from exc
 
 @app.get("/api/v1/tables/{table_name}")
 def api_v1_table(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
@@ -1503,7 +1624,18 @@ async def mcp_endpoint(request: Request):
         })
     if method == "tools/call":
         try:
-            result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {})
+            result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
+            ai_access = getattr(request.state, "ai_access", None)
+            if ai_access:
+                row_count = len(result.get("rows", [])) if isinstance(result, dict) else (len(result) if isinstance(result, list) else 1)
+                try:
+                    supabase_rpc("cs240_log_ai_access", {
+                        "p_token_hash": ai_access["token_hash"],
+                        "p_resource": str(params.get("name", "mcp")),
+                        "p_rows": row_count
+                    })
+                except Exception:
+                    pass
             return JSONResponse({
                 "jsonrpc": "2.0", "id": request_id,
                 "result": {
