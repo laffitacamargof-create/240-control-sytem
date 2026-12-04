@@ -35,6 +35,12 @@ CS240_APP_AUTH_KEY = "6HcYQru0dHhaMW2yfJDsvKCxTOxG9ICM9tD37-N7-oU"
 PERSISTENCE_STATUS = {"provider": "Supabase", "enabled": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "restored": False, "saved": False}
 import gradio as gr
 app = gr.Server()
+# Disable the optional FastAPI native log exporter: its current OpenTelemetry
+# Logs API call is incompatible with the installed provider signature.
+try:
+    app._telemetry["logs"] = False
+except (AttributeError, TypeError):
+    pass
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 @contextmanager
