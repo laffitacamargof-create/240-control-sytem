@@ -698,6 +698,9 @@ async function loadTable(){
         if(type==='existencias'&&r.boxes!==undefined){x['Cajas']=r.boxes;x['Pico']=r.remainder;x['Carta técnica']=r.recipe||''}
         delete x.department;delete x.family;delete x.code;delete x.name;delete x.unit;delete x.stock;delete x.unit_cost;delete x.stock_value;delete x.boxes;delete x.remainder;delete x.recipe;delete x.recipe_code;
       }
+      if(type==='compras-periodo'||type==='salidas-periodo')return {'Importe total de costo':r.ImporteCoste,'Costo promedio':r.PromedioDePCosto,'Cantidad total':r.SumaDeCantidad};
+      if(type==='ventas-periodo')return {'Costo de ventas':r.ImporteCoste,'Importe de ventas':r.ImporteVenta,'Otros gastos':r.Gastos,'Extracciones':r.Extracciones,'Ganancia':r.Ganancia,'Margen comercial':r.MargenComercial};
+      if(type==='ventas-periodo-detallado')return {'Departamento':r.Departamento,'Familia':r.Familia,'Código':r.Codigo,'Producto':r.Nombre,'Costo unitario':r.PCosto,'Precio de venta':r.PVenta,'Cantidad':r.Cantidad,'Importe':r.Importe};
       return x;
     });
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);
