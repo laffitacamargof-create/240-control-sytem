@@ -408,7 +408,7 @@ def _mcp_response(request: Request, payload: dict, status: int = 200, headers: d
         raise HTTPException(406,"MCP requiere Accept application/json o text/event-stream.")
     if "text/event-stream" in accept and "application/json" not in accept:
         encoded=json.dumps(payload,ensure_ascii=False,separators=(",",":"),default=str)
-        return StreamingResponse(iter([f"event: message\\ndata: {encoded}\\n\\n"]),
+        return StreamingResponse(iter([f"event: message\ndata: {encoded}\n\n"]),
                                  media_type="text/event-stream",status_code=status,headers=response_headers)
     return JSONResponse(payload,status_code=status,headers=response_headers)
 
