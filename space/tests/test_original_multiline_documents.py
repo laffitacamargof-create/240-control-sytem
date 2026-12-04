@@ -253,3 +253,28 @@ def test_repeated_recipe_lines_are_collapsed_in_recipe_consumption_documents(tmp
         assert document["Lineas"] == 1
         posted = client.post("/api/original/recipe-docs/mermas-ct/" + str(created.json()["id"]) + "/post")
         assert posted.status_code == 200, posted.text
+
+
+def test_sale_inventory_check_matches_original_recipe_component_formula(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "sale-inventory-check.sqlite3")
+    with TestClient(main.app) as client:
+        recipe, components = _two_recipes_with_available_components(client)[0]
+        quantity = 0.25
+        created = client.post("/api/original/sales", json={
+            "department_id": int(float(recipe["Departamento"])),
+            "items": [{"recipe_id": int(recipe["IdCartaTecnica"]), "quantity": quantity,
+                       "unit_price": float(recipe["PVenta"] or 0)}],
+            "total_cash": 0, "total_transfer": 0
+        })
+        assert created.status_code == 201, created.text
+        sale_id = created.json()["id"]
+        response = client.get("/api/original/sales/" + str(sale_id) + "/inventory-check")
+        assert response.status_code == 200, response.text
+        expected = {}
+        for component in components:
+            key = (int(float(component["Departamento"])), int(float(component["Codigo"])))
+            expected[key] = expected.get(key, 0.0) + float(component["Cantidad"] or 0) * quantity
+        actual = {(x["department_id"], x["code"]): x for x in response.json()}
+        assert set(actual) == set(expected)
+        for key, needed in expected.items():
+            assert abs(actual[key]["quantity_required"] - needed) < 1e-7
