@@ -205,7 +205,7 @@ tr:hover td{background:#f1f6ff}
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
-let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
+let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let editExpenseId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
@@ -296,6 +296,21 @@ function renderTable(columns,rows,total){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(row[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function renderExpenseTable(rows){
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay gastos.</div>';return}
+ const page=rows.slice(offset,offset+pageSize);
+ $('tableArea').innerHTML='<table><thead><tr><th>No.</th><th>Fecha</th><th>Razón</th><th>Importe</th><th>Observaciones</th><th>Automático</th><th>Acciones</th></tr></thead><tbody>'+
+  page.map(r=>'<tr><td>'+esc(r.IdGastos)+'</td><td>'+esc(r.Fecha)+'</td><td>'+esc(r.RazonNombre)+'</td><td>'+money(r.Monto)+'</td><td>'+esc(r.Observaciones)+'</td><td>'+(['true','1','-1','yes'].includes(String(r.Auto).toLowerCase())?'Sí':'No')+'</td>'+
+  '<td><button class="actionbtn" onclick="editExpense('+Number(r.IdGastos)+')">Modificar</button> <button class="actionbtn" onclick="deleteExpense('+Number(r.IdGastos)+')">Eliminar</button></td></tr>').join('')+'</tbody></table>';
+}
+async function editExpense(id){editExpenseId=id;currentModule={...(currentModule||{}),id:'otros-gastos'};await openEditor()}
+async function deleteExpense(id){
+ if(!confirm('¿Eliminar el gasto '+id+'?'))return;
+ try{await api('original/expenses/'+id,{method:'DELETE'});$('moduleInfo').textContent='Gasto eliminado.';loadTable()}
+ catch(e){$('moduleInfo').textContent='No se pudo eliminar el gasto: '+e.message}
 }
 function renderDocumentTable(type,rows,columns){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
@@ -679,8 +694,7 @@ async function loadTable(){
   if(currentTable==='__expenses'){
     let rows=await api('original/expenses?limit=1000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
-    const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);
+    renderExpenseTable(rows);
     $('tableArea').insertAdjacentHTML('afterbegin','<button type="button" class="actionbtn" id="openAutomaticExpenses">Configurar gastos automáticos</button>');
     $('openAutomaticExpenses').addEventListener('click',openAutomaticExpenseConfig);
     return;
@@ -936,13 +950,18 @@ async function openEditor(){
     $('ePOSAccount').addEventListener('change',()=>{for(const price of $('ePOSLines').querySelectorAll('.li-price')){if($('ePOSAccount').checked)price.value=0;else price.value=price.dataset.original||price.value}if($('ePOSAccount').checked){$('ePOSCash').value=0;$('ePOSTransfer').value=0}else updatePOSTotal()});
     $('ePOSLines').querySelectorAll('.li-price').forEach(x=>x.dataset.original=x.value);updatePOSTotal();
   }else if(editorType==='otros-gastos'){
-    const reasons=await api('original/expense-reasons');
-    $('editorTitle').textContent='Nuevo gasto';
-    body.innerHTML='<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+    const [reasons,expense]=await Promise.all([
+      api('original/expense-reasons'),
+      editExpenseId?api('original/expenses/'+editExpenseId):Promise.resolve(null)
+    ]);
+    $('editorTitle').textContent=editExpenseId?'Modificar gasto':'Nuevo gasto';
+    const dateValue=String(expense?.Fecha||new Date().toISOString().slice(0,10)).slice(0,10);
+    body.innerHTML='<div><label>Fecha</label><input id="eDate" type="date" value="'+esc(dateValue)+'"></div>'+
       '<div><label>Razón del gasto</label><select id="eReason">'+reasons.map(x=>'<option value="'+x.IdRazon+'">'+esc(x.Razon)+'</option>').join('')+'</select></div>'+
-      '<div><label>Importe</label><input id="eAmount" type="number" min="0" step="0.01" value="0"></div>'+
-      '<div><label><input id="eAuto" type="checkbox" style="width:auto;min-height:0"> Automático</label></div>'+
-      '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>';
+      '<div><label>Importe</label><input id="eAmount" type="number" min="0.01" step="0.01" value="'+Number(expense?.Monto||0)+'"></div>'+
+      '<div><label><input id="eAuto" type="checkbox" style="width:auto;min-height:0" '+(String(expense?.Auto).toLowerCase()==='true'?'checked':'')+' disabled> Automático (no editable)</label></div>'+
+      '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2">'+esc(expense?.Observaciones||'')+'</textarea></div>';
+    if(expense?.Razon)$('eReason').value=String(expense.Razon);
   }else if(editorType==='razones-gastos'){
     $('editorTitle').textContent='Nueva razón de gasto';
     body.innerHTML='<div class="wide"><label>Descripción</label><input id="eReasonName" maxlength="50" required></div>';
@@ -961,7 +980,7 @@ async function openEditor(){
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
 }
-function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null;editUserId=null;editMasterId=null;editRecipeId=null}
+function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null;editUserId=null;editMasterId=null;editRecipeId=null;editExpenseId=null}
 async function submitEditor(e){
  e.preventDefault();
  try{
@@ -1035,10 +1054,11 @@ async function submitEditor(e){
       items:readLineItems('ePOSLines').map(x=>({code:String(x.code),quantity:x.quantity,unit_price:accountHouse?0:x.unit_price}))
     })});
   }else if(editorType==='otros-gastos'){
-    result=await api('original/expenses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      reason_id:Number($('eReason').value),amount:Number($('eAmount').value),date:$('eDate').value,
-      notes:$('eNotes').value,auto:$('eAuto').checked
-    })});
+    const payload={reason_id:Number($('eReason').value),amount:Number($('eAmount').value),date:$('eDate').value,
+      notes:$('eNotes').value,auto:$('eAuto').checked};
+    result=await api(editExpenseId?'original/expenses/'+editExpenseId:'original/expenses',{
+      method:editExpenseId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+    });
   }else if(editorType==='razones-gastos'){
     result=await api('original/expense-reasons',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:$('eReasonName').value})});
   }else if(editorType==='elaboraciones'){
