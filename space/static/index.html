@@ -154,7 +154,7 @@ tr:hover td{background:#f1f6ff}
 
 </style></head>
 <body><div class="app">
-<header class="titlebar"><span class="brand">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="actionbtn" id="interfaceButton" style="display:none" onclick="openInterfaceEditor()">Personalizar</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -204,7 +204,7 @@ tr:hover td{background:#f1f6ff}
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
+let modules=[], baseModules=[], businessInterface={mode:'default',config:{}}, currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let editExpenseId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
@@ -227,16 +227,86 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'}if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
-  const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';$('interfaceButton').style.display=auth.user.admin?'inline-block':'none'}if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  const [dash,legacy,menu,interfaceConfig]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules'),api('business/interface')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
-  modules=menu;renderMenus();
+  baseModules=menu;businessInterface=interfaceConfig;applyBusinessInterface();
   const count=legacy.table_count||0;
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
  }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
+}
+function safeThemeColor(value,fallback){
+ const color=String(value||'').trim();return /^#[0-9a-fA-F]{6}$/.test(color)?color:fallback;
+}
+function applyBusinessInterface(){
+ const config=businessInterface?.mode==='custom'?(businessInterface.config||{}):{};
+ const enabled=new Set(Array.isArray(config.enabled_modules)?config.enabled_modules:[]);
+ const layout=Array.isArray(config.layout)?config.layout:[];
+ const order=new Map(layout.map((x,i)=>[x.module_id,Number.isFinite(Number(x.order))?Number(x.order):i]));
+ const labels=new Map(layout.filter(x=>x.module_id&&x.label).map(x=>[x.module_id,String(x.label).slice(0,80)]));
+ let style=document.getElementById('businessThemeOverrides');
+ if(!style){style=document.createElement('style');style.id='businessThemeOverrides';document.head.appendChild(style)}
+ if(businessInterface?.mode==='custom'){
+  const theme=config.theme||{};
+  const primary=safeThemeColor(theme.primary,'#173b5b'),accent=safeThemeColor(theme.accent,'#286da8');
+  const background=safeThemeColor(theme.background,'#e9edf2'),textColor=safeThemeColor(theme.text,'#202b39');
+  style.textContent='body{background:'+background+';color:'+textColor+'}.titlebar{background:'+primary+'}.actionbtn.primary{background:'+accent+';border-color:'+accent+'}';
+ }else style.textContent='';
+ modules=(baseModules||[]).map(group=>{
+  let items=(group.items||[]).filter(item=>!enabled.size||enabled.has(item.id));
+  items=items.map(item=>({...item,name:labels.get(item.id)||item.name}));
+  if(order.size)items.sort((a,b)=>(order.get(a.id)??9999)-(order.get(b.id)??9999));
+  return {...group,items};
+ }).filter(group=>group.items.length);
+ renderMenus();
+ $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
+}
+async function openInterfaceEditor(){
+ try{
+  const [current,allModules]=await Promise.all([api('business/interface'),api('modules')]);
+  const config=current.mode==='custom'?(current.config||{}):{};
+  window.__cs240InterfaceBase=allModules;window.__cs240InterfaceCurrent=current;
+  const enabled=new Set(Array.isArray(config.enabled_modules)?config.enabled_modules:[]);
+  const theme=config.theme||{};
+  editorType='business-interface';$('editorTitle').textContent='Personalizar interfaz del negocio';
+  const moduleRows=allModules.flatMap(g=>(g.items||[]).map(item=>'<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" class="ui-module" value="'+esc(item.id)+'" '+(!enabled.size||enabled.has(item.id)?'checked':'')+' style="width:auto;min-height:0">'+esc(g.name+' · '+item.name)+'</label>')).join('');
+  $('editorBody').innerHTML='<div class="wide"><label>Nombre de la interfaz</label><input id="uiName" maxlength="80" value="'+esc(config.name||'Interfaz personalizada')+'"></div>'+
+   '<div><label>Color principal</label><input id="uiPrimary" type="color" value="'+safeThemeColor(theme.primary,'#173b5b')+'"></div>'+
+   '<div><label>Color de acento</label><input id="uiAccent" type="color" value="'+safeThemeColor(theme.accent,'#286da8')+'"></div>'+
+   '<div><label>Fondo</label><input id="uiBackground" type="color" value="'+safeThemeColor(theme.background,'#e9edf2')+'"></div>'+
+   '<div><label>Texto</label><input id="uiText" type="color" value="'+safeThemeColor(theme.text,'#202b39')+'"></div>'+
+   '<div class="wide"><strong>Módulos visibles</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px">'+moduleRows+'</div></div>'+
+   '<div class="wide"><button type="button" class="actionbtn primary" id="saveBusinessInterface">Guardar personalización</button><button type="button" class="secondary" id="resetBusinessInterface" style="margin-left:8px">Restaurar interfaz estándar</button></div>'+
+   '<div class="wide editorhint">Solo se guardan colores, orden y módulos habilitados. No se ejecuta JavaScript personalizado; la interfaz estándar permanece disponible como alternativa segura.</div>';
+  $('saveBusinessInterface').addEventListener('click',saveBusinessInterface);
+  $('resetBusinessInterface').addEventListener('click',resetBusinessInterface);
+  $('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudo abrir la personalización: '+e.message}
+}
+async function saveBusinessInterface(){
+ const all=window.__cs240InterfaceBase||[];
+ const enabled=[...$('editorBody').querySelectorAll('.ui-module:checked')].map(x=>x.value);
+ const layout=all.flatMap(g=>(g.items||[]).map((item,index)=>({module_id:item.id,label:item.name,order:index})));
+ const payload={name:$('uiName').value.trim()||'Interfaz personalizada',version:'1.0.0',
+  theme:{primary:$('uiPrimary').value,accent:$('uiAccent').value,background:$('uiBackground').value,text:$('uiText').value},
+  layout,enabled_modules:enabled.length===all.reduce((n,g)=>n+(g.items||[]).length,0)?[]:enabled,
+  custom_fields:window.__cs240InterfaceCurrent?.config?.custom_fields||[]};
+ try{
+  await api('business/interface',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  businessInterface=await api('business/interface');baseModules=all;applyBusinessInterface();closeEditor();
+  $('moduleInfo').textContent='Personalización guardada para este negocio.';
+ }catch(e){$('moduleInfo').textContent='No se pudo guardar la interfaz: '+e.message}
+}
+async function resetBusinessInterface(){
+ if(!confirm('¿Restaurar la interfaz estándar de 240 Control System?'))return;
+ try{
+  await api('business/interface',{method:'DELETE'});businessInterface=await api('business/interface');
+  baseModules=window.__cs240InterfaceBase||baseModules;applyBusinessInterface();closeEditor();
+  $('moduleInfo').textContent='Interfaz estándar restaurada.';
+ }catch(e){$('moduleInfo').textContent='No se pudo restaurar la interfaz: '+e.message}
 }
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
