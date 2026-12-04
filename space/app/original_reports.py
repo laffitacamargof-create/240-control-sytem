@@ -323,3 +323,43 @@ def existencias_report(c, show_boxes: bool = False):
                 "unit_cost": row["unit_cost"], "stock_value": row["stock_value"],
             })
     return sorted(result, key=lambda item: (str(item["department"] or ""), str(item["family"] or ""), int(item["code"])))
+
+
+def sale_inventory_check(c, sale_id: int):
+    """Port Ventas_ProductosRebajados: current ConsultaExistencias vs recipe demand."""
+    sale = c.execute(
+        "SELECT 1 FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",
+        (sale_id,)
+    ).fetchone() if _has(c, "Ventas") else None
+    if not sale:
+        raise LookupError("Venta no encontrada.")
+    required_tables = ("Ventas_Detalle", "CartasTecnicas_Detalle", "Productos")
+    if not all(_has(c, table) for table in required_tables):
+        return []
+    stock = {(row["department_id"], row["code"]): float(row["stock"])
+             for row in calculate_stock(c)}
+    rows = c.execute("""
+        SELECT d.Departamento,d.Codigo,p.Nombre,p.UM,u.UM AS Unidad,
+               SUM(CAST(v.Cantidad AS REAL)*CAST(d.Cantidad AS REAL)) AS Cantidad
+        FROM legacy__CartasTecnicas_Detalle d
+        JOIN legacy__Ventas_Detalle v
+          ON CAST(v.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
+        LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+        LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+        WHERE CAST(v.IdVenta AS INTEGER)=?
+        GROUP BY d.Departamento,d.Codigo,p.Nombre,p.UM,u.UM
+        ORDER BY p.Nombre
+    """, (sale_id,)).fetchall()
+    result = []
+    for row in rows:
+        department = int(float(row["Departamento"] or 0))
+        code = int(float(row["Codigo"] or 0))
+        current = stock.get((department, code), 0.0)
+        needed = float(row["Cantidad"] or 0)
+        result.append({
+            "department_id": department, "code": code, "name": row["Nombre"],
+            "unit": row["Unidad"], "stock": current, "quantity_required": needed,
+            "available_after_sale": current - needed,
+            "insufficient": current + 1e-8 < needed,
+        })
+    return result
