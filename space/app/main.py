@@ -334,9 +334,22 @@ class LoginIn(BaseModel):
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
-    protected = request.url.path.startswith("/api/") and request.url.path not in {
-        "/api/health", "/api/auth/login"
-    }
+    protected = (
+        (request.url.path.startswith("/api/") and request.url.path not in {
+            "/api/health", "/api/auth/login"
+        })
+        or request.url.path == "/mcp"
+    )
+    # Browser and mobile clients are read-only for original business data.
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and (
+        request.url.path.startswith("/api/original/")
+        or request.url.path in {"/api/products", "/api/sales"}
+    ):
+        return JSONResponse(
+            {"detail": "La web y la aplicación móvil son de solo lectura. Use 240 Control System Desktop para modificar data.CAB."},
+            status_code=405,
+            headers={"Allow": "GET"}
+        )
     if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
         token = header[7:].strip() if header.lower().startswith("bearer ") else ""
@@ -1308,6 +1321,212 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
                          params + [safe_limit, safe_offset]).fetchall()
         return {"table": table_name, "columns": cols, "rows": [dict(r) for r in rows],
                 "total": total, "offset": safe_offset, "limit": safe_limit}
+
+
+# 240 Control System: read-only general API v1 and authenticated MCP server.
+MCP_PROTOCOL_VERSION = "2025-03-26"
+MCP_SERVER_INFO = {"name": "240-control-system", "version": "1.0.0"}
+
+def _mcp_table_catalog():
+    with db() as connection:
+        return [
+            item for item in read_legacy_tables(connection)
+            if item["name"] not in {"Usuarios", "Config"}
+        ]
+
+def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
+    if table_name in {"Usuarios", "Config"}:
+        raise ValueError("Esta tabla contiene información sensible.")
+    with db() as connection:
+        tables = _mcp_table_catalog()
+        match = next((item for item in tables if item["name"] == table_name), None)
+        if not match:
+            raise ValueError("Tabla original no encontrada o no autorizada.")
+        actual = "legacy__" + table_name
+        quoted = '"' + actual.replace('"', '""') + '"'
+        columns = match["columns"]
+        where = ""
+        params = []
+        if q:
+            where = " WHERE " + " OR ".join(
+                'CAST("' + column.replace('"', '""') + '" AS TEXT) LIKE ?'
+                for column in columns
+            )
+            params = [f"%{q}%"] * len(columns)
+        total = int(connection.execute(
+            f"SELECT COUNT(*) FROM {quoted}{where}", params
+        ).fetchone()[0])
+        safe_limit = max(1, min(int(limit), 250))
+        safe_offset = max(0, int(offset))
+        rows = connection.execute(
+            f"SELECT * FROM {quoted}{where} LIMIT ? OFFSET ?",
+            params + [safe_limit, safe_offset]
+        ).fetchall()
+        return {
+            "table": table_name, "columns": columns,
+            "rows": [dict(row) for row in rows],
+            "total": total, "offset": safe_offset, "limit": safe_limit,
+            "has_more": safe_offset + len(rows) < total
+        }
+
+def _mcp_tools():
+    return [
+        {
+            "name": "get_dashboard",
+            "description": "Obtiene los indicadores generales del negocio seleccionado.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}
+        },
+        {
+            "name": "list_business_data_tables",
+            "description": "Enumera las tablas empresariales disponibles, sus columnas y cantidades de registros. Excluye tablas sensibles de autenticación.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}
+        },
+        {
+            "name": "query_business_table",
+            "description": "Consulta una tabla empresarial con búsqueda y paginación. Solo lectura; máximo 250 filas por llamada. Repite usando offset hasta has_more=false.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "table_name": {"type": "string"},
+                    "q": {"type": "string", "default": ""},
+                    "offset": {"type": "integer", "minimum": 0, "default": 0},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 100}
+                },
+                "required": ["table_name"], "additionalProperties": False
+            }
+        },
+        {
+            "name": "get_original_business_report",
+            "description": "Ejecuta un informe empresarial implementado a partir de la lógica original. Solo lectura.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "report_type": {"type": "string", "enum": [
+                        "ventas-periodo", "compras-periodo", "top-ventas",
+                        "ipv", "stock-productos", "existencias", "submayor",
+                        "ventas-periodo-detallado", "salidas-periodo"
+                    ]},
+                    "year": {"type": "integer"},
+                    "month": {"type": "integer", "minimum": 1, "maximum": 12},
+                    "department_id": {"type": "integer"},
+                    "code": {"type": "integer"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 1000}
+                },
+                "required": ["report_type"], "additionalProperties": False
+            }
+        }
+    ]
+
+def _mcp_tool_call(name: str, arguments: dict):
+    arguments = arguments or {}
+    if name == "get_dashboard":
+        return dashboard()
+    if name == "list_business_data_tables":
+        return _mcp_table_catalog()
+    if name == "query_business_table":
+        return _mcp_query_table(
+            str(arguments.get("table_name", "")),
+            str(arguments.get("q", "")),
+            int(arguments.get("offset", 0)),
+            int(arguments.get("limit", 100))
+        )
+    if name == "get_original_business_report":
+        report_type = str(arguments.get("report_type", ""))
+        allowed = {
+            "ventas-periodo", "compras-periodo", "top-ventas",
+            "ipv", "stock-productos", "existencias", "submayor",
+            "ventas-periodo-detallado", "salidas-periodo"
+        }
+        if report_type not in allowed:
+            raise ValueError("Tipo de informe no permitido.")
+        return original_report(
+            report_type, arguments.get("year"), arguments.get("month"),
+            arguments.get("department_id"), arguments.get("code"),
+            int(arguments.get("limit", 1000))
+        )
+    raise ValueError("Herramienta MCP desconocida.")
+
+@app.get("/api/v1/catalog")
+def api_v1_catalog():
+    return {
+        "service": "240 Control System",
+        "mode": "read-only",
+        "tables": _mcp_table_catalog(),
+        "reports": ["ventas-periodo", "compras-periodo", "top-ventas", "ipv",
+                    "stock-productos", "existencias", "submayor",
+                    "ventas-periodo-detallado", "salidas-periodo"]
+    }
+
+@app.get("/api/v1/tables/{table_name}")
+def api_v1_table(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
+    try:
+        return _mcp_query_table(table_name, q, offset, limit)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+@app.post("/mcp")
+async def mcp_endpoint(request: Request):
+    """Stateless MCP JSON-RPC endpoint; bearer auth selects one business database."""
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({
+            "jsonrpc": "2.0", "id": None,
+            "error": {"code": -32700, "message": "Invalid JSON"}
+        }, status_code=400)
+    if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
+        return JSONResponse({
+            "jsonrpc": "2.0", "id": payload.get("id") if isinstance(payload, dict) else None,
+            "error": {"code": -32600, "message": "Invalid JSON-RPC request"}
+        }, status_code=400)
+    request_id = payload.get("id")
+    method = payload.get("method")
+    params = payload.get("params") or {}
+    if method == "notifications/initialized":
+        return JSONResponse({}, status_code=202)
+    if method == "initialize":
+        return JSONResponse({
+            "jsonrpc": "2.0", "id": request_id,
+            "result": {
+                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": MCP_SERVER_INFO,
+                "instructions": "240 Control System permite consultar exclusivamente el negocio seleccionado por el usuario autenticado. No modifica data.CAB."
+            }
+        })
+    if method == "ping":
+        return JSONResponse({"jsonrpc": "2.0", "id": request_id, "result": {}})
+    if method == "tools/list":
+        return JSONResponse({
+            "jsonrpc": "2.0", "id": request_id,
+            "result": {"tools": _mcp_tools()}
+        })
+    if method == "tools/call":
+        try:
+            result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {})
+            return JSONResponse({
+                "jsonrpc": "2.0", "id": request_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
+                    "structuredContent": result,
+                    "isError": False
+                }
+            })
+        except (ValueError, LookupError) as exc:
+            return JSONResponse({
+                "jsonrpc": "2.0", "id": request_id,
+                "result": {"content": [{"type": "text", "text": str(exc)}], "isError": True}
+            })
+        except Exception:
+            return JSONResponse({
+                "jsonrpc": "2.0", "id": request_id,
+                "result": {"content": [{"type": "text", "text": "Error interno al ejecutar la consulta."}], "isError": True}
+            })
+    return JSONResponse({
+        "jsonrpc": "2.0", "id": request_id,
+        "error": {"code": -32601, "message": "Method not found"}
+    }, status_code=404)
+
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
