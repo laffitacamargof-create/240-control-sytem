@@ -12,7 +12,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
+from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals
 from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 
@@ -1007,6 +1007,14 @@ def original_report(report_type: str, year: int | None = None, month: int | None
             return purchases_period(c,year,month)
         if report_type=="top-ventas":
             return top_sales(c,limit)
+        if report_type=="cuadre-caja":
+            return cash_reconciliation(c)
+        if report_type=="arqueo-cup":
+            expected_cash = float(request.query_params.get("expected_cash", "0") or 0)
+            counts = {key: request.query_params.get(key, "0") for key in (
+                "B5000CUP","B2000CUP","B1000CUP","B500CUP","B200CUP","B100CUP",
+                "B50CUP","B20CUP","B10CUP","B5CUP","B3CUP","B1CUP","USDCantidad","TC")}
+            return cash_count_totals(counts, expected_cash)
         if report_type in {"ipv","stock-productos","existencias"}:
             return inventory_value(c,department_id)
         if report_type=="submayor":
