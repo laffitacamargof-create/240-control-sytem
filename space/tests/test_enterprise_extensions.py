@@ -230,3 +230,31 @@ def test_mcp_enforces_resource_scope_and_emits_valid_sse(tmp_path, monkeypatch):
     assert stream.status_code==200
     assert stream.headers["content-type"].startswith("text/event-stream")
     assert stream.text.startswith("event: message\ndata: ")
+
+
+def test_business_interface_manifest_is_per_business_and_resettable(tmp_path, monkeypatch):
+    import app.enterprise_extensions as enterprise
+    monkeypatch.setattr(enterprise,"DATA_DIR",tmp_path)
+    app=FastAPI()
+    @app.middleware("http")
+    async def attach_owner(request,call_next):
+        request.state.current_user={"admin":True,"selected_business_id":request.headers.get("x-cs240-business-id","tenant-a")}
+        return await call_next(request)
+    app.include_router(router)
+    client=TestClient(app)
+    headers={"x-cs240-business-id":"tenant-a"}
+    payload={"name":"Sucursal A","version":"1.0.0",
+        "theme":{"primary":"#112233","accent":"#445566","background":"#eeeeee","text":"#111111"},
+        "layout":[{"module_id":"ventas","label":"Ventas sucursal","order":2}],
+        "enabled_modules":["ventas"],"custom_fields":[]}
+    saved=client.put("/api/business/interface",headers=headers,json=payload)
+    assert saved.status_code==200,saved.text
+    current=client.get("/api/business/interface",headers=headers).json()
+    assert current["mode"]=="custom"
+    assert current["config"]["theme"]["primary"]=="#112233"
+    assert current["config"]["enabled_modules"]==["ventas"]
+    other=client.get("/api/business/interface",headers={"x-cs240-business-id":"tenant-b"}).json()
+    assert other["mode"]=="default"
+    reset=client.delete("/api/business/interface",headers=headers)
+    assert reset.status_code==200
+    assert client.get("/api/business/interface",headers=headers).json()["mode"]=="default"
