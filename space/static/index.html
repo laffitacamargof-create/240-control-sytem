@@ -515,6 +515,18 @@ async function loadTable(){
     if(type==='cuadre-caja-transferencias'&&reportFilters.showAllTransfers)url+='?show_all=true';
     const response=await api(url);
     const rows=Array.isArray(response)?response:[response];
+    if(type==='cuadre-caja'&&rows[0]){
+      const summary={...rows[0]},detail=summary.detail||[];
+      delete summary.detail;delete summary.read_only;
+      renderTable(Object.keys(summary),[summary],1);
+      if(detail.length){
+        const columns=Object.keys(detail[0]);
+        const html='<h3 style="margin:18px 0 8px">Detalle de vales POS</h3><table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
+          detail.map(row=>'<tr>'+columns.map(c=>'<td>'+esc(row[c]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+        $('tableArea').insertAdjacentHTML('beforeend',html);
+      }
+      return;
+    }
     const mapped=rows.map(r=>{
       const x={...r};
       if(type==='arqueo-cup')delete x.counts;
