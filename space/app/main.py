@@ -174,7 +174,7 @@ def startup():
     global LEGACY_IMPORT_STATUS
     init_db()  # Auth/session metadata only; no business tables or Access import.
     demo_business_id = os.getenv("CS240_DEMO_BUSINESS_ID", "").strip()
-    if not demo_business_id or any(x in demo_business_id for x in ("/", "\\\\", "..")):
+    if not demo_business_id or any(x in demo_business_id for x in ("/", "\\", "..")):
         LEGACY_IMPORT_STATUS = {"available": False, "reason": "demo_business_not_configured"}
         return
     demo_path = DATA_DIR / "businesses" / demo_business_id / "controlsystem240.sqlite3"
