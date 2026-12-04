@@ -229,4 +229,4 @@ def test_mcp_enforces_resource_scope_and_emits_valid_sse(tmp_path, monkeypatch):
     stream=client.post("/mcp",headers=sse_headers,json={"jsonrpc":"2.0","id":3,"method":"tools/list"})
     assert stream.status_code==200
     assert stream.headers["content-type"].startswith("text/event-stream")
-    assert stream.text.startswith("event: message\\ndata: ")
+    assert stream.text.startswith("event: message\ndata: ")
