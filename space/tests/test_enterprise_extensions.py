@@ -121,3 +121,28 @@ def test_auth_store_and_two_business_databases_are_physically_separate(tmp_path,
     with sqlite3.connect(auth_db) as con:
         assert con.execute("SELECT COUNT(*) FROM web_sessions").fetchone()[0] == 1
         assert con.execute("SELECT name FROM sqlite_master WHERE name='products'").fetchone() is None
+
+def test_original_cash_reconciliation_and_cash_count_match_legacy_formula():
+    from app.original_reports import cash_reconciliation, cash_count_totals
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+      CREATE TABLE legacy__POS(IdVenta INTEGER,TotalEfectivo REAL,TotalTransferencia REAL);
+      CREATE TABLE legacy__POS_Detalle(IdVenta INTEGER,Codigo TEXT,PVenta REAL,Cantidad REAL);
+      CREATE TABLE legacy__POS_Devolucion(IdDevolucion INTEGER,IdVenta INTEGER,TotalEfectivo REAL,TotalTransferencia REAL);
+      CREATE TABLE legacy__CartasTecnicas(Codigo TEXT,Nombre TEXT);
+      INSERT INTO legacy__POS VALUES(1,100,50);
+      INSERT INTO legacy__POS_Detalle VALUES(1,'A1',10,5);
+      INSERT INTO legacy__POS_Devolucion VALUES(1,1,10,5);
+      INSERT INTO legacy__CartasTecnicas VALUES('A1','Caja demo');
+    """)
+    report = cash_reconciliation(con)
+    assert report["gross_ticket_total"] == 50
+    assert report["net_cash"] == 90
+    assert report["net_transfer"] == 45
+    assert report["net_total"] == 135
+    assert report["detail"][0]["Cantidad"] == 5
+    count = cash_count_totals({"B5000CUP": 1, "B100CUP": 2, "USDCantidad": 10, "TC": 25}, 5300)
+    assert count["cup_total"] == 5200
+    assert count["usd_converted"] == 250
+    assert count["difference"] == -150
