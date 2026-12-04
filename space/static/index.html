@@ -658,6 +658,10 @@ async function loadTable(){
     if(type==='cuadre-caja-transferencias'&&reportFilters.showAllTransfers)url+='?show_all=true';
     if(type==='existencias'&&reportFilters.showBoxes)url+='?show_boxes=true';
     if(['ventas-periodo','compras-periodo','ventas-periodo-detallado','salidas-periodo'].includes(type)){
+      if(!reportFilters.dateFrom)reportFilters.dateFrom=localDateString(new Date(new Date().getFullYear(),new Date().getMonth(),1));
+      if(!reportFilters.dateTo)reportFilters.dateTo=lastDayOfMonthString();
+      if(reportFilters.departmentId===undefined)reportFilters.departmentId='0';
+      if(reportFilters.productId===undefined)reportFilters.productId='0';
       const params=new URLSearchParams();
       if(reportFilters.dateFrom)params.set('date_from',reportFilters.dateFrom);
       if(reportFilters.dateTo)params.set('date_to',reportFilters.dateTo);
