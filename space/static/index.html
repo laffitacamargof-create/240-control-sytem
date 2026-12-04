@@ -786,16 +786,16 @@ async function openEditor(){
   }else if(editorType==='punto-venta'){
     const recipes=await api('original/recipes');
     $('editorTitle').textContent='Nuevo vale POS';
-    body.innerHTML='<div class="wide"><label>Artículo</label><select id="ePOSRecipe">'+recipes.map(x=>'<option value="'+esc(x.Codigo)+'" data-price="'+x.PVenta+'">'+esc(x.Codigo+' · '+x.Nombre)+'</option>').join('')+'</select></div>'+
-      '<div><label>Cantidad</label><input id="ePOSQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
-      '<div><label>Precio unitario</label><input id="ePOSPrice" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
+    body.innerHTML='<div class="wide"><label>Artículos del vale POS</label><div id="ePOSLines"></div><button type="button" class="secondary" id="eAddPOSLine">Añadir artículo</button></div>'+
       '<div><label>Efectivo neto</label><input id="ePOSCash" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
       '<div><label>Transferencia</label><input id="ePOSTransfer" type="number" min="0" step="0.01" value="0"></div>'+
       '<div class="wide"><label><input id="ePOSAccount" type="checkbox" style="width:auto;min-height:0"> Cuenta casa (precio cero)</label></div>';
-    $('ePOSRecipe').addEventListener('change',()=>{const p=Number($('ePOSRecipe').selectedOptions[0]?.dataset.price||0);$('ePOSPrice').value=p;$('ePOSCash').value=p*Number($('ePOSQuantity').value||1)});
-    $('ePOSQuantity').addEventListener('input',()=>{$('ePOSCash').value=Number($('ePOSPrice').value||0)*Number($('ePOSQuantity').value||0)});
-    $('ePOSPrice').addEventListener('input',()=>{$('ePOSCash').value=Number($('ePOSPrice').value||0)*Number($('ePOSQuantity').value||0)});
-    $('ePOSAccount').addEventListener('change',()=>{if($('ePOSAccount').checked){$('ePOSPrice').value=0;$('ePOSCash').value=0;$('ePOSTransfer').value=0}else{$('ePOSPrice').value=$('ePOSRecipe').selectedOptions[0]?.dataset.price||0}});
+    const posProducts=recipes.map(x=>({code:x.Codigo,name:x.Nombre,unit_cost:x.PVenta}));
+    mountLineItems('ePOSLines','eAddPOSLine',posProducts,{kind:'product',price:true});
+    const updatePOSTotal=()=>{const total=readLineItems('ePOSLines').reduce((sum,x)=>sum+x.quantity*x.unit_price,0);$('ePOSCash').value=total.toFixed(2)};
+    $('ePOSLines').addEventListener('input',updatePOSTotal);$('ePOSLines').addEventListener('change',updatePOSTotal);$('ePOSLines').addEventListener('click',updatePOSTotal);
+    $('ePOSAccount').addEventListener('change',()=>{for(const price of $('ePOSLines').querySelectorAll('.li-price')){if($('ePOSAccount').checked)price.value=0;else price.value=price.dataset.original||price.value}if($('ePOSAccount').checked){$('ePOSCash').value=0;$('ePOSTransfer').value=0}else updatePOSTotal()});
+    $('ePOSLines').querySelectorAll('.li-price').forEach(x=>x.dataset.original=x.value);updatePOSTotal();
   }else if(editorType==='otros-gastos'){
     const reasons=await api('original/expense-reasons');
     $('editorTitle').textContent='Nuevo gasto';
@@ -892,7 +892,7 @@ async function submitEditor(e){
       total_cash:accountHouse?0:Number($('ePOSCash').value||0),
       total_transfer:accountHouse?0:Number($('ePOSTransfer').value||0),
       account_house:accountHouse,
-      items:[{code:$('ePOSRecipe').value,quantity:Number($('ePOSQuantity').value),unit_price:Number($('ePOSPrice').value||0)}]
+      items:readLineItems('ePOSLines').map(x=>({code:String(x.code),quantity:x.quantity,unit_price:accountHouse?0:x.unit_price}))
     })});
   }else if(editorType==='otros-gastos'){
     result=await api('original/expenses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
