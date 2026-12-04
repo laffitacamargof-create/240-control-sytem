@@ -18,7 +18,7 @@ from .original_operations import create_product as create_original_product, upda
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
+DB_PATH = DATA_DIR / "auth" / "sessions.sqlite3"
 _REQUEST_DB_PATH = ContextVar("cs240_request_db_path", default=None)
 _RESTORED_BUSINESSES = set()
 def active_db_path():
@@ -52,38 +52,44 @@ def db():
         con.close()
 
 def init_db():
+    """Create only the schema appropriate to the active database file.
+
+    The shared database stores authentication sessions only. Every business gets
+    its own SQLite file with its own operational tables and imported Access schema.
+    """
+    path = active_db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    is_auth_store = path.resolve() == DB_PATH.resolve()
     with db() as c:
-        c.executescript("""
-        PRAGMA foreign_keys=ON;
-        CREATE TABLE IF NOT EXISTS products(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT NOT NULL,
-          category TEXT DEFAULT '', unit TEXT DEFAULT 'unidad',
-          price REAL NOT NULL DEFAULT 0 CHECK(price>=0), stock REAL NOT NULL DEFAULT 0,
-          active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS sales(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, total REAL NOT NULL,
-          payment_method TEXT NOT NULL DEFAULT 'cash', created_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS sale_items(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER NOT NULL REFERENCES sales(id),
-          product_id INTEGER NOT NULL REFERENCES products(id), quantity REAL NOT NULL,
-          unit_price REAL NOT NULL, line_total REAL NOT NULL);
-        CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
-        CREATE TABLE IF NOT EXISTS legacy__POS(
-          IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
-        CREATE TABLE IF NOT EXISTS legacy__POS_Detalle(
-          IdVenta TEXT, Codigo TEXT, PVenta TEXT, Cantidad TEXT);
-        CREATE TABLE IF NOT EXISTS legacy__POS_Devolucion(
-          IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
-        CREATE TABLE IF NOT EXISTS web_sessions(
-          token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
-          admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT,
-          selected_business_id TEXT);
-        """)
-        columns = {r[1] for r in c.execute("PRAGMA table_info(web_sessions)")}
-        if "supabase_token" not in columns:
-            c.execute("ALTER TABLE web_sessions ADD COLUMN supabase_token TEXT")
-        if "selected_business_id" not in columns:
-            c.execute("ALTER TABLE web_sessions ADD COLUMN selected_business_id TEXT")
+        c.execute("PRAGMA foreign_keys=ON")
+        if is_auth_store:
+            c.executescript("""
+            CREATE TABLE IF NOT EXISTS web_sessions(
+              token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
+              admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT,
+              selected_business_id TEXT);
+            """)
+            columns = {r[1] for r in c.execute("PRAGMA table_info(web_sessions)")}
+            if "supabase_token" not in columns:
+                c.execute("ALTER TABLE web_sessions ADD COLUMN supabase_token TEXT")
+            if "selected_business_id" not in columns:
+                c.execute("ALTER TABLE web_sessions ADD COLUMN selected_business_id TEXT")
+        else:
+            c.executescript("""
+            CREATE TABLE IF NOT EXISTS products(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT NOT NULL,
+              category TEXT DEFAULT '', unit TEXT DEFAULT 'unidad',
+              price REAL NOT NULL DEFAULT 0 CHECK(price>=0), stock REAL NOT NULL DEFAULT 0,
+              active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS sales(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, total REAL NOT NULL,
+              payment_method TEXT NOT NULL DEFAULT 'cash', created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS sale_items(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER NOT NULL REFERENCES sales(id),
+              product_id INTEGER NOT NULL REFERENCES products(id), quantity REAL NOT NULL,
+              unit_price REAL NOT NULL, line_total REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
+            """)
 
 def supabase_rpc(function_name: str, payload: dict, session_token: str | None = None):
     headers = {"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"}
