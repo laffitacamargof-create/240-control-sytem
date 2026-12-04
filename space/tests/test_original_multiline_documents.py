@@ -175,3 +175,27 @@ def test_consignment_payments_are_cumulative_and_bounded_by_sale_total(tmp_path,
         assert over.status_code == 400, over.text
         full = client.post("/api/original/sales/" + str(sale_id) + "/pay?amount=" + str(price))
         assert full.status_code == 200, full.text
+
+
+def test_sale_extractions_are_saved_and_reduce_net_total_without_rewriting_gross_lines(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "sale-extractions.sqlite3")
+    with TestClient(main.app) as client:
+        recipe = next(x for x in client.get("/api/original/recipes").json()
+                      if str(x.get("Activa")).lower() in ("true", "1", "-1", "yes") and float(x.get("PVenta") or 0) > 0)
+        price = float(recipe["PVenta"])
+        created = client.post("/api/original/sales", json={
+            "department_id": int(float(recipe["Departamento"])),
+            "items": [{"recipe_id": int(recipe["IdCartaTecnica"]), "quantity": 1, "unit_price": price}],
+            "total_cash": price - 2, "total_transfer": 0,
+            "extractions": [{"type": "Retiro autorizado", "amount": 2, "notes": "CI extraction"}]
+        })
+        assert created.status_code == 201, created.text
+        sale_id = created.json()["id"]
+        detail = client.get("/api/original/sales/" + str(sale_id)).json()
+        assert len(detail["extractions"]) == 1
+        assert detail["extractions"][0]["Tipo"] == "Retiro autorizado"
+        rows = client.get("/api/original/sales?limit=10").json()
+        row = next(x for x in rows if int(x["IdVenta"]) == sale_id)
+        assert abs(float(row["Importe"]) - price) < 1e-7
+        assert abs(float(row["Extracciones"]) - 2) < 1e-7
+        assert abs(float(row["TOTAL"]) - (price - 2)) < 1e-7
