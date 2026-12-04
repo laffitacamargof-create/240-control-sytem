@@ -700,7 +700,22 @@ async function openEditor(){
       denominations.map(d=>'<div><label>Billetes/monedas de '+d+' CUP</label><input id="eB'+d+'" type="number" min="0" step="1" value="'+Number(counts['B'+d+'CUP']||0)+'"></div>').join('')+
       '<div><label>Importe contado en USD</label><input id="eUSDAmount" type="number" min="0" step="0.01" value="'+Number(counts.USDCantidad||0)+'"></div>'+
       '<div><label>Tasa de cambio (CUP/USD)</label><input id="eUSDRate" type="number" min="0" step="0.0001" value="'+Number(counts.TC||0)+'"></div>'+
-      '<div class="wide editorhint">Los valores guardados del arqueo anterior se recuperan por el identificador de cierre 0. Al guardar, se sustituye ese registro.</div>';
+      '<div class="wide editorhint">Los valores guardados del arqueo anterior se recuperan por el identificador de cierre 0. Al guardar, se sustituye ese registro.</div>'+
+      '<div class="wide"><div id="eCashPreview" class="editorhint"></div><button type="button" class="actionbtn" id="eClearCash">Limpiar conteo</button></div>';
+    const updateCashPreview=()=>{
+      const cup=denominations.reduce((sum,d)=>sum+d*Math.max(0,Number($('eB'+d).value||0)),0);
+      const usd=Math.max(0,Number($('eUSDAmount').value||0))*Math.max(0,Number($('eUSDRate').value||0));
+      const counted=cup+usd;
+      const difference=Number($('eExpectedCash').value||0)-counted;
+      $('eCashPreview').textContent='Total CUP: '+money(cup)+' · USD convertido: '+money(usd)+' · Total contado: '+money(counted)+' · Diferencia: '+money(difference);
+    };
+    $('editorBody').querySelectorAll('input').forEach(input=>input.addEventListener('input',updateCashPreview));
+    $('eClearCash').addEventListener('click',()=>{
+      for(const d of denominations)$('eB'+d).value=0;
+      $('eUSDAmount').value=0;
+      updateCashPreview();
+    });
+    updateCashPreview();
   }else if(editorType==='submayor'){
     const [products,deps]=await Promise.all([api('original/products?active=true'),api('original/departments')]);
     $('editorTitle').textContent='Seleccionar producto y departamento';
