@@ -146,3 +146,11 @@ def test_original_cash_reconciliation_and_cash_count_match_legacy_formula():
     assert count["cup_total"] == 5200
     assert count["usd_converted"] == 250
     assert count["difference"] == -150
+
+
+def test_auth_store_path_recognizes_isolated_test_fixture(tmp_path):
+    from app import main
+    auth_fixture = tmp_path / "auth" / "sessions.sqlite3"
+    tenant_fixture = tmp_path / "businesses" / "demo" / "controlsystem240.sqlite3"
+    assert main.is_auth_store_path(auth_fixture)
+    assert not main.is_auth_store_path(tenant_fixture)
