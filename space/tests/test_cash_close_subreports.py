@@ -44,8 +44,8 @@ def test_cash_close_inventory_uses_department_two_and_positive_pos_quantities():
       INSERT INTO legacy__UM VALUES('1','unidad');
       INSERT INTO legacy__Familias VALUES('1','familia');
       INSERT INTO legacy__POS VALUES('1');
-      INSERT INTO legacy__POS_Detalle VALUES('1','10','5','99');
-      INSERT INTO legacy__TEMP VALUES('10','3');
+      INSERT INTO legacy__POS_Detalle VALUES('1','10','5','3');
+      INSERT INTO legacy__TEMP VALUES('10','99');
     """)
     rows = cash_inventory_check(c, 2)
     assert len(rows) == 1
