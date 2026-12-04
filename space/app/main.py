@@ -18,11 +18,21 @@ from .original_operations import create_product as create_original_product, upda
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-DB_PATH = DATA_DIR / "auth" / "sessions.sqlite3"
+AUTH_DB_PATH = DATA_DIR / "auth" / "sessions.sqlite3"
+DB_PATH = AUTH_DB_PATH
+DEMO_BUSINESS_ID = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0").strip()
+DEMO_DB_PATH = DATA_DIR / "businesses" / DEMO_BUSINESS_ID / "controlsystem240.sqlite3"
 _REQUEST_DB_PATH = ContextVar("cs240_request_db_path", default=None)
 _RESTORED_BUSINESSES = set()
 def active_db_path():
-    return _REQUEST_DB_PATH.get() or DB_PATH
+    selected = _REQUEST_DB_PATH.get()
+    if selected is not None:
+        return selected
+    # In unauthenticated CI/test mode, route legacy calls to the isolated demo
+    # tenant. A test that overrides DB_PATH gets its own temporary tenant file.
+    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and DB_PATH.resolve() == AUTH_DB_PATH.resolve():
+        return DEMO_DB_PATH
+    return DB_PATH
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"
 _configured_access = os.getenv("CS240_ACCESS_DB")
@@ -59,7 +69,7 @@ def init_db():
     """
     path = active_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    is_auth_store = path.resolve() == DB_PATH.resolve()
+    is_auth_store = path.resolve() == AUTH_DB_PATH.resolve()
     with db() as c:
         c.execute("PRAGMA foreign_keys=ON")
         if is_auth_store:
@@ -221,11 +231,21 @@ def startup():
     """
     global LEGACY_IMPORT_STATUS
     init_db()  # Auth/session metadata only; no business tables or Access import.
-    demo_business_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0").strip()
+    demo_business_id = DEMO_BUSINESS_ID
     if not demo_business_id or any(x in demo_business_id for x in ("/", "\\", "..")):
         LEGACY_IMPORT_STATUS = {"available": False, "reason": "demo_business_not_configured"}
         return
-    demo_path = DATA_DIR / "businesses" / demo_business_id / "controlsystem240.sqlite3"
+    # When CI overrides DB_PATH, initialize/import into that isolated temporary
+    # tenant so the same API contract tests exercise real Access business tables.
+    # Production keeps auth sessions and the demo tenant physically separate.
+    if DB_PATH.resolve() != AUTH_DB_PATH.resolve():
+        try:
+            with db() as test_connection:
+                LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, test_connection)
+        except Exception as exc:
+            LEGACY_IMPORT_STATUS = {"available": ACCESS_DB_PATH.is_file(), "imported": False, "error": str(exc)[:300]}
+        return
+    demo_path = DEMO_DB_PATH
     demo_path.parent.mkdir(parents=True, exist_ok=True)
     context_token = _REQUEST_DB_PATH.set(demo_path)
     try:
