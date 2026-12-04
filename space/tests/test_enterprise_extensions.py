@@ -1,18 +1,53 @@
 import hashlib, json, sqlite3
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.enterprise_extensions import router
 
-def test_mcp_initialize_and_tools_list():
-    app=FastAPI()
-    app.include_router(router)
-    client=TestClient(app)
-    initialized=client.post("/mcp",json={"jsonrpc":"2.0","id":1,"method":"initialize"})
-    assert initialized.status_code==200
-    assert initialized.json()["result"]["serverInfo"]["name"]=="240 Control System"
-    tools=client.post("/mcp",json={"jsonrpc":"2.0","id":2,"method":"tools/list"})
+def test_mcp_streamable_http_session_and_scoped_resource_read(tmp_path, monkeypatch):
+    import app.enterprise_extensions as enterprise
+    monkeypatch.setattr(enterprise,"DATA_DIR",tmp_path)
+    business_id="tenant-a"
+    db_path=tmp_path/"businesses"/business_id/"controlsystem240.sqlite3"
+    db_path.parent.mkdir(parents=True)
+    con=sqlite3.connect(db_path)
+    con.row_factory=sqlite3.Row
+    from app.enterprise_extensions import _init_keys
+    _init_keys(con)
+    con.execute("CREATE TABLE legacy__Productos(Codigo TEXT,Nombre TEXT)")
+    con.execute("INSERT INTO legacy__Productos VALUES('001','Producto demo')")
+    token="cs240_ro_test-secret"
+    digest=hashlib.sha256(token.encode()).hexdigest()
+    con.execute("""INSERT INTO cs240_external_clients(token_hash,client_name,scopes,created_at,expires_at)
+      VALUES(?,?,?,?,?)""",(digest,"Test client",json.dumps(["read:catalog"]),
+      datetime.now(timezone.utc).isoformat(),(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()))
+    con.commit();con.close()
+    app=FastAPI();app.include_router(router);client=TestClient(app)
+    headers={"x-cs240-business-id":business_id,"x-cs240-integration-key":token,
+             "Accept":"application/json, text/event-stream"}
+    initialized=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":1,"method":"initialize",
+        "params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1"}}})
+    assert initialized.status_code==200,initialized.text
+    assert initialized.json()["result"]["protocolVersion"]=="2025-03-26"
+    session=initialized.headers["mcp-session-id"]
+    headers.update({"Mcp-Session-Id":session,"MCP-Protocol-Version":"2025-03-26"})
+    ready=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","method":"notifications/initialized"})
+    assert ready.status_code==202
+    tools=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":2,"method":"tools/list"})
     assert {x["name"] for x in tools.json()["result"]["tools"]}=={"list_resources","read_resource"}
+    read=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":3,"method":"tools/call",
+        "params":{"name":"read_resource","arguments":{"resource":"catalog","limit":10,"offset":0}}})
+    assert read.status_code==200,read.text
+    result=json.loads(read.json()["result"]["content"][0]["text"])
+    assert result["items"][0]["Codigo"]=="001"
+    wrong_business={**headers,"x-cs240-business-id":"tenant-b"}
+    denied=client.post("/mcp",headers=wrong_business,json={"jsonrpc":"2.0","id":4,"method":"tools/list"})
+    assert denied.status_code==404
+    closed=client.delete("/mcp",headers=headers)
+    assert closed.status_code==204
+    after_close=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":5,"method":"tools/list"})
+    assert after_close.status_code==404
 
 def test_custom_interface_schema_rejects_unbounded_layout():
     from app.enterprise_extensions import UIConfig
