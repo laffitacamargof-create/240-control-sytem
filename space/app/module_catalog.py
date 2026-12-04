@@ -41,6 +41,7 @@ MODULE_GROUPS = [
   {"id":"submayor","name":"Submayor","form":"Submayor","tables":["Submayor"]}
  ]},
  {"name":"Caja","items":[
+  {"id":"cuadre-caja","name":"Cuadre de caja","form":"CuadreCaja","tables":["POS","POS_Detalle","POS_Devolucion"]},
   {"id":"borrar-caja","name":"Borrar caja","form":"Form1","tables":[]},
   {"id":"arqueo-cup","name":"Arqueo CUP","form":"ArqueoCUP","tables":["Ventas_BilletesMonedas"]}
  ]},
