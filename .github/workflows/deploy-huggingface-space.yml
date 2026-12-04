@@ -80,6 +80,11 @@ jobs:
           PY
           node --check /tmp/controlsystem240.js
 
+      - name: Validate Android PWA assets
+        run: |
+          python -m json.tool space/static/manifest.webmanifest > /dev/null
+          node --check space/static/sw.js
+
       - name: Install Access database reader
         run: |
           sudo apt-get update
@@ -98,6 +103,9 @@ jobs:
           CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
+          CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
+          CS240_HF_DATA_TOKEN: ${{ secrets.HF_TOKEN }}
+          CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
         run: |
           python - <<'PY'
           import runpy
