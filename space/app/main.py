@@ -1436,7 +1436,8 @@ def _mcp_tools():
                     "month": {"type": "integer", "minimum": 1, "maximum": 12},
                     "department_id": {"type": "integer"},
                     "code": {"type": "integer"},
-                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 1000}
+                    "offset": {"type": "integer", "minimum": 0, "default": 0},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}
                 },
                 "required": ["report_type"], "additionalProperties": False
             }
@@ -1496,10 +1497,10 @@ def _mcp_tool_call(name: str, arguments: dict, request: Request | None = None):
         if report_type not in allowed:
             raise ValueError("Tipo de informe no permitido.")
         _require_ai_scope(request, _report_scope(report_type))
-        return original_report(
+        return _original_report_page(
             report_type, arguments.get("year"), arguments.get("month"),
             arguments.get("department_id"), arguments.get("code"),
-            int(arguments.get("limit", 1000))
+            int(arguments.get("offset", 0)), int(arguments.get("limit", 100))
         )
     raise ValueError("Herramienta MCP desconocida.")
 
@@ -1570,12 +1571,60 @@ def api_v1_catalog(request: Request):
     }
 
 @app.get("/api/v1/reports/{report_type}")
+def _original_report_page(report_type: str, year: int | None = None,
+                         month: int | None = None, department_id: int | None = None,
+                         code: int | None = None, offset: int = 0, limit: int = 100):
+    safe_offset = max(0, int(offset))
+    safe_limit = max(1, min(int(limit), 1000))
+    if report_type == "ventas-periodo-detallado":
+        with db() as connection:
+            where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
+            params = []
+            if year is not None:
+                where.append("substr(v.Fecha,1,4)=?")
+                params.append(str(year))
+            if month is not None:
+                where.append("CAST(substr(v.Fecha,6,2) AS INTEGER)=?")
+                params.append(int(month))
+            where_sql = " AND ".join(where)
+            joins = """
+                FROM legacy__Ventas v
+                JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+                LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
+                LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+            """
+            total = int(connection.execute(
+                "SELECT COUNT(*) " + joins + " WHERE " + where_sql, params
+            ).fetchone()[0])
+            rows = connection.execute(
+                """SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
+                   r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
+                   CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
+                   """ + joins + " WHERE " + where_sql +
+                " ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ? OFFSET ?",
+                params + [safe_limit, safe_offset]
+            ).fetchall()
+            page = [dict(row) for row in rows]
+    else:
+        result = original_report(
+            report_type, year, month, department_id, code,
+            min(1000, safe_offset + safe_limit)
+        )
+        if not isinstance(result, list):
+            return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
+        total = len(result)
+        page = result[safe_offset:safe_offset + safe_limit]
+    return {
+        "rows": page, "total": total, "offset": safe_offset,
+        "limit": safe_limit, "has_more": safe_offset + len(page) < total
+    }
+
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
-                  code: int | None = None, limit: int = 1000):
+                  code: int | None = None, offset: int = 0, limit: int = 100):
     try:
         _require_ai_scope(request, _report_scope(report_type))
-        return original_report(report_type, year, month, department_id, code, max(1, min(limit, 1000)))
+        return _original_report_page(report_type, year, month, department_id, code, offset, limit)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from exc
 
