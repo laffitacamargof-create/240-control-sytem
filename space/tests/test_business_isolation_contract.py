@@ -53,7 +53,7 @@ def test_background_sync_is_installed_with_desktop_application():
 
 def test_shared_auth_database_never_receives_demo_access_import():
     source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
-    startup = source[source.index('@app.on_event("startup)") if '@app.on_event("startup")' in source else source.index('@app.on_event("startup")'):]
+    startup = source[source.index('@app.on_event("startup")'):]
     startup = startup[:startup.index("class OriginalProductIn")]
     assert 'init_db()  # Auth/session metadata only' in startup
     assert 'CS240_DEMO_BUSINESS_ID' in startup
@@ -63,7 +63,7 @@ def test_shared_auth_database_never_receives_demo_access_import():
 
 def test_business_selection_updates_auth_session_outside_tenant_context():
     source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
-    start = source.index('@app.post("/api/auth/select-business)") if '@app.post("/api/auth/select-business")' in source else source.index('@app.post("/api/auth/select-business")')
+    start = source.index('@app.post("/api/auth/select-business")')
     end = source.index('@app.post("/api/admin/businesses"', start)
     route = source[start:end]
     assert 'auth_context_token = _REQUEST_DB_PATH.set(None)' in route
