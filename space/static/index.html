@@ -209,6 +209,7 @@ let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=nu
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 function localDateString(d=new Date()){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function lastDayOfMonthString(d=new Date()){return localDateString(new Date(d.getFullYear(),d.getMonth()+1,0))}
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
 async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
@@ -658,8 +659,13 @@ async function loadTable(){
     if(type==='existencias'&&reportFilters.showBoxes)url+='?show_boxes=true';
     if(['ventas-periodo','compras-periodo','ventas-periodo-detallado','salidas-periodo'].includes(type)){
       const params=new URLSearchParams();
-      if(reportFilters.year)params.set('year',reportFilters.year);
-      if(reportFilters.month)params.set('month',reportFilters.month);
+      if(reportFilters.dateFrom)params.set('date_from',reportFilters.dateFrom);
+      if(reportFilters.dateTo)params.set('date_to',reportFilters.dateTo);
+      if(reportFilters.departmentId)params.set('department_id',reportFilters.departmentId);
+      if(reportFilters.productId){
+        if(type==='ventas-periodo')params.set('product_id',reportFilters.productId);
+        else if(type==='compras-periodo'||type==='salidas-periodo')params.set('code',reportFilters.productId);
+      }
       if([...params].length)url+='?'+params.toString();
     }
     const response=await api(url);
@@ -691,11 +697,33 @@ async function loadTable(){
     });
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);
     if(['ventas-periodo','compras-periodo','ventas-periodo-detallado','salidas-periodo'].includes(type)){
-      const months=['Todos los meses','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-      $('tableArea').insertAdjacentHTML('afterbegin','<div class="editorhint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label>Año <input id="reportYear" type="number" min="2000" max="2100" placeholder="Todos" value="'+esc(reportFilters.year||'')+'" style="width:110px;min-height:34px"></label><label>Mes <select id="reportMonth" style="width:160px;min-height:34px">'+months.map((m,i)=>'<option value="'+(i||'')+'" '+(String(reportFilters.month||'')===String(i||'')?'selected':'')+'>'+m+'</option>').join('')+'</select></label><button type="button" class="actionbtn" id="applyReportPeriod">Aplicar período</button></div>');
+      const [departments,catalog]=await Promise.all([
+        api('original/departments'),
+        type==='ventas-periodo'||type==='ventas-periodo-detallado'?api('original/recipes'):api('original/products?active=true')
+      ]);
+      const from=reportFilters.dateFrom||localDateString(new Date(new Date().getFullYear(),new Date().getMonth(),1));
+      const to=reportFilters.dateTo||lastDayOfMonthString();
+      const productOptions=(type==='ventas-periodo'||type==='ventas-periodo-detallado')
+        ?catalog.map(x=>'<option value="'+x.IdCartaTecnica+'">'+esc(x.Codigo+' · '+x.Nombre)+'</option>').join('')
+        :catalog.map(x=>'<option value="'+x.code+'">'+esc(x.code+' · '+x.name)+'</option>').join('');
+      $('tableArea').insertAdjacentHTML('afterbegin','<div class="editorhint" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px">'+
+        '<label>Desde<input id="reportDateFrom" type="date" value="'+esc(from)+'" style="min-height:34px"></label>'+
+        '<label>Hasta<input id="reportDateTo" type="date" value="'+esc(to)+'" style="min-height:34px"></label>'+
+        '<label>Departamento<select id="reportDepartment" style="min-height:34px"><option value="0">Todos</option>'+departments.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></label>'+
+        (type==='ventas-periodo-detallado'?'':'<label>Producto<select id="reportProduct" style="min-height:34px"><option value="0">Todos</option>'+productOptions+'</select></label>')+
+        '<button type="button" class="actionbtn" id="applyReportPeriod">Aplicar filtros</button><button type="button" class="secondary" id="todayReportPeriod">Hoy</button></div>');
+      $('reportDepartment').value=String(reportFilters.departmentId||0);
+      if($('reportProduct'))$('reportProduct').value=String(reportFilters.productId||0);
       $('applyReportPeriod').addEventListener('click',()=>{
-        reportFilters.year=$('reportYear').value.trim();
-        reportFilters.month=$('reportMonth').value;
+        reportFilters.dateFrom=$('reportDateFrom').value;reportFilters.dateTo=$('reportDateTo').value;
+        reportFilters.departmentId=$('reportDepartment').value;
+        reportFilters.productId=$('reportProduct')?.value||'0';
+        offset=0;loadTable();
+      });
+      $('todayReportPeriod').addEventListener('click',()=>{
+        $('reportDateFrom').value=localDateString();$('reportDateTo').value=localDateString();
+        reportFilters.dateFrom=$('reportDateFrom').value;reportFilters.dateTo=$('reportDateTo').value;
+        reportFilters.departmentId=$('reportDepartment').value;reportFilters.productId=$('reportProduct')?.value||'0';
         offset=0;loadTable();
       });
     }
