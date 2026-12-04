@@ -71,7 +71,8 @@ def test_business_selection_updates_auth_session_outside_tenant_context():
     assert 'controlsystem240.sqlite3' in route
 
 def test_auth_store_and_two_business_databases_are_physically_separate(tmp_path, monkeypatch):
-    import sqlite3
+    import sqlite3, sys
+    sys.path.insert(0, str(ROOT / "space"))
     from app import main
 
     auth_db = tmp_path / "auth" / "sessions.sqlite3"
