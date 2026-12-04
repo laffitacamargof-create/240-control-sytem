@@ -270,17 +270,24 @@ async function openInterfaceEditor(){
   const config=current.mode==='custom'?(current.config||{}):{};
   window.__cs240InterfaceBase=allModules;window.__cs240InterfaceCurrent=current;
   const enabled=new Set(Array.isArray(config.enabled_modules)?config.enabled_modules:[]);
+  const layoutConfig=new Map((config.layout||[]).map(x=>[x.module_id,x]));
   const theme=config.theme||{};
   editorType='business-interface';$('editorTitle').textContent='Personalizar interfaz del negocio';
-  const moduleRows=allModules.flatMap(g=>(g.items||[]).map(item=>'<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" class="ui-module" value="'+esc(item.id)+'" '+(!enabled.size||enabled.has(item.id)?'checked':'')+' style="width:auto;min-height:0">'+esc(g.name+' · '+item.name)+'</label>')).join('');
+  const moduleRows=allModules.flatMap(g=>(g.items||[]).map((item,index)=>{
+   const saved=layoutConfig.get(item.id)||{};
+   return '<div style="display:grid;grid-template-columns:minmax(150px,1fr) 70px minmax(130px,1fr);gap:8px;align-items:center;padding:5px 0">'+
+    '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="ui-module" value="'+esc(item.id)+'" '+(!enabled.size||enabled.has(item.id)?'checked':'')+' style="width:auto;min-height:0">'+esc(g.name+' · '+item.name)+'</label>'+
+    '<input class="ui-order" data-module-id="'+esc(item.id)+'" type="number" min="0" max="999" value="'+Number(saved.order??index)+'" aria-label="Orden de '+esc(item.name)+'">'+
+    '<input class="ui-label" data-module-id="'+esc(item.id)+'" maxlength="80" value="'+esc(saved.label||item.name)+'" aria-label="Nombre visible de '+esc(item.name)+'"></div>';
+  })).join('');
   $('editorBody').innerHTML='<div class="wide"><label>Nombre de la interfaz</label><input id="uiName" maxlength="80" value="'+esc(config.name||'Interfaz personalizada')+'"></div>'+
    '<div><label>Color principal</label><input id="uiPrimary" type="color" value="'+safeThemeColor(theme.primary,'#173b5b')+'"></div>'+
    '<div><label>Color de acento</label><input id="uiAccent" type="color" value="'+safeThemeColor(theme.accent,'#286da8')+'"></div>'+
    '<div><label>Fondo</label><input id="uiBackground" type="color" value="'+safeThemeColor(theme.background,'#e9edf2')+'"></div>'+
    '<div><label>Texto</label><input id="uiText" type="color" value="'+safeThemeColor(theme.text,'#202b39')+'"></div>'+
-   '<div class="wide"><strong>Módulos visibles</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px">'+moduleRows+'</div></div>'+
+   '<div class="wide"><strong>Módulos visibles, orden y nombres</strong><div style="display:grid;grid-template-columns:1fr;gap:4px">'+moduleRows+'</div></div>'+
    '<div class="wide"><button type="button" class="actionbtn primary" id="saveBusinessInterface">Guardar personalización</button><button type="button" class="secondary" id="resetBusinessInterface" style="margin-left:8px">Restaurar interfaz estándar</button></div>'+
-   '<div class="wide editorhint">Solo se guardan colores, orden y módulos habilitados. No se ejecuta JavaScript personalizado; la interfaz estándar permanece disponible como alternativa segura.</div>';
+   '<div class="wide editorhint">Se guardan colores, orden, nombres visibles y módulos habilitados. No se ejecuta JavaScript personalizado; la interfaz estándar permanece disponible como alternativa segura.</div>';
   $('saveBusinessInterface').addEventListener('click',saveBusinessInterface);
   $('resetBusinessInterface').addEventListener('click',resetBusinessInterface);
   $('editorVeil').style.display='flex';
@@ -289,7 +296,9 @@ async function openInterfaceEditor(){
 async function saveBusinessInterface(){
  const all=window.__cs240InterfaceBase||[];
  const enabled=[...$('editorBody').querySelectorAll('.ui-module:checked')].map(x=>x.value);
- const layout=all.flatMap(g=>(g.items||[]).map((item,index)=>({module_id:item.id,label:item.name,order:index})));
+ const orders=new Map([...$('editorBody').querySelectorAll('.ui-order')].map(x=>[x.dataset.moduleId,Number(x.value)]));
+ const labels=new Map([...$('editorBody').querySelectorAll('.ui-label')].map(x=>[x.dataset.moduleId,x.value.trim()]));
+ const layout=all.flatMap(g=>(g.items||[]).map((item,index)=>({module_id:item.id,label:labels.get(item.id)||item.name,order:Number.isFinite(orders.get(item.id))?orders.get(item.id):index})));
  const payload={name:$('uiName').value.trim()||'Interfaz personalizada',version:'1.0.0',
   theme:{primary:$('uiPrimary').value,accent:$('uiAccent').value,background:$('uiBackground').value,text:$('uiText').value},
   layout,enabled_modules:enabled.length===all.reduce((n,g)=>n+(g.items||[]).length,0)?[]:enabled,
