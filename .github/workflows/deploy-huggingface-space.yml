@@ -1,4 +1,4 @@
-name: Deploy Control System 240 to Hugging Face
+name: Deploy 240 Control System to Hugging Face
 
 on:
   workflow_dispatch:
@@ -160,7 +160,7 @@ jobs:
               folder_path="space",
               repo_id=space_id,
               repo_type="space",
-              commit_message="Deploy Control System 240 with Gradio Server and ZeroGPU",
+              commit_message="Deploy 240 Control System with Gradio Server and ZeroGPU",
               ignore_patterns=[
                   ".git/**", ".github/**", "Dockerfile", "**/*.mdb", "**/*.MDB",
                   "**/*.cab", "**/*.CAB", "**/*.rar", "**/*.exe",
@@ -229,7 +229,7 @@ jobs:
                       page = response.read().decode("utf-8", "replace")
                       assert response.status == 200
                       assert "text/html" in response.headers.get("Content-Type", "")
-                      assert "loginForm" in page and "CONTROL SYSTEM 240" in page
+                      assert "loginForm" in page and "240 CONTROL SYSTEM" in page
                   auth_req = urllib.request.Request(base + "/api/auth/me", headers=headers)
                   try:
                       urllib.request.urlopen(auth_req, timeout=5)
