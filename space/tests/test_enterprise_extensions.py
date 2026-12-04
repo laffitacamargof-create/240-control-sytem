@@ -65,6 +65,7 @@ def test_integration_keys_have_expiry_and_audit_storage():
     assert {"expires_at","last_used_at","revoked"}.issubset(columns)
     tables={row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "cs240_integration_audit" in tables
+    assert "cs240_mcp_sessions" in tables
     con.close()
 
 def test_business_database_snapshot_isolated_versioned_and_scrubbed(tmp_path, monkeypatch):
@@ -197,3 +198,35 @@ def test_custom_auth_store_fixture_is_not_redirected_to_demo(monkeypatch, tmp_pa
     monkeypatch.setattr(main, "DB_PATH", auth_fixture)
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     assert main.active_db_path() == auth_fixture
+
+
+def test_mcp_enforces_resource_scope_and_emits_valid_sse(tmp_path, monkeypatch):
+    import app.enterprise_extensions as enterprise
+    monkeypatch.setattr(enterprise,"DATA_DIR",tmp_path)
+    business_id="tenant-scope"
+    db_path=tmp_path/"businesses"/business_id/"controlsystem240.sqlite3"
+    db_path.parent.mkdir(parents=True)
+    con=sqlite3.connect(db_path)
+    con.row_factory=sqlite3.Row
+    from app.enterprise_extensions import _init_keys
+    _init_keys(con)
+    con.execute("CREATE TABLE legacy__Productos(Codigo TEXT,Nombre TEXT)")
+    token="cs240_ro_scope-test"
+    digest=hashlib.sha256(token.encode()).hexdigest()
+    con.execute("INSERT INTO cs240_external_clients(token_hash,client_name,scopes,created_at,expires_at) VALUES(?,?,?,?,?)",
+        (digest,"Catalog-only",json.dumps(["read:catalog"]),datetime.now(timezone.utc).isoformat(),
+         (datetime.now(timezone.utc)+timedelta(days=1)).isoformat()))
+    con.commit();con.close()
+    app=FastAPI();app.include_router(router);client=TestClient(app)
+    headers={"x-cs240-business-id":business_id,"x-cs240-integration-key":token,
+             "Accept":"application/json, text/event-stream"}
+    init=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":1,"method":"initialize"})
+    headers.update({"Mcp-Session-Id":init.headers["mcp-session-id"],"MCP-Protocol-Version":"2025-03-26"})
+    denied=client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":2,"method":"tools/call",
+        "params":{"name":"read_resource","arguments":{"resource":"sales"}}})
+    assert denied.status_code==403
+    sse_headers={**headers,"Accept":"text/event-stream"}
+    stream=client.post("/mcp",headers=sse_headers,json={"jsonrpc":"2.0","id":3,"method":"tools/list"})
+    assert stream.status_code==200
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert stream.text.startswith("event: message\\ndata: ")
