@@ -998,7 +998,7 @@ def database_restore(request: Request):
     return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
 
 @app.get("/api/original/reports/{report_type}")
-def original_report(report_type: str, year: int | None = None, month: int | None = None,
+def original_report(report_type: str, request: Request, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None, limit: int = 100):
     with db() as c:
         if report_type=="ventas-periodo":
