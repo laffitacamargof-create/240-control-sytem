@@ -208,6 +208,7 @@ let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pa
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let editExpenseId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
+function localDateString(d=new Date()){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
 async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
@@ -377,7 +378,7 @@ async function openAutomaticExpenseConfig(){
  try{
   const [config,reasons]=await Promise.all([api('original/expenses/automatic-config'),api('original/expense-reasons')]);
   const selected=(v)=>String(v).toLowerCase()==='true'||String(v)==='1'||String(v)==='-1';
-  const dateValue=String(config.FechaInicial||new Date().toISOString().slice(0,10)).slice(0,10);
+  const dateValue=String(config.FechaInicial||localDateString()).slice(0,10);
   const reasonOptions=reasons.map(x=>'<option value="'+x.IdRazon+'">'+esc(x.Razon)+'</option>').join('');
   editorType='automatic-expenses';$('editorTitle').textContent='Configuración de gastos automáticos';
   $('editorBody').innerHTML='<div><label>Fecha inicial</label><input id="eAutoStart" type="date" value="'+esc(dateValue)+'"></div>'+
@@ -823,7 +824,7 @@ async function openEditor(){
     const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
     $('editorTitle').textContent='Nueva recepción';
     body.innerHTML='<div><label>Departamento receptor</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div><label>Fecha</label><input id="eDate" type="date" value="'+localDateString()+'"></div>'+
       '<div class="wide"><label>Proveedor</label><input id="eSupplier" maxlength="100"></div>'+
       '<div class="wide"><label>Productos recibidos</label><div id="eReceiptLines"></div><button type="button" class="secondary" id="eAddReceiptLine">Añadir producto</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
@@ -833,7 +834,7 @@ async function openEditor(){
     const [deps,recipes]=await Promise.all([api('original/departments'),api('original/recipes')]);
     $('editorTitle').textContent='Nueva venta';
     $('editorBody').innerHTML='<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div><label>Fecha</label><input id="eDate" type="date" value="'+localDateString()+'"></div>'+
       '<div class="wide"><label>Productos vendidos</label><div id="eSaleLines"></div><button type="button" class="secondary" id="eAddSaleLine">Añadir artículo</button></div>'+
       '<div><label>Efectivo</label><input id="eCash" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
       '<div><label>Transferencia</label><input id="eTransfer" type="number" min="0" step="0.01" value="0"></div>'+
@@ -852,9 +853,9 @@ async function openEditor(){
     $('editorTitle').textContent=editorType==='salidas'?'Nueva salida':editorType==='mermas'?'Nueva merma':'Nueva transferencia';
     const deptFields=editorType==='transferencias'
       ?'<div><label>Departamento de origen</label><select id="eOrigin">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Departamento de destino</label><select id="eDepartment">'+deps.slice(1).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'
-      :'<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>';
+      :'<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div><label>Fecha</label><input id="eDate" type="date" value="'+localDateString()+'"></div>';
     body.innerHTML=deptFields+
-      (editorType==='transferencias'?'<div class="wide"><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>':'')+
+      (editorType==='transferencias'?'<div class="wide"><label>Fecha</label><input id="eDate" type="date" value="'+localDateString()+'"></div>':'')+
       (editorType==='salidas'?'<div class="wide"><label>Cliente</label><input id="eClient"></div>':'')+
       '<div class="wide"><label>Productos del movimiento</label><div id="eStockLines"></div><button type="button" class="secondary" id="eAddStockLine">Añadir producto</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
@@ -874,7 +875,7 @@ async function openEditor(){
     if(editorType==='ajustes')editorType='cuentas-casa';
     $('editorTitle').textContent=editorType==='cuentas-casa'?'Nueva cuenta casa':'Nueva merma de carta técnica';
     body.innerHTML='<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div><label>Fecha</label><input id="eDate" type="date" value="'+localDateString()+'"></div>'+
       '<div class="wide"><label>Cartas técnicas / artículos</label><div id="eRecipeDocLines"></div><button type="button" class="secondary" id="eAddRecipeDocLine">Añadir artículo</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">Se validan y descuentan los ingredientes de cada carta técnica.</div></div>';
@@ -966,7 +967,7 @@ async function openEditor(){
       editExpenseId?api('original/expenses/'+editExpenseId):Promise.resolve(null)
     ]);
     $('editorTitle').textContent=editExpenseId?'Modificar gasto':'Nuevo gasto';
-    const dateValue=String(expense?.Fecha||new Date().toISOString().slice(0,10)).slice(0,10);
+    const dateValue=String(expense?.Fecha||localDateString()).slice(0,10);
     body.innerHTML='<div><label>Fecha</label><input id="eDate" type="date" value="'+esc(dateValue)+'"></div>'+
       '<div><label>Razón del gasto</label><select id="eReason">'+reasons.map(x=>'<option value="'+x.IdRazon+'">'+esc(x.Razon)+'</option>').join('')+'</select></div>'+
       '<div><label>Importe</label><input id="eAmount" type="number" min="0.01" step="0.01" value="'+Number(expense?.Monto||0)+'"></div>'+
@@ -981,7 +982,7 @@ async function openEditor(){
     $('editorTitle').textContent='Nueva elaboración';
     body.innerHTML='<div class="wide"><label>Producto terminado</label><select id="eOutput">'+products.map(x=>'<option value="'+x.code+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
       '<div><label>Departamento de destino</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div><label>Fecha</label><input id="eDate" type="date" value="'+localDateString()+'"></div>'+
       '<div><label>Cantidad elaborada</label><input id="eOutputQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
       '<div class="wide"><label>Materias primas / componentes</label><div id="eComponentLines"></div><button type="button" class="secondary" id="eAddComponentLine">Añadir componente</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
