@@ -271,6 +271,8 @@ async function openModule(id){
     currentTable='__expenses';$('moduleInfo').textContent='Registro de gastos por razón, fecha, importe y observaciones.';loadTable();
   }else if(id==='punto-venta'){
     currentTable='__pos';$('moduleInfo').textContent='Punto de venta original: emisión de vales, cuenta casa y devoluciones.';loadTable();
+  }else if(id==='clasificador'){
+    currentTable='__classifier';$('moduleInfo').textContent='Importa el clasificador Access original. Sustituye los nomencladores de unidades y familias, como el ejecutable original.';loadTable();
   }else if(id==='backup'||id==='restore'){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
   }else if(id==='usuarios'){
@@ -373,6 +375,17 @@ async function deleteAssociatedCodeByValue(encoded){
  if(!confirm('¿Eliminar el código asociado '+code+'?'))return;
  try{await api('original/recipes/'+recipeId+'/associated-codes/'+encodeURIComponent(code),{method:'DELETE'});manageAssociatedCodes(recipeId)}
  catch(e){$('moduleInfo').textContent='No se pudo eliminar el código: '+e.message}
+}
+async function uploadClassifier(){
+ const file=$('eClassifierFile').files[0];
+ if(!file){$('moduleInfo').textContent='Selecciona un archivo ZIP, CAB, MDB o ACCDB.';return}
+ if(!confirm('La importación reemplazará las unidades de medida y familias del negocio actual. ¿Continuar?'))return;
+ try{
+  const form=new FormData();form.append('file',file);
+  const result=await api('original/classifier/import',{method:'POST',body:form});
+  $('moduleInfo').textContent='Clasificador importado: '+result.units_imported+' unidades y '+result.families_imported+' familias. Persistencia: '+(result.persisted?'confirmada':'pendiente');
+  currentTable='__master-unidades';loadTable();
+ }catch(e){$('moduleInfo').textContent='No se pudo importar el clasificador: '+e.message}
 }
 async function openAutomaticExpenseConfig(){
  try{
@@ -696,6 +709,13 @@ async function loadTable(){
       $('showBoxes').checked=!!reportFilters.showBoxes;
       $('showBoxes').addEventListener('change',event=>{reportFilters.showBoxes=event.target.checked;loadTable()});
     }
+    return;
+  }
+  if(currentTable==='__classifier'){
+    $('moduleCount').textContent='Importación de nomencladores';
+    $('pageLabel').textContent='';
+    $('tableArea').innerHTML='<div class="card" style="max-width:760px;padding:20px"><h3>Importar clasificador</h3><p>Selecciona el ZIP o archivo Access del clasificador. Se reemplazarán las tablas de Unidades de medida y Familias del negocio actual. Los demás datos no se modificarán.</p><input id="eClassifierFile" type="file" accept=".zip,.cab,.mdb,.accdb"><p><button type="button" class="actionbtn primary" id="importClassifier">Importar clasificador</button></p><div class="editorhint">Antes de importar, conserva una copia de seguridad del negocio.</div></div>';
+    $('importClassifier').addEventListener('click',uploadClassifier);
     return;
   }
   if(currentTable==='__pos'){
