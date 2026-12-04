@@ -1,9 +1,9 @@
-import os, sqlite3, hashlib, secrets, base64, gzip, json
-from pathlib import Path
+import os, sqlite3, hashlib, secrets, base64, gzip, json, tempfile, zipfile
+from pathlib import Path, PurePosixPath
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from contextvars import ContextVar
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -1291,6 +1291,73 @@ def original_recipe_associated_code_delete(recipe_id: int, code: str, request: R
         raise HTTPException(404, str(exc)) from exc
     result["persisted"] = persist_database(getattr(request.state, "supabase_token", None))
     return result
+
+
+@app.post("/api/original/classifier/import")
+async def original_classifier_import(request: Request, file: UploadFile = File(...)):
+    require_admin(request)
+    filename=Path(file.filename or "classifier.cab").name
+    payload=await file.read(50*1024*1024+1)
+    if not payload or len(payload)>50*1024*1024:
+        raise HTTPException(400,"El clasificador está vacío o supera 50 MB.")
+    try:
+        with tempfile.TemporaryDirectory(prefix="cs240-classifier-") as temporary:
+            root=Path(temporary)
+            source_path=None
+            if filename.lower().endswith(".zip"):
+                try:
+                    archive=zipfile.ZipFile(BytesIO(payload))
+                except Exception as exc:
+                    raise HTTPException(400,"El archivo ZIP no es válido.") from exc
+                candidates=[]
+                total_uncompressed=0
+                for member in archive.infolist():
+                    member_path=PurePosixPath(member.filename)
+                    if member.is_dir():
+                        continue
+                    if member_path.is_absolute() or ".." in member_path.parts:
+                        raise HTTPException(400,"El ZIP contiene una ruta no permitida.")
+                    total_uncompressed+=member.file_size
+                    if total_uncompressed>100*1024*1024:
+                        raise HTTPException(400,"El clasificador descomprimido supera 100 MB.")
+                    if member_path.suffix.lower() in {".cab",".mdb",".accdb"}:
+                        candidates.append(member)
+                if not candidates:
+                    raise HTTPException(400,"El ZIP no contiene una base Access .CAB, .MDB o .ACCDB.")
+                member=candidates[0]
+                source_path=root/("classifier"+member_path.suffix.lower())
+                source_path.write_bytes(archive.read(member))
+            elif Path(filename).suffix.lower() in {".cab",".mdb",".accdb"}:
+                source_path=root/("classifier"+Path(filename).suffix.lower())
+                source_path.write_bytes(payload)
+            else:
+                raise HTTPException(400,"Formato no admitido. Selecciona un ZIP o una base Access CAB/MDB/ACCDB.")
+            source_db=sqlite3.connect(":memory:")
+            source_db.row_factory=sqlite3.Row
+            try:
+                imported=import_access(source_path,source_db)
+                for table in ("UM","Familias"):
+                    if not source_db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+                        raise HTTPException(400,"El clasificador no contiene la tabla "+table+".")
+                units=[tuple(row) for row in source_db.execute("SELECT IdUM,UM FROM legacy__UM")]
+                families=[tuple(row) for row in source_db.execute("SELECT IdFamilia,Familia FROM legacy__Familias")]
+            finally:
+                source_db.close()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(400,"No se pudo leer el clasificador: "+str(exc)[:300]) from exc
+    with db() as target:
+        for table in ("UM","Familias"):
+            if not target.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+                raise HTTPException(409,"El negocio no tiene la tabla original "+table+".")
+        target.execute("DELETE FROM legacy__UM")
+        target.executemany("INSERT INTO legacy__UM(IdUM,UM) VALUES(?,?)",units)
+        target.execute("DELETE FROM legacy__Familias")
+        target.executemany("INSERT INTO legacy__Familias(IdFamilia,Familia) VALUES(?,?)",families)
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"units_imported":len(units),"families_imported":len(families),
+            "source_tables":imported.get("tables",[]),"persisted":persisted}
 
 
 @app.get("/api/original/expense-reasons")
