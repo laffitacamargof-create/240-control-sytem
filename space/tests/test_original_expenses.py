@@ -1,4 +1,6 @@
 import sqlite3
+from fastapi.testclient import TestClient
+from app import main
 from datetime import date
 from app.original_operations import save_automatic_expense_config, generate_automatic_expenses, get_automatic_expense_config
 
@@ -53,3 +55,32 @@ def test_automatic_expenses_can_be_disabled_and_reject_invalid_configuration():
         assert "razón" in str(exc).lower()
     else:
         raise AssertionError("Unknown expense reason must be rejected")
+
+
+def test_expense_create_edit_and_delete_preserve_auto_marker(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "expense-crud.sqlite3")
+    with TestClient(main.app) as client:
+        reasons=client.get("/api/original/expense-reasons").json()
+        assert reasons
+        reason_id=int(reasons[0]["IdRazon"])
+        created=client.post("/api/original/expenses",json={
+            "reason_id":reason_id,"amount":10,"date":"2026-12-01",
+            "notes":"original note","auto":True
+        })
+        assert created.status_code==201,created.text
+        expense_id=created.json()["id"]
+        detail=client.get("/api/original/expenses/"+str(expense_id))
+        assert detail.status_code==200
+        assert str(detail.json()["Auto"]).lower() in ("true","1","-1")
+        updated=client.put("/api/original/expenses/"+str(expense_id),json={
+            "reason_id":reason_id,"amount":15,"date":"2026-12-02",
+            "notes":"edited note","auto":False
+        })
+        assert updated.status_code==200,updated.text
+        detail=client.get("/api/original/expenses/"+str(expense_id)).json()
+        assert float(detail["Monto"])==15
+        assert detail["Observaciones"]=="edited note"
+        assert str(detail["Auto"]).lower() in ("true","1","-1")
+        deleted=client.delete("/api/original/expenses/"+str(expense_id))
+        assert deleted.status_code==200,deleted.text
+        assert client.get("/api/original/expenses/"+str(expense_id)).status_code==404
