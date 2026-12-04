@@ -147,6 +147,7 @@ def test_new_business_waits_for_its_own_cab_instead_of_cloning_demo(monkeypatch,
     import uuid
     from types import SimpleNamespace
 
+    main._REQUEST_DB_PATH.set(None)
     business_id = str(uuid.uuid4())
     demo_id = str(uuid.uuid4())
     monkeypatch.setattr(main, "DATA_DIR", tmp_path)
