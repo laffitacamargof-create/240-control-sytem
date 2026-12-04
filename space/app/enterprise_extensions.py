@@ -47,7 +47,19 @@ def _open(request: Request):
 def _init_keys(con):
     con.execute("""CREATE TABLE IF NOT EXISTS cs240_external_clients(
       token_hash TEXT PRIMARY KEY, client_name TEXT NOT NULL,
-      scopes TEXT NOT NULL, created_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)""")
+      scopes TEXT NOT NULL, created_at TEXT NOT NULL,
+      expires_at TEXT, last_used_at TEXT,
+      revoked INTEGER NOT NULL DEFAULT 0)""")
+    columns = {row[1] for row in con.execute("PRAGMA table_info(cs240_external_clients)")}
+    if "expires_at" not in columns:
+        con.execute("ALTER TABLE cs240_external_clients ADD COLUMN expires_at TEXT")
+        con.execute("UPDATE cs240_external_clients SET expires_at=datetime(created_at, '+90 days') WHERE expires_at IS NULL")
+    if "last_used_at" not in columns:
+        con.execute("ALTER TABLE cs240_external_clients ADD COLUMN last_used_at TEXT")
+    con.execute("""CREATE TABLE IF NOT EXISTS cs240_integration_audit(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL,
+      resource TEXT NOT NULL, requested_at TEXT NOT NULL)""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_cs240_integration_audit_time ON cs240_integration_audit(client_id,requested_at)")
     con.commit()
 
 class UIConfig(BaseModel):
@@ -61,6 +73,7 @@ class UIConfig(BaseModel):
 class ClientGrant(BaseModel):
     client_name: str = Field(min_length=2, max_length=100)
     scopes: list[str] = Field(default_factory=lambda: ["read:catalog","read:sales"])
+    expires_in_days: int = Field(default=90, ge=1, le=365)
 
 def _save_hf(path: Path, relpath: str):
     token = os.getenv("HF_TOKEN", "")
@@ -170,13 +183,19 @@ def create_client_grant(payload: ClientGrant, request: Request):
     con = _open(request)
     try:
         _init_keys(con)
-        con.execute("INSERT INTO cs240_external_clients(token_hash,client_name,scopes,created_at) VALUES(?,?,?,?)",
-                    (digest,payload.client_name,json.dumps(payload.scopes),
-                     datetime.now(timezone.utc).isoformat()))
+        created = datetime.now(timezone.utc)
+        from datetime import timedelta
+        expires = created + timedelta(days=payload.expires_in_days)
+        con.execute("""INSERT INTO cs240_external_clients
+          (token_hash,client_name,scopes,created_at,expires_at)
+          VALUES(?,?,?,?,?)""",
+          (digest,payload.client_name,json.dumps(payload.scopes),
+           created.isoformat(),expires.isoformat()))
         con.commit()
     finally:
         con.close()
     return {"client_name":payload.client_name,"access_token":token,"scopes":payload.scopes,
+            "created_at":created.isoformat(),"expires_at":expires.isoformat(),
             "warning":"Copia esta clave ahora; no volverá a mostrarse."}
 
 def _external_auth(request: Request, required: str | None):
@@ -186,13 +205,28 @@ def _external_auth(request: Request, required: str | None):
     con = _open(request)
     try:
         _init_keys(con)
-        row = con.execute("SELECT * FROM cs240_external_clients WHERE token_hash=? AND revoked=0",
-                          (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        row = con.execute("""SELECT * FROM cs240_external_clients
+          WHERE token_hash=? AND revoked=0 AND (expires_at IS NULL OR expires_at>?)""",
+          (digest,now)).fetchone()
         if not row:
-            raise HTTPException(401,"Clave revocada o inválida.")
+            raise HTTPException(401,"Clave revocada, caducada o inválida.")
         scopes = set(json.loads(row["scopes"]))
         if required and required not in scopes and "read:legacy" not in scopes:
             raise HTTPException(403,"El cliente no tiene autorización para esta lectura.")
+        from datetime import timedelta
+        client_id = digest[:16]
+        recent = con.execute("""SELECT COUNT(*) FROM cs240_integration_audit
+          WHERE client_id=? AND requested_at>?""",
+          (client_id,(now_dt-timedelta(minutes=1)).isoformat())).fetchone()[0]
+        if recent >= 120:
+            raise HTTPException(429,"Límite de 120 solicitudes por minuto alcanzado.")
+        con.execute("UPDATE cs240_external_clients SET last_used_at=? WHERE token_hash=?",(now,digest))
+        con.execute("INSERT INTO cs240_integration_audit(client_id,resource,requested_at) VALUES(?,?,?)",
+                    (client_id,request.url.path,now))
+        con.commit()
         return con, row["client_name"]
     except Exception:
         con.close()
@@ -287,8 +321,14 @@ def list_client_grants(request: Request):
     con = _open(request)
     try:
         _init_keys(con)
-        rows = con.execute("SELECT substr(token_hash,1,16) AS id,client_name,scopes,created_at,revoked FROM cs240_external_clients ORDER BY created_at DESC").fetchall()
-        return [{"id":r["id"],"client_name":r["client_name"],"scopes":json.loads(r["scopes"]),"created_at":r["created_at"],"revoked":bool(r["revoked"])} for r in rows]
+        rows = con.execute("""SELECT substr(token_hash,1,16) AS id,client_name,scopes,
+          created_at,expires_at,last_used_at,revoked
+          FROM cs240_external_clients ORDER BY created_at DESC""").fetchall()
+        return [{"id":r["id"],"client_name":r["client_name"],"scopes":json.loads(r["scopes"]),
+          "created_at":r["created_at"],"expires_at":r["expires_at"],
+          "last_used_at":r["last_used_at"],
+          "expired":bool(r["expires_at"] and r["expires_at"]<=datetime.now(timezone.utc).isoformat()),
+          "revoked":bool(r["revoked"])} for r in rows]
     finally:
         con.close()
 
