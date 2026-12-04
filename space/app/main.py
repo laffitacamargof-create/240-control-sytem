@@ -236,7 +236,15 @@ def startup():
     into the shared authentication database or into customer databases.
     """
     global LEGACY_IMPORT_STATUS
-    init_db()  # Auth/session metadata only; no business tables or Access import.
+    # Always initialize the shared authentication/session store explicitly.
+    # In CI with CS240_AUTH_REQUIRED=0, active_db_path() intentionally resolves
+    # ordinary API requests to the demo tenant, so startup must not rely on it
+    # to choose the auth database implicitly.
+    auth_context = _REQUEST_DB_PATH.set(AUTH_DB_PATH)
+    try:
+        init_db()
+    finally:
+        _REQUEST_DB_PATH.reset(auth_context)
     demo_business_id = os.getenv("CS240_DEMO_BUSINESS_ID", DEMO_BUSINESS_ID).strip()
     if not demo_business_id or any(x in demo_business_id for x in ("/", "\\", "..")):
         LEGACY_IMPORT_STATUS = {"available": False, "reason": "demo_business_not_configured"}
@@ -712,8 +720,11 @@ class SaleIn(BaseModel):
 @app.get("/api/health")
 def health():
     # This unauthenticated health probe must never inspect tenant business data.
-    auth_store_ready = DB_PATH.is_file()
-    return {"ok":auth_store_ready,"status":"ok" if auth_store_ready else "degraded",
+    auth_store_ready = AUTH_DB_PATH.is_file()
+    demo_store_ready = DEMO_DB_PATH.is_file()
+    demo_import_ready = bool(LEGACY_IMPORT_STATUS.get("imported") or LEGACY_IMPORT_STATUS.get("already_current"))
+    service_ready = auth_store_ready and demo_store_ready and demo_import_ready
+    return {"ok":service_ready,"status":"ok" if service_ready else "degraded",
             "service":"240 Control System","version":app.version,
             "database":"isolated-per-business","shared_business_database":False,
             "demo_import":LEGACY_IMPORT_STATUS,"persistence_provider":PERSISTENCE_STATUS.get("provider")}
