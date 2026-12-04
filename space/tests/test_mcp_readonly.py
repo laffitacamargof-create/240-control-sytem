@@ -141,3 +141,33 @@ def test_mcp_2026_stateless_discovery_and_required_headers(monkeypatch, tmp_path
         )
         assert mismatch.status_code == 400
         assert mismatch.json()["error"]["code"] == -32020
+
+
+def test_new_business_waits_for_its_own_cab_instead_of_cloning_demo(monkeypatch, tmp_path):
+    import uuid
+    from types import SimpleNamespace
+
+    business_id = str(uuid.uuid4())
+    demo_id = str(uuid.uuid4())
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "default.sqlite3")
+    monkeypatch.setattr(main, "ACCESS_DB_PATH", tmp_path / "demo-data.CAB")
+    monkeypatch.setenv("CS240_DEMO_BUSINESS_ID", demo_id)
+    monkeypatch.setenv("CS240_DATA_REPO_ID", "")
+    monkeypatch.setenv("CS240_HF_DATA_TOKEN", "")
+    monkeypatch.setattr(main, "_RESTORED_BUSINESSES", set())
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, token: {
+        "success": True, "business": {"id": business_id, "name": "New business"}
+    })
+    monkeypatch.setattr(main, "restore_database_from_supabase", lambda token: False)
+    imports = []
+    monkeypatch.setattr(main, "import_access", lambda path, connection: imports.append(str(path)))
+    request = SimpleNamespace(state=SimpleNamespace(supabase_token="test-session"))
+
+    result = main.select_business(main.SelectBusinessIn(business_id=business_id), request)
+
+    assert imports == []
+    assert result["data_ready"] is False
+    assert result["data_source"] == "awaiting_desktop_sync"
+    assert main.LEGACY_IMPORT_STATUS["reason"] == "awaiting_desktop_sync"
+    main._REQUEST_DB_PATH.set(None)
