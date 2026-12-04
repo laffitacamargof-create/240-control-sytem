@@ -47,6 +47,8 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean --windowed --name ControlSystem240 --collect-all webview --collect-all keyring desktop/src/control_system_desktop.py
           if (!(Test-Path "dist/ControlSystem240/ControlSystem240.exe")) { throw "No se generó ControlSystem240.exe" }
+          pyinstaller --noconfirm --clean --onefile --noconsole --name 240Sync desktop/src/240sync_service.py
+          if (!(Test-Path "dist/240Sync.exe")) { throw "No se generó 240Sync.exe" }
 
       - name: Download WebView2 Evergreen Bootstrapper
         shell: pwsh
