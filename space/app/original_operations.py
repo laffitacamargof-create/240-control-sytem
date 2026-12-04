@@ -1,6 +1,6 @@
 """Transactional operations mapped from the original OptimaVentas tables."""
 from __future__ import annotations
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 from .original_logic import calculate_stock
 
