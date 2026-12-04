@@ -165,25 +165,28 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
 
 @app.on_event("startup")
 def startup():
-    """Initialize the currently configured SQLite file and import the Access source.
+    """Initialize authentication storage separately from every tenant database.
 
-    Do not use a process-wide one-shot flag here: tests, worker reconfiguration and
-    recovery can point DB_PATH at a different SQLite file in the same process.
-    init_db() is idempotent, and import_access() uses the source fingerprint stored
-    in each SQLite database to avoid re-importing unchanged Access data.
+    A public-repository Access file is demonstration material only. It is imported
+    solely into the explicitly configured demonstration business database, never
+    into the shared authentication database or into customer databases.
     """
     global LEGACY_IMPORT_STATUS
-    init_db()
+    init_db()  # Auth/session metadata only; no business tables or Access import.
+    demo_business_id = os.getenv("CS240_DEMO_BUSINESS_ID", "").strip()
+    if not demo_business_id or any(x in demo_business_id for x in ("/", "\\\\", "..")):
+        LEGACY_IMPORT_STATUS = {"available": False, "reason": "demo_business_not_configured"}
+        return
+    demo_path = DATA_DIR / "businesses" / demo_business_id / "controlsystem240.sqlite3"
+    demo_path.parent.mkdir(parents=True, exist_ok=True)
+    context_token = _REQUEST_DB_PATH.set(demo_path)
     try:
-        with db() as connection:
-            LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, connection)
+        init_db()
+        with db() as demo_connection:\n            LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, demo_connection)
     except Exception as exc:
-        LEGACY_IMPORT_STATUS = {
-            "available": ACCESS_DB_PATH.is_file(),
-            "path": str(ACCESS_DB_PATH),
-            "imported": False,
-            "error": str(exc),
-        }
+        LEGACY_IMPORT_STATUS = {"available": ACCESS_DB_PATH.is_file(), "imported": False, "error": str(exc)[:300]}
+    finally:
+        _REQUEST_DB_PATH.reset(context_token)
 
 class OriginalProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -615,14 +618,12 @@ class SaleIn(BaseModel):
 
 @app.get("/api/health")
 def health():
-    with db() as c:
-        tables=int(c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'").fetchone()[0])
-        has_products=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
-        products=int(c.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) if has_products else 0
-    ready=tables>0 and products>0
-    return {"ok":ready,"status":"ok" if ready else "degraded","service":"240 Control System",
-            "version":app.version,"database":"sqlite","source":ACCESS_DB_PATH.name if ACCESS_DB_PATH.exists() else None,
-            "tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
+    # This unauthenticated health probe must never inspect tenant business data.
+    auth_store_ready = DB_PATH.is_file()
+    return {"ok":auth_store_ready,"status":"ok" if auth_store_ready else "degraded",
+            "service":"240 Control System","version":app.version,
+            "database":"isolated-per-business","shared_business_database":False,
+            "demo_import":LEGACY_IMPORT_STATUS,"persistence_provider":PERSISTENCE_STATUS.get("provider")}
 
 @app.get("/api/products")
 def list_products(q: str = ""):
