@@ -1,5 +1,5 @@
 ---
-title: Control System 240
+title: 240 Control System
 emoji: 🧾
 colorFrom: blue
 colorTo: indigo
@@ -10,7 +10,7 @@ app_file: app.py
 pinned: false
 ---
 
-# Control System 240
+# 240 Control System
 
 Reconstrucción web del sistema comercial original OptimaVentas. El Space utiliza Gradio Server como servidor ASGI FastAPI, conservando una interfaz HTML propia, rutas REST, middleware y ciclo de vida en una única aplicación. Está configurado para el hardware ZeroGPU existente.
 
