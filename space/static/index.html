@@ -316,8 +316,42 @@ function renderRecipeTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
- const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
+ const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="manageAssociatedCodes('+Number(r.IdCartaTecnica)+')">Códigos asociados</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
  $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+async function manageAssociatedCodes(recipeId){
+ try{
+  const rows=await api('original/recipes/'+recipeId+'/associated-codes');
+  window.__cs240AssociatedRecipeId=recipeId;
+  window.__cs240EditingAssociatedCode='';
+  editorType='associated-codes';$('editorTitle').textContent='Códigos asociados · Carta técnica '+recipeId;
+  const bodyRows=rows.map(x=>'<tr><td>'+esc(x.Codigo)+'</td><td><button type="button" class="actionbtn" onclick="editAssociatedCodeByValue(\''+encodeURIComponent(x.Codigo)+'\')">Modificar</button> <button type="button" class="actionbtn" onclick="deleteAssociatedCodeByValue(\''+encodeURIComponent(x.Codigo)+'\')">Eliminar</button></td></tr>').join('');
+  $('editorBody').innerHTML='<div class="wide"><label>Nuevo código asociado</label><input id="eAssociatedCode" maxlength="30" placeholder="Código alternativo / PLU"></div>'+
+   '<div class="wide"><button type="button" class="actionbtn primary" id="eSaveAssociatedCode">Guardar código</button><button type="button" class="secondary" id="eCancelAssociatedEdit" style="margin-left:8px">Cancelar edición</button></div>'+
+   '<div class="wide"><table><thead><tr><th>Código</th><th>Acciones</th></tr></thead><tbody>'+(bodyRows||'<tr><td colspan="2">No hay códigos asociados.</td></tr>')+'</tbody></table></div>';
+  $('eSaveAssociatedCode').addEventListener('click',saveAssociatedCode);
+  $('eCancelAssociatedEdit').addEventListener('click',()=>{window.__cs240EditingAssociatedCode='';$('eAssociatedCode').value='';$('eSaveAssociatedCode').textContent='Guardar código'});
+  $('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudieron cargar los códigos asociados: '+e.message}
+}
+function editAssociatedCodeByValue(encoded){
+ const code=decodeURIComponent(encoded);window.__cs240EditingAssociatedCode=code;
+ $('eAssociatedCode').value=code;$('eSaveAssociatedCode').textContent='Actualizar código';
+}
+async function saveAssociatedCode(){
+ const recipeId=window.__cs240AssociatedRecipeId,oldCode=window.__cs240EditingAssociatedCode||'';
+ const code=$('eAssociatedCode').value.trim();if(!code){$('moduleInfo').textContent='Escribe un código asociado.';return}
+ try{
+  if(oldCode)await api('original/recipes/'+recipeId+'/associated-codes/'+encodeURIComponent(oldCode),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+  else await api('original/recipes/'+recipeId+'/associated-codes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+  $('moduleInfo').textContent='Código asociado guardado.';manageAssociatedCodes(recipeId);
+ }catch(e){$('moduleInfo').textContent='No se pudo guardar el código: '+e.message}
+}
+async function deleteAssociatedCodeByValue(encoded){
+ const code=decodeURIComponent(encoded),recipeId=window.__cs240AssociatedRecipeId;
+ if(!confirm('¿Eliminar el código asociado '+code+'?'))return;
+ try{await api('original/recipes/'+recipeId+'/associated-codes/'+encodeURIComponent(code),{method:'DELETE'});manageAssociatedCodes(recipeId)}
+ catch(e){$('moduleInfo').textContent='No se pudo eliminar el código: '+e.message}
 }
 async function registerSalePayment(id,total,paid){
  const entered=prompt('Importe total acumulado pagado para la venta '+id+' (ya registrado: '+paid+'):',String(paid));
