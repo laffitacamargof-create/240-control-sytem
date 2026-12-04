@@ -478,6 +478,9 @@ def select_business(payload: SelectBusinessIn, request: Request):
     token = getattr(request.state, "supabase_token", None)
     if not token:
         raise HTTPException(401, "Sesión no válida.")
+    # The session registry lives in the default control database, not the
+    # selected business cache. Ensure it exists before updating the session.
+    init_db()
     try:
         selected = supabase_rpc("cs240_select_business", {"p_business_id":payload.business_id}, token)
     except Exception as exc:
