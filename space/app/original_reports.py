@@ -491,15 +491,16 @@ def detailed_sales_period(c, date_from=None, date_to=None, department_id=0):
     for sale in c.execute("SELECT * FROM legacy__Ventas"):
         if str(sale["Inventariada"] or "").strip().lower() not in ("true","1","-1","yes") or not _in_period(sale["Fecha"],date_from,date_to):
             continue
-        dept=int(float(sale["Departamento"] or 0))
-        if department_id and dept!=int(department_id):
-            continue
+        sale_department=int(float(sale["Departamento"] or 0))
         for line in c.execute("SELECT * FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(int(float(sale["IdVenta"])),)):
             rid=int(float(line["IdCartaTecnica"] or 0));recipe=recipes.get(rid)
             if not recipe:
                 continue
-            key=(dept,str(recipe["IdFamilia"]),rid,float(line["PVenta"] or 0),recipe_cost.get(rid,0.0))
-            item=grouped.setdefault(key,{"Departamento":departments.get(str(dept),str(dept)),
+            recipe_department=int(float(recipe["Departamento"] or 0))
+            if department_id and recipe_department!=int(department_id):
+                continue
+            key=(sale_department,str(recipe["IdFamilia"]),rid,float(line["PVenta"] or 0),recipe_cost.get(rid,0.0))
+            item=grouped.setdefault(key,{"Departamento":departments.get(str(sale_department),str(sale_department)),
                 "Familia":families.get(str(recipe["IdFamilia"]),""),"Codigo":recipe["Codigo"],
                 "Nombre":recipe["Nombre"],"PCosto":recipe_cost.get(rid,0.0),
                 "PVenta":float(line["PVenta"] or 0),"Cantidad":0.0,"Importe":0.0})
