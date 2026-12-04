@@ -27,7 +27,7 @@ This document distinguishes implemented code from release-ready behavior. Passin
 5. **Global administration:** complete chain/business provisioning, owner management, role assignment, and business deletion workflow still require implementation and verification.
 6. **UI manifest custom fields:** theme, labels, module visibility, and ordering are supported; arbitrary custom form fields and their validation/storage/rendering are not yet complete.
 7. **MCP write tools:** MCP currently exposes scoped read-only tools. Business-write tools require a separate owner-approval and audit design.
-8. **Supabase security:** the eight private tables previously found without RLS still require a reviewed policy plan. No RLS remediation is auto-applied.
+8. **Supabase security:** all eight `cs240_private` tables currently have RLS disabled and no policies. A review-only script now enables RLS without FORCE; inspection confirmed anon/authenticated have no schema USAGE and the referencing RPCs are postgres-owned SECURITY DEFINER functions. The SQL has not been applied; it requires explicit approval and post-change RPC regression tests.
 9. **Credential rotation:** rotate the previously exposed application authentication key and update deployment secrets through a secure process.
 10. **Release verification:** install, upgrade, rollback, offline operation, multi-business isolation, and synchronization must be tested on a real Windows machine before declaring 1.0.
 
