@@ -48,10 +48,20 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def access_database_is_locked(path: Path) -> bool:
+    # Jet/ACE creates a sibling lock file while an Access database is open.
+    # Do not snapshot a live CAB/MDB even when its size has been quiet briefly.
+    return path.with_suffix(".laccdb").exists() or path.with_suffix(".ldb").exists()
+
+
 def stable_file(path: Path):
+    if access_database_is_locked(path):
+        return None
     first = path.stat()
     time.sleep(QUIET_SECONDS)
     second = path.stat()
+    if access_database_is_locked(path):
+        return None
     if first.st_size != second.st_size or first.st_mtime_ns != second.st_mtime_ns:
         return None
     if second.st_size <= 0 or second.st_size > MAX_BYTES:
@@ -59,6 +69,8 @@ def stable_file(path: Path):
     try:
         digest = sha256_file(path)
         third = path.stat()
+        if access_database_is_locked(path):
+            return None
         if third.st_size != second.st_size or third.st_mtime_ns != second.st_mtime_ns:
             return None
         return digest
