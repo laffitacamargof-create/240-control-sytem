@@ -879,3 +879,31 @@ def generate_automatic_expenses(c, today=None):
             created += 1
         current += timedelta(days=1)
     return created
+
+
+def update_expense(c, expense_id: int, *, reason_id: int, amount: float, notes: str, doc_date: str):
+    if not exists(c, "OtrosGastos"):
+        raise ValueError("La tabla original OtrosGastos no está disponible.")
+    if not c.execute("SELECT 1 FROM legacy__OtrosGastos WHERE CAST(IdGastos AS INTEGER)=?", (expense_id,)).fetchone():
+        raise LookupError("Gasto no encontrado.")
+    if amount <= 0:
+        raise ValueError("El monto del gasto debe ser mayor que cero.")
+    if not c.execute("SELECT 1 FROM legacy__RazonGastos WHERE CAST(IdRazon AS INTEGER)=?", (reason_id,)).fetchone():
+        raise ValueError("La razón de gasto no existe.")
+    try:
+        parsed_date = date.fromisoformat(str(doc_date)[:10])
+    except ValueError as exc:
+        raise ValueError("La fecha del gasto no es válida.") from exc
+    # The original edit form leaves Auto untouched; only business fields change.
+    c.execute(
+        "UPDATE legacy__OtrosGastos SET Fecha=?,Razon=?,Monto=?,Observaciones=? WHERE CAST(IdGastos AS INTEGER)=?",
+        (parsed_date.isoformat(), reason_id, float(amount), str(notes or "").strip(), expense_id)
+    )
+    return expense_id
+
+
+def delete_expense(c, expense_id: int):
+    cur = c.execute("DELETE FROM legacy__OtrosGastos WHERE CAST(IdGastos AS INTEGER)=?", (expense_id,))
+    if cur.rowcount == 0:
+        raise LookupError("Gasto no encontrado.")
+    return {"deleted": True, "id": expense_id}
