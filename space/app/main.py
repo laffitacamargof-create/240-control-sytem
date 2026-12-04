@@ -1504,6 +1504,49 @@ def _mcp_tool_call(name: str, arguments: dict, request: Request | None = None):
         )
     raise ValueError("Herramienta MCP desconocida.")
 
+class BusinessUiUpdateIn(BaseModel):
+    ui_mode: str = "default"
+    interface_path: str | None = None
+    interface_version: str | None = None
+    config: dict = Field(default_factory=dict)
+
+@app.get("/api/business/ui")
+def get_business_ui(request: Request):
+    session_token = getattr(request.state, "supabase_token", None)
+    if not session_token:
+        raise HTTPException(401, "Se requiere una sesión de negocio.")
+    try:
+        result = supabase_rpc("cs240_get_business_ui", {}, session_token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo consultar la configuración de interfaz.") from exc
+    if result.get("error"):
+        raise HTTPException(401, "La sesión no tiene acceso a la configuración del negocio.")
+    return result
+
+@app.put("/api/business/ui")
+def set_business_ui(payload: BusinessUiUpdateIn, request: Request):
+    session_token = getattr(request.state, "supabase_token", None)
+    if not session_token:
+        raise HTTPException(401, "Se requiere una sesión de propietario o administrador.")
+    if payload.ui_mode not in {"default", "custom"}:
+        raise HTTPException(400, "Modo de interfaz no válido.")
+    if payload.ui_mode == "custom" and not payload.interface_path:
+        raise HTTPException(400, "La interfaz personalizada requiere una ruta publicada.")
+    try:
+        result = supabase_rpc("cs240_set_business_ui", {
+            "p_ui_mode": payload.ui_mode,
+            "p_interface_path": payload.interface_path,
+            "p_interface_version": payload.interface_version,
+            "p_config": payload.config
+        }, session_token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo guardar la configuración de interfaz.") from exc
+    if result.get("error") == "admin_required":
+        raise HTTPException(403, "Solo el propietario o administrador del negocio puede personalizar su interfaz.")
+    if result.get("error"):
+        raise HTTPException(400, "La configuración de interfaz no es válida.")
+    return result
+
 class AiTokenCreateIn(BaseModel):
     label: str = Field(min_length=2, max_length=80)
     scopes: list[str] = Field(min_length=1)
