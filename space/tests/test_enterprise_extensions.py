@@ -79,3 +79,44 @@ def test_business_database_snapshot_isolated_versioned_and_scrubbed(tmp_path, mo
     assert check.execute("SELECT name FROM sqlite_master WHERE name='legacy__Usuarios'").fetchone() is None
     check.close()
     assert restore_business_database_from_hf("tenant-b", tmp_path / "wrong.sqlite3") is False
+
+def test_auth_store_and_two_business_databases_are_physically_separate(tmp_path, monkeypatch):
+    import sqlite3, sys
+    sys.path.insert(0, str(ROOT / "space"))
+    from app import main
+
+    auth_db = tmp_path / "auth" / "sessions.sqlite3"
+    tenant_a = tmp_path / "businesses" / "tenant-a" / "controlsystem240.sqlite3"
+    tenant_b = tmp_path / "businesses" / "tenant-b" / "controlsystem240.sqlite3"
+    monkeypatch.setattr(main, "DB_PATH", auth_db)
+
+    main._REQUEST_DB_PATH.set(None)
+    main.init_db()
+    with main.db() as con:
+        auth_tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        con.execute("INSERT INTO web_sessions(token_hash,user_id,username,expires_at) VALUES('t','u','user','2099')")
+    assert auth_tables == {"web_sessions"}
+    
+    token_a = main._REQUEST_DB_PATH.set(tenant_a)
+    try:
+        main.init_db()
+        with main.db() as con:
+            con.execute("INSERT INTO products(name,created_at) VALUES('Solo A','now')")
+            tables_a = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "web_sessions" not in tables_a
+    finally:
+        main._REQUEST_DB_PATH.reset(token_a)
+
+    token_b = main._REQUEST_DB_PATH.set(tenant_b)
+    try:
+        main.init_db()
+        with main.db() as con:
+            assert con.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0
+            tables_b = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "web_sessions" not in tables_b
+    finally:
+        main._REQUEST_DB_PATH.reset(token_b)
+
+    with sqlite3.connect(auth_db) as con:
+        assert con.execute("SELECT COUNT(*) FROM web_sessions").fetchone()[0] == 1
+        assert con.execute("SELECT name FROM sqlite_master WHERE name='products'").fetchone() is None
