@@ -303,7 +303,10 @@ function renderDocumentTable(type,rows,columns){
  const body=rows.slice(offset,offset+pageSize).map(r=>{
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
-  const action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
+  let action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
+  if(type==='sales'&&['true','1','-1','yes'].includes(String(r.Consignacion).toLowerCase())){
+   action+=' <button class="actionbtn" onclick="registerSalePayment('+Number(id)+','+Number(r.TOTAL||r.Importe||0)+','+Number(r.Pagado||0)+')">Registrar pago</button>';
+  }
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
@@ -315,6 +318,16 @@ function renderRecipeTable(rows){
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
  const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
  $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+async function registerSalePayment(id,total,paid){
+ const entered=prompt('Importe total acumulado pagado para la venta '+id+' (ya registrado: '+paid+'):',String(paid));
+ if(entered===null)return;
+ const amount=Number(entered);
+ if(!Number.isFinite(amount)||amount<paid||amount>total){$('moduleInfo').textContent='El pago acumulado debe estar entre '+paid+' y '+total+'.';return}
+ try{
+  await api('original/sales/'+id+'/pay?amount='+encodeURIComponent(amount),{method:'POST'});
+  $('moduleInfo').textContent='Pago acumulado actualizado para la venta '+id+'.';loadTable();
+ }catch(e){$('moduleInfo').textContent='No se pudo registrar el pago: '+e.message}
 }
 function addRecipeComponent(initial={}){
  const box=$('eRecipeComponents');if(!box)return;
@@ -625,6 +638,23 @@ async function restoreDatabase(){
   $('moduleInfo').textContent='Base de datos restaurada. SHA-256: '+r.sha256;loadTable();
  }catch(e){$('moduleInfo').textContent='Falló la restauración: '+e.message}
 }
+function addSaleExtraction(){
+ const host=$('eSaleExtractions');if(!host)return;
+ const row=document.createElement('div');row.className='sale-extraction-row';
+ row.style.cssText='display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:8px;align-items:end;margin:8px 0;padding:8px;border:1px solid #dce3ed;border-radius:8px';
+ row.innerHTML='<label>Tipo<input class="se-type" maxlength="40" placeholder="Tipo de extracción"></label>'+
+  '<label>Importe<input class="se-amount" type="number" min="0" step="0.01" value="0"></label>'+
+  '<label>Observaciones<input class="se-notes" maxlength="150"></label>'+
+  '<button type="button" class="secondary">Quitar</button>';
+ row.querySelector('button').addEventListener('click',()=>row.remove());host.append(row);
+}
+function readSaleExtractions(){
+ return [...$('eSaleExtractions').querySelectorAll('.sale-extraction-row')].map(row=>({
+  type:row.querySelector('.se-type').value,
+  amount:Number(row.querySelector('.se-amount').value||0),
+  notes:row.querySelector('.se-notes').value
+ })).filter(x=>x.type||x.amount||x.notes);
+}
 function mountLineItems(hostId,buttonId,options,config={}){
  const host=$(hostId),button=$(buttonId);if(!host||!button)return;
  const key=config.kind==='recipe'?'IdCartaTecnica':'code';
@@ -693,9 +723,11 @@ async function openEditor(){
       '<div><label>Transferencia</label><input id="eTransfer" type="number" min="0" step="0.01" value="0"></div>'+
       '<div class="wide"><label><input id="eConsignment" type="checkbox" style="width:auto;min-height:0"> Venta por consignación</label></div>'+
       '<div><label>Cliente</label><input id="eClient"></div><div><label>Entregado a</label><input id="eDelivered"></div>'+
+      '<div class="wide"><label>Extracciones asociadas</label><div id="eSaleExtractions"></div><button type="button" class="secondary" id="eAddSaleExtraction">Añadir extracción</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El sistema valida existencias de cada ingrediente antes de descontarlas.</div></div>';
     mountLineItems('eSaleLines','eAddSaleLine',recipes,{kind:'recipe',price:true});
+    $('eAddSaleExtraction').addEventListener('click',addSaleExtraction);
     const updateSaleTotal=()=>{const total=readLineItems('eSaleLines').reduce((sum,x)=>sum+x.quantity*x.unit_price,0);$('eCash').value=total.toFixed(2);$('eTransfer').value='0'};
     $('eSaleLines').addEventListener('input',updateSaleTotal);$('eSaleLines').addEventListener('change',updateSaleTotal);$('eSaleLines').addEventListener('click',updateSaleTotal);updateSaleTotal();
     $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0}});
@@ -894,7 +926,8 @@ async function submitEditor(e){
       department_id:Number($('eDepartment').value),date:$('eDate').value,notes:$('eNotes').value,
       total_cash:Number($('eCash').value||0),total_transfer:Number($('eTransfer').value||0),
       consignment,client:$('eClient').value,delivered_to:$('eDelivered').value,
-      items:readLineItems('eSaleLines').map(x=>({recipe_id:x.recipe_id,quantity:x.quantity,unit_price:x.unit_price}))
+      items:readLineItems('eSaleLines').map(x=>({recipe_id:x.recipe_id,quantity:x.quantity,unit_price:x.unit_price})),
+      extractions:readSaleExtractions()
     })});
     if($('ePostNow').checked)await api('original/sales/'+result.id+'/post',{method:'POST'});
   }else if(editorType==='pos-return'){
