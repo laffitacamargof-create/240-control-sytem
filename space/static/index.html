@@ -493,7 +493,7 @@ async function loadTable(){
   if(currentTable==='__sales'){
     let rows=await api('original/sales?limit=500');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
-    renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
+    renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Pagado','Consignacion','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
     let rows=await api('original/receipts?limit=500');
