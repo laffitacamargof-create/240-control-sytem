@@ -1,4 +1,5 @@
 import hashlib, json, sqlite3
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.enterprise_extensions import router
@@ -82,7 +83,7 @@ def test_business_database_snapshot_isolated_versioned_and_scrubbed(tmp_path, mo
 
 def test_auth_store_and_two_business_databases_are_physically_separate(tmp_path, monkeypatch):
     import sqlite3, sys
-    sys.path.insert(0, str(ROOT / "space"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from app import main
 
     auth_db = tmp_path / "auth" / "sessions.sqlite3"
