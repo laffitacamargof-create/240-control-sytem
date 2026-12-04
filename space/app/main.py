@@ -1490,9 +1490,11 @@ def original_sale_pay(sale_id: int, amount: float, request: Request):
             raise HTTPException(404,"Venta no encontrada.")
         if not as_true(header["Consignacion"]):
             raise HTTPException(409,"Solo se pueden registrar pagos de ventas por consignación.")
-        total=c.execute("SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0) FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()[0]
-        if amount<0 or amount>float(total or 0):
-            raise HTTPException(400,"El importe pagado no es válido.")
+        total=float(c.execute("SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0) FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()[0] or 0)
+        current_paid=float(header["Pagado"] or 0)
+        import math
+        if not math.isfinite(amount) or amount<current_paid-0.01 or amount>total+0.01:
+            raise HTTPException(400,"El importe acumulado pagado debe ser válido, no puede disminuir y no puede superar el total de la venta.")
         c.execute("UPDATE legacy__Ventas SET Pagado=? WHERE CAST(IdVenta AS INTEGER)=?",(amount,sale_id))
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":sale_id,"paid":amount,"persisted":persisted}
