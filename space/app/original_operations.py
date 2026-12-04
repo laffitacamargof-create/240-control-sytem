@@ -635,3 +635,35 @@ def delete_recipe(c, recipe_id: int) -> None:
             if used: raise ValueError(f"No se puede eliminar: la carta técnica está utilizada en {table}.")
     c.execute("DELETE FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,))
     c.execute("DELETE FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(recipe_id,))
+
+
+def save_cash_count(c, sale_id: int, counts: dict[str, Any]) -> None:
+    """Replace the denomination count for the selected original cash-close ID."""
+    if not exists(c, "Ventas_BilletesMonedas"):
+        raise ValueError("La base original no contiene la tabla Ventas_BilletesMonedas.")
+    table = '"legacy__Ventas_BilletesMonedas"'
+    columns = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+    required = {"IdVenta", "B5000CUP", "B2000CUP", "B1000CUP", "B500CUP",
+                "B200CUP", "B100CUP", "B50CUP", "B20CUP", "B10CUP",
+                "B5CUP", "B3CUP", "B1CUP", "USDCantidad", "TC"}
+    missing = required - columns
+    if missing:
+        raise ValueError("La tabla de arqueo no contiene los campos requeridos: " + ", ".join(sorted(missing)))
+    fields = ["IdVenta", "B5000CUP", "B2000CUP", "B1000CUP", "B500CUP",
+              "B200CUP", "B100CUP", "B50CUP", "B20CUP", "B10CUP",
+              "B5CUP", "B3CUP", "B1CUP", "USDCantidad", "TC"]
+    values = [int(sale_id)]
+    for denomination in (5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 3, 1):
+        count = int(counts.get(f"B{denomination}CUP", 0) or 0)
+        if count < 0:
+            raise ValueError("Las cantidades de billetes y monedas no pueden ser negativas.")
+        values.append(count)
+    usd_amount = float(counts.get("USDCantidad", 0) or 0)
+    usd_rate = float(counts.get("TC", 0) or 0)
+    if usd_amount < 0 or usd_rate < 0:
+        raise ValueError("El importe USD y la tasa de cambio no pueden ser negativos.")
+    values.extend([usd_amount, usd_rate])
+    c.execute(f"DELETE FROM {table} WHERE CAST(IdVenta AS INTEGER)=?", (int(sale_id),))
+    quoted = ",".join('"' + field + '"' for field in fields)
+    placeholders = ",".join("?" for _ in fields)
+    c.execute(f"INSERT INTO {table} ({quoted}) VALUES ({placeholders})", values)
