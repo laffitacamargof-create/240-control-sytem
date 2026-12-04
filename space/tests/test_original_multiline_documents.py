@@ -37,7 +37,7 @@ def test_multi_line_receipt_draft_and_post_preserve_original_stock_and_cost_rule
         assert {code: row["unit_cost"] for code, row in after_draft_products.items()} == before_cost
         for p in chosen:
             current = next(x["stock"] for x in client.get("/api/original/stock").json()
-                           if x["code"] == p["code"] and x["department_id"] == department)
+                           if str(x["code"]) == str(p["code"]) and str(x["department_id"]) == str(department))
             assert current == before_stock[p["code"]]
         posted = client.post("/api/original/receipts/" + str(receipt_id) + "/post")
         assert posted.status_code == 200, posted.text
@@ -45,7 +45,7 @@ def test_multi_line_receipt_draft_and_post_preserve_original_stock_and_cost_rule
                                           if x["code"] == p["code"]) for p in chosen}
         for p in chosen:
             current = next(x["stock"] for x in client.get("/api/original/stock").json()
-                           if x["code"] == p["code"] and x["department_id"] == department)
+                           if str(x["code"]) == str(p["code"]) and str(x["department_id"]) == str(department))
             assert abs(current - before_stock[p["code"]] - 2) < 1e-7
             assert abs(after_products[p["code"]]["unit_cost"] - payload["items"][chosen.index(p)]["unit_cost"]) < 1e-7
 
@@ -54,15 +54,28 @@ def test_multi_line_stock_movement_posts_each_line(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "multi-stock.sqlite3")
     with TestClient(main.app) as client:
         stock_rows = client.get("/api/original/stock").json()
-        by_department = {}
-        for row in stock_rows:
-            if float(row["stock"]) >= 1:
-                by_department.setdefault(str(row["department_id"]), []).append(row)
-        eligible = next(((key, rows) for key, rows in by_department.items() if len(rows) >= 2), None)
-        assert eligible is not None, "No department has two products with stock >= 1"
-        department, stock = eligible
-        chosen = stock[:2]
-        before = {x["code"]: x["stock"] for x in chosen}
+        products = client.get("/api/original/products?active=true").json()
+        departments = sorted({str(x["department_id"]) for x in stock_rows})
+        selected = None
+        for department in departments:
+            available = {str(x["code"]): x for x in stock_rows if str(x["department_id"]) == department}
+            candidates = [p for p in products if str(p["code"]) in available]
+            if len(candidates) >= 2:
+                selected = (department, candidates[:2])
+                break
+        assert selected is not None, "No department has two products in the original stock view"
+        department, chosen_products = selected
+        receipt = client.post("/api/original/receipts", json={
+            "department_id": int(department), "supplier": "Movement test seed",
+            "items": [{"code": p["code"], "quantity": 2, "unit_cost": p["unit_cost"]} for p in chosen_products]
+        })
+        assert receipt.status_code == 201, receipt.text
+        assert client.post("/api/original/receipts/" + str(receipt.json()["id"]) + "/post").status_code == 200
+        stock = [x for x in client.get("/api/original/stock").json()
+                 if str(x["department_id"]) == department and str(x["code"]) in {str(p["code"]) for p in chosen_products}]
+        chosen = stock
+        assert len(chosen) == 2
+        before = {str(x["code"]): x["stock"] for x in chosen}
         created = client.post("/api/original/stock-docs/mermas", json={
             "department_id": int(department),
             "notes": "Two-line inventory movement",
@@ -76,7 +89,7 @@ def test_multi_line_stock_movement_posts_each_line(tmp_path, monkeypatch):
         after = {x["code"]: x["stock"] for x in client.get("/api/original/stock").json()
                  if str(x["department_id"]) == str(department)}
         for x in chosen:
-            assert abs(before[x["code"]] - after[x["code"]] - 0.1) < 1e-7
+            assert abs(before[str(x["code"])] - after[x["code"]] - 0.1) < 1e-7
 
 
 def _two_recipes_with_available_components(client):
