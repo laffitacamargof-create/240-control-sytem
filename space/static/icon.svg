@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="88" fill="#173b5b"/>
+  <path d="M54 110h404v18H54z" fill="#7ba6c8"/>
+  <text x="256" y="280" text-anchor="middle" font-family="Arial,sans-serif" font-size="142" font-weight="700" fill="#fff">240</text>
+  <text x="256" y="358" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="5" fill="#d7e6f2">CONTROL</text>
+  <text x="256" y="400" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" font-weight="700" letter-spacing="5" fill="#d7e6f2">SYSTEM</text>
+</svg>

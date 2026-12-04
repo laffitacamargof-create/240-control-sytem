@@ -51,3 +51,19 @@ def test_real_data_cab_bootstrap_and_read_only_original_views():
         })
         assert login.status_code == 200, login.text
         assert login.json()["user"]["username"] == user["Usuario"]
+        businesses = login.json().get("businesses") or []
+        assert businesses, "La cuenta de prueba debe tener al menos un negocio."
+        access_token = login.json()["access_token"]
+        monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+        auth_headers = {"Authorization": f"Bearer {access_token}"}
+        selected = client.post("/api/auth/select-business", headers=auth_headers,
+                               json={"business_id": businesses[0]["id"]})
+        assert selected.status_code == 200, selected.text
+        assert selected.json()["data_ready"] is True, selected.json()
+        assert selected.json()["data_source"] == "huggingface_dataset", selected.json()
+        business_dashboard = client.get("/api/dashboard", headers=auth_headers)
+        assert business_dashboard.status_code == 200
+        assert business_dashboard.json()["products"] == 187
+        business_status = client.get("/api/legacy/status", headers=auth_headers)
+        assert business_status.status_code == 200
+        assert business_status.json()["table_count"] == 43

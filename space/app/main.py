@@ -1372,7 +1372,19 @@ def original_departments():
 
 @app.get("/api/legacy/status")
 def legacy_status():
-    return LEGACY_IMPORT_STATUS
+    try:
+        with db() as connection:
+            state = connection.execute(
+                "SELECT sha256,source_name,imported_at,table_count FROM _legacy_import_state WHERE id=1"
+            ).fetchone()
+    except sqlite3.OperationalError:
+        state = None
+    if not state:
+        return {"available": False, "imported": False, "already_current": False,
+                "table_count": 0, "reason": "awaiting_desktop_sync"}
+    return {"available": True, "imported": True, "already_current": True,
+            "sha256": state["sha256"], "path": state["source_name"],
+            "imported_at": state["imported_at"], "table_count": int(state["table_count"])}
 
 @app.get("/api/legacy/tables")
 def legacy_tables():
