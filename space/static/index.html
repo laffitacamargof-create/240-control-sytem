@@ -153,6 +153,9 @@ tr:hover td{background:#f1f6ff}
 
 
 /* 240 Control System selectable themes */
+.actionbtn{display:none!important}
+.readonly-note{font-size:11px;color:#496176;background:#e7eef5;border:1px solid #cbd7e3;border-radius:4px;padding:5px 8px}
+:root[data-theme="dark"] .readonly-note{background:#26384d;color:#dce6f0;border-color:#40546a}
 .theme-label{font-size:11px;color:#526578;margin-left:6px}
 .theme-select{height:29px;border:1px solid #c1c9d1;background:#fff;color:#28445f;padding:3px 7px;border-radius:4px}
 :root[data-theme="blue"] .titlebar{background:linear-gradient(110deg,#102d54,#1d4ed8 72%,#2563eb)}
@@ -193,6 +196,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button>
 <label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
+<span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
