@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets, base64, gzip, json
+import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -29,6 +29,32 @@ ACCESS_DB_PATH = Path(_configured_access) if _configured_access else (
     DATA_DIR / "data.CAB" if (DATA_DIR / "data.CAB").is_file() else APP_ROOT / "data.CAB"
 )
 LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
+
+def _download_business_cab(business_id: str):
+    """Resolve only this business' CAB from the private Hugging Face dataset."""
+    try:
+        business_id = str(uuid.UUID(str(business_id)))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("Identificador de negocio no válido.") from exc
+
+    repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
+    token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "").strip()
+    if not repo_id or not token:
+        return ACCESS_DB_PATH if business_id == demo_id and ACCESS_DB_PATH.is_file() else None
+
+    from huggingface_hub import hf_hub_download
+    from huggingface_hub.errors import EntryNotFoundError
+    path_in_repo = f"businesses/{business_id}/data.CAB"
+    try:
+        return Path(hf_hub_download(
+            repo_id=repo_id, repo_type="dataset", filename=path_in_repo, token=token
+        ))
+    except EntryNotFoundError:
+        # Only the designated demo business may use the legacy root CAB fallback.
+        if business_id == demo_id and ACCESS_DB_PATH.is_file():
+            return ACCESS_DB_PATH
+        return None
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://mpejkdzuofwsbdjitonr.supabase.co").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d")
 PERSISTENCE_STATUS = {"provider": "Supabase", "enabled": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "restored": False, "saved": False}
@@ -465,17 +491,43 @@ def select_business(payload: SelectBusinessIn, request: Request):
     db_path.parent.mkdir(parents=True, exist_ok=True)
     _REQUEST_DB_PATH.set(db_path)
     init_db()
-    if payload.business_id not in _RESTORED_BUSINESSES:
+
+    # The per-business CAB in the private HF dataset is the source of truth.
+    # Never seed a newly created business with the demo business' root data.CAB.
+    cab_path = _download_business_cab(payload.business_id)
+    data_ready = False
+    data_source = "awaiting_desktop_sync"
+    if cab_path is not None:
+        try:
+            with db() as connection:
+                import_status = import_access(cab_path, connection)
+            global LEGACY_IMPORT_STATUS
+            LEGACY_IMPORT_STATUS = import_status if isinstance(import_status, dict) else {
+                "available": True, "source": "huggingface_dataset"
+            }
+            data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
+            data_source = "huggingface_dataset" if cab_path != ACCESS_DB_PATH else "demo_fallback"
+        except Exception as exc:
+            LEGACY_IMPORT_STATUS = {"available": False, "reason": "cab_import_failed",
+                                    "business_id": payload.business_id, "detail": str(exc)[:240]}
+            raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
+    elif payload.business_id not in _RESTORED_BUSINESSES:
         restored = restore_database_from_supabase(token)
-        if not restored:
-            try:
-                with db() as connection:
-                    import_access(ACCESS_DB_PATH, connection)
-            except Exception as exc:
-                LEGACY_IMPORT_STATUS["business_import_error"] = str(exc)[:300]
-            persist_database(token, force=True)
+        if restored:
+            with db() as connection:
+                count = int(connection.execute(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+                ).fetchone()[0])
+            data_ready = count > 0
+            data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+        else:
+            LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
+                                    "business_id": payload.business_id}
         _RESTORED_BUSINESSES.add(payload.business_id)
-    return {"success":True,"business":selected["business"],"database_restored":PERSISTENCE_STATUS.get("restored",False)}
+
+    return {"success":True,"business":selected["business"],
+            "database_restored":PERSISTENCE_STATUS.get("restored",False),
+            "data_ready":data_ready,"data_source":data_source}
 
 @app.get("/api/auth/me")
 def auth_me(request: Request):
