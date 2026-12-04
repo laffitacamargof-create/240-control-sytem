@@ -254,3 +254,69 @@ def cash_inventory_check(c, department_id: int = 2):
                 "mostrar": visible,
             })
     return sorted(result, key=lambda row: str(row["name"] or "").casefold())
+
+
+def stock_products(c):
+    """Reproduce the original StockProductos query grouped across departments."""
+    stock_rows = calculate_stock(c)
+    grouped = {}
+    for row in stock_rows:
+        code = int(row["code"])
+        if code not in grouped:
+            grouped[code] = {
+                "code": code, "name": row["name"], "unit_cost": float(row["unit_cost"]),
+                "stock_min": float(row["stock_min"]), "stock": 0.0,
+            }
+        grouped[code]["stock"] += float(row["stock"])
+    for row in grouped.values():
+        row["stock_value"] = row["stock"] * row["unit_cost"]
+    return [grouped[code] for code in sorted(grouped)]
+
+
+def existencias_report(c, show_boxes: bool = False):
+    """Reproduce Existencias: active non-zero stock grouped by department/family.
+
+    The optional boxes view mirrors the original one-component technical-card
+    calculation (whole boxes plus remainder/pico).
+    """
+    stock = [row for row in calculate_stock(c) if row["active"] and abs(float(row["stock"])) > 1e-9]
+    if not show_boxes:
+        return [{
+            "department": row["department"], "family": row["family"], "code": row["code"],
+            "name": row["name"], "unit": row["unit"], "stock": row["stock"],
+            "unit_cost": row["unit_cost"], "stock_value": row["stock_value"],
+        } for row in stock]
+    recipes = []
+    if _has(c, "CartasTecnicas") and _has(c, "CartasTecnicas_Detalle"):
+        recipes = c.execute("""
+            SELECT r.IdCartaTecnica,r.Codigo,r.Nombre,d.Codigo AS ComponentCode,
+                   SUM(CAST(d.Cantidad AS REAL)) AS ComponentQuantity,COUNT(*) AS ComponentLines
+            FROM legacy__CartasTecnicas r
+            JOIN legacy__CartasTecnicas_Detalle d
+              ON CAST(d.IdCartaTecnica AS INTEGER)=CAST(r.IdCartaTecnica AS INTEGER)
+            WHERE lower(COALESCE(r.Activa,'')) IN ('true','1','-1','yes')
+            GROUP BY r.IdCartaTecnica,r.Codigo,r.Nombre,d.Codigo
+            HAVING SUM(CAST(d.Cantidad AS REAL))>1 AND COUNT(*)=1
+        """).fetchall()
+    result = []
+    for row in stock:
+        matches = [recipe for recipe in recipes if int(float(recipe["ComponentCode"] or 0)) == int(row["code"])]
+        if not matches:
+            result.append({
+                "department": row["department"], "family": row["family"], "code": row["code"],
+                "name": row["name"], "unit": row["unit"], "stock": row["stock"],
+                "boxes": 0, "remainder": row["stock"], "unit_cost": row["unit_cost"],
+                "stock_value": row["stock_value"],
+            })
+            continue
+        for recipe in matches:
+            quantity = float(recipe["ComponentQuantity"] or 0)
+            boxes = int(float(row["stock"]) // quantity) if quantity else 0
+            result.append({
+                "department": row["department"], "family": row["family"], "code": row["code"],
+                "name": row["name"], "unit": row["unit"], "stock": row["stock"],
+                "recipe_code": recipe["Codigo"], "recipe": recipe["Nombre"],
+                "boxes": boxes, "remainder": float(row["stock"]) - boxes * quantity,
+                "unit_cost": row["unit_cost"], "stock_value": row["stock_value"],
+            })
+    return sorted(result, key=lambda item: (str(item["department"] or ""), str(item["family"] or ""), int(item["code"])))
