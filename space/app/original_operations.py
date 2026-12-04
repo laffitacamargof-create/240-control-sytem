@@ -205,12 +205,14 @@ def post_sale(c, sale_id: int) -> list[dict]:
             f"{x['product']} ({x['department']}): necesita {x['required']:.4f}, disponible {x['available']:.4f}"
             for x in missing))
     c.execute("DELETE FROM legacy__Ventas_Detalle_Codigos WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
-    for line in details:
+    # The code bridge is keyed by sale + recipe. Insert each recipe's component
+    # list once, even when the sale contains multiple price/quantity lines for it.
+    for recipe_id in sorted({int(line["IdCartaTecnica"]) for line in details}):
         c.execute('''INSERT INTO legacy__Ventas_Detalle_Codigos
           (IdVenta,IdCartaTecnica,Departamento,Codigo,Cantidad)
           SELECT ?,IdCartaTecnica,Departamento,Codigo,Cantidad
           FROM legacy__CartasTecnicas_Detalle WHERE CAST(IdCartaTecnica AS INTEGER)=?''',
-          (sale_id,int(line["IdCartaTecnica"])))
+          (sale_id,recipe_id))
     c.execute("UPDATE legacy__Ventas SET Inventariada='True' WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
     return []
 
@@ -329,6 +331,19 @@ def create_recipe_consumption_doc(c, doc_type: str, *, department_id: int, doc_d
         if price is None:
             price=recipe["PVenta"] or 0
         prepared.append((int(item["recipe_id"]),float(price),qty))
+    # The original component-code bridge is unique per document and recipe.
+    # Collapse repeated recipe lines here; for CuentasCasa preserve the gross
+    # line value through a quantity-weighted unit price.
+    grouped={}
+    for recipe_id,price,qty in prepared:
+        if recipe_id in grouped:
+            old_price,old_qty=grouped[recipe_id]
+            new_qty=old_qty+qty
+            weighted_price=(old_price*old_qty+price*qty)/new_qty
+            grouped[recipe_id]=(weighted_price,new_qty)
+        else:
+            grouped[recipe_id]=(price,qty)
+    prepared=[(recipe_id,price,qty) for recipe_id,(price,qty) in sorted(grouped.items())]
     doc_id=next_id(c,header_table,id_col)
     c.execute(f'''INSERT INTO legacy__{header_table}({id_col},Fecha,Departamento,Inventariada,Observaciones)
       VALUES(?,?,?,?,?)''',(doc_id,doc_date or date.today().isoformat(),department_id,"False",notes))
