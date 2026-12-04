@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 router = APIRouter()
@@ -59,6 +59,10 @@ def _init_keys(con):
     con.execute("""CREATE TABLE IF NOT EXISTS cs240_integration_audit(
       id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL,
       resource TEXT NOT NULL, requested_at TEXT NOT NULL)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS cs240_mcp_sessions(
+      session_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, business_id TEXT NOT NULL,
+      protocol_version TEXT NOT NULL, created_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL, expires_at TEXT NOT NULL)""")
     con.execute("CREATE INDEX IF NOT EXISTS idx_cs240_integration_audit_time ON cs240_integration_audit(client_id,requested_at)")
     con.commit()
 
@@ -386,46 +390,187 @@ def _mcp_tools():
       {"name":"read_resource","description":"Lee catálogo, ventas, inventario o informes dentro de los permisos concedidos.","inputSchema":{"type":"object","properties":{"resource":{"type":"string","enum":["catalog","sales","inventory","reports"]},"limit":{"type":"integer","minimum":1,"maximum":250},"offset":{"type":"integer","minimum":0}},"required":["resource"],"additionalProperties":False}}
     ]
 
+MCP_PROTOCOL_VERSION = "2025-03-26"
+MCP_SESSION_TTL_SECONDS = 3600
+
+
+def _mcp_error(request: Request, request_id, code: int, message: str, status: int = 200):
+    payload={"jsonrpc":"2.0","id":request_id,"error":{"code":code,"message":message}}
+    return _mcp_response(request,payload,status=status)
+
+
+def _mcp_response(request: Request, payload: dict, status: int = 200, headers: dict | None = None):
+    accept=request.headers.get("accept","application/json")
+    response_headers=headers or {}
+    if "application/json" not in accept and "text/event-stream" not in accept:
+        raise HTTPException(406,"MCP requiere Accept application/json o text/event-stream.")
+    if "text/event-stream" in accept and "application/json" not in accept:
+        encoded=json.dumps(payload,ensure_ascii=False,separators=(",",":"),default=str)
+        return StreamingResponse(iter([f"event: message\\ndata: {encoded}\\n\\n"]),
+                                 media_type="text/event-stream",status_code=status,headers=response_headers)
+    return JSONResponse(payload,status_code=status,headers=response_headers)
+
+
+def _mcp_business_id(request: Request) -> str:
+    business_id=request.headers.get("x-cs240-business-id","").strip()
+    if not business_id or "/" in business_id or "\\\\" in business_id or ".." in business_id:
+        raise HTTPException(400,"Falta x-cs240-business-id válido.")
+    request.state.current_user={"selected_business_id":business_id,"admin":False}
+    return business_id
+
+
+def _mcp_auth(request: Request, required_scope: str | None = None, require_session: bool = True):
+    business_id=_mcp_business_id(request)
+    con,client_name=_external_auth(request,required_scope)
+    token=request.headers.get("x-cs240-integration-key","").strip()
+    digest=hashlib.sha256(token.encode()).hexdigest()
+    session_id=request.headers.get("mcp-session-id","").strip()
+    if require_session:
+        protocol=request.headers.get("mcp-protocol-version","").strip()
+        if protocol!=MCP_PROTOCOL_VERSION:
+            con.close()
+            raise HTTPException(400,"MCP-Protocol-Version ausente o no compatible.")
+        if not session_id:
+            con.close()
+            raise HTTPException(400,"Falta el encabezado Mcp-Session-Id.")
+        now=datetime.now(timezone.utc).isoformat()
+        row=con.execute("""SELECT 1 FROM cs240_mcp_sessions
+          WHERE session_id=? AND token_hash=? AND business_id=? AND protocol_version=? AND expires_at>?""",
+          (session_id,digest,business_id,MCP_PROTOCOL_VERSION,now)).fetchone()
+        if not row:
+            con.close()
+            raise HTTPException(404,"Sesión MCP inexistente, caducada o perteneciente a otro negocio.")
+        from datetime import timedelta
+        expires=(datetime.now(timezone.utc)+timedelta(seconds=MCP_SESSION_TTL_SECONDS)).isoformat()
+        con.execute("UPDATE cs240_mcp_sessions SET last_seen_at=?,expires_at=? WHERE session_id=?",
+                    (now,expires,session_id))
+        con.commit()
+    return con,client_name,business_id,digest,session_id
+
+
+def _mcp_read_resource(con, resource: str, limit: int, offset: int, client: str):
+    table_map={
+        "catalog":("legacy__Productos","Codigo"),
+        "sales":("legacy__Ventas","IdVenta"),
+        "inventory":("legacy__Productos","Codigo"),
+        "reports":("legacy__POS","IdVenta")
+    }
+    if resource not in table_map:
+        raise ValueError("Recurso no válido.")
+    table,order_col=table_map[resource]
+    exists=con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone()
+    if not exists:
+        return {"resource":resource,"items":[],"total":0,"client":client}
+    safe_limit=max(1,min(int(limit),250));safe_offset=max(0,int(offset))
+    quoted='"'+table.replace('"','""')+'"'
+    rows=con.execute(f'SELECT * FROM {quoted} ORDER BY "{order_col}" DESC LIMIT ? OFFSET ?',
+                     (safe_limit,safe_offset)).fetchall()
+    total=con.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
+    return {"resource":resource,"items":[dict(row) for row in rows],"total":total,"client":client}
+
+
 @router.post("/mcp")
 async def mcp_endpoint(request: Request):
-    body = await request.json()
-    method = body.get("method")
-    if method == "tools/call":
-        business_id = request.headers.get("x-cs240-business-id", "").strip()
-        if not business_id or "/" in business_id or "\\\\" in business_id or ".." in business_id:
-            raise HTTPException(400, "Falta x-cs240-business-id válido.")
-        request.state.current_user = {"selected_business_id": business_id, "admin": False}
-    request_id = body.get("id")
-    def ok(result): return {"jsonrpc":"2.0","id":request_id,"result":result}
-    def error(code, message): return {"jsonrpc":"2.0","id":request_id,"error":{"code":code,"message":message}}
-    if method == "initialize":
-        return ok({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"240 Control System","version":"1.0.0"}})
-    if method == "notifications/initialized":
-        return {}
-    if method == "ping":
-        return ok({})
-    if method == "tools/list":
-        return ok({"tools":_mcp_tools()})
-    if method == "tools/call":
-        params=body.get("params",{}); name=params.get("name"); args=params.get("arguments",{})
-        if name == "list_resources":
-            con, _client = _external_auth(request, None)
+    try:
+        body=await request.json()
+    except Exception:
+        raise HTTPException(400,"El cuerpo MCP debe ser JSON válido.")
+    request_id=body.get("id")
+    if body.get("jsonrpc")!="2.0" or not isinstance(body.get("method"),str):
+        return _mcp_error(request,request_id,-32600,"Solicitud JSON-RPC no válida.")
+    method=body["method"]
+    params=body.get("params") or {}
+    if not isinstance(params,dict):
+        return _mcp_error(request,request_id,-32602,"Los parámetros deben ser un objeto.")
+    if method=="initialize":
+        if request_id is None:
+            return _mcp_error(request,None,-32600,"initialize requiere un identificador.")
+        try:
+            con,client,business_id,digest,_=_mcp_auth(request,None,require_session=False)
+            from datetime import timedelta
+            now=datetime.now(timezone.utc)
+            session_id=secrets.token_urlsafe(32)
+            expires=(now+timedelta(seconds=MCP_SESSION_TTL_SECONDS)).isoformat()
+            con.execute("""INSERT INTO cs240_mcp_sessions
+              (session_id,token_hash,business_id,protocol_version,created_at,last_seen_at,expires_at)
+              VALUES(?,?,?,?,?,?,?)""",
+              (session_id,digest,business_id,MCP_PROTOCOL_VERSION,now.isoformat(),now.isoformat(),expires))
+            con.commit();con.close()
+            result={"protocolVersion":MCP_PROTOCOL_VERSION,"capabilities":{"tools":{"listChanged":False}},
+                    "serverInfo":{"name":"240 Control System","version":"1.0.0"}}
+            return _mcp_response(request,{"jsonrpc":"2.0","id":request_id,"result":result},
+                headers={"Mcp-Session-Id":session_id,"MCP-Protocol-Version":MCP_PROTOCOL_VERSION})
+        except HTTPException as exc:
+            return _mcp_error(request,request_id,-32000,str(exc.detail),exc.status_code)
+    if method=="notifications/initialized":
+        try:
+            con,*_=_mcp_auth(request,None,require_session=True);con.close()
+            return Response(status_code=202,headers={"MCP-Protocol-Version":MCP_PROTOCOL_VERSION})
+        except HTTPException as exc:
+            return _mcp_error(request,request_id,-32000,str(exc.detail),exc.status_code)
+    if method=="ping":
+        try:
+            con,*_=_mcp_auth(request,None,require_session=True);con.close()
+            return _mcp_response(request,{"jsonrpc":"2.0","id":request_id,"result":{}})
+        except HTTPException as exc:
+            return _mcp_error(request,request_id,-32000,str(exc.detail),exc.status_code)
+    required_scope=None
+    if method=="tools/call":
+        tool_params=params
+        name=tool_params.get("name")
+        args=tool_params.get("arguments") or {}
+        if not isinstance(args,dict):
+            return _mcp_error(request,request_id,-32602,"arguments debe ser un objeto.")
+        if name=="read_resource":
+            scope_map={"catalog":"read:catalog","sales":"read:sales","inventory":"read:inventory","reports":"read:reports"}
+            required_scope=scope_map.get(args.get("resource"))
+            if not required_scope:
+                return _mcp_error(request,request_id,-32602,"Recurso no válido.")
+        elif name!="list_resources":
+            return _mcp_error(request,request_id,-32601,"Herramienta MCP no encontrada.")
+    elif method not in {"tools/list"}:
+        return _mcp_error(request,request_id,-32601,"Método MCP no soportado.")
+    try:
+        con,client_name,business_id,digest,session_id=_mcp_auth(request,required_scope,require_session=True)
+        try:
+            if method=="tools/list":
+                result={"tools":_mcp_tools()}
+            else:
+                name=params.get("name");args=params.get("arguments") or {}
+                if name=="list_resources":
+                    data={"resources":["catalog","sales","inventory","reports"],"read_only":True}
+                else:
+                    limit=max(1,min(int(args.get("limit",100)),250))
+                    offset=max(0,int(args.get("offset",0)))
+                    data=_mcp_read_resource(con,args["resource"],limit,offset,client_name)
+                result={"content":[{"type":"text","text":json.dumps(data,ensure_ascii=False,default=str)}]}
+            return _mcp_response(request,{"jsonrpc":"2.0","id":request_id,"result":result},
+                headers={"MCP-Protocol-Version":MCP_PROTOCOL_VERSION})
+        finally:
             con.close()
-            return ok({"content":[{"type":"text","text":json.dumps({"resources":["catalog","sales","inventory","reports"],"read_only":True},ensure_ascii=False)}]})
-        if name == "read_resource":
-            resource=args.get("resource")
-            if resource not in {"catalog","sales","inventory","reports"}:
-                return error(-32602,"Recurso no válido.")
-            # Call the same authenticated read-only handler.
-            from starlette.datastructures import QueryParams
-            request.scope["query_string"]=f"limit={max(1,min(int(args.get('limit',100)),250))}&offset={max(0,int(args.get('offset',0)))}".encode()
-            try:
-                data=general_read(resource,request,max(1,min(int(args.get("limit",100)),250)),max(0,int(args.get("offset",0))))
-                return ok({"content":[{"type":"text","text":json.dumps(data,ensure_ascii=False,default=str)}]})
-            except HTTPException as exc:
-                return error(-32000,exc.detail)
-        return error(-32601,"Herramienta MCP no encontrada.")
-    return error(-32601,"Método MCP no soportado.")
+    except HTTPException as exc:
+        return _mcp_error(request,request_id,-32000,str(exc.detail),exc.status_code)
+    except (ValueError,TypeError) as exc:
+        return _mcp_error(request,request_id,-32602,str(exc))
+
+
+@router.get("/mcp")
+def mcp_get_not_supported():
+    return Response(status_code=405,headers={"Allow":"POST, DELETE"})
+
+
+@router.delete("/mcp")
+def mcp_delete_session(request: Request):
+    try:
+        con,client_name,business_id,digest,session_id=_mcp_auth(request,None,require_session=True)
+        try:
+            con.execute("DELETE FROM cs240_mcp_sessions WHERE session_id=?",(session_id,))
+            con.commit()
+        finally:
+            con.close()
+        return Response(status_code=204,headers={"MCP-Protocol-Version":MCP_PROTOCOL_VERSION})
+    except HTTPException as exc:
+        raise
 
 
 @router.get("/api/integrations/clients")
