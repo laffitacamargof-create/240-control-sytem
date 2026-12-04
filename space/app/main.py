@@ -1356,7 +1356,8 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
 
 
 # 240 Control System: read-only general API v1 and authenticated MCP server.
-MCP_PROTOCOL_VERSION = "2025-03-26"
+MCP_PROTOCOL_VERSION = "2026-07-28"
+MCP_LEGACY_PROTOCOL_VERSION = "2025-03-26"
 MCP_SERVER_INFO = {"name": "240-control-system", "version": "1.0.0"}
 
 def _mcp_table_catalog():
@@ -1687,7 +1688,7 @@ def api_v1_table(table_name: str, request: Request, q: str = "", offset: int = 0
 
 @app.post("/mcp")
 async def mcp_endpoint(request: Request):
-    """Stateless MCP JSON-RPC endpoint; bearer auth selects one business database."""
+    """Stateless MCP 2026-07-28 endpoint with a 2025-03-26 compatibility path."""
     try:
         payload = await request.json()
     except Exception:
@@ -1700,28 +1701,79 @@ async def mcp_endpoint(request: Request):
             "jsonrpc": "2.0", "id": payload.get("id") if isinstance(payload, dict) else None,
             "error": {"code": -32600, "message": "Invalid JSON-RPC request"}
         }, status_code=400)
+
     request_id = payload.get("id")
     method = payload.get("method")
     params = payload.get("params") or {}
-    if method == "notifications/initialized":
-        return JSONResponse({}, status_code=202)
-    if method == "initialize":
+    if not isinstance(params, dict):
+        params = {}
+    protocol_header = request.headers.get("mcp-protocol-version")
+    method_header = request.headers.get("mcp-method")
+    name_header = request.headers.get("mcp-name")
+    meta = params.get("_meta") or {}
+    body_version = meta.get("io.modelcontextprotocol/protocolVersion") if isinstance(meta, dict) else None
+
+    modern = protocol_header == MCP_PROTOCOL_VERSION
+    legacy = protocol_header in (None, MCP_LEGACY_PROTOCOL_VERSION)
+
+    def protocol_error(code: int, message: str):
+        return JSONResponse({
+            "jsonrpc": "2.0", "id": request_id,
+            "error": {"code": code, "message": message,
+                      "data": {"supportedVersions": [MCP_PROTOCOL_VERSION]}}
+        }, status_code=400)
+
+    def success(result: dict, cache_scope: str | None = None, ttl_ms: int | None = None):
+        if modern:
+            result.setdefault("resultType", "complete")
+            result.setdefault("_meta", {"io.modelcontextprotocol/serverInfo": MCP_SERVER_INFO})
+            if cache_scope is not None:
+                result["cacheScope"] = cache_scope
+            if ttl_ms is not None:
+                result["ttlMs"] = ttl_ms
+        return JSONResponse({"jsonrpc": "2.0", "id": request_id, "result": result})
+
+    if not modern and not legacy:
+        return protocol_error(-32022, "Unsupported protocol version. Supported: 2026-07-28.")
+    if modern:
+        if not body_version or body_version != protocol_header:
+            return protocol_error(-32020, "MCP-Protocol-Version header does not match params._meta protocolVersion.")
+        if not method_header or method_header != method:
+            return protocol_error(-32020, "Mcp-Method header is missing or does not match the JSON-RPC method.")
+        if method == "tools/call":
+            expected_name = str(params.get("name", ""))
+            if not name_header or name_header != expected_name:
+                return protocol_error(-32020, "Mcp-Name header is missing or does not match params.name.")
+
+    # The 2026-07-28 core is stateless: no initialize handshake and no ping.
+    if modern and request_id is None:
+        return Response(status_code=202)
+    if method == "server/discover" and modern:
+        return success({
+            "supportedVersions": [MCP_PROTOCOL_VERSION],
+            "capabilities": {"tools": {"listChanged": False}},
+            "instructions": (
+                "240 Control System exposes read-only business data for the business "
+                "bound to the authenticated AI token. Business tables and reports are "
+                "paged with offset/limit. No tool can modify data.CAB."
+            )
+        }, cache_scope="public", ttl_ms=3600000)
+    if legacy and method == "initialize":
         return JSONResponse({
             "jsonrpc": "2.0", "id": request_id,
             "result": {
-                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "protocolVersion": MCP_LEGACY_PROTOCOL_VERSION,
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": MCP_SERVER_INFO,
-                "instructions": "240 Control System permite consultar exclusivamente el negocio seleccionado por el usuario autenticado. No modifica data.CAB."
+                "instructions": "Legacy read-only compatibility mode for 240 Control System."
             }
         })
-    if method == "ping":
+    if legacy and method == "notifications/initialized":
+        return Response(status_code=202)
+    if legacy and method == "ping":
         return JSONResponse({"jsonrpc": "2.0", "id": request_id, "result": {}})
     if method == "tools/list":
-        return JSONResponse({
-            "jsonrpc": "2.0", "id": request_id,
-            "result": {"tools": _mcp_tools()}
-        })
+        return success({"tools": _mcp_tools()}, cache_scope="private", ttl_ms=60000)
     if method == "tools/call":
         try:
             result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
@@ -1737,23 +1789,20 @@ async def mcp_endpoint(request: Request):
                     })
                 except Exception:
                     pass
-            return JSONResponse({
-                "jsonrpc": "2.0", "id": request_id,
-                "result": {
-                    "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
-                    "structuredContent": structured_result,
-                    "isError": False
-                }
+            return success({
+                "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
+                "structuredContent": structured_result,
+                "isError": False
             })
         except (ValueError, LookupError) as exc:
-            return JSONResponse({
-                "jsonrpc": "2.0", "id": request_id,
-                "result": {"content": [{"type": "text", "text": str(exc)}], "isError": True}
+            return success({
+                "content": [{"type": "text", "text": str(exc)}],
+                "isError": True
             })
         except Exception:
-            return JSONResponse({
-                "jsonrpc": "2.0", "id": request_id,
-                "result": {"content": [{"type": "text", "text": "Error interno al ejecutar la consulta."}], "isError": True}
+            return success({
+                "content": [{"type": "text", "text": "Error interno al ejecutar la consulta."}],
+                "isError": True
             })
     return JSONResponse({
         "jsonrpc": "2.0", "id": request_id,
