@@ -185,3 +185,72 @@ def cash_count_totals(counts: dict, expected_cash: float):
             "usd_converted": converted_usd, "counted_total": counted,
             "expected_cash": float(expected_cash),
             "difference": float(expected_cash)-counted}
+
+
+def cash_transfer_details(c, show_all: bool = False):
+    """Reproduce CuadreCaja_Transferencias, including its Mostrar Todo toggle."""
+    if not _has(c, "POS"):
+        return []
+    where = "" if show_all else "WHERE CAST(COALESCE(TotalTransferencia,'0') AS REAL)>0"
+    rows = c.execute(
+        "SELECT IdVenta,Fecha,TotalEfectivo,TotalTransferencia FROM legacy__POS "
+        + where + " ORDER BY CAST(IdVenta AS INTEGER)"
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def cash_voucher_details(c):
+    """Reproduce CuadreCaja_Vales with the original POS/article join."""
+    if not all(_has(c, name) for name in ("POS", "POS_Detalle", "CartasTecnicas")):
+        return []
+    rows = c.execute("""
+        SELECT p.IdVenta,r.Codigo,r.Nombre,x.PVenta,x.Cantidad,
+               CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL) AS Importe
+        FROM legacy__POS p
+        JOIN legacy__POS_Detalle x ON CAST(p.IdVenta AS TEXT)=CAST(x.IdVenta AS TEXT)
+        JOIN legacy__CartasTecnicas r ON CAST(x.Codigo AS TEXT)=CAST(r.Codigo AS TEXT)
+        ORDER BY CAST(p.IdVenta AS INTEGER)
+    """).fetchall()
+    return [dict(row) for row in rows]
+
+
+def cash_refund_details(c):
+    """Reproduce CuadreCaja_Devoluciones."""
+    if not _has(c, "POS_Devolucion"):
+        return []
+    rows = c.execute("""
+        SELECT IdVenta,Fecha,TotalEfectivo,TotalTransferencia
+        FROM legacy__POS_Devolucion ORDER BY CAST(IdVenta AS INTEGER)
+    """).fetchall()
+    return [dict(row) for row in rows]
+
+
+def cash_inventory_check(c, department_id: int = 2):
+    """Reproduce CuadreCaja_Inventario using the posted stock query and POS TEMP rows."""
+    stock = [item for item in calculate_stock(c, department=department_id) if item["active"]]
+    sold = {}
+    if _has(c, "POS") and _has(c, "POS_Detalle"):
+        rows = c.execute("""
+            SELECT x.Codigo,SUM(CAST(x.Cantidad AS REAL)) AS Vendido
+            FROM legacy__POS p
+            JOIN legacy__POS_Detalle x ON CAST(p.IdVenta AS TEXT)=CAST(x.IdVenta AS TEXT)
+            WHERE CAST(x.Cantidad AS REAL)>0
+            GROUP BY x.Codigo
+        """).fetchall()
+        sold = {int(float(row["Codigo"] or 0)): float(row["Vendido"] or 0) for row in rows}
+    result = []
+    for item in stock:
+        quantity_sold = sold.get(int(item["code"]), 0.0)
+        final = float(item["stock"]) - quantity_sold
+        visible = abs(float(item["stock"])) + quantity_sold
+        if visible > 0:
+            result.append({
+                "product_id": item.get("product_id"),
+                "code": item["code"],
+                "name": item["name"],
+                "existencia": float(item["stock"]),
+                "vendido": quantity_sold,
+                "final": final,
+                "mostrar": visible,
+            })
+    return sorted(result, key=lambda row: str(row["name"] or "").casefold())
