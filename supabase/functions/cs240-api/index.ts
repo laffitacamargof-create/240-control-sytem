@@ -44,7 +44,11 @@ Deno.serve(async (req: Request) => {
   const headers = new Headers({ "Authorization": "Bearer " + hfToken, "Accept": req.headers.get("Accept") ?? "application/json" });
   const contentType = req.headers.get("Content-Type");
   if (contentType) headers.set("Content-Type", contentType);
-  if (!isLogin && !isHealth && !isIntegration) headers.set("X-CS240-User-Authorization", userBearer);
+  if (!isLogin && !isHealth && !isIntegration) {
+    headers.set("X-CS240-User-Authorization", userBearer);
+    const requestedBusiness = req.headers.get("x-cs240-business-id");
+    if (requestedBusiness) headers.set("x-cs240-business-id", requestedBusiness);
+  }
   if (isIntegration) {
     const integrationKey = req.headers.get("x-cs240-integration-key");
     const businessId = req.headers.get("x-cs240-business-id");
