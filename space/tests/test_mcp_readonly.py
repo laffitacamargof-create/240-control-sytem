@@ -99,3 +99,45 @@ def test_original_detailed_report_returns_all_pages(monkeypatch, tmp_path):
     assert first["total"] == 5
     assert ids == ["5", "4", "3", "2", "1"]
     assert third["has_more"] is False
+
+
+def test_mcp_2026_stateless_discovery_and_required_headers(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "mcp-modern.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    main.init_db()
+    meta = {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "cs240-ci", "version": "1.0"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    }
+    with TestClient(main.app) as client:
+        discovery = client.post(
+            "/mcp",
+            headers={"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "server/discover"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": meta}}
+        )
+        assert discovery.status_code == 200
+        discovered = discovery.json()["result"]
+        assert discovered["supportedVersions"] == ["2026-07-28"]
+        assert discovered["resultType"] == "complete"
+        assert discovered["cacheScope"] == "public"
+
+        listing = client.post(
+            "/mcp",
+            headers={"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/list"},
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": meta}}
+        )
+        assert listing.status_code == 200
+        listed = listing.json()["result"]
+        assert listed["resultType"] == "complete"
+        assert listed["cacheScope"] == "private"
+        assert listed["ttlMs"] > 0
+
+        mismatch = client.post(
+            "/mcp",
+            headers={"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "query_business_table"},
+            json={"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                  "params": {"name": "list_business_data_tables", "arguments": {}, "_meta": meta}}
+        )
+        assert mismatch.status_code == 400
+        assert mismatch.json()["error"]["code"] == -32020
