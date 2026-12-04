@@ -1,30 +1,19 @@
 from fastapi.testclient import TestClient
 from app import main
 
-def test_pos_ticket_and_partial_return(tmp_path, monkeypatch):
-    monkeypatch.setattr(main,"DB_PATH",tmp_path/"pos.sqlite3")
+
+def test_pos_is_queryable_but_sales_and_returns_are_desktop_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "pos.sqlite3")
     with TestClient(main.app) as client:
-        recipes=client.get("/api/original/recipes").json()
-        assert recipes
-        recipe=recipes[0]
-        price=float(recipe["PVenta"] or 0)
-        before=client.get("/api/original/stock").json()
-        created=client.post("/api/original/pos",json={
-            "total_cash":price,"total_transfer":0,
-            "items":[{"code":str(recipe["Codigo"]),"quantity":1,"unit_price":price}]
+        assert client.get("/api/original/recipes").status_code == 200
+        assert client.get("/api/original/pos").status_code == 200
+        sale = client.post("/api/original/pos", json={
+            "total_cash": 10, "total_transfer": 0,
+            "items": [{"code": "1", "quantity": 1, "unit_price": 10}]
         })
-        assert created.status_code==201,created.text
-        sale_id=created.json()["id"]
-        detail=client.get("/api/original/pos/"+str(sale_id)).json()
-        assert len(detail["items"])==1
-        returned=client.post("/api/original/pos/"+str(sale_id)+"/return",json={
-            "total_cash":price/2,"total_transfer":0,
-            "items":[{"code":str(recipe["Codigo"]),"quantity":0.5}]
+        returned = client.post("/api/original/pos/1/return", json={
+            "total_cash": 5, "total_transfer": 0,
+            "items": [{"code": "1", "quantity": 0.5}]
         })
-        assert returned.status_code==200,returned.text
-        detail=client.get("/api/original/pos/"+str(sale_id)).json()
-        assert abs(float(detail["items"][0]["Cantidad"])-0.5)<1e-6
-        assert len(detail["returns"])==1
-        after=client.get("/api/original/stock").json()
-        assert len(before)==len(after)
-        assert all(abs(x["stock"]-y["stock"])<1e-8 for x,y in zip(before,after))
+        assert sale.status_code == 405
+        assert returned.status_code == 405
