@@ -17,6 +17,8 @@ def test_elaboration_consumes_components_and_adds_finished_product(tmp_path, mon
         })
         assert product.status_code==201,product.text
         output_code=int(product.json()["product"]["Codigo"])
+        initial_output_cost=next(x["unit_cost"] for x in client.get("/api/original/products").json() if x["code"]==output_code)
+        component_cost=float(component["unit_cost"])
         created=client.post("/api/original/elaborations",json={
             "output_code":output_code,"department_id":destination,"output_quantity":1,
             "notes":"integration test",
@@ -24,6 +26,8 @@ def test_elaboration_consumes_components_and_adds_finished_product(tmp_path, mon
         })
         assert created.status_code==201,created.text
         elaboration_id=created.json()["id"]
+        draft_output_cost=next(x["unit_cost"] for x in client.get("/api/original/products").json() if x["code"]==output_code)
+        assert draft_output_cost==initial_output_cost
         posted=client.post("/api/original/elaborations/"+str(elaboration_id)+"/post")
         assert posted.status_code==200,posted.text
         after=client.get("/api/original/stock").json()
@@ -31,3 +35,5 @@ def test_elaboration_consumes_components_and_adds_finished_product(tmp_path, mon
         output_after=next(x["stock"] for x in after if x["department_id"]==destination and x["code"]==output_code)
         assert abs(component["stock"]-component_after-0.1)<1e-6
         assert output_after>=1
+        final_output_cost=next(x["unit_cost"] for x in client.get("/api/original/products").json() if x["code"]==output_code)
+        assert abs(final_output_cost-component_cost*0.1)<1e-6
