@@ -390,6 +390,8 @@ def _mcp_tools():
       {"name":"read_resource","description":"Lee catálogo, ventas, inventario o informes dentro de los permisos concedidos.","inputSchema":{"type":"object","properties":{"resource":{"type":"string","enum":["catalog","sales","inventory","reports"]},"limit":{"type":"integer","minimum":1,"maximum":250},"offset":{"type":"integer","minimum":0}},"required":["resource"],"additionalProperties":False}}
     ]
 
+# MCP sessions are tenant-bound, refreshed per request, and deliberately ephemeral.
+# The persistent integration grant and audit rows remain in the tenant database.
 MCP_PROTOCOL_VERSION = "2025-03-26"
 MCP_SESSION_TTL_SECONDS = 3600
 
