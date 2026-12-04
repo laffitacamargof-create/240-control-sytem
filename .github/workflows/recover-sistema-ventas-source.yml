@@ -1,0 +1,72 @@
+name: Recover original Sistema Ventas source archive
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "sistema de venta.rar"
+      - ".github/workflows/recover-sistema-ventas-source.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cs240-source-recovery
+  cancel-in-progress: true
+
+jobs:
+  recover:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: rebuild/sistema-ventas-web-api
+      - name: Install 7-Zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+      - name: Test and extract archive
+        shell: bash
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/cs240-source" output
+          7z t "sistema de venta.rar" > output/ARCHIVE_TEST.txt 2>&1
+          test_code=$?
+          7z x -y -o"$RUNNER_TEMP/cs240-source" "sistema de venta.rar" > output/EXTRACTION_LOG.txt 2>&1
+          extract_code=$?
+          echo "7z_test_exit=$test_code" >> output/ARCHIVE_TEST.txt
+          echo "7z_extract_exit=$extract_code" >> output/EXTRACTION_LOG.txt
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          root = Path(__import__('os').environ['RUNNER_TEMP']) / 'cs240-source'
+          files = sorted(p for p in root.rglob('*') if p.is_file())
+          lines = [f"Extracted files: {len(files)}", ""]
+          for p in files:
+              rel = p.relative_to(root).as_posix()
+              data = p.read_bytes()
+              lines.append(f"{rel} | {len(data)} bytes | {hashlib.sha256(data).hexdigest()}")
+          Path("output/ARCHIVE_INVENTORY.md").write_text("\n".join(lines), encoding="utf-8")
+          exts = {".cs", ".sql", ".config", ".xml", ".resx", ".json", ".xsd", ".csproj"}
+          sources = [p for p in files if p.suffix.lower() in exts]
+          with Path("output/SOURCE_FILES.txt").open("w", encoding="utf-8") as out:
+              for p in sources:
+                  out.write(f"\n\n===== {p.relative_to(root).as_posix()} =====\n")
+                  out.write(p.read_text(encoding="utf-8", errors="replace"))
+          required = ["OptimaVentas/Program.cs", "OptimaVentas/RedCajas.cs", "OptimaVentas/TasaCambio.cs"]
+          for name in required:
+              matches = [p for p in files if p.as_posix().endswith(name)]
+              print(name, "RECOVERED" if matches else "MISSING")
+          PY
+          cd "$RUNNER_TEMP/cs240-source"
+          zip -qr "$GITHUB_WORKSPACE/output/EXTRACTED_SOURCE_ARCHIVE.zip" .
+          set -e
+      - name: Upload recovered source artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs240-original-source-recovery
+          path: output/
+          retention-days: 7
