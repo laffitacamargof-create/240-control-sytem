@@ -1,5 +1,6 @@
 """Operational reports rebuilt from the original Access tables."""
 from __future__ import annotations
+from datetime import date, datetime
 from .original_logic import calculate_stock
 
 def _has(c, name: str) -> bool:
@@ -363,3 +364,145 @@ def sale_inventory_check(c, sale_id: int):
             "insufficient": current + 1e-8 < needed,
         })
     return result
+
+
+def _period_date(value):
+    raw=str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw[:10])
+    except ValueError:
+        for fmt in ("%m/%d/%Y","%d/%m/%Y","%Y/%m/%d"):
+            try:
+                return datetime.strptime(raw[:10],fmt).date()
+            except ValueError:
+                pass
+    return None
+
+
+def _in_period(value, date_from=None, date_to=None):
+    current=_period_date(value)
+    if current is None:
+        return False
+    start=_period_date(date_from) if date_from else None
+    end=_period_date(date_to) if date_to else None
+    return (start is None or current>=start) and (end is None or current<=end)
+
+
+def purchase_period_summary(c, date_from=None, date_to=None, department_id=0, product_code=0):
+    if not _has(c,"Recepciones") or not _has(c,"Recepciones_Detalle"):
+        return {"ImporteCoste":0.0,"PromedioDePCosto":None,"SumaDeCantidad":None}
+    headers={int(float(x["IdRecepcion"])):x for x in c.execute("SELECT * FROM legacy__Recepciones")
+             if str(x["Inventariada"] or "").strip().lower() in ("true","1","-1","yes")
+             and _in_period(x["Fecha"],date_from,date_to)
+             and (not department_id or int(float(x["Departamento"] or 0))==int(department_id))}
+    total_cost=0.0;total_quantity=0.0;cost_quantity=0.0;line_costs=[]
+    for row in c.execute("SELECT * FROM legacy__Recepciones_Detalle"):
+        header=headers.get(int(float(row["IdRecepcion"] or 0)))
+        if not header or (product_code and int(float(row["Codigo"] or 0))!=int(product_code)):
+            continue
+        quantity=float(row["Cantidad"] or 0);cost=float(row["PCosto"] or 0)
+        total_cost+=cost*quantity;total_quantity+=quantity;cost_quantity+=cost*quantity
+        line_costs.append(cost)
+    return {"ImporteCoste":total_cost,
+            "PromedioDePCosto":(cost_quantity/total_quantity if total_quantity else None) if product_code else None,
+            "SumaDeCantidad":total_quantity if product_code else None}
+
+
+def outbound_period_summary(c, date_from=None, date_to=None, department_id=0, product_code=0):
+    if not _has(c,"Salidas") or not _has(c,"Salidas_Detalle"):
+        return {"ImporteCoste":0.0,"PromedioDePCosto":None,"SumaDeCantidad":None}
+    headers={int(float(x["IdSalida"])):x for x in c.execute("SELECT * FROM legacy__Salidas")
+             if str(x["Inventariada"] or "").strip().lower() in ("true","1","-1","yes")
+             and _in_period(x["Fecha"],date_from,date_to)
+             and (not department_id or int(float(x["Departamento"] or 0))==int(department_id))}
+    total_cost=0.0;total_quantity=0.0;cost_quantity=0.0
+    for row in c.execute("SELECT * FROM legacy__Salidas_Detalle"):
+        header=headers.get(int(float(row["IdSalida"] or 0)))
+        if not header or (product_code and int(float(row["Codigo"] or 0))!=int(product_code)):
+            continue
+        quantity=float(row["Cantidad"] or 0);cost=float(row["PCosto"] or 0)
+        total_cost+=cost*quantity;total_quantity+=quantity;cost_quantity+=cost*quantity
+    return {"ImporteCoste":total_cost,
+            "PromedioDePCosto":(cost_quantity/total_quantity if total_quantity else None) if product_code else None,
+            "SumaDeCantidad":total_quantity if product_code else None}
+
+
+def sales_period_summary(c, date_from=None, date_to=None, department_id=0, recipe_id=0):
+    if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
+        return {"ImporteCoste":0.0,"ImporteVenta":0.0,"Gastos":0.0,"Extracciones":0.0,
+                "Ganancia":0.0,"MargenComercial":0.0}
+    headers={int(float(x["IdVenta"])):x for x in c.execute("SELECT * FROM legacy__Ventas")
+             if str(x["Inventariada"] or "").strip().lower() in ("true","1","-1","yes")
+             and _in_period(x["Fecha"],date_from,date_to)
+             and (not department_id or int(float(x["Departamento"] or 0))==int(department_id))}
+    recipe_cost={}
+    if _has(c,"CartasTecnicas_Detalle") and _has(c,"Productos"):
+        for row in c.execute("""
+            SELECT d.IdCartaTecnica,SUM(CAST(d.Cantidad AS REAL)*CAST(p.PCosto AS REAL)) AS PCosto
+            FROM legacy__CartasTecnicas_Detalle d
+            JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+            GROUP BY d.IdCartaTecnica
+        """):
+            recipe_cost[int(float(row["IdCartaTecnica"]))]=float(row["PCosto"] or 0)
+    cost_total=0.0;revenue_total=0.0
+    for row in c.execute("SELECT * FROM legacy__Ventas_Detalle"):
+        header=headers.get(int(float(row["IdVenta"] or 0)))
+        current_recipe=int(float(row["IdCartaTecnica"] or 0))
+        if not header or (recipe_id and current_recipe!=int(recipe_id)):
+            continue
+        quantity=float(row["Cantidad"] or 0)
+        cost_total+=recipe_cost.get(current_recipe,0.0)*quantity
+        revenue_total+=float(row["PVenta"] or 0)*quantity
+    expenses=0.0;extractions=0.0
+    if not recipe_id:
+        if _has(c,"OtrosGastos"):
+            expenses=sum(float(x["Monto"] or 0) for x in c.execute("SELECT Fecha,Monto FROM legacy__OtrosGastos")
+                         if _in_period(x["Fecha"],date_from,date_to))
+        if _has(c,"Ventas_Extracciones"):
+            for row in c.execute("SELECT IdVenta,Fecha,Cantidad FROM legacy__Ventas_Extracciones"):
+                sale=headers.get(int(float(row["IdVenta"] or 0)))
+                if sale and _in_period(row["Fecha"],date_from,date_to):
+                    extractions+=float(row["Cantidad"] or 0)
+    profit=revenue_total-cost_total-expenses-extractions
+    return {"ImporteCoste":cost_total,"ImporteVenta":revenue_total,"Gastos":expenses,
+            "Extracciones":extractions,"Ganancia":profit,
+            "MargenComercial":cost_total/revenue_total if revenue_total else 0.0}
+
+
+def detailed_sales_period(c, date_from=None, date_to=None, department_id=0):
+    if not all(_has(c,name) for name in ("Ventas","Ventas_Detalle","CartasTecnicas")):
+        return []
+    rows=[]
+    recipes={int(float(x["IdCartaTecnica"])):x for x in c.execute("SELECT * FROM legacy__CartasTecnicas")}
+    departments={str(x["IdDpto"]):x["Departamento"] for x in c.execute("SELECT * FROM legacy__Departamentos")} if _has(c,"Departamentos") else {}
+    families={str(x["IdFamilia"]):x["Familia"] for x in c.execute("SELECT * FROM legacy__Familias")} if _has(c,"Familias") else {}
+    recipe_cost={}
+    if _has(c,"CartasTecnicas_Detalle") and _has(c,"Productos"):
+        for row in c.execute("""
+            SELECT d.IdCartaTecnica,SUM(CAST(d.Cantidad AS REAL)*CAST(p.PCosto AS REAL)) AS PCosto
+            FROM legacy__CartasTecnicas_Detalle d
+            JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+            GROUP BY d.IdCartaTecnica
+        """):
+            recipe_cost[int(float(row["IdCartaTecnica"]))]=float(row["PCosto"] or 0)
+    grouped={}
+    for sale in c.execute("SELECT * FROM legacy__Ventas"):
+        if str(sale["Inventariada"] or "").strip().lower() not in ("true","1","-1","yes") or not _in_period(sale["Fecha"],date_from,date_to):
+            continue
+        dept=int(float(sale["Departamento"] or 0))
+        if department_id and dept!=int(department_id):
+            continue
+        for line in c.execute("SELECT * FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(int(float(sale["IdVenta"])),)):
+            rid=int(float(line["IdCartaTecnica"] or 0));recipe=recipes.get(rid)
+            if not recipe:
+                continue
+            key=(dept,str(recipe["IdFamilia"]),rid,float(line["PVenta"] or 0),recipe_cost.get(rid,0.0))
+            item=grouped.setdefault(key,{"Departamento":departments.get(str(dept),str(dept)),
+                "Familia":families.get(str(recipe["IdFamilia"]),""),"Codigo":recipe["Codigo"],
+                "Nombre":recipe["Nombre"],"PCosto":recipe_cost.get(rid,0.0),
+                "PVenta":float(line["PVenta"] or 0),"Cantidad":0.0,"Importe":0.0})
+            quantity=float(line["Cantidad"] or 0)
+            item["Cantidad"]+=quantity;item["Importe"]+=quantity*float(line["PVenta"] or 0)
+    return sorted(grouped.values(),key=lambda x:(str(x["Departamento"]),str(x["Familia"]),str(x["Codigo"])))
