@@ -75,3 +75,27 @@ def test_mcp_ai_token_is_business_scoped_and_requires_tool_scope(monkeypatch, tm
         assert response.status_code == 200
         assert response.json()["result"]["isError"] is True
         assert "read:dashboard" in response.json()["result"]["content"][0]["text"]
+
+
+def test_original_detailed_report_returns_all_pages(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "reports.sqlite3")
+    main.init_db()
+    with main.db() as connection:
+        connection.executescript("""
+        CREATE TABLE legacy__Ventas (IdVenta TEXT, Fecha TEXT, Inventariada TEXT, Departamento TEXT);
+        CREATE TABLE legacy__Ventas_Detalle (IdVenta TEXT, IdCartaTecnica TEXT, Cantidad TEXT, PVenta TEXT);
+        CREATE TABLE legacy__Departamentos (IdDpto TEXT, Departamento TEXT);
+        CREATE TABLE legacy__CartasTecnicas (IdCartaTecnica TEXT, Codigo TEXT, Nombre TEXT);
+        """)
+        connection.execute("INSERT INTO legacy__Departamentos VALUES('1','Principal')")
+        for i in range(1, 6):
+            connection.execute("INSERT INTO legacy__CartasTecnicas VALUES(?,?,?)", (str(i), f"C{i}", f"Producto {i}"))
+            connection.execute("INSERT INTO legacy__Ventas VALUES(?,?,?,?)", (str(i), f"2026-01-{i:02d}", "True", "1"))
+            connection.execute("INSERT INTO legacy__Ventas_Detalle VALUES(?,?,?,?)", (str(i), str(i), "1", "10"))
+    first = main._original_report_page("ventas-periodo-detallado", year=2026, month=1, offset=0, limit=2)
+    second = main._original_report_page("ventas-periodo-detallado", year=2026, month=1, offset=2, limit=2)
+    third = main._original_report_page("ventas-periodo-detallado", year=2026, month=1, offset=4, limit=2)
+    ids = [row["IdVenta"] for page in (first, second, third) for row in page["rows"]]
+    assert first["total"] == 5
+    assert ids == ["5", "4", "3", "2", "1"]
+    assert third["has_more"] is False
