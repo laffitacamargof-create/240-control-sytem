@@ -92,7 +92,7 @@ def test_multi_line_stock_movement_posts_each_line(tmp_path, monkeypatch):
             assert abs(before[str(x["code"])] - after[x["code"]] - 0.1) < 1e-7
 
 
-def _two_recipes_with_available_components(client):
+def _two_recipes_with_available_components(client, quantity=0.001):
     with main.db() as connection:
         stock = {(x["department_id"], x["code"]): x["stock"] for x in main.calculate_stock(connection)}
         selected = []
@@ -106,7 +106,7 @@ def _two_recipes_with_available_components(client):
             if not components:
                 continue
             if all(stock.get((int(float(x["Departamento"] or 0)), int(float(x["Codigo"] or 0))), 0)
-                   >= float(x["Cantidad"] or 0) * 0.001 for x in components):
+                   >= float(x["Cantidad"] or 0) * quantity for x in components):
                 selected.append((recipe, components))
             if len(selected) == 2:
                 break
@@ -199,3 +199,57 @@ def test_sale_extractions_are_saved_and_reduce_net_total_without_rewriting_gross
         assert abs(float(row["Importe"]) - price) < 1e-7
         assert abs(float(row["Extracciones"]) - 2) < 1e-7
         assert abs(float(row["TOTAL"]) - (price - 2)) < 1e-7
+
+
+def test_repeated_recipe_lines_do_not_multiply_component_stock_deduction(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "duplicate-recipe-lines.sqlite3")
+    with TestClient(main.app) as client:
+        recipe, components = _two_recipes_with_available_components(client, quantity=0.003)[0]
+        recipe_id = int(recipe["IdCartaTecnica"])
+        department_id = int(float(recipe["Departamento"]))
+        before = {(x["department_id"], x["code"]): x["stock"] for x in client.get("/api/original/stock").json()}
+        created = client.post("/api/original/sales", json={
+            "department_id": department_id,
+            "items": [
+                {"recipe_id": recipe_id, "quantity": 0.001, "unit_price": float(recipe["PVenta"] or 0)},
+                {"recipe_id": recipe_id, "quantity": 0.002, "unit_price": float(recipe["PVenta"] or 0)}
+            ],
+            "total_cash": 0, "total_transfer": 0
+        })
+        assert created.status_code == 201, created.text
+        sale_id = created.json()["id"]
+        posted = client.post("/api/original/sales/" + str(sale_id) + "/post")
+        assert posted.status_code == 200, posted.text
+        after = {(x["department_id"], x["code"]): x["stock"] for x in client.get("/api/original/stock").json()}
+        expected = {}
+        for component in components:
+            key = (int(float(component["Departamento"])), int(float(component["Codigo"])))
+            expected[key] = expected.get(key, 0.0) + float(component["Cantidad"] or 0) * 0.003
+        for key, quantity in expected.items():
+            assert abs(before[key] - after[key] - quantity) < 1e-7
+        with main.db() as connection:
+            bridge_count = connection.execute(
+                "SELECT COUNT(*) FROM legacy__Ventas_Detalle_Codigos WHERE CAST(IdVenta AS INTEGER)=?",
+                (sale_id,)
+            ).fetchone()[0]
+        assert bridge_count == len(components)
+
+
+def test_repeated_recipe_lines_are_collapsed_in_recipe_consumption_documents(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "duplicate-consumption-lines.sqlite3")
+    with TestClient(main.app) as client:
+        recipe, _components = _two_recipes_with_available_components(client, quantity=0.003)[0]
+        recipe_id = int(recipe["IdCartaTecnica"])
+        created = client.post("/api/original/recipe-docs/mermas-ct", json={
+            "department_id": int(float(recipe["Departamento"])),
+            "items": [
+                {"recipe_id": recipe_id, "quantity": 0.001},
+                {"recipe_id": recipe_id, "quantity": 0.002}
+            ]
+        })
+        assert created.status_code == 201, created.text
+        rows = client.get("/api/original/recipe-docs/mermas-ct?limit=10").json()
+        document = next(x for x in rows if int(x["IdMermaCT"]) == created.json()["id"])
+        assert document["Lineas"] == 1
+        posted = client.post("/api/original/recipe-docs/mermas-ct/" + str(created.json()["id"]) + "/post")
+        assert posted.status_code == 200, posted.text
