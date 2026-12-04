@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - rebuild/sistema-ventas-web-api
+      - feature/local-desktop-business-sync
     paths:
       - "space/**"
       - ".github/workflows/deploy-huggingface-space.yml"
@@ -29,30 +30,17 @@ jobs:
       - name: Checkout deployment branch
         uses: actions/checkout@v4
 
-      - name: Download the private Access database from Hugging Face
+      - name: Validate public demonstration Access database
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE_ID: francilaffita1027/controlsystem240
+          CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
         run: |
-          python -m pip install --upgrade "huggingface_hub<2.0,>=1.16.1"
           python - <<'PY'
           import os
           from pathlib import Path
-          from huggingface_hub import HfApi, hf_hub_download
-          token = os.environ.get("HF_TOKEN")
-          if not token:
-              raise SystemExit("HF_TOKEN repository secret is not configured")
-          repo_id = os.environ["HF_SPACE_ID"]
-          api = HfApi(token=token)
-          info = api.repo_info(repo_id=repo_id, repo_type="space")
-          if not getattr(info, "private", False):
-              raise SystemExit("Refusing to download business data: the Hugging Face Space must remain private.")
-          target = Path(os.environ["RUNNER_TEMP"]) / "private-data"
-          target.mkdir(parents=True, exist_ok=True)
-          path = hf_hub_download(repo_id=repo_id, repo_type="space", filename="data.CAB", token=token, local_dir=str(target))
-          if not Path(path).is_file() or Path(path).stat().st_size < 1000:
-              raise SystemExit("Private Access database download failed or returned an invalid file.")
-          print("Private database retrieved for tests and deployment; it is not stored in the repository checkout.")
+          path = Path(os.environ['CS240_ACCESS_DB'])
+          if not path.is_file() or path.stat().st_size < 1000:
+              raise SystemExit('The public demonstration data.CAB is missing or invalid.')
+          print(f'Validated demonstration database: {path.name} ({path.stat().st_size} bytes)')
           PY
 
       - name: Set up supported Python
@@ -95,7 +83,7 @@ jobs:
         env:
           PYTHONPATH: space
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-entrypoint-smoke
-          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
+          CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
         run: |
@@ -120,7 +108,7 @@ jobs:
         env:
           PYTHONPATH: space
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
-          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
+          CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
         run: pytest -q space/tests
@@ -129,7 +117,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
-          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
+          CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
         run: |
           python - <<'PY'
           import os
