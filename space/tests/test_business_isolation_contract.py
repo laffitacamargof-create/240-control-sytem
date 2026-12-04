@@ -18,7 +18,7 @@ def test_business_selection_never_imports_one_global_access_file():
 def test_local_database_sync_is_scoped_to_selected_business():
     source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
     assert '@app.post("/api/local/database/import")' in source
-    assert 'business_id = user.get("selected_business_id")' in source
+    assert 'business_id = str(user.get("selected_business_id") or "")' in source
     assert 'persisted = persist_database(token, force=True)' in source
 
 def test_chain_and_business_provisioning_routes_exist():
