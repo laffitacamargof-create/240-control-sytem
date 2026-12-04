@@ -13,7 +13,7 @@ from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
-from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf
+from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
@@ -96,9 +96,31 @@ def supabase_rpc(function_name: str, payload: dict, session_token: str | None = 
     response.raise_for_status()
     return response.json()
 
+def active_business_id() -> str | None:
+    """Resolve tenant ID from the selected per-business database path."""
+    path = active_db_path()
+    try:
+        if path.parent.parent.name == "businesses":
+            return path.parent.name
+    except Exception:
+        pass
+    return None
+
+
 def restore_database_from_supabase(session_token: str) -> bool:
+    """Restore the selected business snapshot; never load a shared/global DB."""
     if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
         return False
+    business_id = active_business_id()
+    if not business_id:
+        return False
+    if restore_business_database_from_hf(business_id, active_db_path()):
+        PERSISTENCE_STATUS["restored"] = True
+        PERSISTENCE_STATUS["provider"] = "Hugging Face private dataset"
+        PERSISTENCE_STATUS.pop("restore_error", None)
+        return True
+    # Backward-compatible restore for older installations that only have the
+    # business-keyed Supabase snapshot. This RPC is scoped by app_sessions.business_id.
     try:
         result = supabase_rpc("cs240_db_load", {}, session_token)
         if not result.get("available"):
@@ -115,30 +137,47 @@ def restore_database_from_supabase(session_token: str) -> bool:
         temp_path.write_bytes(raw)
         temp_path.replace(target_db)
         PERSISTENCE_STATUS["restored"] = True
+        PERSISTENCE_STATUS["provider"] = "Supabase business backup (legacy)"
         PERSISTENCE_STATUS["sha256"] = digest
         return True
     except Exception as exc:
         PERSISTENCE_STATUS["restore_error"] = str(exc)[:300]
         return False
 
+
 def persist_database(session_token: str | None, force: bool = False) -> bool:
     if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
         return False
     if not force and os.getenv("CS240_SYNC_WRITES", "1") == "0":
         return False
-    if not session_token or not active_db_path().exists():
+    target_db = active_db_path()
+    business_id = active_business_id()
+    if not session_token or not business_id or not target_db.exists():
         PERSISTENCE_STATUS["saved"] = False
         return False
+    # Primary persistence: a versioned compressed snapshot in the private HF
+    # dataset, isolated under businesses/{business_id}/database/.
+    archived = archive_business_database_to_hf(business_id, target_db)
+    if archived.get("persisted"):
+        PERSISTENCE_STATUS["saved"] = True
+        PERSISTENCE_STATUS["provider"] = "Hugging Face private dataset"
+        PERSISTENCE_STATUS["sha256"] = archived.get("sha256")
+        PERSISTENCE_STATUS["snapshot_path"] = archived.get("path")
+        PERSISTENCE_STATUS.pop("save_error", None)
+        return True
+    # Backward compatibility only. The legacy RPC has a small payload cap and
+    # remains a fallback for deployments without HF dataset credentials.
     try:
-        target_db = active_db_path()
         backup_path = target_db.with_suffix(".backup.tmp")
         source_db = sqlite3.connect(target_db)
         backup_db = sqlite3.connect(backup_path)
         try:
             source_db.backup(backup_db)
-            backup_db.execute("DELETE FROM web_sessions")
-            backup_db.execute('DROP TABLE IF EXISTS "legacy__Usuarios"')
-            backup_db.execute('DROP TABLE IF EXISTS "legacy__Config"')
+            for table in ("web_sessions", "legacy__Usuarios", "legacy__Config"):
+                exists = backup_db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+                if exists:
+                    quoted = '"' + table.replace('"', '""') + '"'
+                    backup_db.execute(f"DROP TABLE {quoted}")
             backup_db.commit()
         finally:
             backup_db.close()
@@ -155,12 +194,15 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
         if not result.get("success"):
             raise RuntimeError(result.get("error", "No se pudo guardar el respaldo remoto."))
         PERSISTENCE_STATUS["saved"] = True
+        PERSISTENCE_STATUS["provider"] = "Supabase business backup (legacy)"
         PERSISTENCE_STATUS["sha256"] = digest
         PERSISTENCE_STATUS.pop("save_error", None)
         return True
     except Exception as exc:
         PERSISTENCE_STATUS["saved"] = False
         PERSISTENCE_STATUS["save_error"] = str(exc)[:300]
+        if archived.get("warning"):
+            PERSISTENCE_STATUS["hf_warning"] = archived["warning"]
         return False
 
 @app.on_event("startup")
