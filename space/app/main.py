@@ -182,7 +182,8 @@ def startup():
     context_token = _REQUEST_DB_PATH.set(demo_path)
     try:
         init_db()
-        with db() as demo_connection:\n            LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, demo_connection)
+        with db() as demo_connection:
+            LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, demo_connection)
     except Exception as exc:
         LEGACY_IMPORT_STATUS = {"available": ACCESS_DB_PATH.is_file(), "imported": False, "error": str(exc)[:300]}
     finally:
