@@ -12,8 +12,10 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - feature/local-desktop-business-sync
     paths:
       - "space/**"
+      - "data.CAB"
       - ".github/workflows/deploy-huggingface-space.yml"
 
 permissions:
