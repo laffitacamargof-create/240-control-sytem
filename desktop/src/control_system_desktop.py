@@ -102,6 +102,30 @@ class DesktopBridge:
         result = self._request("local/database/import", token, method="POST", data=data)
         return result
 
+    def configure_sync(self, token, business_id):
+        chosen = self.window.create_file_dialog(
+            webview.OPEN_DIALOG, allow_multiple=False,
+            file_types=("Access database (*.cab;*.mdb;*.accdb)", "All files (*.*)")
+        )
+        if not chosen:
+            return {"cancelled": True}
+        path = Path(chosen[0]).resolve()
+        if path.suffix.lower() not in {".cab", ".mdb", ".accdb"}:
+            return {"success": False, "error": "Selecciona un archivo Access válido."}
+        if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_DATABASE_BYTES:
+            return {"success": False, "error": "El archivo no existe, está vacío o supera 64 MiB."}
+        current = self._request("auth/me", token)
+        if str(current.get("selected_business_id") or "") != str(business_id):
+            return {"success": False, "error": "El negocio seleccionado cambió. Vuelve a seleccionarlo."}
+        keyring.set_password(APP_NAME, "sync-session:" + str(business_id), token)
+        APP_DIR.mkdir(parents=True, exist_ok=True)
+        config = {"database_path": str(path), "business_id": str(business_id), "version": 1}
+        temp = APP_DIR / "sync-config.tmp"
+        temp.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+        temp.replace(APP_DIR / "sync-config.json")
+        return {"success": True, "database": path.name, "business_id": str(business_id),
+                "message": "La vigilancia se ejecuta independientemente de la ventana principal."}
+
     def create_business(self, token, name, code):
         return self._request("admin/businesses", token, method="POST",
                              payload={"name": name, "code": code})
@@ -230,6 +254,7 @@ INJECTED_UI = r"""
  const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.appendChild(b)};
  const auth=()=>sessionStorage.getItem('cs240_access_token')||'';
  const api=async(path,body,method='POST')=>{const r=await fetch('https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path='+encodeURIComponent('/api/'+path),{method,headers:{Authorization:'Bearer '+auth(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Error');return j};
+ add('Activar vigilancia automática',async()=>{try{const me=await fetch('https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fauth%2Fme',{headers:{Authorization:'Bearer '+auth()}}).then(r=>r.json());if(!me.selected_business_id)throw new Error('Selecciona primero un negocio');const r=await window.pywebview.api.configure_sync(auth(),me.selected_business_id);if(r.cancelled)return;if(!r.success)throw new Error(r.error||'No se pudo configurar');alert('Vigilancia activada para '+r.database+'. 240Sync comprobará cambios aunque cierres la aplicación.');}catch(e){alert('No se pudo activar la vigilancia: '+e.message)}});
  add('Sincronizar data.CAB',async()=>{try{const me=await fetch('https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fauth%2Fme',{headers:{Authorization:'Bearer '+auth()}}).then(r=>r.json());if(!me.selected_business_id)throw new Error('Selecciona primero un negocio');const result=await window.pywebview.api.sync_database(auth(),me.selected_business_id);if(result.cancelled)return;alert('Sincronización: '+(result.persisted?'guardada en la nube':'importada; revisa el estado de persistencia')+' · '+(result.tables||0)+' tablas');}catch(e){alert('No se pudo sincronizar: '+e.message)}});
  add('Añadir negocio',async()=>{const name=prompt('Nombre del nuevo negocio:');if(!name)return;const code=prompt('Código de identificación (déjalo vacío para generarlo automáticamente):')||'';try{const r=await api('admin/businesses',{name,code});alert('Negocio creado. Identificación: '+r.business_id);location.reload()}catch(e){alert('No se pudo crear: '+e.message)}});
  add('Nueva cadena',async()=>{const name=prompt('Nombre de la cadena:');if(!name)return;const username=prompt('Usuario web de la cadena:');if(!username)return;const password=prompt('Contraseña web de la cadena (mínimo 10 caracteres):');if(!password)return;const business_name=prompt('Nombre del primer negocio:');if(!business_name)return;const business_code=prompt('Identificación del primer negocio (vacío = automática):')||'';try{const r=await api('admin/chains',{name,username,password,business_name,business_code});alert('Cadena creada. Código: '+r.chain_code+' · Negocio: '+r.business_id);location.reload()}catch(e){alert('No se pudo crear: '+e.message)}});
