@@ -515,6 +515,12 @@ async function loadTable(){
     if(type==='arqueo-cup'&&reportFilters.arqueo)url+='?'+new URLSearchParams(reportFilters.arqueo).toString();
     if(type==='cuadre-caja-transferencias'&&reportFilters.showAllTransfers)url+='?show_all=true';
     if(type==='existencias'&&reportFilters.showBoxes)url+='?show_boxes=true';
+    if(['ventas-periodo','compras-periodo','ventas-periodo-detallado','salidas-periodo'].includes(type)){
+      const params=new URLSearchParams();
+      if(reportFilters.year)params.set('year',reportFilters.year);
+      if(reportFilters.month)params.set('month',reportFilters.month);
+      if([...params].length)url+='?'+params.toString();
+    }
     const response=await api(url);
     const rows=Array.isArray(response)?response:[response];
     if(type==='cuadre-caja'&&rows[0]){
@@ -543,6 +549,15 @@ async function loadTable(){
       return x;
     });
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);
+    if(['ventas-periodo','compras-periodo','ventas-periodo-detallado','salidas-periodo'].includes(type)){
+      const months=['Todos los meses','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+      $('tableArea').insertAdjacentHTML('afterbegin','<div class="editorhint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label>Año <input id="reportYear" type="number" min="2000" max="2100" placeholder="Todos" value="'+esc(reportFilters.year||'')+'" style="width:110px;min-height:34px"></label><label>Mes <select id="reportMonth" style="width:160px;min-height:34px">'+months.map((m,i)=>'<option value="'+(i||'')+'" '+(String(reportFilters.month||'')===String(i||'')?'selected':'')+'>'+m+'</option>').join('')+'</select></label><button type="button" class="actionbtn" id="applyReportPeriod">Aplicar período</button></div>');
+      $('applyReportPeriod').addEventListener('click',()=>{
+        reportFilters.year=$('reportYear').value.trim();
+        reportFilters.month=$('reportMonth').value;
+        offset=0;loadTable();
+      });
+    }
     if(type==='cuadre-caja-transferencias'){
       $('tableArea').insertAdjacentHTML('afterbegin','<label class="editorhint"><input id="showAllTransfers" type="checkbox" style="width:auto;min-height:0"> Mostrar todos los vales, no solo transferencias</label>');
       $('showAllTransfers').checked=!!reportFilters.showAllTransfers;
