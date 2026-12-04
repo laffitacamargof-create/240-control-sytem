@@ -36,6 +36,7 @@ def test_cash_close_inventory_uses_department_two_and_positive_pos_quantities():
       CREATE TABLE legacy__Productos(Codigo TEXT,Nombre TEXT,UM TEXT,PCosto TEXT,StockMin TEXT,Activo TEXT,IdFamilia TEXT);
       CREATE TABLE legacy__UM(IdUM TEXT,UM TEXT);
       CREATE TABLE legacy__Familias(IdFamilia TEXT,Familia TEXT);
+      CREATE TABLE legacy__TEMP(Codigo TEXT,Cant TEXT);
       CREATE TABLE legacy__POS(IdVenta TEXT);
       CREATE TABLE legacy__POS_Detalle(IdVenta TEXT,Codigo TEXT,PVenta TEXT,Cantidad TEXT);
       INSERT INTO legacy__Departamentos VALUES('1','Uno'),('2','Dos');
@@ -43,7 +44,8 @@ def test_cash_close_inventory_uses_department_two_and_positive_pos_quantities():
       INSERT INTO legacy__UM VALUES('1','unidad');
       INSERT INTO legacy__Familias VALUES('1','familia');
       INSERT INTO legacy__POS VALUES('1');
-      INSERT INTO legacy__POS_Detalle VALUES('1','10','5','3');
+      INSERT INTO legacy__POS_Detalle VALUES('1','10','5','99');
+      INSERT INTO legacy__TEMP VALUES('10','3');
     """)
     rows = cash_inventory_check(c, 2)
     assert len(rows) == 1
