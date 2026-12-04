@@ -151,9 +151,31 @@ tr:hover td{background:#f1f6ff}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+
+/* 240 Control System selectable themes */
+.theme-label{font-size:11px;color:#526578;margin-left:6px}
+.theme-select{height:29px;border:1px solid #c1c9d1;background:#fff;color:#28445f;padding:3px 7px;border-radius:4px}
+:root[data-theme="blue"] .titlebar{background:linear-gradient(110deg,#102d54,#1d4ed8 72%,#2563eb)}
+:root[data-theme="blue"] .tool:hover{background:#dbeafe;border-color:#60a5fa}
+:root[data-theme="green"] .titlebar{background:linear-gradient(110deg,#123b32,#166534 72%,#15803d)}
+:root[data-theme="green"] .tool:hover{background:#dcfce7;border-color:#86efac}
+:root[data-theme="dark"]{color:#e5edf6;background:#101923;color-scheme:dark}
+:root[data-theme="dark"] body{background:#101923;color:#e5edf6}
+:root[data-theme="dark"] .menubar,:root[data-theme="dark"] .toolbar,:root[data-theme="dark"] .footer{background:#182536;color:#dbe6f2;border-color:#34465b}
+:root[data-theme="dark"] .titlebar{background:#0b1725}
+:root[data-theme="dark"] .panel,:root[data-theme="dark"] .loginbox,:root[data-theme="dark"] .editorbox,:root[data-theme="dark"] .dropdown{background:#1b2a3b;color:#e5edf6;border-color:#40546a}
+:root[data-theme="dark"] .panelhead,:root[data-theme="dark"] th{background:#26384d;color:#e5edf6;border-color:#40546a}
+:root[data-theme="dark"] .panelbody,:root[data-theme="dark"] .card,:root[data-theme="dark"] td{background:#1b2a3b;color:#dce6f0;border-color:#34465b}
+:root[data-theme="dark"] tr:nth-child(even) td{background:#213247}
+:root[data-theme="dark"] .muted,:root[data-theme="dark"] .sectiontitle,:root[data-theme="dark"] .theme-label{color:#a9bbce}
+:root[data-theme="dark"] .toolbar2 input,:root[data-theme="dark"] .toolbar2 select,:root[data-theme="dark"] .theme-select,:root[data-theme="dark"] .loginbody input{background:#132235;color:#e5edf6;border-color:#40546a}
+:root[data-theme="dark"] .menu summary,:root[data-theme="dark"] .dropdown button{color:#e5edf6}
+:root[data-theme="dark"] .menu summary:hover,:root[data-theme="dark"] .dropdown button:hover{background:#30465e}
+:root[data-theme="dark"] .loginhead,:root[data-theme="dark"] .editorhead{background:#0b1725}
+
 </style></head>
 <body><div class="app">
-<header class="titlebar"><span class="brand">CONTROL SYSTEM 240</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -169,6 +191,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button>
+<label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
@@ -200,7 +223,7 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">CONTROL SYSTEM 240 · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
@@ -249,7 +272,7 @@ async function openModule(id){
   const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  $('newButton').style.display=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','razones-gastos','punto-venta','submayor','backup','restore','usuarios','departamentos','familias','unidades','red-cajas','cartas-tecnicas'].includes(id)?'inline-block':'none';
+  $('newButton').style.display='none'; // Web/mobile are read-only for business data.
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
@@ -844,5 +867,15 @@ function showHome(){$('modulePanel').style.display='none';$('homePanel').style.d
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
+
+function setTheme(theme){
+ const allowed=['original','dark','blue','green'];
+ const value=allowed.includes(theme)?theme:'original';
+ document.documentElement.dataset.theme=value;
+ try{localStorage.setItem('cs240_theme',value)}catch(e){}
+ const selector=$('themeSelect');if(selector)selector.value=value;
+}
+try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
+
 init();
 </script></body></html>
