@@ -12,7 +12,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals, cash_transfer_details, cash_voucher_details, cash_refund_details, cash_inventory_check
+from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals, cash_transfer_details, cash_voucher_details, cash_refund_details, cash_inventory_check, stock_products, existencias_report
 from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true
 
@@ -1054,7 +1054,8 @@ def save_original_cash_count(payload: CashCountIn, request: Request):
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, request: Request, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None, limit: int = 100,
-                    id_venta: int | None = None, show_all: bool = False):
+                    id_venta: int | None = None, show_all: bool = False,
+                    show_boxes: bool = False):
     with db() as c:
         if report_type=="ventas-periodo":
             return sales_period(c,year,month)
@@ -1087,8 +1088,12 @@ def original_report(report_type: str, request: Request, year: int | None = None,
                         saved = True
             return {**cash_count_totals(counts, expected_cash), "id_venta": id_venta,
                     "saved": saved, "counts": counts}
-        if report_type in {"ipv","stock-productos","existencias"}:
-            return inventory_value(c,department_id)
+        if report_type=="ipv":
+            return inventory_value(c, department_id)
+        if report_type=="stock-productos":
+            return stock_products(c)
+        if report_type=="existencias":
+            return existencias_report(c, show_boxes)
         if report_type=="submayor":
             if code is None or department_id is None:
                 raise HTTPException(400,"El submayor requiere código de producto y departamento.")
