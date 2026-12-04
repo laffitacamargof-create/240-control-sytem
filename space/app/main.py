@@ -14,7 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, cash_reconciliation, cash_count_totals, cash_transfer_details, cash_voucher_details, cash_refund_details, cash_inventory_check, stock_products, existencias_report
 from .enterprise_extensions import router as enterprise_router, archive_business_file_to_hf, restore_business_file_from_hf, archive_business_database_to_hf, restore_business_database_from_hf
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, save_cash_count, as_true, list_associated_recipe_codes, create_associated_recipe_code, update_associated_recipe_code, delete_associated_recipe_code
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -305,6 +305,10 @@ class RecipeUpsertIn(BaseModel):
     active: bool = True
     kitchen: bool = False
     components: list[RecipeComponentIn] = Field(min_length=1)
+
+class AssociatedRecipeCodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=30)
+
 
 class MasterDataIn(BaseModel):
     name: str = Field(min_length=1,max_length=100)
@@ -1226,6 +1230,57 @@ def original_recipe_delete(recipe_id: int,request: Request):
     except ValueError as exc: raise HTTPException(409,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"success":True,"persisted":persisted}
+
+@app.get("/api/original/recipes/{recipe_id}/associated-codes")
+def original_recipe_associated_codes(recipe_id: int):
+    try:
+        with db() as c:
+            return list_associated_recipe_codes(c, recipe_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/original/recipes/{recipe_id}/associated-codes", status_code=201)
+def original_recipe_associated_code_create(recipe_id: int, payload: AssociatedRecipeCodeIn, request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            result = create_associated_recipe_code(c, recipe_id, payload.code)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    result["persisted"] = persist_database(getattr(request.state, "supabase_token", None))
+    return result
+
+
+@app.put("/api/original/recipes/{recipe_id}/associated-codes/{old_code}")
+def original_recipe_associated_code_update(recipe_id: int, old_code: str, payload: AssociatedRecipeCodeIn, request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            result = update_associated_recipe_code(c, recipe_id, old_code, payload.code)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    result["persisted"] = persist_database(getattr(request.state, "supabase_token", None))
+    return result
+
+
+@app.delete("/api/original/recipes/{recipe_id}/associated-codes/{code}")
+def original_recipe_associated_code_delete(recipe_id: int, code: str, request: Request):
+    require_admin(request)
+    try:
+        with db() as c:
+            result = delete_associated_recipe_code(c, recipe_id, code)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    result["persisted"] = persist_database(getattr(request.state, "supabase_token", None))
+    return result
+
 
 @app.get("/api/original/expense-reasons")
 def original_expense_reasons():
