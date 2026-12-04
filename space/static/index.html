@@ -653,7 +653,12 @@ async function loadTable(){
   if(currentTable.startsWith('__report-')){
     const type=currentTable.slice(9);
     let url='original/reports/'+type;
-    if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='?code='+reportFilters.code+'&department_id='+reportFilters.department_id;
+    if(type==='submayor'&&reportFilters.code&&reportFilters.department_id){
+      const params=new URLSearchParams({code:reportFilters.code,department_id:reportFilters.department_id});
+      if(reportFilters.date_from)params.set('date_from',reportFilters.date_from);
+      if(reportFilters.date_to)params.set('date_to',reportFilters.date_to);
+      url+='?'+params.toString();
+    }
     if(type==='arqueo-cup'&&reportFilters.arqueo)url+='?'+new URLSearchParams(reportFilters.arqueo).toString();
     if(type==='cuadre-caja-transferencias'&&reportFilters.showAllTransfers)url+='?show_all=true';
     if(type==='existencias'&&reportFilters.showBoxes)url+='?show_boxes=true';
@@ -1003,7 +1008,9 @@ async function openEditor(){
     const [products,deps]=await Promise.all([api('original/products?active=true'),api('original/departments')]);
     $('editorTitle').textContent='Seleccionar producto y departamento';
     body.innerHTML='<div class="wide"><label>Producto</label><select id="eReportCode">'+products.map(x=>'<option value="'+x.code+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
-      '<div class="wide"><label>Departamento</label><select id="eReportDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>';
+      '<div class="wide"><label>Departamento</label><select id="eReportDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
+      '<div><label>Desde</label><input id="eSubFrom" type="date" value="'+localDateString(new Date(new Date().getFullYear(),new Date().getMonth(),1))+'"></div>'+
+      '<div><label>Hasta</label><input id="eSubTo" type="date" value="'+lastDayOfMonthString()+'"></div>';
   }else if(editorType==='punto-venta'){
     const recipes=await api('original/recipes');
     $('editorTitle').textContent='Nuevo vale POS';
@@ -1084,7 +1091,7 @@ async function submitEditor(e){
     reportFilters.arqueo={...values};
     closeEditor();$('moduleInfo').textContent='Arqueo guardado. Diferencia positiva: efectivo faltante; negativa: sobrante. Persistencia remota: '+(result.persisted?'confirmada':'pendiente');loadTable();return;
   }else if(editorType==='submayor'){
-    reportFilters={code:Number($('eReportCode').value),department_id:Number($('eReportDepartment').value)};
+    reportFilters={code:Number($('eReportCode').value),department_id:Number($('eReportDepartment').value),date_from:$('eSubFrom').value,date_to:$('eSubTo').value};
     closeEditor();$('moduleInfo').textContent='Submayor del producto '+reportFilters.code+' en el departamento '+reportFilters.department_id;loadTable();return;
   }else if(editorType==='productos'||editorType==='productos-edit'){
     const payload={name:$('eName').value,unit_id:Number($('eUnit').value),family_id:Number($('eFamily').value),
