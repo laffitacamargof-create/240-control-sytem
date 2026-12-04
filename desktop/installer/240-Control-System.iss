@@ -27,11 +27,14 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; Group
 
 [Files]
 Source: "..\..\dist\ControlSystem240\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\dist\240Sync.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
 Name: "{group}\240 Control System"; Filename: "{app}\ControlSystem240.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\240 Control System"; Filename: "{app}\ControlSystem240.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+Name: "{userstartup}\240 Control System Sync"; Filename: "{app}\240Sync.exe"; WorkingDir: "{app}"
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Instalando el runtime de Microsoft Edge WebView2..."; Flags: waituntilterminated
