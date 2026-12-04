@@ -60,9 +60,11 @@ def test_automatic_expenses_can_be_disabled_and_reject_invalid_configuration():
 def test_expense_create_edit_and_delete_preserve_auto_marker(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "expense-crud.sqlite3")
     with TestClient(main.app) as client:
+        with main.db() as connection:
+            connection.execute("INSERT INTO legacy__RazonGastos(IdRazon,Razon) VALUES('987654','CI gasto')")
         reasons=client.get("/api/original/expense-reasons").json()
         assert reasons
-        reason_id=int(reasons[0]["IdRazon"])
+        reason_id=987654
         created=client.post("/api/original/expenses",json={
             "reason_id":reason_id,"amount":10,"date":"2026-12-01",
             "notes":"original note","auto":True
