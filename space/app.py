@@ -22,6 +22,15 @@ if str(ROOT) not in sys.path:
 
 from app.main import app, startup
 
+# FastAPI's native telemetry logger currently calls the OpenTelemetry Logs API
+# with an incompatible signature when a global LoggerProvider is installed.
+# Business API responses do not depend on telemetry logs; disable only that
+# optional instrumentation so the Gradio ASGI server remains executable.
+try:
+    app._telemetry["logs"] = False
+except (AttributeError, TypeError):
+    pass
+
 # Gradio's Spaces launcher does not reliably execute FastAPI startup hooks
 # when it wraps a raw Server. Initialize SQLite and import data.CAB on import.
 startup()
