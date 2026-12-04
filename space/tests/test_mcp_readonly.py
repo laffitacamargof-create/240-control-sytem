@@ -49,3 +49,29 @@ def test_web_cannot_mutate_original_business_data(monkeypatch):
         response = client.post("/api/original/products", json={})
         assert response.status_code == 405
         assert "solo lectura" in response.json()["detail"].lower()
+
+
+def test_mcp_ai_token_is_business_scoped_and_requires_tool_scope(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "session.sqlite3")
+
+    def fake_rpc(function_name, payload, session_token=None):
+        assert function_name == "cs240_validate_ai_token"
+        assert len(payload["p_token_hash"]) == 64
+        return {
+            "valid": True, "token_id": "token-1",
+            "business_id": "business-1", "scopes": ["read:catalog"],
+            "label": "External AI"
+        }
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/mcp",
+            headers={"Authorization": "Bearer 240ai_example-secret"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                  "params": {"name": "get_dashboard", "arguments": {}}}
+        )
+        assert response.status_code == 200
+        assert response.json()["result"]["isError"] is True
+        assert "read:dashboard" in response.json()["result"]["content"][0]["text"]
