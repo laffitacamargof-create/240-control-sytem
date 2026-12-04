@@ -55,7 +55,9 @@ def test_shared_auth_database_never_receives_demo_access_import():
     source = (ROOT / "space" / "app" / "main.py").read_text(encoding="utf-8")
     startup = source[source.index('@app.on_event("startup")'):]
     startup = startup[:startup.index("class OriginalProductIn")]
-    assert 'init_db()  # Auth/session metadata only' in startup
+    assert 'auth_context = _REQUEST_DB_PATH.set(AUTH_DB_PATH)' in startup
+    assert 'init_db()' in startup
+    assert '_REQUEST_DB_PATH.reset(auth_context)' in startup
     assert 'CS240_DEMO_BUSINESS_ID' in startup
     assert '_REQUEST_DB_PATH.set(demo_path)' in startup
     assert 'import_access(ACCESS_DB_PATH, demo_connection)' in startup
