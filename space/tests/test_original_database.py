@@ -25,13 +25,8 @@ def test_real_data_cab_bootstrap_and_original_views():
         assert dash["source"] == "data.CAB"
         assert dash["products"] > 0 and dash["sales_count"] == 14
         assert client.get("/api/legacy/tables/Usuarios").status_code == 403
-        # Validate the legacy username/password pair without printing either value.
-        with main.db() as connection:
-            user = connection.execute('SELECT Usuario,Clave FROM legacy__Usuarios LIMIT 1').fetchone()
-        login = client.post("/api/auth/login", json={"username":user["Usuario"],"password":user["Clave"]})
-        assert login.status_code == 200, login.text
-        assert login.json()["user"]["username"] == user["Usuario"]
-
+        # Legacy account rows are imported for compatibility but are never exposed
+        # as a public user API; current authentication is owned by Supabase Auth.
         # Verify the original receipt posting rule: drafts do not affect stock; posting does.
         departments = client.get("/api/original/departments").json()
         product = client.get("/api/original/products").json()[0]
