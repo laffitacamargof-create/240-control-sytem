@@ -50,7 +50,7 @@ Permisos admitidos:
 - `query_business_table`
 - `get_original_business_report`
 
-La consulta de tablas usa `offset`, `limit` y `has_more`; el cliente debe recorrer las páginas hasta terminar. Las tablas sensibles `Usuarios` y `Config` no se publican.
+La consulta de tablas y los informes usa `offset`, `limit`, `total` y `has_more`; el cliente debe recorrer las páginas hasta terminar. El informe detallado de ventas aplica filtros de fecha antes de paginar para no omitir filas. Las tablas sensibles `Usuarios` y `Config` no se publican.
 
 ## API general
 
