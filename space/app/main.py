@@ -1558,7 +1558,8 @@ def admin_revoke_ai_token(token_id: str, request: Request):
     return result
 
 @app.get("/api/v1/catalog")
-def api_v1_catalog():
+def api_v1_catalog(request: Request):
+    _require_ai_scope(request, "read:catalog")
     return {
         "service": "240 Control System",
         "mode": "read-only",
@@ -1579,8 +1580,9 @@ def api_v1_report(report_type: str, request: Request, year: int | None = None,
         raise HTTPException(403, str(exc)) from exc
 
 @app.get("/api/v1/tables/{table_name}")
-def api_v1_table(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
+def api_v1_table(table_name: str, request: Request, q: str = "", offset: int = 0, limit: int = 100):
     try:
+        _require_ai_scope(request, _table_scope(table_name))
         return _mcp_query_table(table_name, q, offset, limit)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
