@@ -284,7 +284,7 @@ async def mcp_endpoint(request: Request):
     def ok(result): return {"jsonrpc":"2.0","id":request_id,"result":result}
     def error(code, message): return {"jsonrpc":"2.0","id":request_id,"error":{"code":code,"message":message}}
     if method == "initialize":
-        return ok({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"control-system-240","version":"1.0.0"}})
+        return ok({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"240 Control System","version":"1.0.0"}})
     if method == "notifications/initialized":
         return {}
     if method == "ping":
