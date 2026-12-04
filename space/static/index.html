@@ -637,7 +637,7 @@ function mountLineItems(hostId,buttonId,options,config={}){
 }
 function readLineItems(hostId){
  return [...$(hostId).querySelectorAll('.line-item-row')].map(row=>({
-  code:Number(row.querySelector('.li-code').value),
+  code:row.querySelector('.li-code').value,
   recipe_id:Number(row.querySelector('.li-code').value),
   quantity:Number(row.querySelector('.li-qty').value),
   department_id:row.querySelector('.li-dept')?Number(row.querySelector('.li-dept').value):undefined,
