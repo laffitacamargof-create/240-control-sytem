@@ -256,4 +256,4 @@ jobs:
               raise SystemExit("Space verification failed: " + last_error)
           PY
 
-# Rebuild deployment after read-only API, scoped MCP, paginated reports, per-business UI metadata and telemetry fix.
+# Rebuild deployment after read-only API, scoped MCP, paginated reports, per-business UI metadata and telemetry fix in every entrypoint.
