@@ -129,3 +129,59 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     for event in events:
         balance+=event["quantity"];event["balance"]=balance
     return events
+
+
+def cash_reconciliation(c):
+    """Reproduce the original CuadreCaja POS totals and grouped ticket detail."""
+    def total(table, expression):
+        if not _has(c, table):
+            return 0.0
+        value = c.execute(f"SELECT COALESCE(SUM({expression}),0) FROM legacy__{table}").fetchone()[0]
+        return float(value or 0)
+    gross = total("POS_Detalle", "CAST(Cantidad AS REAL)*CAST(PVenta AS REAL)")
+    cash = total("POS", "CAST(TotalEfectivo AS REAL)")
+    transfer = total("POS", "CAST(TotalTransferencia AS REAL)")
+    cash_refunds = total("POS_Devolucion", "CAST(TotalEfectivo AS REAL)")
+    transfer_refunds = total("POS_Devolucion", "CAST(TotalTransferencia AS REAL)")
+    detail = []
+    if all(_has(c, name) for name in ("POS", "POS_Detalle", "CartasTecnicas")):
+        rows = c.execute("""
+            SELECT x.Codigo,r.Nombre,x.PVenta,
+              SUM(CAST(x.Cantidad AS REAL)) AS Cantidad,
+              SUM(CAST(x.Cantidad AS REAL))*CAST(x.PVenta AS REAL) AS Importe
+            FROM legacy__POS p
+            JOIN legacy__POS_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)
+            LEFT JOIN legacy__CartasTecnicas r ON CAST(r.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+            WHERE CAST(x.Cantidad AS REAL)>0
+            GROUP BY x.Codigo,r.Nombre,x.PVenta
+            ORDER BY x.Codigo
+        """).fetchall()
+        detail = [dict(row) for row in rows]
+    net_cash = cash-cash_refunds
+    net_transfer = transfer-transfer_refunds
+    return {
+        "gross_ticket_total": gross,
+        "cash_collected": cash,
+        "transfer_collected": transfer,
+        "cash_refunds": cash_refunds,
+        "transfer_refunds": transfer_refunds,
+        "net_cash": net_cash,
+        "net_transfer": net_transfer,
+        "net_total": net_cash+net_transfer,
+        "detail": detail,
+        "read_only": True
+    }
+
+
+def cash_count_totals(counts: dict, expected_cash: float):
+    """Calculate the original CUP note/coin count plus USD converted at its rate."""
+    denominations = (5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 3, 1)
+    cup = sum(d * max(0, int(counts.get(f"B{d}CUP", 0) or 0)) for d in denominations)
+    usd_amount = max(0.0, float(counts.get("USDCantidad", 0) or 0))
+    usd_rate = max(0.0, float(counts.get("TC", 0) or 0))
+    converted_usd = usd_amount*usd_rate
+    counted = float(cup)+converted_usd
+    return {"cup_total": float(cup), "usd_amount": usd_amount, "usd_rate": usd_rate,
+            "usd_converted": converted_usd, "counted_total": counted,
+            "expected_cash": float(expected_cash),
+            "difference": float(expected_cash)-counted}
