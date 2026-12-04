@@ -63,7 +63,7 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
         assert selected.json()["data_source"] == "huggingface_dataset", selected.json()
         business_dashboard = client.get("/api/dashboard", headers=auth_headers)
         assert business_dashboard.status_code == 200
-        assert business_dashboard.json()["products"] == 187
+        assert business_dashboard.json()["products"] == 186  # one legacy product is inactive
         business_status = client.get("/api/legacy/status", headers=auth_headers)
         assert business_status.status_code == 200
         assert business_status.json()["table_count"] == 43
