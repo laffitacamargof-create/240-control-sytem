@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid
+import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -363,11 +363,20 @@ class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=50)
     password: str = Field(min_length=1, max_length=100)
 
+class PlatformNameIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+class PlatformPasswordIn(BaseModel):
+    new_password: str = Field(min_length=10, max_length=128)
+
+class DesktopSyncTokenIn(BaseModel):
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     protected = (
         (request.url.path.startswith("/api/") and request.url.path not in {
-            "/api/health", "/api/auth/login"
+            "/api/health", "/api/auth/login", "/api/platform/login"
         })
         or request.url.path == "/mcp"
     )
@@ -381,6 +390,40 @@ async def require_original_user(request: Request, call_next):
             status_code=405,
             headers={"Allow": "GET"}
         )
+    path = request.url.path
+    header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
+    bearer = header[7:].strip() if header.lower().startswith("bearer ") else ""
+
+    # Platform administrator sessions are separate from business-user sessions.
+    if path.startswith("/api/platform/") and path != "/api/platform/login":
+        if not bearer:
+            return JSONResponse({"detail":"Se requiere una sesión de administración."}, status_code=401)
+        try:
+            platform_access = supabase_rpc("cs240_platform_validate_session", {"p_token": bearer})
+        except Exception:
+            return JSONResponse({"detail":"No se pudo validar la sesión administrativa."}, status_code=503)
+        if not platform_access.get("success"):
+            return JSONResponse({"detail":"Sesión administrativa inválida o expirada."}, status_code=401)
+        request.state.platform_token = bearer
+        request.state.platform_admin = platform_access
+        return await call_next(request)
+
+    # Desktop sync credentials are scoped to exactly one business and cannot be used as web sessions.
+    if path == "/api/desktop/sync":
+        if not bearer:
+            return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
+        try:
+            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {"p_token": bearer})
+        except Exception:
+            return JSONResponse({"detail":"No se pudo validar el token de escritorio."}, status_code=503)
+        if not sync_access.get("success"):
+            return JSONResponse({"detail":"Token de escritorio inválido o revocado."}, status_code=401)
+        business_id = str(sync_access["business_id"])
+        request.state.desktop_sync_token = bearer
+        request.state.desktop_sync_business_id = business_id
+        _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3")
+        return await call_next(request)
+
     if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
         token = header[7:].strip() if header.lower().startswith("bearer ") else ""
@@ -556,6 +599,149 @@ def auth_logout(request: Request):
         finally:
             _REQUEST_DB_PATH.reset(db_context)
     return {"success": True}
+
+@app.post("/api/platform/login")
+def platform_login(credentials: LoginIn):
+    try:
+        result = supabase_rpc("cs240_platform_admin_login", {
+            "p_username": credentials.username.strip(),
+            "p_password": credentials.password
+        })
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo contactar el servicio de administración.") from exc
+    if result.get("error") or not result.get("access_token"):
+        raise HTTPException(401, "Credenciales administrativas incorrectas.")
+    return result
+
+def _platform_call(request: Request, function_name: str, params: dict | None = None):
+    token = getattr(request.state, "platform_token", None)
+    if not token:
+        raise HTTPException(401, "Sesión administrativa requerida.")
+    result = supabase_rpc(function_name, {"p_token": token, **(params or {})})
+    if result.get("error"):
+        raise HTTPException(403, "Operación administrativa no autorizada.")
+    return result
+
+@app.get("/api/platform/overview")
+def platform_overview(request: Request):
+    return _platform_call(request, "cs240_platform_overview")
+
+@app.patch("/api/platform/chains/{chain_id}")
+def platform_rename_chain(chain_id: uuid.UUID, payload: PlatformNameIn, request: Request):
+    return _platform_call(request, "cs240_platform_rename_chain",
+                          {"p_chain_id": str(chain_id), "p_name": payload.name})
+
+@app.post("/api/platform/chains/{chain_id}/password")
+def platform_reset_chain_password(chain_id: uuid.UUID, payload: PlatformPasswordIn, request: Request):
+    return _platform_call(request, "cs240_platform_reset_chain_password",
+                          {"p_chain_id": str(chain_id), "p_new_password": payload.new_password})
+
+@app.patch("/api/platform/businesses/{business_id}")
+def platform_rename_business(business_id: uuid.UUID, payload: PlatformNameIn, request: Request):
+    return _platform_call(request, "cs240_platform_rename_business",
+                          {"p_business_id": str(business_id), "p_name": payload.name})
+
+@app.delete("/api/platform/businesses/{business_id}")
+def platform_delete_business(business_id: uuid.UUID, request: Request):
+    return _platform_call(request, "cs240_platform_delete_business", {"p_business_id": str(business_id)})
+
+@app.delete("/api/platform/chains/{chain_id}")
+def platform_delete_chain(chain_id: uuid.UUID, request: Request):
+    return _platform_call(request, "cs240_platform_delete_chain", {"p_chain_id": str(chain_id)})
+
+@app.post("/api/platform/password")
+def platform_change_password(payload: PlatformPasswordIn, request: Request):
+    return _platform_call(request, "cs240_platform_change_password",
+                          {"p_new_password": payload.new_password})
+
+@app.post("/api/platform/logout")
+def platform_logout(request: Request):
+    return _platform_call(request, "cs240_platform_logout")
+
+@app.post("/api/desktop/sync-token")
+def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
+    token = getattr(request.state, "supabase_token", None)
+    if not token:
+        raise HTTPException(401, "Inicie sesión como propietario o administrador del negocio.")
+    result = supabase_rpc("cs240_issue_desktop_sync_token", {"p_label": payload.label}, token)
+    if result.get("error"):
+        raise HTTPException(403, "Solo el propietario o administrador puede emitir tokens de escritorio.")
+    return result
+
+@app.post("/api/desktop/sync-token/{token_id}/revoke")
+def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
+    token = getattr(request.state, "supabase_token", None)
+    if not token:
+        raise HTTPException(401, "Inicie sesión como propietario o administrador del negocio.")
+    result = supabase_rpc("cs240_revoke_desktop_sync_token", {"p_token_id": str(token_id)}, token)
+    if result.get("error"):
+        raise HTTPException(403, "No se pudo revocar el token.")
+    return result
+
+@app.post("/api/desktop/sync")
+async def desktop_sync(request: Request):
+    business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
+    sync_token = request.state.desktop_sync_token
+    body = await request.body()
+    if not body or len(body) > 104857600:
+        raise HTTPException(413, "El archivo data.CAB está vacío o supera 100 MB.")
+    hf_token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
+    if not hf_token or not repo_id:
+        raise HTTPException(503, "El almacenamiento privado de negocios no está configurado.")
+
+    business_dir = DATA_DIR / "businesses" / business_id
+    staging_dir = business_dir / "staging"
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    cab_path = staging_dir / (secrets.token_hex(12) + ".CAB")
+    staging_db = staging_dir / (secrets.token_hex(12) + ".sqlite3")
+    cab_path.write_bytes(body)
+    try:
+        info = inspect_access(cab_path)
+        if not info.get("available") or not info.get("table_count"):
+            raise HTTPException(400, "El archivo recibido no es un data.CAB Access válido.")
+        context_token = _REQUEST_DB_PATH.set(staging_db)
+        try:
+            init_db()
+            with db() as connection:
+                import_status = import_access(cab_path, connection)
+            if not import_status.get("available") or not import_status.get("table_count"):
+                raise HTTPException(400, "No se pudo importar el contenido del data.CAB.")
+        finally:
+            _REQUEST_DB_PATH.reset(context_token)
+
+        from huggingface_hub import HfApi
+        api = HfApi(token=hf_token)
+        path_in_repo = f"businesses/{business_id}/data.CAB"
+        api.upload_file(path_or_fileobj=str(cab_path), path_in_repo=path_in_repo,
+                        repo_id=repo_id, repo_type="dataset",
+                        commit_message=f"Sync data.CAB for business {business_id}")
+        if not api.file_exists(repo_id=repo_id, repo_type="dataset", filename=path_in_repo):
+            raise HTTPException(502, "No se pudo verificar el data.CAB en el repositorio privado.")
+
+        registered = supabase_rpc("cs240_register_business_database", {
+            "p_sync_token": sync_token,
+            "p_sha256": info["sha256"],
+            "p_size_bytes": info["size_bytes"]
+        })
+        if registered.get("error"):
+            raise HTTPException(503, "El archivo se publicó, pero no se pudo registrar su versión.")
+
+        business_db = business_dir / "controlsystem240.sqlite3"
+        os.replace(staging_db, business_db)
+        global LEGACY_IMPORT_STATUS
+        LEGACY_IMPORT_STATUS = import_status
+        _RESTORED_BUSINESSES.add(business_id)
+        return {"success": True, "business_id": business_id, "sha256": info["sha256"],
+                "size_bytes": info["size_bytes"], "table_count": import_status.get("table_count"),
+                "sync_version": registered.get("sync_version"), "repository": repo_id,
+                "file_path": path_in_repo}
+    finally:
+        for path in (cab_path, staging_db):
+            try:
+                path.unlink(missing_ok=True)
+            except Exception:
+                pass
 
 class ProductIn(BaseModel):
     code: str | None = None
