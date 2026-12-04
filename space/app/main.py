@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import httpx
@@ -1561,6 +1561,92 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             item["TOTAL"]=float(item["Importe"] or 0)-float(item["Extracciones"] or 0)
             result.append(item)
         return result
+
+@app.get("/api/original/sales/{sale_id}/pdf")
+def original_sale_pdf(sale_id: int):
+    from io import BytesIO
+    from xml.sax.saxutils import escape
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+
+    with db() as c:
+        header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+        if not header:
+            raise HTTPException(404,"Venta no encontrada.")
+        items=c.execute("""
+            SELECT r.Codigo,r.Nombre,d.Cantidad,d.PVenta,
+                   CAST(d.Cantidad AS REAL)*CAST(d.PVenta AS REAL) AS Importe
+            FROM legacy__Ventas_Detalle d
+            LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
+            WHERE CAST(d.IdVenta AS INTEGER)=?
+            ORDER BY CAST(d.IdCartaTecnica AS INTEGER)
+        """,(sale_id,)).fetchall()
+        extractions=c.execute("""
+            SELECT Tipo,Monto,Observaciones FROM legacy__Ventas_Extracciones
+            WHERE CAST(IdVenta AS INTEGER)=? ORDER BY rowid
+        """,(sale_id,)).fetchall() if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone() else []
+        department=c.execute("SELECT Departamento FROM legacy__Departamentos WHERE CAST(IdDpto AS TEXT)=CAST(? AS TEXT)",(header["Departamento"],)).fetchone()
+    buffer=BytesIO()
+    doc=SimpleDocTemplate(buffer,pagesize=A4,rightMargin=16*mm,leftMargin=16*mm,topMargin=16*mm,bottomMargin=16*mm)
+    styles=getSampleStyleSheet()
+    title=ParagraphStyle("SaleTitle",parent=styles["Title"],alignment=TA_CENTER,fontSize=16,spaceAfter=8)
+    right=ParagraphStyle("SaleRight",parent=styles["Normal"],alignment=TA_RIGHT)
+    story=[Paragraph("COMPROBANTE DE VENTA",title),
+           Paragraph("Venta No. "+str(sale_id),styles["Heading2"]),
+           Paragraph("Fecha: "+escape(str(header["Fecha"] or "")),styles["Normal"]),
+           Paragraph("Departamento: "+escape(str(department["Departamento"] if department else header["Departamento"] or "")),styles["Normal"]),
+           Paragraph("Cliente: "+escape(str(header["Cliente"] or "")),styles["Normal"]),
+           Paragraph("Entregado a: "+escape(str(header["EntregadoA"] or "")),styles["Normal"]),
+           Paragraph("Consignación: "+("Sí" if as_true(header["Consignacion"]) else "No"),styles["Normal"]),
+           Spacer(1,8)]
+    data=[["Código","Artículo / carta técnica","Cantidad","Precio","Importe"]]
+    gross=0.0
+    for item in items:
+        amount=float(item["Importe"] or 0);gross+=amount
+        data.append([str(item["Codigo"] or ""),Paragraph(escape(str(item["Nombre"] or "")),styles["BodyText"]),
+                     str(item["Cantidad"] or ""),f"{float(item['PVenta'] or 0):,.2f}",f"{amount:,.2f}"])
+    table=Table(data,colWidths=[22*mm,78*mm,22*mm,25*mm,25*mm],repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#173b5b")),
+        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
+        ("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#aeb8c2")),
+        ("ALIGN",(2,1),(-1,-1),"RIGHT"),("VALIGN",(0,0),(-1,-1),"TOP"),
+        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f1f4f7")]),
+        ("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),
+        ("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)
+    ]))
+    story.append(table);story.append(Spacer(1,10))
+    extraction_total=0.0
+    if extractions:
+        story.append(Paragraph("Extracciones",styles["Heading3"]))
+        extraction_data=[["Tipo","Observaciones","Importe"]]
+        for row in extractions:
+            amount=float(row["Monto"] or 0);extraction_total+=amount
+            extraction_data.append([escape(str(row["Tipo"] or "")),escape(str(row["Observaciones"] or "")),f"{amount:,.2f}"])
+        story.append(Table(extraction_data,colWidths=[45*mm,95*mm,32*mm],style=TableStyle([
+            ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#dce5ed")),
+            ("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#aeb8c2")),
+            ("ALIGN",(-1,1),(-1,-1),"RIGHT")
+        ])))
+        story.append(Spacer(1,8))
+    net=gross-extraction_total
+    story.extend([
+        Paragraph("Importe bruto: "+f"{gross:,.2f}",right),
+        Paragraph("Extracciones: "+f"{extraction_total:,.2f}",right),
+        Paragraph("<b>Total neto: "+f"{net:,.2f}"+"</b>",right),
+        Paragraph("Efectivo: "+f"{float(header['TotalEfectivo'] or 0):,.2f}",right),
+        Paragraph("Transferencia: "+f"{float(header['TotalTransferencia'] or 0):,.2f}",right),
+        Paragraph("Pagado: "+f"{float(header['Pagado'] or 0):,.2f}",right),
+        Spacer(1,12),
+        Paragraph("Observaciones: "+escape(str(header["Observaciones"] or "")),styles["Normal"])
+    ])
+    doc.build(story)
+    return Response(content=buffer.getvalue(),media_type="application/pdf",
+                    headers={"Content-Disposition":f'attachment; filename="venta_{sale_id}.pdf"'})
 
 @app.get("/api/original/sales/{sale_id}/inventory-check")
 def original_sale_inventory_check(sale_id: int):
