@@ -86,9 +86,11 @@ jobs:
           CS240_ACCESS_DB: ${{ github.workspace }}/data.CAB
           CS240_AUTH_REQUIRED: "0"
           CS240_SUPABASE_SYNC: "0"
+          CS240_DEMO_BUSINESS_ID: "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0"
         run: |
           python - <<'PY'
-          import runpy
+          import runpy, os, sqlite3
+          from pathlib import Path
           from fastapi.testclient import TestClient
           namespace = runpy.run_path("space/app.py", run_name="cs240_space_entrypoint_test")
           app = namespace["application"]
@@ -99,9 +101,13 @@ jobs:
               health = client.get("/api/health")
               assert health.status_code == 200, health.text
               data = health.json()
-              assert data.get("ok") is True, data
-              assert data.get("tables", 0) > 0 and data.get("products", 0) > 0, data
-              print({"ui": page.status_code, "health": data})
+              assert data.get("ok") is True and data.get("database") == "isolated-per-business", data
+              demo_db = Path(os.environ["CS240_DATA_DIR"]) / "businesses" / os.environ["CS240_DEMO_BUSINESS_ID"] / "controlsystem240.sqlite3"
+              with sqlite3.connect(demo_db) as db:
+                  tables = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'").fetchone()[0]
+                  products = db.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]
+              assert tables > 0 and products > 0, {"tables": tables, "products": products}
+              print({"ui": page.status_code, "health": data, "demo_tables": tables, "demo_products": products})
           PY
 
       - name: Run API integration tests against the original database
@@ -138,12 +144,15 @@ jobs:
           for key, value in {
               "GRADIO_SSR_MODE": "false",
               "CS240_DATA_DIR": "/tmp/cs240-data",
+              "CS240_DEMO_BUSINESS_ID": "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0",
+              "CS240_CUSTOM_UI_REPO": "francilaffita1027/controlsystem240-business-ui",
           }.items():
               try:
                   api.delete_space_variable(repo_id=space_id, key=key)
               except Exception:
                   pass
               api.add_space_variable(repo_id=space_id, key=key, value=value)
+          api.add_space_secret(repo_id=space_id, key="HF_TOKEN", value=token)
           api.upload_folder(
               folder_path="space",
               repo_id=space_id,
@@ -228,7 +237,7 @@ jobs:
                   health_req = urllib.request.Request(base + "/api/health", headers=headers)
                   with urllib.request.urlopen(health_req, timeout=5) as response:
                       data = json.loads(response.read())
-                  if data.get("ok") is True and data.get("tables", 0) > 0 and data.get("products", 0) > 0:
+                  if data.get("ok") is True and data.get("database") == "isolated-per-business":
                       print(json.dumps({"interface":"ok","login_form":"present","auth_guard":"ok","health":data}, ensure_ascii=False))
                       break
                   last_error = "Unexpected health response: " + repr(data)[:300]
