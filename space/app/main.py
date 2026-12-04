@@ -36,7 +36,7 @@ def active_db_path():
         return selected
     # In unauthenticated CI/test mode, route legacy calls to the isolated demo
     # tenant. A test that overrides DB_PATH gets its own temporary tenant file.
-    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and is_auth_store_path(DB_PATH):
+    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and DB_PATH.resolve() == AUTH_DB_PATH.resolve():
         return DEMO_DB_PATH
     return DB_PATH
 APP_ROOT = Path(__file__).resolve().parent.parent
