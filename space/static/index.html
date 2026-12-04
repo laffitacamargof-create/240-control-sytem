@@ -609,6 +609,35 @@ async function restoreDatabase(){
   $('moduleInfo').textContent='Base de datos restaurada. SHA-256: '+r.sha256;loadTable();
  }catch(e){$('moduleInfo').textContent='Falló la restauración: '+e.message}
 }
+function mountLineItems(hostId,buttonId,options,config={}){
+ const host=$(hostId),button=$(buttonId);if(!host||!button)return;
+ const key=config.kind==='recipe'?'IdCartaTecnica':'code';
+ const label=config.kind==='recipe'?(x=>x.Codigo+' · '+x.Nombre):(x=>x.code+' · '+x.name);
+ const value=config.kind==='recipe'?(x=>x.PVenta):(x=>x.unit_cost);
+ const add=()=>{
+  const row=document.createElement('div');row.className='line-item-row';
+  row.style.cssText='display:grid;grid-template-columns:minmax(120px,2fr) minmax(70px,1fr) minmax(85px,1fr) auto;gap:8px;align-items:end;margin:8px 0;padding:8px;border:1px solid #dce3ed;border-radius:8px';
+  const select=document.createElement('select');select.className='li-code';
+  select.innerHTML=options.map(x=>'<option value="'+esc(x[key])+'" data-value="'+Number(value(x)||0)+'">'+esc(label(x))+'</option>').join('');
+  const qty=document.createElement('input');qty.className='li-qty';qty.type='number';qty.min='0.0001';qty.step='0.0001';qty.value='1';qty.setAttribute('aria-label','Cantidad');
+  row.append(select,qty);
+  if(config.cost||config.price){
+   const price=document.createElement('input');price.className=config.cost?'li-cost':'li-price';price.type='number';price.min='0';price.step='0.01';price.value=Number(value(options[0])||0);price.setAttribute('aria-label',config.cost?'Costo unitario':'Precio unitario');row.append(price);
+   select.addEventListener('change',()=>{price.value=select.selectedOptions[0]?.dataset.value||0});
+  }
+  const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Quitar';remove.addEventListener('click',()=>{if(host.children.length>1)row.remove()});row.append(remove);host.append(row);
+ };
+ button.addEventListener('click',add);add();
+}
+function readLineItems(hostId){
+ return [...$(hostId).querySelectorAll('.line-item-row')].map(row=>({
+  code:Number(row.querySelector('.li-code').value),
+  recipe_id:Number(row.querySelector('.li-code').value),
+  quantity:Number(row.querySelector('.li-qty').value),
+  unit_cost:row.querySelector('.li-cost')?Number(row.querySelector('.li-cost').value):undefined,
+  unit_price:row.querySelector('.li-price')?Number(row.querySelector('.li-price').value):undefined
+ }));
+}
 async function openEditor(){
  try{
   editorType=currentModule?.id;
@@ -628,29 +657,25 @@ async function openEditor(){
     body.innerHTML='<div><label>Departamento receptor</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
       '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
       '<div class="wide"><label>Proveedor</label><input id="eSupplier" maxlength="100"></div>'+
-      '<div class="wide"><label>Producto</label><select id="eProduct">'+products.map(x=>'<option value="'+x.code+'" data-cost="'+x.unit_cost+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Cantidad</label><input id="eQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
-      '<div><label>Costo unitario</label><input id="eCost" type="number" min="0" step="0.01" value="'+(products[0]?.unit_cost||0)+'"></div>'+
+      '<div class="wide"><label>Productos recibidos</label><div id="eReceiptLines"></div><button type="button" class="secondary" id="eAddReceiptLine">Añadir producto</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">Al inventariar, la recepción aumenta las existencias del departamento.</div></div>';
-    $('eProduct').addEventListener('change',()=>{$('eCost').value=$('eProduct').selectedOptions[0]?.dataset.cost||0});
+    mountLineItems('eReceiptLines','eAddReceiptLine',products,{kind:'product',cost:true});
   }else if(editorType==='ventas'){
     const [deps,recipes]=await Promise.all([api('original/departments'),api('original/recipes')]);
     $('editorTitle').textContent='Nueva venta';
     $('editorBody').innerHTML='<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
       '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
-      '<div class="wide"><label>Carta técnica / producto</label><select id="eRecipe">'+recipes.map(x=>'<option value="'+x.IdCartaTecnica+'" data-price="'+x.PVenta+'">'+esc(x.Codigo+' · '+x.Nombre+' · '+x.PVenta)+'</option>').join('')+'</select></div>'+
-      '<div><label>Cantidad</label><input id="eQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
-      '<div><label>Precio unitario</label><input id="ePrice" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
+      '<div class="wide"><label>Productos vendidos</label><div id="eSaleLines"></div><button type="button" class="secondary" id="eAddSaleLine">Añadir artículo</button></div>'+
       '<div><label>Efectivo</label><input id="eCash" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
       '<div><label>Transferencia</label><input id="eTransfer" type="number" min="0" step="0.01" value="0"></div>'+
       '<div class="wide"><label><input id="eConsignment" type="checkbox" style="width:auto;min-height:0"> Venta por consignación</label></div>'+
       '<div><label>Cliente</label><input id="eClient"></div><div><label>Entregado a</label><input id="eDelivered"></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El sistema valida existencias de cada ingrediente antes de descontarlas.</div></div>';
-    $('eRecipe').addEventListener('change',()=>{const p=Number($('eRecipe').selectedOptions[0]?.dataset.price||0);$('ePrice').value=p;$('eCash').value=p*Number($('eQuantity').value||1)});
-    $('eQuantity').addEventListener('input',()=>{$('eCash').value=Number($('ePrice').value||0)*Number($('eQuantity').value||0)});
-    $('ePrice').addEventListener('input',()=>{$('eCash').value=Number($('ePrice').value||0)*Number($('eQuantity').value||0)});
+    mountLineItems('eSaleLines','eAddSaleLine',recipes,{kind:'recipe',price:true});
+    const updateSaleTotal=()=>{const total=readLineItems('eSaleLines').reduce((sum,x)=>sum+x.quantity*x.unit_price,0);$('eCash').value=total.toFixed(2);$('eTransfer').value='0'};
+    $('eSaleLines').addEventListener('input',updateSaleTotal);$('eSaleLines').addEventListener('change',updateSaleTotal);
     $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0}});
   }else if(['salidas','mermas','transferencias'].includes(editorType)){
     const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
@@ -661,8 +686,7 @@ async function openEditor(){
     body.innerHTML=deptFields+
       (editorType==='transferencias'?'<div class="wide"><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>':'')+
       (editorType==='salidas'?'<div class="wide"><label>Cliente</label><input id="eClient"></div>':'')+
-      '<div class="wide"><label>Producto</label><select id="eProduct">'+products.map(x=>'<option value="'+x.code+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Cantidad</label><input id="eQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
+      '<div class="wide"><label>Productos del movimiento</label><div id="eStockLines"></div><button type="button" class="secondary" id="eAddStockLine">Añadir producto</button></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">No se permite retirar o transferir más de la existencia disponible.</div></div>';
     if(editorType==='transferencias'){
@@ -674,6 +698,7 @@ async function openEditor(){
         if(available.some(x=>x.id===current))$('eDepartment').value=String(current);
       });
     }
+    mountLineItems('eStockLines','eAddStockLine',products,{kind:'product'});
   }else if(['cuentas-casa','ajustes','mermas-ct'].includes(editorType)){
     const [deps,recipes]=await Promise.all([api('original/departments'),api('original/recipes')]);
     if(editorType==='ajustes')editorType='cuentas-casa';
