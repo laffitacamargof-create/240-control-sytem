@@ -777,3 +777,105 @@ def delete_associated_recipe_code(c, recipe_id: int, code: str):
     if cur.rowcount == 0:
         raise LookupError("Código asociado no encontrado en esta carta técnica.")
     return {"deleted": True, "recipe_id": recipe_id, "code": str(code)}
+
+
+def get_automatic_expense_config(c):
+    if not exists(c, "ConfigGastosAuto"):
+        raise ValueError("La configuración original ConfigGastosAuto no está disponible.")
+    row = c.execute("SELECT * FROM legacy__ConfigGastosAuto LIMIT 1").fetchone()
+    return dict(row) if row else {}
+
+
+def save_automatic_expense_config(c, *, start_date: str, reason_id: int, amount: float,
+                                  weekdays: dict, active: bool, reason2_id: int = 0,
+                                  percent2: float = 0.0, active2: bool = False):
+    if not exists(c, "ConfigGastosAuto"):
+        raise ValueError("La configuración original ConfigGastosAuto no está disponible.")
+    if amount <= 0:
+        raise ValueError("El monto del gasto automático debe ser mayor que cero.")
+    if not c.execute("SELECT 1 FROM legacy__RazonGastos WHERE CAST(IdRazon AS INTEGER)=?", (reason_id,)).fetchone():
+        raise ValueError("La razón de gasto principal no existe.")
+    if reason2_id and not c.execute("SELECT 1 FROM legacy__RazonGastos WHERE CAST(IdRazon AS INTEGER)=?", (reason2_id,)).fetchone():
+        raise ValueError("La segunda razón de gasto no existe.")
+    try:
+        parsed_start = date.fromisoformat(str(start_date)[:10])
+    except ValueError as exc:
+        raise ValueError("La fecha inicial no es válida.") from exc
+    if percent2 < 0 or percent2 > 100:
+        raise ValueError("El porcentaje secundario debe estar entre 0 y 100.")
+    fields = {
+        "FechaInicial": parsed_start.isoformat(), "IdRazon": int(reason_id), "Monto": float(amount),
+        "Lunes": bool(weekdays.get("monday")), "Martes": bool(weekdays.get("tuesday")),
+        "Miercoles": bool(weekdays.get("wednesday")), "Jueves": bool(weekdays.get("thursday")),
+        "Viernes": bool(weekdays.get("friday")), "Sabado": bool(weekdays.get("saturday")),
+        "Domingo": bool(weekdays.get("sunday")), "Activo": bool(active),
+        "IdRazon2": int(reason2_id or 0), "Porciento2": float(percent2), "Activo2": bool(active2),
+    }
+    existing = c.execute("SELECT rowid FROM legacy__ConfigGastosAuto LIMIT 1").fetchone()
+    if existing:
+        assignments = ",".join('"'+name+'"=?' for name in fields)
+        c.execute("UPDATE legacy__ConfigGastosAuto SET "+assignments+" WHERE rowid=?",
+                  (*fields.values(), int(existing["rowid"])))
+    else:
+        columns = ",".join('"'+name+'"' for name in fields)
+        placeholders = ",".join("?" for _ in fields)
+        c.execute(f"INSERT INTO legacy__ConfigGastosAuto({columns}) VALUES({placeholders})", tuple(fields.values()))
+    return fields
+
+
+def generate_automatic_expenses(c, today=None):
+    """Port OtrosGastos.GenerarGastosAutomaticos, including last Auto date resume."""
+    if not exists(c, "ConfigGastosAuto") or not exists(c, "OtrosGastos"):
+        return 0
+    config = c.execute("SELECT * FROM legacy__ConfigGastosAuto WHERE lower(CAST(Activo AS TEXT)) IN ('true','1','-1','yes') LIMIT 1").fetchone()
+    if not config:
+        return 0
+    try:
+        start = date.fromisoformat(str(config["FechaInicial"])[:10])
+    except ValueError:
+        for fmt in ("%m/%d/%Y", "%d/%m/%Y"):
+            try:
+                start = datetime.strptime(str(config["FechaInicial"]), fmt).date()
+                break
+            except ValueError:
+                start = None
+        if start is None:
+            raise ValueError("La fecha inicial de gastos automáticos no es válida.")
+    last = c.execute(
+        "SELECT Fecha FROM legacy__OtrosGastos WHERE lower(CAST(Auto AS TEXT)) IN ('true','1','-1','yes') "
+        "ORDER BY date(Fecha) DESC, CAST(IdGastos AS INTEGER) DESC LIMIT 1"
+    ).fetchone()
+    if last:
+        raw = str(last["Fecha"] or "")
+        try:
+            start = date.fromisoformat(raw[:10]) + timedelta(days=1)
+        except ValueError:
+            parsed = None
+            for fmt in ("%m/%d/%Y", "%d/%m/%Y"):
+                try:
+                    parsed = datetime.strptime(raw, fmt).date()
+                    break
+                except ValueError:
+                    pass
+            if parsed:
+                start = parsed + timedelta(days=1)
+    today = today or date.today()
+    enabled = {
+        0: as_true(config["Lunes"]), 1: as_true(config["Martes"]),
+        2: as_true(config["Miercoles"]), 3: as_true(config["Jueves"]),
+        4: as_true(config["Viernes"]), 5: as_true(config["Sabado"]),
+        6: as_true(config["Domingo"]),
+    }
+    created = 0
+    current = start
+    while current <= today:
+        if enabled[current.weekday()]:
+            expense_id = next_id(c, "OtrosGastos", "IdGastos")
+            c.execute(
+                "INSERT INTO legacy__OtrosGastos(IdGastos,Fecha,Razon,Monto,Observaciones,Auto) VALUES(?,?,?,?,?,?)",
+                (expense_id, current.isoformat(), int(config["IdRazon"]),
+                 float(config["Monto"]), "Gasto Automático Diario", "True")
+            )
+            created += 1
+        current += timedelta(days=1)
+    return created
