@@ -419,10 +419,11 @@ async function openPosReturn(id){
  try{
   const detail=await api('original/pos/'+id);
   editorType='pos-return';editProductCode=id;$('editorTitle').textContent='Devolución del vale '+id;
-  $('editorBody').innerHTML='<div class="wide"><label>Artículo</label><select id="eReturnCode">'+detail.items.map(x=>'<option value="'+esc(x.Codigo)+'" data-qty="'+x.Cantidad+'">'+esc(x.Codigo+' · '+x.Nombre+' · disponible '+x.Cantidad)+'</option>').join('')+'</select></div>'+
-    '<div><label>Cantidad a devolver</label><input id="eReturnQty" type="number" min="0.0001" step="0.0001" value="1"></div>'+
+  $('editorBody').innerHTML='<div class="wide"><label>Artículos a devolver</label><div id="eReturnLines"></div><button type="button" class="secondary" id="eAddReturnLine">Añadir artículo</button></div>'+
     '<div><label>Efectivo a devolver</label><input id="eReturnCash" type="number" min="0" step="0.01" value="0"></div>'+
     '<div><label>Transferencia a devolver</label><input id="eReturnTransfer" type="number" min="0" step="0.01" value="0"></div>';
+  const returnProducts=detail.items.map(x=>({code:x.Codigo,name:x.Nombre,unit_cost:0,available:Number(x.Cantidad||0)}));
+  mountLineItems('eReturnLines','eAddReturnLine',returnProducts,{kind:'product'});
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir la devolución: '+e.message}
 }
@@ -618,8 +619,8 @@ function mountLineItems(hostId,buttonId,options,config={}){
   const row=document.createElement('div');row.className='line-item-row';
   row.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr)) auto;gap:8px;align-items:end;margin:8px 0;padding:8px;border:1px solid #dce3ed;border-radius:8px';
   const select=document.createElement('select');select.className='li-code';
-  select.innerHTML=options.map(x=>'<option value="'+esc(x[key])+'" data-value="'+Number(value(x)||0)+'">'+esc(label(x))+'</option>').join('');
-  const qty=document.createElement('input');qty.className='li-qty';qty.type='number';qty.min='0.0001';qty.step='0.0001';qty.value='1';qty.setAttribute('aria-label','Cantidad');
+  select.innerHTML=options.map(x=>'<option value="'+esc(x[key])+'" data-value="'+Number(value(x)||0)+'" data-available="'+Number(x.available??0)+'">'+esc(label(x))+'</option>').join('');
+  const qty=document.createElement('input');qty.className='li-qty';qty.type='number';qty.min='0.0001';qty.step='0.0001';qty.value='1';if(options[0]?.available!==undefined)qty.max=Number(options[0].available);qty.setAttribute('aria-label','Cantidad');
   row.append(select,qty);
   if(config.departments){
    const dept=document.createElement('select');dept.className='li-dept';
@@ -628,7 +629,7 @@ function mountLineItems(hostId,buttonId,options,config={}){
   }
   if(config.cost||config.price){
    const price=document.createElement('input');price.className=config.cost?'li-cost':'li-price';price.type='number';price.min='0';price.step='0.01';price.value=Number(value(options[0])||0);price.setAttribute('aria-label',config.cost?'Costo unitario':'Precio unitario');row.append(price);
-   select.addEventListener('change',()=>{price.value=select.selectedOptions[0]?.dataset.value||0});
+   select.addEventListener('change',()=>{price.value=select.selectedOptions[0]?.dataset.value||0;price.dataset.original=price.value;const available=select.selectedOptions[0]?.dataset.available;if(available&&Number(available)>0)qty.max=available});price.dataset.original=price.value;
   }
   const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Quitar';remove.addEventListener('click',()=>{if(host.children.length>1)row.remove()});row.append(remove);host.append(row);
  };
@@ -884,7 +885,7 @@ async function submitEditor(e){
   }else if(editorType==='pos-return'){
     result=await api('original/pos/'+editProductCode+'/return',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       total_cash:Number($('eReturnCash').value||0),total_transfer:Number($('eReturnTransfer').value||0),
-      items:[{code:$('eReturnCode').value,quantity:Number($('eReturnQty').value)}]
+      items:readLineItems('eReturnLines').map(x=>({code:String(x.code),quantity:x.quantity}))
     })});
   }else if(editorType==='punto-venta'){
     const accountHouse=$('ePOSAccount').checked;
