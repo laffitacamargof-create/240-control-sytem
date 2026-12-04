@@ -522,25 +522,50 @@ def return_pos_sale(c, sale_id: int, *, doc_date: str, total_cash: float,
         raise LookupError("Vale POS no encontrado.")
     if not items:
         raise ValueError("La devolución debe contener al menos un artículo.")
-    prepared=[]
+    requested={}
     for item in items:
         code=str(item["code"]).strip(); qty=float(item["quantity"])
         if qty<=0:
             raise ValueError("La cantidad devuelta debe ser mayor que cero.")
-        detail=c.execute("SELECT Cantidad FROM legacy__POS_Detalle WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=?",(sale_id,code)).fetchone()
-        if not detail:
+        requested[code]=requested.get(code,0.0)+qty
+    detail_rows={}
+    for code,qty in requested.items():
+        rows=c.execute(
+            "SELECT rowid AS detail_rowid,CAST(Cantidad AS REAL) AS Cantidad "
+            "FROM legacy__POS_Detalle WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=? ORDER BY rowid",
+            (sale_id,code)
+        ).fetchall()
+        if not rows:
             raise ValueError(f"El artículo {code} no pertenece al vale.")
-        remaining=float(detail["Cantidad"] or 0)
-        if qty>remaining+1e-8:
+        available=sum(float(row["Cantidad"] or 0) for row in rows)
+        if qty>available+1e-8:
             raise ValueError(f"La devolución de {code} supera la cantidad vendida.")
-        prepared.append((code,qty))
+        detail_rows[code]=rows
     if total_cash<0 or total_transfer<0:
         raise ValueError("Los importes devueltos no pueden ser negativos.")
+    prior=c.execute(
+        "SELECT COALESCE(SUM(CAST(TotalEfectivo AS REAL)),0),"
+        "COALESCE(SUM(CAST(TotalTransferencia AS REAL)),0) "
+        "FROM legacy__POS_Devolucion WHERE CAST(IdVenta AS INTEGER)=?",
+        (sale_id,)
+    ).fetchone()
+    cash_available=float(sale["TotalEfectivo"] or 0)-float(prior[0] or 0)
+    transfer_available=float(sale["TotalTransferencia"] or 0)-float(prior[1] or 0)
+    if total_cash>cash_available+0.01 or total_transfer>transfer_available+0.01:
+        raise ValueError("El importe devuelto supera el efectivo o la transferencia neta cobrada.")
     c.execute("INSERT INTO legacy__POS_Devolucion(IdVenta,Fecha,TotalEfectivo,TotalTransferencia) VALUES(?,?,?,?)",
               (sale_id,doc_date or date.today().isoformat(),total_cash,total_transfer))
-    for code,qty in prepared:
-        c.execute("UPDATE legacy__POS_Detalle SET Cantidad=CAST(Cantidad AS REAL)-? WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=?",
-                  (qty,sale_id,code))
+    for code,qty in requested.items():
+        remaining=qty
+        for row in detail_rows[code]:
+            current=float(row["Cantidad"] or 0)
+            reduction=min(current,remaining)
+            if reduction>0:
+                c.execute("UPDATE legacy__POS_Detalle SET Cantidad=? WHERE rowid=?",
+                          (str(max(0.0,current-reduction)),int(row["detail_rowid"])))
+                remaining-=reduction
+            if remaining<=1e-8:
+                break
 
 def list_pos_sales(c, limit: int=200) -> list[dict]:
     rows=c.execute('''SELECT p.*,
