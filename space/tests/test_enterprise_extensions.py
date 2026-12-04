@@ -30,3 +30,52 @@ def test_integration_keys_have_expiry_and_audit_storage():
     tables={row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "cs240_integration_audit" in tables
     con.close()
+
+def test_business_database_snapshot_isolated_versioned_and_scrubbed(tmp_path, monkeypatch):
+    import shutil, sys, types
+    from app.enterprise_extensions import archive_business_database_to_hf, restore_business_database_from_hf
+
+    dataset = tmp_path / "private-dataset"
+    class FakeApi:
+        def __init__(self, token): pass
+        def upload_file(self, path_or_fileobj, path_in_repo, repo_id, repo_type, commit_message):
+            target = dataset / path_in_repo
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path_or_fileobj, target)
+
+    def fake_download(repo_id, repo_type, filename, token):
+        return str(dataset / filename)
+
+    fake = types.ModuleType("huggingface_hub")
+    fake.HfApi = FakeApi
+    fake.hf_hub_download = fake_download
+    monkeypatch.setitem(sys.modules, "huggingface_hub", fake)
+    monkeypatch.setenv("HF_TOKEN", "test-token")
+    monkeypatch.setenv("CS240_CUSTOM_UI_REPO", "owner/private-dataset")
+
+    source = tmp_path / "tenant-a.sqlite3"
+    con = sqlite3.connect(source)
+    con.executescript("""
+        CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT);
+        INSERT INTO products(name) VALUES ('Producto A');
+        CREATE TABLE web_sessions(token_hash TEXT);
+        INSERT INTO web_sessions VALUES ('session-secret');
+        CREATE TABLE legacy__Usuarios(username TEXT);
+        INSERT INTO legacy__Usuarios VALUES ('private-user');
+    """)
+    con.commit()
+    con.close()
+
+    saved = archive_business_database_to_hf("tenant-a", source)
+    assert saved["persisted"] is True
+    assert saved["path"].startswith("businesses/tenant-a/database/")
+    assert (dataset / "businesses/tenant-a/database/manifest.json").is_file()
+
+    restored = tmp_path / "restored.sqlite3"
+    assert restore_business_database_from_hf("tenant-a", restored) is True
+    check = sqlite3.connect(restored)
+    assert check.execute("SELECT name FROM products").fetchone()[0] == "Producto A"
+    assert check.execute("SELECT name FROM sqlite_master WHERE name='web_sessions'").fetchone() is None
+    assert check.execute("SELECT name FROM sqlite_master WHERE name='legacy__Usuarios'").fetchone() is None
+    check.close()
+    assert restore_business_database_from_hf("tenant-b", tmp_path / "wrong.sqlite3") is False
