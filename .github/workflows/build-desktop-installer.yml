@@ -40,7 +40,7 @@ jobs:
           PYTHONPATH: space
         run: |
           python -m py_compile desktop/src/control_system_desktop.py space/app.py space/app/main.py space/app/enterprise_extensions.py space/app/original_logic.py space/app/original_operations.py
-          python -m pytest -q space/tests/test_business_isolation_contract.py space/tests/test_enterprise_extensions.py
+          python -m pytest -q space/tests/test_business_isolation_contract.py space/tests/test_enterprise_extensions.py desktop/tests/test_sync_service.py
 
       - name: Build desktop application
         shell: pwsh
