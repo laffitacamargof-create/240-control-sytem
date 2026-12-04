@@ -4,7 +4,7 @@ The business database and its UI package are separate files under the same
 business directory. UI packages are versioned and never execute arbitrary code.
 """
 from __future__ import annotations
-import gzip, hashlib, json, os, secrets, sqlite3, tempfile
+import gzip, hashlib, json, os, secrets, sqlite3, tempfile, re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -402,6 +402,8 @@ def _mcp_error(request: Request, request_id, code: int, message: str, status: in
 def _mcp_response(request: Request, payload: dict, status: int = 200, headers: dict | None = None):
     accept=request.headers.get("accept","application/json")
     response_headers=headers or {}
+    if accept=="*/*" or not accept:
+        accept="application/json"
     if "application/json" not in accept and "text/event-stream" not in accept:
         raise HTTPException(406,"MCP requiere Accept application/json o text/event-stream.")
     if "text/event-stream" in accept and "application/json" not in accept:
@@ -413,7 +415,7 @@ def _mcp_response(request: Request, payload: dict, status: int = 200, headers: d
 
 def _mcp_business_id(request: Request) -> str:
     business_id=request.headers.get("x-cs240-business-id","").strip()
-    if not business_id or "/" in business_id or "\\\\" in business_id or ".." in business_id:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",business_id):
         raise HTTPException(400,"Falta x-cs240-business-id válido.")
     request.state.current_user={"selected_business_id":business_id,"admin":False}
     return business_id
