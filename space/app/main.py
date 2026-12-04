@@ -253,11 +253,15 @@ def startup():
     # tenant so the same API contract tests exercise real Access business tables.
     # Production keeps auth sessions and the demo tenant physically separate.
     if not is_auth_store_path(DB_PATH):
+        test_context = _REQUEST_DB_PATH.set(DB_PATH)
         try:
+            init_db()  # Isolated integration-test tenant: operational + Access schema.
             with db() as test_connection:
                 LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, test_connection)
         except Exception as exc:
             LEGACY_IMPORT_STATUS = {"available": ACCESS_DB_PATH.is_file(), "imported": False, "error": str(exc)[:300]}
+        finally:
+            _REQUEST_DB_PATH.reset(test_context)
         return
     demo_path = DEMO_DB_PATH
     demo_path.parent.mkdir(parents=True, exist_ok=True)
@@ -721,7 +725,7 @@ class SaleIn(BaseModel):
 def health():
     # This unauthenticated health probe must never inspect tenant business data.
     auth_store_ready = AUTH_DB_PATH.is_file()
-    demo_store_ready = DEMO_DB_PATH.is_file()
+    demo_store_ready = DEMO_DB_PATH.is_file() or (not is_auth_store_path(DB_PATH) and DB_PATH.is_file())
     demo_import_ready = bool(LEGACY_IMPORT_STATUS.get("imported") or LEGACY_IMPORT_STATUS.get("already_current"))
     service_ready = auth_store_ready and demo_store_ready and demo_import_ready
     return {"ok":service_ready,"status":"ok" if service_ready else "degraded",
