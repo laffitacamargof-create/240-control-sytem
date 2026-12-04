@@ -1,5 +1,6 @@
 import os, sqlite3, hashlib, secrets, base64, gzip, json, tempfile, zipfile
 from pathlib import Path, PurePosixPath
+from io import BytesIO
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -1325,7 +1326,7 @@ async def original_classifier_import(request: Request, file: UploadFile = File(.
                 if not candidates:
                     raise HTTPException(400,"El ZIP no contiene una base Access .CAB, .MDB o .ACCDB.")
                 member=candidates[0]
-                source_path=root/("classifier"+member_path.suffix.lower())
+                source_path=root/("classifier"+Path(member.filename).suffix.lower())
                 source_path.write_bytes(archive.read(member))
             elif Path(filename).suffix.lower() in {".cab",".mdb",".accdb"}:
                 source_path=root/("classifier"+Path(filename).suffix.lower())
