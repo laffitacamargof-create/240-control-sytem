@@ -39,7 +39,7 @@ Para construir el instalador se necesita Inno Setup 6 y el bootstrapper oficial 
 - No añadir `data.CAB`, `data.mdb`, tokens, contraseñas ni secretos a commits, artefactos públicos o instaladores.
 - La llave de recuperación se registra en el almacén de credenciales de Windows; nunca debe incrustarse en el código ni en el ejecutable.
 - Cada sincronización requiere una sesión web autenticada y un negocio seleccionado.
-- La sincronización no se considera validada hasta comprobar el almacenamiento privado y el aislamiento entre dos negocios.
+- `240Sync.exe` se instala con acceso directo en Inicio de Windows y vigila el archivo seleccionado aunque la ventana principal esté cerrada. Usa hash SHA-256, ventana de estabilidad, límites de tamaño y reintentos offline; la sesión se guarda en Windows Credential Manager.\n- La vigilancia requiere que Windows esté encendido y que la sesión web no haya expirado. Si expira, vuelve a activar la vigilancia desde la aplicación.\n- La sincronización no se considera validada hasta comprobar el almacenamiento privado y el aislamiento entre dos negocios.
 - El backend debe estar desplegado y configurado antes de habilitar sincronización en producción.
 
 ## Arquitectura y estado
