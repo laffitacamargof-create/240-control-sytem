@@ -151,3 +151,27 @@ def test_multi_line_recipe_consumption_document_posts_all_recipes(tmp_path, monk
         assert posted.status_code == 200, posted.text
         detail = client.get("/api/original/recipe-docs/mermas-ct?limit=10")
         assert detail.status_code == 200
+
+
+def test_consignment_payments_are_cumulative_and_bounded_by_sale_total(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "consignment-payments.sqlite3")
+    with TestClient(main.app) as client:
+        recipe = next(x for x in client.get("/api/original/recipes").json()
+                      if str(x.get("Activa")).lower() in ("true", "1", "-1", "yes") and float(x.get("PVenta") or 0) > 0)
+        price = float(recipe["PVenta"])
+        created = client.post("/api/original/sales", json={
+            "department_id": int(float(recipe["Departamento"])),
+            "consignment": True, "client": "CI client", "delivered_to": "CI receiver",
+            "items": [{"recipe_id": int(recipe["IdCartaTecnica"]), "quantity": 1, "unit_price": price}],
+            "total_cash": 0, "total_transfer": 0
+        })
+        assert created.status_code == 201, created.text
+        sale_id = created.json()["id"]
+        partial = client.post("/api/original/sales/" + str(sale_id) + "/pay?amount=" + str(price / 2))
+        assert partial.status_code == 200, partial.text
+        lower = client.post("/api/original/sales/" + str(sale_id) + "/pay?amount=" + str(price / 4))
+        assert lower.status_code == 400, lower.text
+        over = client.post("/api/original/sales/" + str(sale_id) + "/pay?amount=" + str(price * 1.1))
+        assert over.status_code == 400, over.text
+        full = client.post("/api/original/sales/" + str(sale_id) + "/pay?amount=" + str(price))
+        assert full.status_code == 200, full.text
