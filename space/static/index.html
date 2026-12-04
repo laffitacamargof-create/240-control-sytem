@@ -865,7 +865,7 @@ async function submitEditor(e){
   }else if(editorType==='recepciones'){
     result=await api('original/receipts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       department_id:Number($('eDepartment').value),date:$('eDate').value,supplier:$('eSupplier').value,
-      notes:$('eNotes').value,items:[{code:Number($('eProduct').value),quantity:Number($('eQuantity').value),unit_cost:Number($('eCost').value)}]
+      notes:$('eNotes').value,items:readLineItems('eReceiptLines').map(x=>({code:x.code,quantity:x.quantity,unit_cost:x.unit_cost}))
     })});
     if($('ePostNow').checked)await api('original/receipts/'+result.id+'/post',{method:'POST'});
   }else if(editorType==='ventas'){
@@ -874,7 +874,7 @@ async function submitEditor(e){
       department_id:Number($('eDepartment').value),date:$('eDate').value,notes:$('eNotes').value,
       total_cash:Number($('eCash').value||0),total_transfer:Number($('eTransfer').value||0),
       consignment,client:$('eClient').value,delivered_to:$('eDelivered').value,
-      items:[{recipe_id:Number($('eRecipe').value),quantity:Number($('eQuantity').value),unit_price:Number($('ePrice').value)}]
+      items:readLineItems('eSaleLines').map(x=>({recipe_id:x.recipe_id,quantity:x.quantity,unit_price:x.unit_price}))
     })});
     if($('ePostNow').checked)await api('original/sales/'+result.id+'/post',{method:'POST'});
   }else if(editorType==='pos-return'){
@@ -917,7 +917,7 @@ async function submitEditor(e){
       origin_department_id:editorType==='transferencias'?Number($('eOrigin').value):null,
       client:editorType==='salidas'?$('eClient').value:'',
       date:$('eDate').value,notes:$('eNotes').value,
-      items:[{code:Number($('eProduct').value),quantity:Number($('eQuantity').value)}]
+      items:readLineItems('eStockLines').map(x=>({code:x.code,quantity:x.quantity}))
     };
     result=await api('original/stock-docs/'+editorType,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if($('ePostNow').checked)result=await api('original/stock-docs/'+editorType+'/'+result.id+'/post',{method:'POST'});
