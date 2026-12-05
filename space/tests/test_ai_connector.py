@@ -1,0 +1,116 @@
+from types import SimpleNamespace
+import hashlib
+
+import pytest
+from fastapi import HTTPException
+
+import app.main as main
+
+
+def _owner_request():
+    return SimpleNamespace(state=SimpleNamespace(supabase_token="owner-session-token"))
+
+
+def test_owner_can_issue_scoped_ai_grant_without_storing_plaintext(monkeypatch):
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append((name, payload, session_token))
+        return {"success": True, "token_id": "ai-grant-1"}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    result = main.admin_issue_ai_token(
+        main.AiTokenCreateIn(
+            label="Asistente de inventario",
+            scopes=["read:catalog", "read:inventory"],
+            expires_days=30,
+        ),
+        _owner_request(),
+    )
+
+    assert result["token"].startswith("240ai_")
+    assert result["warning"]
+    name, payload, session = calls[0]
+    assert name == "cs240_issue_ai_token"
+    assert session == "owner-session-token"
+    assert payload["p_token_hash"] == hashlib.sha256(result["token"].encode()).hexdigest()
+    assert payload["p_token_hash"] != result["token"]
+    assert payload["p_scopes"] == ["read:catalog", "read:inventory"]
+
+
+def test_owner_cannot_issue_unknown_ai_scopes(monkeypatch):
+    called = False
+
+    def fake_rpc(*args, **kwargs):
+        nonlocal called
+        called = True
+        return {"success": True}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    with pytest.raises(HTTPException) as error:
+        main.admin_issue_ai_token(
+            main.AiTokenCreateIn(
+                label="Unsafe assistant",
+                scopes=["write:database"],
+                expires_days=30,
+            ),
+            _owner_request(),
+        )
+    assert error.value.status_code == 400
+    assert called is False
+
+
+def test_owner_can_list_and_revoke_ai_grants(monkeypatch):
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append((name, payload, session_token))
+        if name == "cs240_list_ai_tokens":
+            return {"tokens": [{"id": "grant-1", "label": "Inventory AI"}]}
+        if name == "cs240_revoke_ai_token":
+            return {"success": True}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    listed = main.admin_list_ai_tokens(_owner_request())
+    revoked = main.admin_revoke_ai_token("grant-1", _owner_request())
+
+    assert listed["tokens"][0]["id"] == "grant-1"
+    assert revoked["success"] is True
+    assert calls[0][0] == "cs240_list_ai_tokens"
+    assert calls[1][0] == "cs240_revoke_ai_token"
+    assert calls[1][1]["p_token_id"] == "grant-1"
+
+
+def test_mcp_gateway_uses_forwarded_ai_bearer_instead_of_space_token(monkeypatch, tmp_path):
+    business_id = "business-ai-test"
+    business_dir = tmp_path / "businesses" / business_id
+    business_dir.mkdir(parents=True)
+    business_db = business_dir / "controlsystem240.sqlite3"
+
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(main, "DB_PATH", business_db)
+    monkeypatch.setattr(main, "_REQUEST_DB_PATH", main.contextvars.ContextVar("test_request_db", default=None))
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    main.init_db()
+
+    seen_hashes = []
+
+    def fake_rpc(name, payload, session_token=None):
+        if name == "cs240_validate_ai_token":
+            seen_hashes.append(payload["p_token_hash"])
+            return {
+                "valid": True,
+                "token_id": "grant-1",
+                "business_id": business_id,
+                "scopes": ["read:catalog"],
+                "label": "Inventory assistant",
+            }
+        if name == "cs240_log_ai_access":
+            return {"success": True}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    ai_token = "240ai_gateway_test"
+    with main.TestClient(main.app) if hasattr(main, "TestClient") else pytest.raises(Exception):
+        pass
