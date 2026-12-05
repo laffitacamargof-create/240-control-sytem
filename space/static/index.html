@@ -222,7 +222,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter'){offset=0;loadTable()}"><select id="tableSelect" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="offset=0;loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter'){offset=0;loadTable()}"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" onclick="offset=0;loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="goToFirstPage()">Primera</button><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button><button class="btn" onclick="goToLastPage()">Última</button></div>
@@ -294,12 +294,34 @@ async function openModule(id){
  try{
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
-  const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+  const opts=m.available_tables||[];
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
   const masterIds=['departamentos','familias','unidades','red-cajas','razones-gastos'];
-  const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
-  $('tableSelect').style.display=special?'none':'';
+  const specialViews={
+    ventas:['__sales','Vista principal · Ventas'],recepciones:['__receipts','Vista principal · Recepciones'],
+    salidas:['__salidas','Vista principal · Salidas'],mermas:['__mermas','Vista principal · Mermas'],
+    transferencias:['__transferencias','Vista principal · Transferencias'],
+    'cuentas-casa':['__recipe-cuentas-casa','Vista principal · Cuentas casa'],
+    ajustes:['__recipe-cuentas-casa','Vista principal · Ajustes'],'mermas-ct':['__recipe-mermas-ct','Vista principal · Mermas CT'],
+    elaboraciones:['__elaborations','Vista principal · Elaboraciones'],'otros-gastos':['__expenses','Vista principal · Gastos'],
+    'punto-venta':['__pos','Vista principal · Punto de venta'],backup:['__backup','Estado de respaldos'],
+    restore:['__restore','Estado de restauración'],usuarios:['__users','Vista principal · Usuarios'],
+    'cartas-tecnicas':['__recipes','Vista principal · Cartas técnicas'],
+    departamentos:['__master-departamentos','Vista principal · Departamentos'],familias:['__master-familias','Vista principal · Familias'],
+    unidades:['__master-unidades','Vista principal · Unidades'],'red-cajas':['__master-red-cajas','Vista principal · Red de cajas'],
+    'razones-gastos':['__master-razones-gastos','Vista principal · Razones de gastos'],
+    ipv:['__report-ipv','Vista principal · IPV'],'compras-periodo':['__report-compras-periodo','Vista principal · Compras'],
+    'ventas-periodo':['__report-ventas-periodo','Vista principal · Ventas por período'],
+    'ventas-periodo-detallado':['__report-ventas-periodo-detallado','Vista principal · Ventas detalladas'],
+    'salidas-periodo':['__report-salidas-periodo','Vista principal · Salidas por período'],
+    'top-ventas':['__report-top-ventas','Vista principal · Productos más vendidos'],
+    submayor:['__report-submayor','Vista principal · Submayor']
+  };
+  const specialView=specialViews[id]||(m.virtual_view==='stock'?['__stock','Vista principal · Existencias']:null);
+  $('tableSelect').innerHTML=(specialView?'<option value="'+specialView[0]+'">'+specialView[1]+'</option>':'')+opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+  $('tableSelect').style.display=opts.length?'':'none';
   $('tableSelect').disabled=!opts.length;
+  $('tableSelect').onchange=()=>{offset=0;currentTable=$('tableSelect').value;loadTable()};
   $('newButton').style.display='none'; // Web/mobile are read-only for business data.
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
@@ -337,6 +359,7 @@ async function openModule(id){
     $('tableArea').innerHTML='<div class="empty">No hay una tabla disponible para este módulo.</div>';
     $('moduleCount').textContent=(m.pending_tables||[]).join(', ')||'Sin tabla asociada';
   }
+  if(currentTable&&Array.from($('tableSelect').options).some(o=>o.value===currentTable))$('tableSelect').value=currentTable;
  }catch(e){$('moduleInfo').textContent=e.message}
 }
 function paginationLabel(){const pages=Math.max(1,Math.ceil(totalRows/pageSize));const page=Math.min(pages,Math.floor(offset/pageSize)+1);const start=totalRows?offset+1:0;const end=Math.min(offset+pageSize,totalRows);return 'Página '+page+' de '+pages+' · '+start+'–'+end+' de '+totalRows;}
