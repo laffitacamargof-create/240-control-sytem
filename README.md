@@ -3,9 +3,9 @@
 Plataforma empresarial multinegocio para consultar y sincronizar información del sistema de ventas OptimaVentas, preservando la aplicación heredada.
 
 ## Componentes
-- Interfaz web estándar y PWA: `space/static/`
+- Interfaz web para navegador: `space/static/`
 - Backend FastAPI: `space/app/`
-- Aplicación Android de consulta: `android/`
+- Acceso desde Android mediante el navegador; no se distribuye APK ni instalador móvil.
 - Aplicación Windows de consulta web: `desktop_web/`
 - Cliente Windows de sincronización local: `desktop_sync/`
 - Migraciones y seguridad de datos: `supabase/migrations/`
@@ -18,7 +18,7 @@ Abre la interfaz original directamente desde el navegador del teléfono o de la 
 
 https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
-No necesitas instalar APK ni descargar aplicaciones. La interfaz web original se sirve desde el Hugging Face Space privado; el backend y la base de datos permanecen en los servicios protegidos.
+No necesitas instalar APK ni descargar aplicaciones. La interfaz se abre directamente en el navegador; no hay botón de instalación ni redirección a GitHub Pages. El backend y la base de datos permanecen en los servicios protegidos.
 
 El espacio privado del backend está aquí: https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
