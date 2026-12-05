@@ -51,3 +51,7 @@ En **GitHub → Settings → Secrets and variables → Actions** crea estos secr
 - `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
 
 El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
+
+## Protección de escritura y uso simultáneo
+
+Antes de crear una copia, el agente comprueba que OptimaVentas/Sistema de Ventas no esté ejecutándose, que no existan bloqueos Jet/ACE y que no haya otro escritor coordinado mediante el mutex de Windows. Si no puede comprobarlo, se detiene de forma conservadora. La sincronización actual es de solo lectura y no escribe de vuelta en data.CAB.
