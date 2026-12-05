@@ -30,6 +30,27 @@ ACCESS_DB_PATH = Path(_configured_access) if _configured_access else (
     DATA_DIR / "data.CAB" if (DATA_DIR / "data.CAB").is_file() else APP_ROOT / "data.CAB"
 )
 LEGACY_IMPORT_STATUS = {"available": False, "reason": "not_checked"}
+_ELTOQUE_CACHE = {"rates": None, "fetched_at": None, "expires_at": 0.0}
+
+def _parse_eltoque_rates(payload):
+    """Parse the documented TRMI response shape without changing provider values."""
+    if not isinstance(payload, dict):
+        raise ValueError("Respuesta de elTOQUE no válida.")
+    source = payload.get("tasas") or payload.get("rates") or payload.get("data")
+    if isinstance(source, dict) and isinstance(source.get("tasas"), dict):
+        source = source["tasas"]
+    if not isinstance(source, dict):
+        raise ValueError("La respuesta de elTOQUE no contiene el objeto de tasas.")
+    usd = source.get("USD")
+    eur = source.get("ECU", source.get("EUR"))
+    try:
+        usd, eur = float(usd), float(eur)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("elTOQUE no devolvió valores numéricos para USD y EUR.") from exc
+    if not (0 < usd < 1000000 and 0 < eur < 1000000):
+        raise ValueError("Las tasas recibidas de elTOQUE están fuera del rango válido.")
+    return {"USD": usd, "EUR": eur}
+
 
 def _download_business_cab(business_id: str):
     """Resolve only this business' CAB from the private Hugging Face dataset."""
@@ -847,6 +868,39 @@ class SaleLine(BaseModel):
 class SaleIn(BaseModel):
     items: list[SaleLine] = Field(min_length=1)
     payment_method: str = "cash"
+
+@app.get("/api/exchange-rates")
+async def exchange_rates(request: Request):
+    """Server-side proxy for elTOQUE TRMI; the provider token never reaches clients."""
+    now = datetime.now(timezone.utc)
+    cached = _ELTOQUE_CACHE
+    if cached["rates"] and cached["expires_at"] > now.timestamp():
+        return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True}
+    token = os.getenv("ELTOQUE_API_TOKEN", "").strip()
+    if not token:
+        if cached["rates"]:
+            return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
+        raise HTTPException(503, "Falta configurar ELTOQUE_API_TOKEN como secreto del servidor.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=False) as client:
+            response = await client.get("https://tasas.eltoque.com/v1/trmi", headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+        response.raise_for_status()
+        rates = _parse_eltoque_rates(response.json())
+    except httpx.HTTPStatusError as exc:
+        if cached["rates"]:
+            return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
+        if exc.response.status_code == 401:
+            raise HTTPException(503, "El token de la API de elTOQUE no es válido o no está autorizado.") from exc
+        if exc.response.status_code == 429:
+            raise HTTPException(503, "elTOQUE limitó temporalmente las consultas. Se conservará la última tasa válida.") from exc
+        raise HTTPException(502, "No se pudo consultar la API de elTOQUE.") from exc
+    except (httpx.HTTPError, ValueError, TypeError):
+        if cached["rates"]:
+            return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
+        raise HTTPException(502, "No se pudo obtener una tasa válida de elTOQUE.")
+    fetched_at = now.isoformat()
+    _ELTOQUE_CACHE.update({"rates": rates, "fetched_at": fetched_at, "expires_at": now.timestamp() + 900})
+    return {"rates": rates, "source": "elTOQUE", "fetched_at": fetched_at, "cached": False}
 
 @app.get("/api/health")
 def health():
