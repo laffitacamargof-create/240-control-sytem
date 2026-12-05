@@ -1286,7 +1286,8 @@ $('editorForm').addEventListener('submit',submitEditor);
 function currencyStorageKey(){return 'cs240_rates_business_'+String(activeBusinessId||'global')}
 function loadManualCurrencyRates(){
  const local=(()=>{try{return JSON.parse(localStorage.getItem(currencyStorageKey())||'{}')}catch(e){return {}}})();
- const r=businessSettings.exchange_rates||chainSettings.exchange_rates||local;
+ const scope=$('settingsScope')?.value||'business';
+ const r=scope==='chain'&&canManageChain?(chainSettings.exchange_rates||{}):(businessSettings.exchange_rates||chainSettings.exchange_rates||local);
  return {USD:Number(r.USD)||0,EUR:Number(r.EUR)||0};
 }
 async function setCurrencyMode(save=true){
@@ -1313,7 +1314,7 @@ async function saveManualCurrencyRates(){
  if(!(USD>0&&EUR>0)){alert('Introduce tasas mayores que cero para USD y EUR por separado.');return}
  const scope=$('settingsScope')?.value||'business';
  currencyRates={USD,EUR,source:'manual'};
- try{await persistScopedSettings(scope,{exchange_rates:{USD,EUR},currency_mode:'manual'});localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}));$('currencySource').textContent='Tasas manuales guardadas en '+(scope==='chain'&&canManageChain?'la cadena':'este negocio')+'.';convertCurrency()}
+ try{await persistScopedSettings(scope,{exchange_rates:{USD,EUR},currency_mode:'manual'});if(!(scope==='chain'&&canManageChain))localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}));$('currencySource').textContent='Tasas manuales guardadas en '+(scope==='chain'&&canManageChain?'la cadena':'este negocio')+'.';convertCurrency()}
  catch(e){alert('No se pudieron guardar las tasas en el servidor. Se conservará el valor local si el navegador lo permite.');try{localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}))}catch(_e){}}
 }
 function convertCurrency(){
@@ -1334,7 +1335,11 @@ $('currencyAmount')?.addEventListener('input',convertCurrency);
 $('currencyFrom')?.addEventListener('change',convertCurrency);
 $('currencyTo')?.addEventListener('change',convertCurrency);
 
-$('settingsScope')?.addEventListener('change',()=>{applySectionTheme();if($('currencyMode'))setCurrencyMode(false)});
+$('settingsScope')?.addEventListener('change',()=>{
+ const scope=$('settingsScope').value;
+ $('currencyMode').value=(scope==='chain'&&canManageChain?chainSettings.currency_mode:businessSettings.currency_mode)||chainSettings.currency_mode||'auto';
+ applySectionTheme();if($('currencyMode'))setCurrencyMode(false)
+});
 $('resetBusinessSettings')?.addEventListener('click',async()=>{
  if(!confirm('¿Restablecer los ajustes de este negocio para que herede los valores de la cadena?'))return;
  businessSettings={};
@@ -1379,7 +1384,8 @@ function applySectionTheme(){
  let value=businessSettings.theme||chainSettings.theme||'original';
  try{
   const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';
-  value=businessSettings.theme||localStorage.getItem(base+'default')||chainSettings.theme||'original';
+  const scope=$('settingsScope')?.value||'business';
+  value=scope==='chain'&&canManageChain?(chainSettings.theme||'original'):(businessSettings.theme||localStorage.getItem(base+'default')||chainSettings.theme||'original');
   if(currentModule?.id){
    const moduleTheme=(businessSettings.module_themes||{})[currentModule.id]||localStorage.getItem(base+'module_'+currentModule.id);
    if(moduleTheme){value=moduleTheme;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false;
