@@ -13,7 +13,7 @@ import os
 import subprocess
 from pathlib import Path
 
-MUTEX_NAME = r"Global\\ControlSystem240_DataCab_Writer"
+MUTEX_NAME = r"Global\ControlSystem240_DataCab_Writer"
 LEGACY_PROCESS_NAMES = {"optimaventas.exe", "sistemaventas.exe"}
 
 
