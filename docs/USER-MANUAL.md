@@ -16,10 +16,10 @@ Plataforma de gestión comercial para consultar información empresarial, operar
 5. Para sincronizar el escritorio, generar un token desde el negocio correcto y completar el asistente del cliente Windows.
 
 ## Informes
-Los reportes se consultan desde los módulos de informes. La visualización gráfica permite seleccionar tipo, dimensión, métrica y cantidad de registros. La exportación PDF debe probarse en el navegador destino antes de distribuir como versión estable.
+Los reportes se consultan desde los módulos de informes. La visualización gráfica permite seleccionar tipo, dimensión, métrica y cantidad de registros. El botón **Descargar informe PDF** prepara una versión imprimible con los datos y, si la gráfica está visible, la incluye. En el diálogo de impresión se elige **Guardar como PDF**.
 
 ## Monedas
-La tasa de elTOQUE es una referencia del mercado informal cubano, no una tasa oficial ni un precio garantizado de transacción. El acceso directo a la API de elTOQUE requiere una credencial de aplicación emitida por el proveedor. Esa credencial debe configurarse como secreto del servidor y nunca dentro del JavaScript público. Si no está configurada, la modalidad manual debe permitir introducir tasas separadas de USD/CUP y EUR/CUP, identificando la fecha y el responsable del cambio.
+El conversor admite CUP, USD y EUR en ambos sentidos. La modalidad automática consulta la API oficial de tasas de elTOQUE desde el servidor, mantiene una caché temporal y muestra la fecha de actualización. La credencial emitida por el proveedor se configura como secreto `ELTOQUE_API_TOKEN` en Hugging Face Spaces; nunca se incluye en JavaScript público. La modalidad manual permite introducir USD/CUP y EUR/CUP por separado y guarda las tasas en el navegador para el negocio activo. La tasa de elTOQUE es referencial, no oficial ni un precio garantizado de transacción.
 
 ## Seguridad
 - No publicar contraseñas, tokens, claves API, licencias ni archivos `.env`.
