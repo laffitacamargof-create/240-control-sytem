@@ -272,11 +272,26 @@ def put_interface(payload: UIConfig, request: Request):
     path = _ui_path(request)
     path.parent.mkdir(parents=True, exist_ok=True)
     content = payload.model_dump()
+    business_id = _business_id(request)
+    version = str(content.get("version", "1.0.0"))
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,30}", version):
+        raise HTTPException(400, "La versión debe contener solo letras, números, punto, guion o guion bajo.")
+    version_dir = path.parent / "versions"
+    version_dir.mkdir(parents=True, exist_ok=True)
+    version_path = version_dir / f"{version}.json"
+    serialized = json.dumps(content, ensure_ascii=False, separators=(",",":"))
+    if version_path.exists() and version_path.read_text("utf-8") != serialized:
+        raise HTTPException(409, "Esa versión ya fue publicada con otro contenido. Incrementa el número de versión.")
+    if not version_path.exists():
+        version_temp = version_path.with_suffix(".tmp")
+        version_temp.write_text(serialized, encoding="utf-8")
+        version_temp.replace(version_path)
+        _save_hf(version_path, f"businesses/{business_id}/interface/versions/{version}.json")
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(content, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
+    temp.write_text(serialized, encoding="utf-8")
     temp.replace(path)
-    result = _save_hf(path, f"businesses/{_business_id(request)}/interface/manifest.json")
-    return {"success":True,"mode":"custom","business_id":_business_id(request),**result}
+    result = _save_hf(path, f"businesses/{business_id}/interface/manifest.json")
+    return {"success":True,"mode":"custom","business_id":business_id,"version":version,**result}
 
 @router.delete("/api/business/interface")
 def delete_interface(request: Request):
