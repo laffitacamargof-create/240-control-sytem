@@ -1,84 +1,86 @@
-# 240 Control System — API de lectura y servidor MCP
+# 240 Control System — conector de IA y API de lectura
 
-## MCP remoto (protocolo 2026-07-28)
+## Conectar el asistente de IA del negocio
 
-Endpoint único Streamable HTTP:
+El propietario o administrador autorizado puede emitir, administrar y revocar conexiones desde la aplicación web:
 
-`POST https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fmcp`
+1. Iniciar sesión en **240 Control System**.
+2. Abrir el negocio que se desea conectar.
+3. Pulsar **Conectar IA**.
+4. Asignar un nombre, elegir vencimiento y marcar únicamente los permisos necesarios.
+5. Crear la autorización y copiar el token. El token completo se muestra una sola vez.
+6. En el cliente MCP del asistente, registrar la dirección y los encabezados que muestra la interfaz.
 
-Encabezados requeridos:
+La autorización se vincula al negocio activo. Cada token tiene su propia lista de permisos y fecha de vencimiento. El propietario puede consultar las conexiones activas y revocarlas desde el mismo panel.
 
-- `apikey: <SUPABASE_PUBLISHABLE_KEY>`
-- `Authorization: Bearer <TOKEN_240AI>`
-- `Content-Type: application/json`
-- `Accept: application/json, text/event-stream`
-- `MCP-Protocol-Version: 2026-07-28`
-- `Mcp-Method: server/discover`, `tools/list` o `tools/call`
-- `Mcp-Name: <nombre_de_herramienta>` para `tools/call`
+### Endpoint público del gateway
 
-Cada solicitud moderna incluye en `params._meta`:
+El Space de Hugging Face permanece privado. Los clientes externos deben usar el gateway público de Supabase, que autentica el acceso al Space privado y reenvía el token de IA del propietario en un encabezado separado:
 
-```json
+\`POST https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fmcp\`
+
+Encabezados:
+
+- \`apikey: <SUPABASE_PUBLISHABLE_KEY>\` — clave pública publishable del proyecto; nunca usar una clave \`service_role\` o \`secret\`.
+- \`Authorization: Bearer <TOKEN_240AI>\` — token privado generado en el panel **Conectar IA**.
+- \`Content-Type: application/json\`
+- \`Accept: application/json, text/event-stream\`
+- \`MCP-Protocol-Version: 2026-07-28\`
+- \`Mcp-Method: server/discover\`, \`tools/list\` o \`tools/call\`
+- \`Mcp-Name: <nombre_de_herramienta>\` para \`tools/call\`
+
+La interfaz muestra una configuración de referencia con el endpoint, el token y la clave publishable del proyecto. El formato exacto de importación puede variar entre clientes MCP.
+
+### Descubrimiento MCP
+
+El servidor es stateless y usa Streamable HTTP. No necesita handshake \`initialize\`, \`notifications/initialized\`, \`ping\` ni sesiones de transporte. Cada solicitud moderna incluye en \`params._meta\`:
+
+\`\`\`json
 {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-  "io.modelcontextprotocol/clientInfo": {"name": "NombreCliente", "version": "1.0"},
+  "io.modelcontextprotocol/clientInfo": {
+    "name": "NombreCliente",
+    "version": "1.0"
+  },
   "io.modelcontextprotocol/clientCapabilities": {}
 }
-```
+\`\`\`
 
-El servidor es stateless: no usa `initialize`, `notifications/initialized`, `ping` ni sesiones MCP de transporte. Implementa `server/discover`, `tools/list` y `tools/call`; los resultados modernos incluyen `resultType`, identidad del servidor en `_meta` y, en respuestas cacheables, `ttlMs` y `cacheScope`. Se conserva compatibilidad básica con el handshake legado `2025-03-26`.
+Para \`tools/call\`, el campo \`params.name\` debe coincidir con el encabezado \`Mcp-Name\`. Se conserva compatibilidad básica con clientes del protocolo \`2025-03-26\`.
 
-## Emisión y revocación de autorizaciones IA
+## Permisos disponibles
 
-Con una sesión de propietario o administrador:
+- \`read:dashboard\` — indicadores y resumen.
+- \`read:catalog\` — catálogo de tablas y estructura consultable.
+- \`read:inventory\` — productos, existencias e inventario.
+- \`read:sales\` — ventas y punto de venta.
+- \`read:purchases\` — compras y proveedores.
+- \`read:finance\` — información financiera y caja.
+- \`read:operations\` — operaciones e informes restantes.
 
-- `POST /api/admin/ai-tokens` — emitir un token.
-- `GET /api/admin/ai-tokens` — listar etiquetas, permisos, expiración y estado.
-- `DELETE /api/admin/ai-tokens/{token_id}` — revocar.
+Los permisos se comprueban en cada consulta. La autorización no permite escritura ni ejecución de acciones empresariales. Los tokens se almacenan como hashes y nunca se vuelven a mostrar después de su emisión.
 
-Ejemplo de cuerpo:
+## Herramientas MCP
 
-```json
-{
-  "label": "Asistente de inventario",
-  "scopes": ["read:catalog", "read:inventory"],
-  "expires_days": 30
-}
-```
+- \`get_dashboard\`
+- \`list_business_data_tables\`
+- \`query_business_table\`
+- \`get_original_business_report\`
 
-Permisos admitidos:
-
-- `read:dashboard`
-- `read:catalog`
-- `read:inventory`
-- `read:sales`
-- `read:purchases`
-- `read:finance`
-- `read:operations`
-
-El token queda ligado a un negocio y a sus permisos. Solo se almacena su hash y el valor original se muestra una vez. Cada herramienta verifica permisos y registra la consulta.
-
-## Herramientas MCP iniciales
-
-- `get_dashboard`
-- `list_business_data_tables`
-- `query_business_table`
-- `get_original_business_report`
-
-Las consultas de tablas e informes usan `offset`, `limit`, `total` y `has_more`; el cliente debe recorrer las páginas hasta terminar. Las tablas sensibles `Usuarios` y `Config` no se publican.
+Las consultas usan paginación con \`offset\`, \`limit\`, \`total\` y \`has_more\`. El cliente debe solicitar las páginas sucesivas hasta que \`has_more=false\`. Se excluyen las tablas sensibles de autenticación.
 
 ## API general de lectura
 
-- `GET /api/v1/catalog`
-- `GET /api/v1/tables/{table_name}`
-- `GET /api/v1/reports/{report_type}`
+- \`GET /api/v1/catalog\`
+- \`GET /api/v1/tables/{table_name}\`
+- \`GET /api/v1/reports/{report_type}\`
 
-Todas las rutas verifican el token, el negocio asociado y los permisos. La API y MCP no pueden modificar `data.CAB`; esas operaciones pertenecen a 240 Control System Desktop.
+Todas las rutas verifican el token, el negocio asociado y los permisos. La aplicación web, la móvil y el conector IA no modifican \`data.CAB\`. Las escrituras empresariales y la sincronización del archivo original corresponden al cliente Windows autorizado.
 
-## Personalización por negocio
+## Auditoría y revocación
 
-La tabla `cs240_business_ui` conserva el modo de interfaz, la ruta de la interfaz personalizada, la versión y la configuración JSON de cada negocio. Los RPC `cs240_get_business_ui` y `cs240_set_business_ui` aplican el aislamiento de negocio y exigen rol owner/admin para cambiar la configuración. La carga/publicación de archivos de interfaz y el selector/iframe de ejecución todavía deben integrarse.
+Cada consulta MCP registra el token, recurso y cantidad de filas cuando el registro de auditoría está disponible. Revocar una autorización impide las nuevas consultas con ese token. La revocación no elimina el historial de auditoría.
 
 ## Compatibilidad
 
-El transporte moderno implementa la revisión oficial 2026-07-28 de Streamable HTTP. Los clientes antiguos que utilicen el handshake 2025-03-26 pueden usar el camino de compatibilidad. Antes de anunciar compatibilidad universal se deben ejecutar pruebas de interoperabilidad con clientes MCP concretos.
+El transporte moderno implementa la revisión MCP \`2026-07-28\` de Streamable HTTP. Se mantiene compatibilidad básica con \`2025-03-26\`. Antes de anunciar compatibilidad universal deben ejecutarse pruebas de interoperabilidad con cada cliente MCP concreto.
