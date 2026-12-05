@@ -38,3 +38,12 @@ El cliente está en `desktop_sync/`. El flujo `.github/workflows/build-windows-i
 
 ## Limitaciones y estado de validación
 Este documento describe la arquitectura y el uso previsto. No declara equivalencia total con cada formulario del programa original ni certifica una versión estable. La publicación debe acompañarse de resultados de pruebas reales para cada módulo, sincronización, permisos, instaladores y recuperación.
+
+## Secretos necesarios para activar funciones protegidas
+
+En **GitHub → Settings → Secrets and variables → Actions** crea estos secretos del repositorio:
+
+- `ELTOQUE_API_TOKEN`: token privado emitido por elTOQUE para habilitar la tasa automática.
+- `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
+
+El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
