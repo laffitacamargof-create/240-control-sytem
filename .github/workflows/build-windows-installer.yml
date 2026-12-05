@@ -4,9 +4,16 @@ on:
   push:
     branches:
       - rebuild/activate-tenant-extensions
+      - rebuild/sistema-ventas-web-api
     tags:
       - "desktop-v*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a publicar, por ejemplo 0.1.1"
+        required: true
+        default: "0.1.1"
+        type: string
 
 permissions:
   contents: write
@@ -21,17 +28,42 @@ jobs:
           python-version: "3.11"
       - name: Install build dependencies
         run: python -m pip install --upgrade pyinstaller requests pywin32
+      - name: Validate PowerShell installer scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @("desktop_sync/install.ps1", "desktop_sync/update.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $errors | Format-List; throw "PowerShell syntax validation failed: $file" }
+          }
       - name: Build standalone Windows executable
         run: pyinstaller --noconfirm --clean --onefile --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
       - name: Write installer version
         shell: pwsh
         run: |
-          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } else { "0.1.0" }
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } else { "0.1.0" }
           Set-Content -Path dist/version.txt -Value $version -NoNewline
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build Setup.exe
         run: iscc desktop_sync/ControlSystem240.iss
+      - name: Smoke-test installed executable and uninstaller
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "dist/setup/ControlSystem240-Setup.exe").Path
+          Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          $root = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
+          $exe = Join-Path $root "ControlSystem240.exe"
+          if (-not (Test-Path $exe)) { throw "The installer did not install ControlSystem240.exe" }
+          $installedVersion = (& $exe --version).Trim()
+          $expectedVersion = (Get-Content (Join-Path $root "version.txt") -Raw).Trim()
+          if ($installedVersion -ne $expectedVersion) { throw "Installed version mismatch: $installedVersion != $expectedVersion" }
+          if (-not (Test-Path (Join-Path $root "update.ps1"))) { throw "Updater script missing after installation" }
+          $uninstaller = Join-Path $root "unins000.exe"
+          if (-not (Test-Path $uninstaller)) { throw "Inno Setup uninstaller missing" }
+          Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          if (Test-Path $exe) { throw "Uninstall smoke test left the application executable behind" }
       - name: Generate installer checksum
         shell: pwsh
         run: (Get-FileHash dist/setup/ControlSystem240-Setup.exe -Algorithm SHA256).Hash.ToLower() + "  ControlSystem240-Setup.exe" | Set-Content dist/setup/SHA256SUMS.txt
@@ -45,11 +77,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/desktop-v') || contains(github.event.head_commit.message, '[release-desktop]')
+        if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-desktop]')
         uses: softprops/action-gh-release@v2
         with:
-          name: Control System 240 ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || 'desktop-v0.1.0' }}
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || 'desktop-v0.1.0' }}
+          name: Control System 240 ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.0') }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.0') }}
           target_commitish: ${{ github.sha }}
           files: |
             dist/setup/ControlSystem240-Setup.exe
