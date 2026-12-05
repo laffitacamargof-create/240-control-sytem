@@ -1,7 +1,1 @@
-# Sistema original OptimaVentas
-
-Este directorio agrupa los artefactos heredados que estaban dispersos en la raíz del repositorio: recursos WinForms (.resx), el proyecto .NET Framework (.csproj) y el archivo comprimido original disponible en el repositorio.
-
-**Importante:** en el árbol Git inspeccionado no aparecen archivos fuente C# (.cs) individuales ni una solución (.sln). El archivo `sistema de venta.rar` se conserva sin modificar como paquete fuente heredado. Antes de afirmar que el código fuente completo está publicado, hay que extraerlo, inspeccionarlo y verificar qué contiene; no se debe sustituir ni reconstruir a ciegas.
-
-La aplicación original debe preservarse. Los componentes web y el sincronizador son complementos y no reemplazan la lógica empresarial de OptimaVentas.
+# OptimaVentas - paquete heredado\n\nEl código fuente recuperado y organizado está en la carpeta source/. El archivo comprimido original se retiró de la rama pública después de extraerlo, porque contenía una contraseña de base de datos incrustada. La contraseña ya no aparece en el código actual; usa OPTIMAVENTAS_DB_PASSWORD como variable de entorno privada.\n\nEl historial Git anterior puede seguir conservando el archivo comprimido original. Por seguridad, rota la contraseña de data.CAB y, si necesitas eliminar completamente el secreto del historial público, purga el historial con una reescritura coordinada de ramas y etiquetas.\n
