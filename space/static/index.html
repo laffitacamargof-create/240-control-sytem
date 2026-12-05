@@ -321,8 +321,10 @@ tr:hover td{background:#f1f6ff}
 .currency-panel input,.currency-panel select{min-height:36px;min-width:110px;max-width:100%;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--input,#fff);color:var(--ink,#172536)}
 .currency-panel strong{display:block;font-size:22px;margin:12px 0;color:var(--accent,#173b5b)}
 .currency-panel p{font-size:11px;line-height:1.45;margin-bottom:0}
+#settingsFloatingButton{display:none;position:fixed;left:14px;bottom:16px;z-index:70;border:1px solid #b8cce2;border-radius:999px;padding:12px 17px;background:#173b5b;color:#fff;font-weight:800;box-shadow:0 8px 26px #10243b44;cursor:pointer}
+@media(max-width:760px){#settingsFloatingButton{display:block}.toolbar{padding-bottom:12px}.menubar{position:relative;top:auto;z-index:35}}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
-<style>@media(max-width:760px){.toolbar .global-search{flex:0 0 100%;min-width:100%;order:-1}.toolbar{flex-wrap:wrap;overflow:visible}}</style>
+<style>@media(max-width:760px){.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;flex-wrap:initial;position:relative;top:auto}.toolbar>.tool{width:100%;min-width:0}.toolbar .global-search{grid-column:1/-1;order:-1;display:flex!important;flex:initial;min-width:0!important;width:100%;max-width:none}.toolbar .global-search input{width:100%;min-width:0!important;height:42px!important}.toolbar .global-search button{min-height:42px}.toolbar .readonly-note,.toolbar .statusline{grid-column:1/-1}.toolbar .statusline{width:100%;margin:0}}</style>
 </head>
 <body><div class="app">
 <header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
@@ -344,7 +346,7 @@ tr:hover td{background:#f1f6ff}
  <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
  <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
  <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.1/app-debug.apk" download="240-Control-System-Android.apk">Descargar e instalar aplicación Android (APK)</a><p class="settings-note">En Android, el navegador descarga el APK; abre el archivo desde Descargas y confirma Instalar. Es un paso de seguridad obligatorio de Android; la web no puede instalar paquetes silenciosamente.</p>
+ <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.2/app-debug.apk" download="240-Control-System-Android.apk">Descargar e instalar aplicación Android (APK)</a><p class="settings-note">En Android, el navegador descarga el APK; abre el archivo desde Descargas y confirma Instalar. Es un paso de seguridad obligatorio de Android; la web no puede instalar paquetes silenciosamente.</p>
  <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
  <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
@@ -406,7 +408,7 @@ tr:hover td{background:#f1f6ff}
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en los registros"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" id="searchSubmitButton" type="button">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
-<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Mostrar registros <select id="reportChartLimit"><option value="20">20</option><option value="50">50</option><option value="100">100</option><option value="250">250</option><option value="all">Todos</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn primary" id="downloadReportPdf" type="button">Descargar informe PDF</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
+<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Mostrar registros <select id="reportChartLimit"><option value="20">20</option><option value="50">50</option><option value="100">100</option><option value="250">250</option><option value="all">Todos</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn primary" id="downloadReportPdf" type="button">Guardar informe en PDF</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pageFirstButton" type="button" onclick="goToFirstPage()">Primera</button><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button><button class="btn" id="pageLastButton" type="button" onclick="goToLastPage()">Última</button></div>
 </div></section>
@@ -414,6 +416,7 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
+<button id="settingsFloatingButton" type="button" onclick="toggleSettingsMenu()" aria-label="Abrir ajustes">⚙ Ajustes</button>
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -729,7 +732,7 @@ async function deleteProduct(code){
 }
 let reportChartInstance=null;
 let reportChartRows=[];
-function isReportModule(){return !!(currentTable&&(currentTable.startsWith('__report-')||currentTable==='__stock'))}
+function isReportModule(){return !!(currentModule&&(currentTable&&(currentTable.startsWith('__report-')||currentTable==='__stock')||['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'].includes(currentModule.id)))}
 function setReportChartVisibility(){
  const tools=$('reportChartTools');if(!tools)return;
  tools.style.display=isReportModule()?'block':'none';
@@ -830,7 +833,7 @@ async function downloadReportPdf(){
   const body=rows.map(row=>'<tr>'+cols.map(col=>'<td>'+escapeHtml(row[col])+'</td>').join('')+'</tr>').join('');
   const table='<table><thead><tr>'+cols.map(col=>'<th>'+escapeHtml(col)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
   const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px Arial,sans-serif;color:#172536}h1{font-size:18px;margin:0 0 6px}p{color:#526273}.chart{margin:16px 0;max-width:100%;overflow:hidden}.chart svg{max-width:100%;height:auto}table{border-collapse:collapse;width:100%;font-size:8px}th,td{border:1px solid #b8c4d0;padding:4px;text-align:left;overflow-wrap:anywhere}th{background:#e8eef4}tr{break-inside:avoid}</style></head><body><h1>'+escapeHtml(title)+'</h1><p>240 Control System · Generado: '+escapeHtml(new Date().toLocaleString('es-ES'))+' · Registros: '+rows.length+'</p>'+(svg?'<section class="chart">'+svg+'</section>':'')+table+'</body></html>';
-  popup.document.open();popup.document.write(html);popup.document.close();popup.focus();setTimeout(()=>{if(!popup.closed)popup.print()},350);
+  popup.document.open();popup.document.write(html);popup.document.close();popup.document.title=title.replace(/[\\\\/:*?\"<>|]+/g,'-')+' - 240 Control System';popup.focus();setTimeout(()=>{if(!popup.closed)popup.print()},350);
  }catch(e){if(popup&&!popup.closed)popup.close();alert('No se pudo preparar el PDF: '+e.message)}
  finally{if(button){button.disabled=false;button.textContent='Descargar informe PDF'}}
 }
@@ -926,19 +929,21 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
   if(currentTable.startsWith('__report-')){
     const type=currentTable.slice(9);
     const filtering=Boolean(q);
-    let url='v1/reports/'+type+'?offset='+(filtering?0:offset)+'&limit='+(filtering?100000:pageSize);
+    let url='original/reports/'+type+'?limit=100000';
     if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id);
     const result=await api(url);
-    let rows=result.rows||[];
+    let rows=Array.isArray(result)?result:(result.rows||[]);
     if(filtering)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
-    const total=filtering?rows.length:(result.total??rows.length);
-    const mapped=rows.slice(filtering?offset:0,filtering?offset+pageSize:undefined).map(r=>{
+    const total=rows.length;
+    const mapped=rows.slice(offset,offset+pageSize).map(r=>{
       const x={...r};
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
     if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,total);return;
+    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,total);
+    await showReportChart();
+    return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=100000');
@@ -1411,7 +1416,7 @@ try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme(
 
 let deferredPwaPrompt=null;
 const installPwaButton=$('installPwa');
-const ANDROID_APK_URL='https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.1/app-debug.apk';
+const ANDROID_APK_URL='https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.2/app-debug.apk';
 const isAndroidDevice=/Android/i.test(navigator.userAgent);
 const isEmbeddedAndroidWebView=/;\s*wv\)|\bVersion\/\d+\.\d+.*Chrome/i.test(navigator.userAgent);
 if(installPwaButton&&isAndroidDevice&&!isEmbeddedAndroidWebView)installPwaButton.style.display='inline-block';
@@ -1442,36 +1447,13 @@ async function runGlobalSearch(){
  const query=(input?.value||'').trim();
  if(query.length<2){alert('Escribe al menos 2 caracteres para buscar.');input?.focus();return}
  if(!authToken){alert('Inicia sesión para buscar en los datos del negocio.');return}
- panel.style.display='block';content.textContent='Buscando en productos y tablas del negocio…';
+ panel.style.display='block';content.textContent='Buscando en todos los registros autorizados…';
  if(button){button.disabled=true;button.textContent='Buscando…'}
  try{
-  const [products,tables]=await Promise.all([
-   api('original/products?q='+encodeURIComponent(query)).catch(()=>[]),
-   api('legacy/tables').catch(()=>[])
-  ]);
-  const found=[];
-  for(const p of (Array.isArray(products)?products:[]).slice(0,12)){
-   found.push({source:'Productos',title:p.name||p.nombre||'Producto',detail:Object.entries(p).slice(0,6).map(([k,v])=>k+': '+String(v??'')).join(' · ')});
-  }
-  const searchable=(Array.isArray(tables)?tables:[]).filter(t=>t&&t.name&&!['Usuarios','Config'].includes(t.name));
-  for(let i=0;i<searchable.length;i+=6){
-   const batch=searchable.slice(i,i+6);
-   const results=await Promise.all(batch.map(async table=>{
-    try{return {table:table.name,data:await api('legacy/tables/'+encodeURIComponent(table.name)+'?q='+encodeURIComponent(query)+'&offset=0&limit=5')}}
-    catch(e){return {table:table.name,data:null}}
-   }));
-   for(const result of results){
-    const rows=result.data?.rows||[];
-    for(const row of rows.slice(0,5)){
-     found.push({source:result.table,title:Object.values(row).filter(v=>v!==null&&v!=='').slice(0,2).join(' · ')||result.table,detail:Object.entries(row).slice(0,7).map(([k,v])=>k+': '+String(v??'')).join(' · ')});
-     if(found.length>=40)break;
-    }
-    if(found.length>=40)break;
-   }
-   if(found.length>=40)break;
-  }
+  const data=await api('search?q='+encodeURIComponent(query)+'&limit=40');
+  const found=Array.isArray(data.results)?data.results:[];
   if(!found.length){content.innerHTML='<p class="muted">No se encontraron coincidencias para «'+esc(query)+'».</p>';return}
-  content.innerHTML='<p class="muted">'+found.length+' coincidencia(s) encontradas. Se muestran hasta 40 resultados.</p><div style="display:grid;gap:8px">'+found.map((item,index)=>'<article style="padding:10px;border:1px solid var(--line,#d8e0e8);border-radius:8px;background:var(--surface,#fff)"><strong>'+esc(item.title)+'</strong><div class="muted" style="font-size:11px;margin:3px 0">'+esc(item.source)+'</div><div style="font-size:12px;overflow-wrap:anywhere">'+esc(item.detail)+'</div></article>').join('')+'</div>';
+  content.innerHTML='<p class="muted">'+Number(data.count||found.length)+' coincidencias encontradas</p><div style="display:grid;gap:8px">'+found.map(item=>'<article style="padding:10px;border:1px solid var(--line,#dce5ef);border-radius:9px;background:var(--surface,#fff)"><strong>'+esc(item.title)+'</strong><div class="muted" style="font-size:11px;margin:3px 0">'+esc(item.source)+'</div><div style="font-size:12px;overflow-wrap:anywhere">'+esc(item.detail)+'</div></article>').join('')+'</div>';
  }catch(error){content.innerHTML='<p class="loginerror">No se pudo completar la búsqueda: '+esc(error.message||error)+'</p>'}
  finally{if(button){button.disabled=false;button.textContent='Buscar'}}
 }
