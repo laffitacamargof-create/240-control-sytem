@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: controlsystem240-hf-deploy-v2
+  group: controlsystem240-hf-deploy-v3
   cancel-in-progress: true
 
 jobs:
