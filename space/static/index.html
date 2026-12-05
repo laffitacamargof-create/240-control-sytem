@@ -335,11 +335,19 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
  .editorbox{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
  .footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
+.settings-menu>summary{display:none!important}
+#cs240AiConnectBox .ai-shell{background:#fff;border:1px solid #e5eaf1;border-radius:16px;box-shadow:0 24px 70px rgba(4,20,40,.28);overflow:hidden}
+#cs240AiConnectBox .ai-head{background:linear-gradient(110deg,#10243b,#1c4c70);color:#fff;padding:16px 20px;font-weight:750}
+#cs240AiConnectBox .ai-body{background:#fff;color:#172536;padding:clamp(16px,2.5vw,26px)}
+#cs240AiConnectBox .ai-card{background:#f7f9fc;border:1px solid #e5eaf1;border-radius:12px;padding:14px}
+#cs240AiConnectBox button{border:1px solid #dce4ee;border-radius:9px;background:#f7f9fc;color:#34465b;font-weight:650}
+#cs240AiConnectBox button.primary{background:#245fc5;border-color:#245fc5;color:#fff}
+#cs240AiConnectBox .ai-mono{background:#f1f5fa;border:1px solid #e1e8f0;border-radius:9px;color:#33465b}
 </style>
 <!-- PDF export smoke-tested by CI: generated multi-page application/pdf download -->
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="homeButton" type="button" onclick="showHome()" title="Ir al inicio">Inicio</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="homeButton" type="button" onclick="toggleSettingsMenu()" title="Abrir ajustes">Ajustes</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -355,10 +363,9 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
  <label for="settingsScope">Guardar configuración en</label>
  <select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
  <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
- <div class="settings-caption">SERVICIOS DE PLATAFORMA</div>
- <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
-  <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
+  <button type="button" id="cs240AiConnectLink">Conectar IA</button>
+  <button type="button" id="cs240OpenPlatformAdmin">Administración de cuentas, cadenas y negocios</button>
 
 </div></details>
 </nav>
@@ -369,7 +376,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button>
-<span class="readonly-note">Consulta · escritura solo desde Desktop</span>
+
 <div class="global-search" role="search" style="display:flex;gap:6px;align-items:center;min-width:min(360px,100%);flex:1 1 320px"><input id="globalSearchInput" type="search" placeholder="Buscar en todo el negocio…" aria-label="Buscar en todo el negocio" style="min-width:0;flex:1;height:34px;padding:6px 10px;border:1px solid #9eb2c5;border-radius:6px"><button class="tool" id="globalSearchButton" type="button">Buscar</button></div><span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <section id="globalSearchResults" aria-live="polite" style="display:none;margin:10px 14px;padding:12px;background:var(--panel,#fff);border:1px solid var(--line,#d4dde7);border-radius:10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong>Resultados de búsqueda</strong><button type="button" class="tool" id="closeGlobalSearch">Cerrar</button></div><div id="globalSearchContent" style="margin-top:10px"></div></section>
@@ -398,7 +405,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
   <button class="btn primary" id="currencyConvert" type="button">Convertir</button>
  </div>
  <strong id="currencyResult" aria-live="polite">—</strong>
- <p class="muted">elTOQUE es una referencia del mercado informal cubano, no una tasa oficial ni un precio garantizado. El valor automático requiere configurar el token oficial de la API en los secretos del servidor.</p>
+
 </div>
 <div class="cards">
 <div class="card"><label>Productos activos</label><strong id="products">—</strong></div>
@@ -406,8 +413,6 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 <div class="card"><label>Importe de ventas</label><strong id="total">—</strong></div>
 <div class="card"><label>Unidades en existencia</label><strong id="stock">—</strong></div>
 </div>
-<div class="sectiontitle">Base de datos original</div>
-<div id="legacyStatus" class="muted">Comprobando disponibilidad de data.CAB…</div>
 <div class="sectiontitle">Módulos disponibles</div>
 <div id="moduleSummary" class="muted">Cargando menú original…</div>
 </div></section>
@@ -423,7 +428,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 </div></section>
 <div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form></div></div>
 </main>
-<footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
+
 </div>
 
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><div class="muted" style="margin-top:10px;padding:10px;border-radius:8px;background:#eef4fa;color:#24435f">Acceso desde móvil: abre esta página directamente en el navegador. No necesitas instalar APK ni descargar aplicaciones; puedes guardar el enlace en Favoritos.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
@@ -753,6 +758,12 @@ function setReportChartVisibility(){
  if(!visible)$('reportChartPanel').style.display='none';
 }
 function numericChartValue(v){if(typeof v==='number')return Number.isFinite(v);if(typeof v==='string'&&v.trim()!=='' )return Number.isFinite(Number(v.replace(/,/g,'')));return false}
+function reportChartPrefsKey(){
+ const chain=encodeURIComponent(String(activeChainId||'sin-cadena'));
+ const business=encodeURIComponent(String(activeBusinessId||'global'));
+ const report=encodeURIComponent(String(currentModule?.id||'report'));
+ return 'cs240_report_chart_'+chain+'_'+business+'_'+report;
+}
 function configureReportChartFields(rows){
  const label=$('reportChartLabel'),value=$('reportChartValue'),series=$('reportChartSeries');
  if(!label||!value||!series)return;
@@ -761,7 +772,7 @@ function configureReportChartFields(rows){
  value.innerHTML=numeric.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
  series.innerHTML=numeric.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
  if(!numeric.length){$('moduleInfo').textContent='Este reporte no contiene campos numéricos para graficar.';return false}
- const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
+ const prefsKey=reportChartPrefsKey();
  try{
   const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');
   if(p.label&&[...label.options].some(o=>o.value===p.label))label.value=p.label;
@@ -816,7 +827,7 @@ function renderSelectedReportChart(){
   svg='<svg viewBox="0 0 960 470" role="img" aria-label="Gráfica '+(type==='line'?'de líneas':type==='area'?'de áreas':'de barras agrupadas')+'">'+grid+marks+ticks+legend+'</svg>';
  }
  $('reportChartCanvas').innerHTML=svg;$('reportChartPanel').style.display='block';$('reportChartCanvas').style.width='100%';$('reportChartCanvas').style.minHeight='220px';$('reportChartCanvas').style.color='var(--ink,#334155)';
- const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
+ const prefsKey=reportChartPrefsKey();
  try{localStorage.setItem(prefsKey,JSON.stringify({label:labelKey,value:valueKey,series:activeKeys,type,limit}))}catch(e){}
  const combined=activeKeys.length>1?' · '+activeKeys.length+' series combinadas':'',pieNote=(type==='pie'||type==='doughnut')&&seriesKeys.length>1?' · Circular muestra una sola serie':'';
  $('moduleInfo').textContent='Gráfica: '+source.length+' de '+reportChartRows.length+' registros'+combined+pieNote+'. La tabla conserva todos los datos y su paginación.';
@@ -849,24 +860,32 @@ async function downloadReportPdf(){
   const cols=Object.keys(rows[0]||{}),title=String(currentModule?.name||currentModule?.title||'Informe 240 Control System');
   const cp={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
   const hx=v=>Array.from(String(v??'')).map(ch=>(cp[ch]??(ch.codePointAt(0)<=255?ch.codePointAt(0):63)).toString(16).padStart(2,'0')).join('').toUpperCase();
-  const W=842,H=595,M=28,U=W-2*M,top=H-48,rh=22,hh=26;
-  const natural=cols.map(c=>Math.max(54,Math.min(180,String(c).length*5.4+18))),sum=natural.reduce((a,b)=>a+b,0)||U,widths=natural.map(w=>w/sum*U);
+  const W=842,H=595,M=24,U=W-2*M,top=H-38,rh=14,hh=22;
+  const natural=cols.map(c=>Math.max(48,Math.min(210,String(c).length*5.2+16))),sum=natural.reduce((a,b)=>a+b,0)||U,widths=natural.map(w=>w/sum*U);
   const pages=[];let content='',y=top,index=0;
-  const txt=(x,yy,size,v,bold)=>{content+='BT /F1 '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+yy.toFixed(2)+' Tm <'+hx(v)+'> Tj ET\n'};
+  const txt=(x,yy,size,v,bold)=>{content+='0 0 0 rg\nBT /F1 '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+yy.toFixed(2)+' Tm <'+hx(v)+'> Tj ET\n'};
   const line=(x1,y1,x2,y2)=>{content+=x1.toFixed(2)+' '+y1.toFixed(2)+' m '+x2.toFixed(2)+' '+y2.toFixed(2)+' l S\n'};
-  const begin=()=>{content='0.75 w 0.86 0.90 0.95 rg 0 0 0 RG\n';y=top;txt(M,y,15,title,true);y-=18;txt(M,y,8,'240 Control System | Generado: '+new Date().toLocaleString('es-ES')+' | Registros: '+rows.length);y-=22;content+='0.89 0.93 0.97 rg '+M+' '+(y-hh+5)+' '+U+' '+hh+' re f\n';let x=M;cols.forEach((c,i)=>{txt(x+4,y-11,7,String(c).slice(0,34),true);x+=widths[i]});y-=hh};
+  const begin=()=>{content='0.75 w 0.86 0.90 0.95 rg 0 0 0 RG\n';y=top;txt(M,y,15,title,true);y-=18;txt(M,y,8,'240 Control System | Generado: '+new Date().toLocaleString('es-ES')+' | Registros: '+rows.length);y-=22;content+='0.89 0.93 0.97 rg '+M+' '+(y-hh+5)+' '+U+' '+hh+' re f\n';let x=M;cols.forEach((c,i)=>{txt(x+4,y-10,7,String(c).slice(0,34),true);x+=widths[i]});y-=hh};
   const finish=()=>{txt(W-M-80,18,8,'240 Control System');pages.push(content)};
   begin();
-  for(const row of rows){if(y<45){finish();begin()} if(index%2)content+='0.97 0.98 0.99 rg '+M+' '+(y-rh+5)+' '+U+' '+rh+' re f\n';let x=M;cols.forEach((col,i)=>{const raw=String(row?.[col]??'').replace(/\s+/g,' '),max=Math.max(4,Math.floor((widths[i]-8)/4.2)),v=raw.length>max?raw.slice(0,max-1)+'…':raw;txt(x+4,y-11,7,v,false);x+=widths[i]});content+='0.82 0.86 0.90 RG\n';line(M,y-rh+5,W-M,y-rh+5);y-=rh;index++}
+  for(const row of rows){if(y<34){finish();begin()} if(index%2)content+='0.97 0.98 0.99 rg '+M+' '+(y-rh+5)+' '+U+' '+rh+' re f\n';let x=M;cols.forEach((col,i)=>{const raw=String(row?.[col]??'').replace(/\s+/g,' '),max=Math.max(4,Math.floor((widths[i]-8)/4.2)),v=raw.length>max?raw.slice(0,max-1)+'…':raw;txt(x+4,y-9,6.5,v,false);x+=widths[i]});content+='0.82 0.86 0.90 RG\n';line(M,y-rh+5,W-M,y-rh+5);y-=rh;index++}
   finish();
   const objs=[],add=o=>(objs.push(o),objs.length),catalog=add(''),kids=add(''),font=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),pageIds=[];
   for(const stream of pages){const st=add('<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');pageIds.push(add('<< /Type /Page /Parent '+kids+' 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 '+font+' 0 R >> >> /Contents '+st+' 0 R >>'))}
   objs[catalog-1]='<< /Type /Catalog /Pages '+kids+' 0 R >>';objs[kids-1]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>';
   let pdf='%PDF-1.4\n%240CS\n',offs=[0];objs.forEach((o,i)=>{offs.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});const xref=pdf.length;pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';for(let i=1;i<offs.length;i++)pdf+=String(offs[i]).padStart(10,'0')+' 00000 n \n';pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
   const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a'),name=(title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'informe_240')+'_240_Control_System.pdf';
-  a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  $('moduleInfo').textContent='PDF descargado: '+name+' ('+rows.length+' registros, '+pages.length+' páginas).';
- }catch(e){alert('No se pudo descargar el PDF: '+e.message);$('moduleInfo').textContent='Error al generar el PDF: '+e.message}
+  if(window.AndroidPrint&&typeof window.AndroidPrint.savePdf==='function'){
+   $('moduleInfo').textContent='Guardando PDF…';
+   const reader=new FileReader();
+   reader.onload=()=>{try{const encoded=String(reader.result||'').split(',')[1];if(!encoded)throw new Error('No se pudo codificar el PDF.');window.AndroidPrint.savePdf(encoded,name);$('moduleInfo').textContent='PDF guardado.'}catch(error){$('moduleInfo').textContent='No se pudo guardar el PDF en Android: '+error.message}};
+   reader.onerror=()=>{$('moduleInfo').textContent='No se pudo leer el PDF para guardarlo en Android.'};
+   reader.readAsDataURL(blob);
+  }else{
+   a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   $('moduleInfo').textContent='PDF descargado.';
+  }
+ }catch(e){alert('No se pudo generar el PDF. Inténtalo de nuevo.');$('moduleInfo').textContent='No disponible'}
  finally{if(button){button.disabled=false;button.textContent='PDF de este informe'}}
 }
 $('reportActionPdf')?.addEventListener('click',downloadReportPdf);
@@ -1353,7 +1372,7 @@ async function refreshCurrencyRates(){
   currencyRates={USD:usd,EUR:eur,source:'elTOQUE'};
   $('currencySource').textContent='Referencia elTOQUE · actualizada '+new Date(data.rate_timestamp||data.fetched_at||Date.now()).toLocaleString('es-ES');
   convertCurrency();
- }catch(e){$('currencySource').textContent='Automática no disponible: '+e.message+' · Configura ELTOQUE_API_TOKEN en el servidor o selecciona Manual.'}
+ }catch(e){$('currencySource').textContent='No disponible'}
 }
 async function saveManualCurrencyRates(){
  const USD=Number($('currencyUsdRate').value),EUR=Number($('currencyEurRate').value);
@@ -1442,13 +1461,9 @@ function applySectionTheme(){
  document.documentElement.dataset.theme=value;
  if($('themeSelect'))$('themeSelect').value=value;
 }
-function applySectionTheme(){
- let value='original';
- try{const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';value=localStorage.getItem(base+'default')||localStorage.getItem('cs240_theme')||'original';if(currentModule?.id){const scoped=localStorage.getItem(base+'module_'+currentModule.id);if(scoped){value=scoped;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false}else $('themeCurrentOnly').checked=false}catch(e){}
- document.documentElement.dataset.theme=value;
- if($('themeSelect'))$('themeSelect').value=value;
-}
-try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
+// La apariencia efectiva se resuelve desde la configuración persistida del negocio
+// y, si no existe, hereda la de la cadena. Sin personalización: tema original.
+applySectionTheme();
 
 if('serviceWorker' in navigator){
  navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});
@@ -1480,7 +1495,6 @@ $('closeGlobalSearch')?.addEventListener('click',()=>{$('globalSearchResults').s
 init();
 </script>
 <style>
-#cs240PlatformLauncher{position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}
 #cs240PlatformConsole{display:none;position:fixed;inset:0;z-index:100;background:#0b1d30aa;backdrop-filter:blur(4px);padding:16px;overflow:auto}
 #cs240PlatformConsole .pc-shell{max-width:1040px;margin:4vh auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px #0005;overflow:hidden;color:#172536}
 #cs240PlatformConsole .pc-head{background:#10243b;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1498,7 +1512,6 @@ init();
 #cs240PlatformConsole .pc-muted{color:#64748b;font-size:12px}
 #cs240PlatformConsole .pc-error{color:#b42318;margin-top:10px}
 </style>
-<button id="cs240PlatformLauncher" type="button">Administración global</button>
 <div id="cs240PlatformConsole" role="dialog" aria-modal="true" aria-label="Administración global">
  <div class="pc-shell">
   <div class="pc-head"><strong>240 Control System · Administración global</strong><button id="cs240PcClose" type="button">Cerrar</button></div>
@@ -1540,15 +1553,15 @@ init();
  const table=(rows,kind)=>{
   if(!rows?.length)return '<p class="pc-muted">No hay registros.</p>';
   const isChain=kind==='chain';
-  const heading=isChain?'<th>Negocios activos</th>':'<th>Cadena</th><th>Versión CAB</th><th>Última sincronización</th>';
+  const heading=isChain?'<th>Contraseña</th><th>Negocios activos</th>':'<th>Cadena</th><th>Versión CAB</th><th>Última sincronización</th>';
   return '<table><thead><tr><th>Código</th><th>Nombre</th><th>Estado</th>'+heading+'<th>Acciones</th></tr></thead><tbody>'+
    rows.map(x=>{
     const syncVersion=isChain?'':('<td>'+(x.sync_version?esc(x.sync_version):'Sin sincronizar')+'</td>');
     const syncedAt=isChain?'':('<td>'+ (x.last_synced_at?esc(new Date(x.last_synced_at).toLocaleString()):'—')+'</td>');
-    const middle=isChain?('<td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt);
+    const middle=isChain?('<td>••••••••</td><td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt);
     return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+(x.active?'Activo':'Inactivo')+'</td>'+middle+'<td><div class="pc-actions">'+
      '<button data-pc-action="rename" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Renombrar</button>'+
-     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de cadena</button>':'')+
+     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Cambiar contraseña</button>':'')+
      (x.active?'<button class="danger" data-pc-action="disable" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Desactivar</button>':'')+
     '</div></td></tr>';
    }).join('')+'</tbody></table>';
@@ -1579,7 +1592,7 @@ init();
   if(notify)msg('Sesión administrativa cerrada.');
   if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+old}}).catch(()=>{});
  }
- $('cs240PlatformLauncher').addEventListener('click',()=>{root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}});
+ $('cs240OpenPlatformAdmin').addEventListener('click',()=>{closeSettingsMenu();root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}else{$('cs240PcLogin').hidden=false;$('cs240PcApp').hidden=true;$('cs240PcUser').focus()}});
  $('cs240PcClose').addEventListener('click',()=>root.style.display='none');
  $('cs240PcLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();msg('Validando credenciales…');
@@ -1650,7 +1663,7 @@ init();
 
 
 <style>
-#cs240AiConnectLink{position:fixed;right:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#173b5b;color:#fff;font-weight:700;box-shadow:0 8px 26px #10243b33;cursor:pointer}
+#cs240AiConnectLink{display:inline-flex;align-items:center;justify-content:center;max-width:720px;min-height:46px;padding:10px 16px;border:1px solid var(--line,#d7e0ea);border-radius:10px;background:var(--surface,#f3f6fa);color:var(--text,#203047);font-weight:700;cursor:pointer}
 #cs240AiConnectBox{display:none;position:fixed;inset:0;z-index:120;background:#0e263dcc;align-items:center;justify-content:center;padding:14px}
 #cs240AiConnectBox .ai-shell{background:#fff;width:min(760px,100%);max-height:92vh;overflow:auto;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 18px 50px #10243b44;color:#172536}
 #cs240AiConnectBox .ai-head{position:sticky;top:0;background:#173b5b;color:white;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;z-index:1}
@@ -1668,7 +1681,7 @@ init();
 #cs240AiConnectBox .ai-status{font-size:12px;color:#536579;min-height:18px}
 #cs240AiConnectBox .ai-token-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #e3eaf2;padding:10px 0}
 #cs240AiConnectBox .ai-token-row small{display:block;color:#68788a;margin-top:4px}
-@media(max-width:650px){#cs240AiConnectLink{right:12px;bottom:12px;padding:11px 13px}#cs240AiConnectBox .ai-body{padding:12px}}
+@media(max-width:650px){#cs240AiConnectBox .ai-body{padding:12px}}
 
 /* UI acceptance build 2026-12-05: mobile nav, fullscreen settings, PDF export */
 /* Full-screen settings workspace */
@@ -1697,7 +1710,7 @@ init();
 body.settings-open{overflow:hidden}
 
 </style>
-<button id="cs240AiConnectLink" type="button">Conectar IA</button>
+
 <div id="cs240AiConnectBox" role="dialog" aria-modal="true" aria-label="Conectar una IA a 240 Control System">
  <div class="ai-shell">
   <div class="ai-head"><strong>Conectar una IA a 240 Control System</strong><button id="cs240AiClose" type="button">Cerrar</button></div>
@@ -1731,13 +1744,13 @@ body.settings-open{overflow:hidden}
     <div class="ai-actions" style="margin-top:9px"><button id="cs240AiCopyEndpoint" type="button">Copiar dirección</button></div>
     <label style="margin-top:12px">Configuración de conexión (referencia para clientes MCP)</label><div id="cs240AiConfig" class="ai-mono"></div>
     <div class="ai-actions" style="margin-top:9px"><button id="cs240AiCopyConfig" type="button">Copiar configuración</button></div>
-    <p class="muted">Protocolo MCP: 2026-07-28. El encabezado apikey usa una clave publishable pública del proyecto; Authorization: Bearer contiene tu token privado. Transporte: Streamable HTTP. El cliente debe enviar MCP-Protocol-Version y Mcp-Method; en tools/call también Mcp-Name, junto con los metadatos _meta descritos en la documentación.</p>
+    
    </div>
    <div>
     <strong>Conexiones autorizadas</strong>
     <div id="cs240AiTokens" class="ai-card" style="margin-top:8px">Inicia sesión y abre un negocio para consultar las conexiones.</div>
    </div>
-   <div class="muted">Seguridad: el servidor almacena el hash del token, limita cada autorización a un negocio y verifica el permiso en cada consulta. Las herramientas MCP disponibles son de solo lectura. La sincronización y escritura empresarial permanecen bajo el cliente Windows autorizado.</div>\n   <section class="ai-card" id="cs240AiHelp">
+   \n   <section class="ai-card" id="cs240AiHelp">
     <strong>Centro de ayuda de Conectar IA</strong>
     <p>Este conector permite que varios asistentes o cuentas de IA se conecten simultáneamente al mismo negocio mediante autorizaciones MCP independientes. Puedes crear una conexión por cada cliente o cuenta, asignar permisos diferentes y mantenerla permanente hasta revocarla. Cada conexión queda identificada por su nombre y se administra por separado.</p>
     <div class="ai-card"><strong>¿Qué puede hacer el asistente?</strong>
@@ -1795,7 +1808,7 @@ body.settings-open{overflow:hidden}
  const status=s=>$('cs240AiStatus').textContent=s;
  const copy=async(value,message)=>{
   try{await navigator.clipboard.writeText(value);status(message)}
-  catch(e){status('No se pudo copiar automáticamente. Selecciona el texto y cópialo manualmente.')}
+  catch(e){status('No disponible')}
  };
  async function loadTokens(){
   if(!authToken){$('cs240AiTokens').textContent='Inicia sesión y abre un negocio.';return}
@@ -1811,7 +1824,7 @@ body.settings-open{overflow:hidden}
     const scopes=Array.isArray(item.scopes)?item.scopes.join(', '):String(item.scopes||'');
     return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · Vence: '+esc(expiry)+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
    }).join('');
-  }catch(e){$('cs240AiTokens').textContent='No se pudieron cargar las conexiones: '+e.message}
+  }catch(e){$('cs240AiTokens').textContent='No disponible'}
  }
  open.addEventListener('click',()=>{box.style.display='flex';$('cs240AiIssued').hidden=true;activeToken=null;if(!authToken)status('Inicia sesión y selecciona un negocio.');else{status('');loadTokens()}});
  $('cs240AiClose').addEventListener('click',()=>{box.style.display='none';$('cs240AiToken').textContent='';$('cs240AiConfig').textContent='';$('cs240AiEndpoint').textContent=endpoint;$('cs240AiIssued').hidden=true;activeToken=null});
@@ -1833,7 +1846,7 @@ body.settings-open{overflow:hidden}
    $('cs240AiIssued').hidden=false;
    status(($('cs240AiExpiry').value==='permanent'?'Conexión permanente creada.':'Conexión creada.')+' El token no podrá volver a consultarse; cópialo ahora.');
    await loadTokens();
-  }catch(e){status(e.message||'No se pudo crear la autorización.')}
+  }catch(e){status('No disponible')}
   finally{$('cs240AiIssue').disabled=false}
  });
  $('cs240AiCopyToken').addEventListener('click',()=>activeToken&&copy(activeToken,'Token copiado.'));
@@ -1844,7 +1857,7 @@ body.settings-open{overflow:hidden}
   const id=b.dataset.aiRevoke;if(!id||!confirm('¿Revocar esta conexión de IA? Las consultas nuevas dejarán de estar autorizadas.'))return;
   b.disabled=true;
   try{await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});status('Autorización revocada.');await loadTokens()}
-  catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
+  catch(err){status('No disponible');b.disabled=false}
  });
 })();
 </script>
