@@ -527,8 +527,9 @@ async function openModule(id){
   };
   const specialView=specialViews[id]||(m.virtual_view==='stock'?['__stock','Vista principal · Existencias']:null);
   $('tableSelect').innerHTML=(specialView?'<option value="'+specialView[0]+'">'+specialView[1]+'</option>':'')+opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
-  $('tableSelect').style.display=opts.length?'':'none';
-  $('tableSelect').disabled=!opts.length;
+  // Keep the selector visible whenever this module exposes a virtual view or original database tables.
+  $('tableSelect').style.display=(specialView||opts.length)?'':'none';
+  $('tableSelect').disabled=!(specialView||opts.length);
   $('tableSelect').onchange=()=>{offset=0;currentTable=$('tableSelect').value;loadTable()};
   $('newButton').style.display='none'; // Web/mobile are read-only for business data.
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
