@@ -25,14 +25,19 @@ import java.io.File
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val appUrl = "https://laffitacamargof-create.github.io/240-control-sytem/"
-    // GitHub Pages redirects to the Hugging Face Space. Keep both hosts inside
-    // the WebView so login does not unexpectedly open an external browser.
-    private val trustedHosts = setOf(
-        "laffitacamargof-create.github.io",
-        "huggingface.co",
-        "francilaffita1027-controlsystem240.hf.space",
-        "control-sytem-240.vercel.app"
-    )
+    // GitHub Pages redirects to this exact Hugging Face Space. Do not trust
+    // the entire huggingface.co host: another Space must open outside the app.
+    private fun isTrustedUrl(uri: Uri): Boolean {
+        if (uri.scheme != "https") return false
+        val path = uri.encodedPath ?: "/"
+        return when (uri.host) {
+            "laffitacamargof-create.github.io" -> path.startsWith("/240-control-sytem/")
+            "huggingface.co" -> path.startsWith("/spaces/francilaffita1027/controlsystem240")
+            "francilaffita1027-controlsystem240.hf.space" -> true
+            "control-sytem-240.vercel.app" -> true
+            else -> false
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,15 +62,22 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(ReportPrintBridge(), "AndroidPrint")
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                val host = uri.host ?: return true
-                if (uri.scheme == "https" && host in trustedHosts) return false
+            private fun handleNavigation(uri: Uri): Boolean {
+                if (isTrustedUrl(uri)) return false
                 if (uri.scheme == "https" || uri.scheme == "http") {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     return true
                 }
                 return true
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                return handleNavigation(request.url)
+            }
+
+            @Deprecated("Deprecated in Android")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                return handleNavigation(Uri.parse(url))
             }
         }
 
