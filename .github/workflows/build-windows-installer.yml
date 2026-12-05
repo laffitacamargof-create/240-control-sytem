@@ -5,6 +5,7 @@ on:
     branches:
       - rebuild/activate-tenant-extensions
       - rebuild/sistema-ventas-web-api
+      - feat/android-release-ci-fix
     paths:
       - "desktop_sync/**"
       - "app.ico"
