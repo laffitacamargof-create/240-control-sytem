@@ -376,7 +376,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button>
-<span class="readonly-note">Consulta · escritura solo desde Desktop</span>
+
 <div class="global-search" role="search" style="display:flex;gap:6px;align-items:center;min-width:min(360px,100%);flex:1 1 320px"><input id="globalSearchInput" type="search" placeholder="Buscar en todo el negocio…" aria-label="Buscar en todo el negocio" style="min-width:0;flex:1;height:34px;padding:6px 10px;border:1px solid #9eb2c5;border-radius:6px"><button class="tool" id="globalSearchButton" type="button">Buscar</button></div><span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <section id="globalSearchResults" aria-live="polite" style="display:none;margin:10px 14px;padding:12px;background:var(--panel,#fff);border:1px solid var(--line,#d4dde7);border-radius:10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong>Resultados de búsqueda</strong><button type="button" class="tool" id="closeGlobalSearch">Cerrar</button></div><div id="globalSearchContent" style="margin-top:10px"></div></section>
@@ -428,7 +428,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 </div></section>
 <div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form></div></div>
 </main>
-<footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
+
 </div>
 
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><div class="muted" style="margin-top:10px;padding:10px;border-radius:8px;background:#eef4fa;color:#24435f">Acceso desde móvil: abre esta página directamente en el navegador. No necesitas instalar APK ni descargar aplicaciones; puedes guardar el enlace en Favoritos.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
