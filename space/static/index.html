@@ -449,7 +449,7 @@ async function init(){
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
-  if($('currencyMode')){const saved=loadManualCurrencyRates();$('currencyUsdRate').value=saved.USD||'';$('currencyEurRate').value=saved.EUR||'';setCurrencyMode(false)}
+  if($('currencyMode')){const saved=loadManualCurrencyRates();$('currencyUsdRate').value=saved.USD||'';$('currencyEurRate').value=saved.EUR||'';$('currencyMode').value=businessSettings.currency_mode||chainSettings.currency_mode||'auto';setCurrencyMode(false)}
   try{
    const ui=await api('business/interface');
    if(ui.mode==='custom'&&ui.config){
