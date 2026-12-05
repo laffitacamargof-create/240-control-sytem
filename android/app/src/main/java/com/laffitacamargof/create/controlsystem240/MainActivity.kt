@@ -16,12 +16,21 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import android.app.Activity
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.content.ContentValues
+import android.util.Base64
+import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val appUrl = "https://laffitacamargof-create.github.io/240-control-sytem/"
+    // GitHub Pages redirects to the Hugging Face Space. Keep both hosts inside
+    // the WebView so login does not unexpectedly open an external browser.
     private val trustedHosts = setOf(
         "laffitacamargof-create.github.io",
+        "huggingface.co",
+        "francilaffita1027-controlsystem240.hf.space",
         "control-sytem-240.vercel.app"
     )
 
@@ -66,6 +75,49 @@ class MainActivity : Activity() {
 
 
     private inner class ReportPrintBridge {
+        @JavascriptInterface
+        fun savePdf(base64: String, requestedName: String) {
+            if (base64.length > 32_000_000) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "El PDF supera el límite de descarga móvil.", Toast.LENGTH_LONG).show() }
+                return
+            }
+            try {
+                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                if (bytes.size > 24_000_000) throw IllegalArgumentException("El PDF supera 24 MB.")
+                val safeName = requestedName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .let { if (it.endsWith(".pdf", true)) it else it + ".pdf" }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/240 Control System")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("Android no pudo crear el archivo en Descargas.")
+                    try {
+                        resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: throw IllegalStateException("No se pudo escribir el PDF.")
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    } catch (error: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw error
+                    }
+                } else {
+                    val directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                        ?: throw IllegalStateException("No está disponible el almacenamiento de la aplicación.")
+                    if (!directory.exists()) directory.mkdirs()
+                    File(directory, safeName).writeBytes(bytes)
+                }
+                runOnUiThread { Toast.makeText(this@MainActivity, "PDF guardado en Descargas / 240 Control System: " + safeName, Toast.LENGTH_LONG).show() }
+            } catch (error: Exception) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "No se pudo guardar el PDF: " + error.message, Toast.LENGTH_LONG).show() }
+            }
+        }
+
         @JavascriptInterface
         fun printHtml(html: String) {
             if (html.length > 8_000_000) {
