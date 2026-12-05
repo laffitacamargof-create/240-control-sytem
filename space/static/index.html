@@ -906,4 +906,127 @@ if('serviceWorker' in navigator){
 }
 
 init();
-</script></body></html>
+</script>
+<style>
+#cs240PlatformLauncher{position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}
+#cs240PlatformConsole{display:none;position:fixed;inset:0;z-index:100;background:#0b1d30aa;backdrop-filter:blur(4px);padding:16px;overflow:auto}
+#cs240PlatformConsole .pc-shell{max-width:1040px;margin:4vh auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px #0005;overflow:hidden;color:#172536}
+#cs240PlatformConsole .pc-head{background:#10243b;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#cs240PlatformConsole .pc-body{padding:18px;max-height:78vh;overflow:auto}
+#cs240PlatformConsole input{padding:10px;border:1px solid #cbd5e1;border-radius:8px;min-width:0}
+#cs240PlatformConsole button{cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:8px 11px;background:#f8fafc;color:#1e293b}
+#cs240PlatformConsole button.primary{background:#245fc5;border-color:#245fc5;color:white}
+#cs240PlatformConsole button.danger{color:#a11;border-color:#e6b8b8}
+#cs240PlatformConsole table{width:100%;border-collapse:collapse;margin:12px 0 22px;font-size:13px}
+#cs240PlatformConsole th,#cs240PlatformConsole td{text-align:left;padding:9px;border-bottom:1px solid #e5eaf1;vertical-align:middle}
+#cs240PlatformConsole th{background:#f3f6fa}
+#cs240PlatformConsole .pc-actions{display:flex;gap:6px;flex-wrap:wrap}
+#cs240PlatformConsole .pc-login{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#cs240PlatformConsole .pc-login input{flex:1}
+#cs240PlatformConsole .pc-muted{color:#64748b;font-size:12px}
+#cs240PlatformConsole .pc-error{color:#b42318;margin-top:10px}
+</style>
+<button id="cs240PlatformLauncher" type="button">Administración global</button>
+<div id="cs240PlatformConsole" role="dialog" aria-modal="true" aria-label="Administración global">
+ <div class="pc-shell">
+  <div class="pc-head"><strong>240 Control System · Administración global</strong><button id="cs240PcClose" type="button">Cerrar</button></div>
+  <div class="pc-body">
+   <div id="cs240PcLogin">
+    <p>Acceso reservado al administrador de plataforma.</p>
+    <form id="cs240PcLoginForm" class="pc-login">
+     <input id="cs240PcUser" autocomplete="username" placeholder="Usuario administrador" required>
+     <input id="cs240PcPass" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+     <button class="primary" type="submit">Iniciar sesión</button>
+    </form>
+   </div>
+   <div id="cs240PcApp" hidden>
+    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
+    <p class="pc-muted">Los cambios de nombre y las desactivaciones se aplican al registro de plataforma. Desactivar no elimina físicamente la base de datos.</p>
+    <h3>Cadenas</h3><div id="cs240PcChains"></div>
+    <h3>Negocios</h3><div id="cs240PcBusinesses"></div>
+   </div>
+   <div id="cs240PcMessage" class="pc-error" role="status"></div>
+  </div>
+ </div>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), root=$('cs240PlatformConsole');
+ let token=sessionStorage.getItem('cs240_platform_admin_token')||'';
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const msg=s=>$('cs240PcMessage').textContent=s||'';
+ const call=async(path,opts={})=>{
+  const headers={...(opts.headers||{})};
+  if(token)headers.Authorization='Bearer '+token;
+  if(opts.body)headers['Content-Type']='application/json';
+  const response=await fetch(apiUrl('platform/'+path),{...opts,headers});
+  let data={};try{data=await response.json()}catch(e){}
+  if(!response.ok||data.error)throw new Error(data.detail||data.error||('HTTP '+response.status));
+  return data;
+ };
+ const table=(rows,kind)=>{
+  if(!rows?.length)return '<p class="pc-muted">No hay registros.</p>';
+  const isChain=kind==='chain';
+  return '<table><thead><tr><th>Código</th><th>Nombre</th><th>Estado</th><th>Negocios</th><th>Acciones</th></tr></thead><tbody>'+
+   rows.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+ (x.active?'Activo':'Inactivo')+'</td><td>'+ (isChain?esc(x.business_count??0):esc(x.chain_name||''))+'</td><td><div class="pc-actions">'+
+    '<button data-pc-action="rename" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Renombrar</button>'+
+    (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de cadena</button>':'')+
+    (x.active?'<button class="danger" data-pc-action="disable" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Desactivar</button>':'')+
+   '</div></td></tr>').join('')+'</tbody></table>';
+ };
+ async function load(){
+  msg('Cargando datos…');
+  try{
+   const d=await call('overview');
+   $('cs240PcChains').innerHTML=table(d.chains||[],'chain');
+   $('cs240PcBusinesses').innerHTML=table(d.businesses||[],'business');
+   msg('Datos actualizados.');
+  }catch(e){msg(e.message);if(/sesión|session|401/i.test(e.message))logout(false)}
+ }
+ function logout(notify=true){
+  const old=token;token='';sessionStorage.removeItem('cs240_platform_admin_token');
+  $('cs240PcApp').hidden=true;$('cs240PcLogin').hidden=false;
+  if(notify)msg('Sesión administrativa cerrada.');
+  if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{Authorization:'Bearer '+old}}).catch(()=>{});
+ }
+ $('cs240PlatformLauncher').addEventListener('click',()=>{root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}});
+ $('cs240PcClose').addEventListener('click',()=>root.style.display='none');
+ $('cs240PcLoginForm').addEventListener('submit',async e=>{
+  e.preventDefault();msg('Validando credenciales…');
+  try{
+   const r=await fetch(apiUrl('platform/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
+   const d=await r.json();if(!r.ok||!d.access_token)throw new Error(d.detail||'Acceso denegado');
+   token=d.access_token;sessionStorage.setItem('cs240_platform_admin_token',token);
+   $('cs240PcPass').value='';$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;await load();
+  }catch(e){msg(e.message)}
+ });
+ $('cs240PcRefresh').addEventListener('click',load);
+ $('cs240PcLogout').addEventListener('click',()=>logout());
+ $('cs240PcChangePass').addEventListener('click',async()=>{
+  const p=prompt('Nueva contraseña administrativa (mínimo 10 caracteres):');
+  if(p===null)return;if(p.length<10){msg('La contraseña debe tener al menos 10 caracteres.');return}
+  try{await call('password',{method:'POST',body:JSON.stringify({new_password:p})});msg('Contraseña administrativa actualizada.');}
+  catch(e){msg(e.message)}
+ });
+ root.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pc-action]');if(!b)return;
+  const action=b.dataset.pcAction,id=b.dataset.id,kind=b.dataset.kind;
+  try{
+   if(action==='rename'){
+    const name=prompt('Nuevo nombre:',b.dataset.name);if(!name||!name.trim())return;
+    await call((kind==='chain'?'chains/':'businesses/')+id,{method:'PATCH',body:JSON.stringify({name:name.trim()})});
+   }else if(action==='reset'){
+    const p=prompt('Nueva contraseña para la cadena (mínimo 10 caracteres):');if(p===null)return;
+    if(p.length<10)throw new Error('La contraseña debe tener al menos 10 caracteres.');
+    await call('chains/'+id+'/password',{method:'POST',body:JSON.stringify({new_password:p})});
+   }else if(action==='disable'){
+    if(!confirm('¿Desactivar '+b.dataset.name+'? La operación revocará el acceso y no borrará físicamente sus datos.'))return;
+    await call((kind==='chain'?'chains/':'businesses/')+id,{method:'DELETE'});
+   }
+   await load();
+  }catch(err){msg(err.message)}
+ });
+})();
+</script>
+
+</body></html>
