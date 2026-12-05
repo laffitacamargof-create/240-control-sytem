@@ -1,37 +1,34 @@
-# 240 Control System Desktop Sync (Windows)
+# Control System 240 — Instalador de escritorio para Windows
 
-Este es un **sincronizador complementario**, no reemplaza OptimaVentas ni escribe en `data.CAB`. La aplicación original sigue siendo el único escritor local. El cliente solo intenta subir una copia cuando puede abrir el archivo en modo exclusivo y no encuentra los archivos de bloqueo Jet/ACE.
+El instalador configura un sincronizador complementario para OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
-## Preparación
+## Instalación
 
-1. Instala Python 3.11 o posterior en Windows.
-2. Ejecuta `python -m pip install requests pywin32`.
-3. Inicia sesión en la web, selecciona el negocio correcto y pulsa **Vincular escritorio** para emitir un token limitado a ese negocio. Copia el token en el momento de crearlo.
-4. Ejecuta:
+1. Descarga `ControlSystem240-Setup.exe` desde la sección **Releases** del repositorio.
+2. Ejecuta el instalador. No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
+3. En el asistente de configuración, selecciona el `data.CAB` real de OptimaVentas.
+4. Desde la aplicación web, entra en el negocio correcto, pulsa **Vincular escritorio** y genera un token. Pégalo en el cuadro que abre el instalador. El token se cifra con Windows DPAPI y queda vinculado a esa cuenta de Windows.
+5. El instalador registra dos tareas del Programador de tareas:
+   - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
+   - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
 
-```powershell
-python sync_client.py --setup --cab "C:\ruta\real\data.CAB"
-```
+## Seguridad y comportamiento
 
-Pega el token cuando lo solicite. Se cifra con Windows DPAPI y queda ligado al usuario de Windows que lo creó. No compartas el archivo cifrado entre cuentas Windows ni equipos.
+- La aplicación original sigue siendo el único proceso que escribe en `data.CAB`.
+- El sincronizador exige acceso exclusivo, ausencia de archivos de bloqueo Jet/ACE, 15 segundos de estabilidad y una copia temporal verificada mediante SHA-256.
+- Si OptimaVentas está abierto, el archivo cambia, la red falla o el servidor rechaza la carga, no borra datos y vuelve a intentarlo.
+- El token se cifra con DPAPI en el perfil Windows; no se comparte entre usuarios ni equipos.
+- El actualizador solo descarga el instalador adjunto a una Release oficial de este repositorio. Si GitHub publica el digest SHA-256 del activo, lo comprueba antes de ejecutarlo.
+- El registro del actualizador se guarda en `%LOCALAPPDATA%\ControlSystem240\updater.log`.
 
-## Ejecución
+## Diagnóstico y desinstalación
 
-```powershell
-python sync_client.py
-```
+- Para revisar la sincronización, abre el Programador de tareas y consulta **240 Control System - Desktop Sync**.
+- Para revisar actualizaciones, consulta `%LOCALAPPDATA%\ControlSystem240\updater.log`.
+- Para una prueba puntual, abre PowerShell y ejecuta `ControlSystem240.exe --once` desde la carpeta de instalación.
+- La desinstalación elimina las dos tareas programadas y el programa. El archivo `data.CAB` nunca se modifica ni se elimina.
+- Si el token se revoca, se pierde el perfil Windows o se cambia de negocio, vuelve a vincular el escritorio desde la web y configura de nuevo el token.
 
-Para una comprobación única:
+## Alcance de esta primera versión
 
-```powershell
-python sync_client.py --once
-```
-
-El cliente envía el archivo por el gateway privado de Supabase hacia el Space privado de Hugging Face; no necesita exponer ni almacenar el token de acceso al Space. Vigila cambios, espera a que el archivo esté estable y cerrado, crea un snapshot temporal, compara SHA-256 y lo envía por HTTPS. Si el archivo está abierto, bloqueado o cambia durante la copia, no lo sube y reintenta. No descarga versiones del servidor ni reemplaza el archivo local.
-
-## Límites actuales
-
-- El instalador EXE/MSI y el registro automático como tarea de Windows todavía no están incluidos.
-- El bloqueo exclusivo y los lockfiles son controles conservadores, pero deben probarse con la versión real de Jet/ACE y con el OptimaVentas instalado.
-- El primer uso requiere que el propietario o administrador emita el token desde la sesión del negocio correcto.
-- El token se cifra con DPAPI; una pérdida del perfil Windows requiere emitir uno nuevo.
+El instalador automatiza la instalación y las actualizaciones del sincronizador. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
