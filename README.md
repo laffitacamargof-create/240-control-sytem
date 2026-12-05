@@ -5,7 +5,7 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 ## Componentes
 - Interfaz web para navegador: `space/static/`
 - Backend FastAPI: `space/app/`
-- Acceso desde Android mediante el navegador; no se distribuye APK ni instalador móvil.
+- Aplicación Android nativa contenedora WebView de la misma interfaz, con compilación APK automatizada en `.github/workflows/android-apk-release.yml`.
 - Aplicación Windows de consulta web: `desktop_web/`
 - Cliente Windows de sincronización local: `desktop_sync/`
 - Migraciones y seguridad de datos: `supabase/migrations/`
@@ -18,7 +18,7 @@ Abre la interfaz original directamente desde el navegador del teléfono o de la 
 
 https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
-No necesitas instalar APK ni descargar aplicaciones. La interfaz se abre directamente en el navegador; no hay botón de instalación ni redirección a GitHub Pages. El backend y la base de datos permanecen en los servicios protegidos.
+La versión web continúa disponible en el navegador. La aplicación Android empaquetada abrirá esta misma interfaz desde GitHub Pages; la publicación del APK firmado se habilita mediante GitHub Releases cuando se configuren los secretos de firma. El backend y la base de datos permanecen en los servicios protegidos.
 
 El espacio privado del backend está aquí: https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
