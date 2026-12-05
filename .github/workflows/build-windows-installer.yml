@@ -42,7 +42,7 @@ jobs:
             if ($errors.Count -gt 0) { $errors | Format-List; throw "PowerShell syntax validation failed: $file" }
           }
       - name: Build standalone Windows executable
-        run: pyinstaller --noconfirm --clean --onefile --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
+        run: pyinstaller --noconfirm --clean --onefile --icon app.ico --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
       - name: Write installer version
         shell: pwsh
         run: |
