@@ -314,6 +314,13 @@ tr:hover td{background:#f1f6ff}
 :root[data-theme="forest"] .card strong,:root[data-theme="forest"] .welcome{color:#34704b}
 :root[data-theme="forest"] .tool:hover,:root[data-theme="forest"] tr:hover td{background:#e8f2e6}
 
+
+.currency-panel{border:1px solid var(--line,#cbd5e1);border-radius:12px;padding:14px;margin:10px 0 18px;background:var(--panel,#fff)}
+.currency-controls,.currency-manual,.currency-convert{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0}
+.currency-panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+.currency-panel input,.currency-panel select{min-height:36px;min-width:110px;max-width:100%;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--input,#fff);color:var(--ink,#172536)}
+.currency-panel strong{display:block;font-size:22px;margin:12px 0;color:var(--accent,#173b5b)}
+.currency-panel p{font-size:11px;line-height:1.45;margin-bottom:0}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 </head>
 <body><div class="app">
@@ -357,6 +364,27 @@ tr:hover td{background:#f1f6ff}
 <div class="panelhead"><h1>Resumen general</h1><span class="badge">240 Control System</span></div>
 <div class="panelbody">
 <div class="welcome">Sistema de gestión comercial</div><div class="muted">Panel principal del programa. Seleccione una opción del menú para abrir un módulo.</div>
+<div class="sectiontitle">Conversor de monedas · CUP / USD / EUR</div>
+<div class="currency-panel" id="currencyPanel">
+ <div class="currency-controls">
+  <label>Fuente de tasas <select id="currencyMode"><option value="auto">Automática · elTOQUE</option><option value="manual">Manual</option></select></label>
+  <button class="btn" id="currencyRefresh" type="button">Actualizar tasas</button>
+  <span class="muted" id="currencySource">Consultando referencia de elTOQUE…</span>
+ </div>
+ <div class="currency-manual" id="currencyManual" hidden>
+  <label>USD → CUP <input id="currencyUsdRate" type="number" min="0.0001" step="0.01" inputmode="decimal"></label>
+  <label>EUR → CUP <input id="currencyEurRate" type="number" min="0.0001" step="0.01" inputmode="decimal"></label>
+  <button class="btn" id="currencySaveManual" type="button">Guardar tasas manuales</button>
+ </div>
+ <div class="currency-convert">
+  <label>Importe <input id="currencyAmount" type="number" min="0" step="any" value="1" inputmode="decimal"></label>
+  <label>De <select id="currencyFrom"><option value="CUP">CUP</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+  <label>A <select id="currencyTo"><option value="USD">USD</option><option value="CUP">CUP</option><option value="EUR">EUR</option></select></label>
+  <button class="btn primary" id="currencyConvert" type="button">Convertir</button>
+ </div>
+ <strong id="currencyResult" aria-live="polite">—</strong>
+ <p class="muted">elTOQUE es una referencia del mercado informal cubano, no una tasa oficial ni un precio garantizado. El valor automático requiere configurar el token oficial de la API en los secretos del servidor.</p>
+</div>
 <div class="cards">
 <div class="card"><label>Productos activos</label><strong id="products">—</strong></div>
 <div class="card"><label>Ventas registradas</label><strong id="sales">—</strong></div>
@@ -385,7 +413,8 @@ tr:hover td{background:#f1f6ff}
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0, tableLoading=false;
-let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
+let authToken=sessionStorage.getItem('cs240_access_token')||'';
+let activeBusinessId='global';let currencyRates={USD:0,EUR:0,source:'manual'};let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
@@ -405,11 +434,12 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');activeBusinessId=auth.selected_business_id||'global';applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
+  if($('currencyMode')){const saved=loadManualCurrencyRates();$('currencyUsdRate').value=saved.USD||'';$('currencyEurRate').value=saved.EUR||'';setCurrencyMode()}
   try{
    const ui=await api('business/interface');
    if(ui.mode==='custom'&&ui.config){
@@ -1241,17 +1271,64 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginEr
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
+
+function currencyStorageKey(){return 'cs240_rates_business_'+String(activeBusinessId||'global')}
+function loadManualCurrencyRates(){
+ try{const r=JSON.parse(localStorage.getItem(currencyStorageKey())||'{}');return {USD:Number(r.USD)||0,EUR:Number(r.EUR)||0}}
+ catch(e){return {USD:0,EUR:0}}
+}
+function setCurrencyMode(){
+ const manual=$('currencyMode')?.value==='manual';
+ $('currencyManual').hidden=!manual;
+ if(manual){const r=loadManualCurrencyRates();$('currencyUsdRate').value=r.USD||'';$('currencyEurRate').value=r.EUR||'';currencyRates={...r,source:'manual'};$('currencySource').textContent='Tasas manuales de este negocio.'}
+ else refreshCurrencyRates();
+}
+async function refreshCurrencyRates(){
+ $('currencySource').textContent='Consultando la API de elTOQUE…';
+ try{
+  const data=await api('exchange-rates');
+  const usd=Number(data.rates?.USD),eur=Number(data.rates?.EUR);
+  if(!(usd>0&&eur>0))throw new Error('La respuesta de elTOQUE no contiene USD y EUR válidos.');
+  currencyRates={USD:usd,EUR:eur,source:'elTOQUE'};
+  $('currencySource').textContent='Referencia elTOQUE · actualizada '+new Date(data.fetched_at||Date.now()).toLocaleString('es-ES');
+  convertCurrency();
+ }catch(e){$('currencySource').textContent='Automática no disponible: '+e.message+' · Configura ELTOQUE_API_TOKEN en el servidor o selecciona Manual.'}
+}
+function saveManualCurrencyRates(){
+ const USD=Number($('currencyUsdRate').value),EUR=Number($('currencyEurRate').value);
+ if(!(USD>0&&EUR>0)){alert('Introduce tasas mayores que cero para USD y EUR por separado.');return}
+ try{localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}));currencyRates={USD,EUR,source:'manual'};$('currencySource').textContent='Tasas manuales guardadas para este negocio.';convertCurrency()}
+ catch(e){alert('No se pudieron guardar las tasas en este navegador.')}
+}
+function convertCurrency(){
+ const amount=Number($('currencyAmount').value),from=$('currencyFrom').value,to=$('currencyTo').value;
+ const rates=currencyRates;
+ if(!Number.isFinite(amount)||amount<0){$('currencyResult').textContent='Introduce un importe válido.';return}
+ if(from===to){$('currencyResult').textContent=money(amount)+' '+to;return}
+ if(!(rates.USD>0&&rates.EUR>0)){$('currencyResult').textContent='No hay tasas disponibles. Actualiza el modo automático o introduce tasas manuales.';return}
+ const cup=from==='CUP'?amount:amount*rates[from];
+ const result=to==='CUP'?cup:cup/rates[to];
+ $('currencyResult').textContent=money(amount)+' '+from+' = '+money(result)+' '+to;
+}
+$('currencyMode')?.addEventListener('change',setCurrencyMode);
+$('currencyRefresh')?.addEventListener('click',refreshCurrencyRates);
+$('currencySaveManual')?.addEventListener('click',saveManualCurrencyRates);
+$('currencyConvert')?.addEventListener('click',convertCurrency);
+$('currencyAmount')?.addEventListener('input',convertCurrency);
+$('currencyFrom')?.addEventListener('change',convertCurrency);
+$('currencyTo')?.addEventListener('change',convertCurrency);
+
 function setTheme(theme){
  const allowed=['original','dark','blue','green','midnight','arctic','emerald','sandstone','aurora','forest'];
  const value=allowed.includes(theme)?theme:'original';
  const scoped=!!($('themeCurrentOnly')?.checked&&currentModule?.id);
  document.documentElement.dataset.theme=value;
- try{if(scoped)localStorage.setItem('cs240_theme_module_'+currentModule.id,value);else localStorage.setItem('cs240_theme',value)}catch(e){}
+ try{const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';if(scoped)localStorage.setItem(base+'module_'+currentModule.id,value);else localStorage.setItem(base+'default',value)}catch(e){}
  const selector=$('themeSelect');if(selector)selector.value=value;
 }
 function applySectionTheme(){
  let value='original';
- try{value=localStorage.getItem('cs240_theme')||'original';if(currentModule?.id){const scoped=localStorage.getItem('cs240_theme_module_'+currentModule.id);if(scoped){value=scoped;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false}else $('themeCurrentOnly').checked=false}catch(e){}
+ try{const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';value=localStorage.getItem(base+'default')||localStorage.getItem('cs240_theme')||'original';if(currentModule?.id){const scoped=localStorage.getItem(base+'module_'+currentModule.id);if(scoped){value=scoped;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false}else $('themeCurrentOnly').checked=false}catch(e){}
  document.documentElement.dataset.theme=value;
  if($('themeSelect'))$('themeSelect').value=value;
 }
