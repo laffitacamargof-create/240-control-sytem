@@ -895,10 +895,24 @@ async def exchange_rates(request: Request):
             return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
         raise HTTPException(503, "Falta configurar ELTOQUE_API_TOKEN como secreto del servidor.")
     try:
+        date_to = now.replace(microsecond=0)
+        date_from = date_to - timedelta(hours=48)
+        params = {
+            "date_from": date_from.strftime("%Y-%m-%d %H:%M:%S"),
+            "date_to": date_to.strftime("%Y-%m-%d %H:%M:%S"),
+        }
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=False) as client:
-            response = await client.get("https://tasas.eltoque.com/v1/trmi", headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+            response = await client.get(
+                "https://tasas.eltoque.com/v1/trmi",
+                params=params,
+                headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+            )
         response.raise_for_status()
-        rates = _parse_eltoque_rates(response.json())
+        payload = response.json()
+        rates = _parse_eltoque_rates(payload)
+        rate_date = str(payload.get("date") or "")
+        rate_time = ":".join(str(payload.get(k) or "00").zfill(2) for k in ("hour", "minutes", "seconds"))
+        rate_timestamp = (rate_date + " " + rate_time).strip() if rate_date else None
     except httpx.HTTPStatusError as exc:
         if cached["rates"]:
             return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
@@ -913,7 +927,7 @@ async def exchange_rates(request: Request):
         raise HTTPException(502, "No se pudo obtener una tasa válida de elTOQUE.")
     fetched_at = now.isoformat()
     _ELTOQUE_CACHE.update({"rates": rates, "fetched_at": fetched_at, "expires_at": now.timestamp() + 900})
-    return {"rates": rates, "source": "elTOQUE", "fetched_at": fetched_at, "cached": False}
+    return {"rates": rates, "source": "elTOQUE", "fetched_at": fetched_at, "rate_timestamp": rate_timestamp, "cached": False}
 
 @app.get("/api/health")
 def health():
