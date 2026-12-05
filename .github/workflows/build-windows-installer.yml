@@ -45,10 +45,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        if: startsWith(github.ref, 'refs/tags/desktop-v') || contains(github.event.head_commit.message, '[release-desktop]')
         uses: softprops/action-gh-release@v2
         with:
-          name: Control System 240 ${{ github.ref_name }}
+          name: Control System 240 ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || 'desktop-v0.1.0' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || 'desktop-v0.1.0' }}
+          target_commitish: ${{ github.sha }}
           files: |
             dist/setup/ControlSystem240-Setup.exe
             dist/setup/SHA256SUMS.txt
