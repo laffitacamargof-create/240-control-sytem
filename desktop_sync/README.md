@@ -6,7 +6,7 @@ Este es un **sincronizador complementario**, no reemplaza OptimaVentas ni escrib
 
 1. Instala Python 3.11 o posterior en Windows.
 2. Ejecuta `python -m pip install requests pywin32`.
-3. Emite un token de sincronización desde la cuenta propietaria/administradora del negocio mediante la API autenticada `POST /api/desktop/sync-token`.
+3. Inicia sesión en la web, selecciona el negocio correcto y pulsa **Vincular escritorio** para emitir un token limitado a ese negocio. Copia el token en el momento de crearlo.
 4. Ejecuta:
 
 ```powershell
@@ -33,5 +33,5 @@ El cliente vigila cambios, espera a que el archivo esté estable y cerrado, crea
 
 - El instalador EXE/MSI y el registro automático como tarea de Windows todavía no están incluidos.
 - El bloqueo exclusivo y los lockfiles son controles conservadores, pero deben probarse con la versión real de Jet/ACE y con el OptimaVentas instalado.
-- El primer uso requiere que un administrador emita el token para el negocio correcto.
+- El primer uso requiere que el propietario o administrador emita el token desde la sesión del negocio correcto.
 - El token se cifra con DPAPI; una pérdida del perfil Windows requiere emitir uno nuevo.
