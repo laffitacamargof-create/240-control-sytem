@@ -1553,15 +1553,15 @@ init();
  const table=(rows,kind)=>{
   if(!rows?.length)return '<p class="pc-muted">No hay registros.</p>';
   const isChain=kind==='chain';
-  const heading=isChain?'<th>Negocios activos</th>':'<th>Cadena</th><th>Versión CAB</th><th>Última sincronización</th>';
+  const heading=isChain?'<th>Contraseña</th><th>Negocios activos</th>':'<th>Cadena</th><th>Versión CAB</th><th>Última sincronización</th>';
   return '<table><thead><tr><th>Código</th><th>Nombre</th><th>Estado</th>'+heading+'<th>Acciones</th></tr></thead><tbody>'+
    rows.map(x=>{
     const syncVersion=isChain?'':('<td>'+(x.sync_version?esc(x.sync_version):'Sin sincronizar')+'</td>');
     const syncedAt=isChain?'':('<td>'+ (x.last_synced_at?esc(new Date(x.last_synced_at).toLocaleString()):'—')+'</td>');
-    const middle=isChain?('<td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt);
+    const middle=isChain?('<td>••••••••</td><td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt);
     return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+(x.active?'Activo':'Inactivo')+'</td>'+middle+'<td><div class="pc-actions">'+
      '<button data-pc-action="rename" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Renombrar</button>'+
-     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de cadena</button>':'')+
+     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Cambiar contraseña</button>':'')+
      (x.active?'<button class="danger" data-pc-action="disable" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Desactivar</button>':'')+
     '</div></td></tr>';
    }).join('')+'</tbody></table>';
