@@ -753,6 +753,12 @@ function setReportChartVisibility(){
  if(!visible)$('reportChartPanel').style.display='none';
 }
 function numericChartValue(v){if(typeof v==='number')return Number.isFinite(v);if(typeof v==='string'&&v.trim()!=='' )return Number.isFinite(Number(v.replace(/,/g,'')));return false}
+function reportChartPrefsKey(){
+ const chain=encodeURIComponent(String(activeChainId||'sin-cadena'));
+ const business=encodeURIComponent(String(activeBusinessId||'global'));
+ const report=encodeURIComponent(String(currentModule?.id||'report'));
+ return 'cs240_report_chart_'+chain+'_'+business+'_'+report;
+}
 function configureReportChartFields(rows){
  const label=$('reportChartLabel'),value=$('reportChartValue'),series=$('reportChartSeries');
  if(!label||!value||!series)return;
@@ -761,7 +767,7 @@ function configureReportChartFields(rows){
  value.innerHTML=numeric.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
  series.innerHTML=numeric.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
  if(!numeric.length){$('moduleInfo').textContent='Este reporte no contiene campos numéricos para graficar.';return false}
- const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
+ const prefsKey=reportChartPrefsKey();
  try{
   const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');
   if(p.label&&[...label.options].some(o=>o.value===p.label))label.value=p.label;
@@ -816,7 +822,7 @@ function renderSelectedReportChart(){
   svg='<svg viewBox="0 0 960 470" role="img" aria-label="Gráfica '+(type==='line'?'de líneas':type==='area'?'de áreas':'de barras agrupadas')+'">'+grid+marks+ticks+legend+'</svg>';
  }
  $('reportChartCanvas').innerHTML=svg;$('reportChartPanel').style.display='block';$('reportChartCanvas').style.width='100%';$('reportChartCanvas').style.minHeight='220px';$('reportChartCanvas').style.color='var(--ink,#334155)';
- const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
+ const prefsKey=reportChartPrefsKey();
  try{localStorage.setItem(prefsKey,JSON.stringify({label:labelKey,value:valueKey,series:activeKeys,type,limit}))}catch(e){}
  const combined=activeKeys.length>1?' · '+activeKeys.length+' series combinadas':'',pieNote=(type==='pie'||type==='doughnut')&&seriesKeys.length>1?' · Circular muestra una sola serie':'';
  $('moduleInfo').textContent='Gráfica: '+source.length+' de '+reportChartRows.length+' registros'+combined+pieNote+'. La tabla conserva todos los datos y su paginación.';
@@ -864,8 +870,16 @@ async function downloadReportPdf(){
   objs[catalog-1]='<< /Type /Catalog /Pages '+kids+' 0 R >>';objs[kids-1]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>';
   let pdf='%PDF-1.4\n%240CS\n',offs=[0];objs.forEach((o,i)=>{offs.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});const xref=pdf.length;pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';for(let i=1;i<offs.length;i++)pdf+=String(offs[i]).padStart(10,'0')+' 00000 n \n';pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
   const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a'),name=(title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'informe_240')+'_240_Control_System.pdf';
-  a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  $('moduleInfo').textContent='PDF descargado: '+name+' ('+rows.length+' registros, '+pages.length+' páginas).';
+  if(window.AndroidPrint&&typeof window.AndroidPrint.savePdf==='function'){
+   $('moduleInfo').textContent='Guardando PDF en Descargas de Android…';
+   const reader=new FileReader();
+   reader.onload=()=>{try{const encoded=String(reader.result||'').split(',')[1];if(!encoded)throw new Error('No se pudo codificar el PDF.');window.AndroidPrint.savePdf(encoded,name);$('moduleInfo').textContent='PDF enviado al almacenamiento de Android: '+name+' ('+rows.length+' registros, '+pages.length+' páginas).'}catch(error){$('moduleInfo').textContent='No se pudo guardar el PDF en Android: '+error.message}};
+   reader.onerror=()=>{$('moduleInfo').textContent='No se pudo leer el PDF para guardarlo en Android.'};
+   reader.readAsDataURL(blob);
+  }else{
+   a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   $('moduleInfo').textContent='PDF descargado: '+name+' ('+rows.length+' registros, '+pages.length+' páginas).';
+  }
  }catch(e){alert('No se pudo descargar el PDF: '+e.message);$('moduleInfo').textContent='Error al generar el PDF: '+e.message}
  finally{if(button){button.disabled=false;button.textContent='PDF de este informe'}}
 }
