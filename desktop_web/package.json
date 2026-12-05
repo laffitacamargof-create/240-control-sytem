@@ -6,11 +6,14 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis",
+    "build-icon": "node build-icon.cjs"
   },
   "devDependencies": {
     "electron": "37.2.6",
-    "electron-builder": "26.0.12"
+    "electron-builder": "26.0.12",
+    "sharp": "0.34.3",
+    "png-to-ico": "2.1.0"
   },
   "build": {
     "appId": "com.laffitacamargof.create.controlsystem240.web",
