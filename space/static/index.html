@@ -329,7 +329,7 @@ tr:hover td{background:#f1f6ff}
 <style>@media(max-width:760px){.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;flex-wrap:initial;position:relative;top:auto}.toolbar>.tool{width:100%;min-width:0}.toolbar .global-search{grid-column:1/-1;order:-1;display:flex!important;flex:initial;min-width:0!important;width:100%;max-width:none}.toolbar .global-search input{width:100%;min-width:0!important;height:42px!important}.toolbar .global-search button{min-height:42px}.toolbar .readonly-note,.toolbar .statusline{grid-column:1/-1}.toolbar .statusline{width:100%;margin:0}}</style>
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -345,15 +345,12 @@ tr:hover td{background:#f1f6ff}
  <label for="settingsScope">Guardar configuración en</label>
  <select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
  <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
- <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
- <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.3/app-debug.apk" download="240-Control-System-Android.apk">Descargar e instalar aplicación Android (APK)</a><p class="settings-note">En Android, el navegador descarga el APK; abre el archivo desde Descargas y confirma Instalar. Es un paso de seguridad obligatorio de Android; la web no puede instalar paquetes silenciosamente.</p>
+ <div class="settings-caption">SERVICIOS DE PLATAFORMA</div>
  <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
  <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
  <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
- <p class="settings-note">La sincronización de data.CAB se realiza desde el equipo Windows vinculado. La interfaz web permite consultar y administrar el negocio.</p>
+
 </div></details>
 </nav>
 <div class="toolbar">
