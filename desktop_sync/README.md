@@ -10,9 +10,10 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 2. Ejecuta el instalador. No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
 3. En el asistente de configuración, selecciona el `data.CAB` real de OptimaVentas.
 4. Desde la aplicación web, entra en el negocio correcto, pulsa **Vincular escritorio** y genera un token. Pégalo en el cuadro que abre el instalador. El token se cifra con Windows DPAPI y queda vinculado a esa cuenta de Windows.
-5. El instalador registra dos tareas del Programador de tareas:
+5. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
+- En el menú Inicio quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
 
 ## Seguridad y comportamiento
 
@@ -33,4 +34,4 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 
 ## Alcance de esta primera versión
 
-El instalador automatiza la instalación y las actualizaciones del sincronizador. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
+El instalador automatiza la instalación, las tareas de Windows y las actualizaciones del sincronizador. El agente programado corre en segundo plano; el usuario puede forzar una sincronización o reconfigurar el token desde los accesos del menú Inicio. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
