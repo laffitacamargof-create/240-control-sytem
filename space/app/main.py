@@ -644,7 +644,7 @@ def _settings_session_token(request: Request) -> str:
 def _validate_settings_config(config: dict) -> dict:
     if not isinstance(config, dict) or len(json.dumps(config, ensure_ascii=False)) > 32768:
         raise HTTPException(400, "Configuración no válida o demasiado grande.")
-    allowed = {"theme", "module_themes", "exchange_rates", "currency_mode"}
+    allowed = {"theme", "module_themes", "exchange_rates", "currency_mode", "interface"}
     if set(config) - allowed:
         raise HTTPException(400, "La configuración contiene campos no permitidos.")
     themes = {"original", "dark", "blue", "green", "midnight", "arctic", "emerald", "sandstone", "aurora", "forest"}
@@ -664,6 +664,14 @@ def _validate_settings_config(config: dict) -> dict:
                 raise HTTPException(400, "Las tasas manuales deben ser numéricas y mayores que cero.")
     if "currency_mode" in config and config["currency_mode"] not in {"auto", "manual"}:
         raise HTTPException(400, "Modo de moneda no válido.")
+    if "interface" in config:
+        interface = config["interface"]
+        if not isinstance(interface, dict) or interface.get("mode") not in {"custom", "default"}:
+            raise HTTPException(400, "Configuración de interfaz de cadena no válida.")
+        if interface.get("mode") == "custom":
+            ui = interface.get("config")
+            if not isinstance(ui, dict) or len(json.dumps(ui, ensure_ascii=False)) > 20000:
+                raise HTTPException(400, "La interfaz personalizada de cadena no es válida o excede el tamaño permitido.")
     return config
 
 
