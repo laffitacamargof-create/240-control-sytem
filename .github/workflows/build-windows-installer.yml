@@ -43,6 +43,8 @@ jobs:
           }
       - name: Build standalone Windows executable
         run: pyinstaller --noconfirm --clean --onefile --icon app.ico --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
+      - name: Build Windows desktop manager GUI
+        run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Manager --hidden-import win32crypt --hidden-import pywintypes desktop_sync/manager.py
       - name: Write installer version
         shell: pwsh
         run: |
@@ -63,6 +65,8 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
           $exe = Join-Path $root "ControlSystem240.exe"
           if (-not (Test-Path $exe)) { throw "The installer did not install ControlSystem240.exe" }
+          $manager = Join-Path $root "ControlSystem240Manager.exe"
+          if (-not (Test-Path $manager)) { throw "The installer did not install ControlSystem240Manager.exe" }
           $installedVersion = (& $exe --version).Trim()
           $expectedVersion = (Get-Content (Join-Path $root "version.txt") -Raw).Trim()
           if ($installedVersion -ne $expectedVersion) { throw "Installed version mismatch: $installedVersion != $expectedVersion" }
