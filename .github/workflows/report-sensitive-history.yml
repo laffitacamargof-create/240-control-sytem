@@ -44,9 +44,9 @@ jobs:
           grep -A8 -B2 -E 'First Changed Commit|LFS Objects Orphaned' /tmp/filter-repo-report.txt || true
 
           echo "=== Changed pull-request head refs ==="
-          if test -f .git/filter-repo/changed-refs; then
-            grep '^refs/pull/.*/head$' .git/filter-repo/changed-refs || true
-            echo "Affected PR head count: $(grep -c '^refs/pull/.*/head$' .git/filter-repo/changed-refs || true)"
+          if test -f filter-repo/changed-refs; then
+            grep '^refs/pull/.*/head$' filter-repo/changed-refs || true
+            echo "Affected PR head count: $(grep -c '^refs/pull/.*/head$' filter-repo/changed-refs || true)"
             echo "All changed pull refs:"
-            grep '^refs/pull/' .git/filter-repo/changed-refs || true
+            grep '^refs/pull/' filter-repo/changed-refs || true
           fi
