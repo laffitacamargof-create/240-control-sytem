@@ -1,4 +1,4 @@
-#define MyAppName "Control System 240"
+#define MyAppName "240 Control System"
 #define MyAppVersion GetEnv("CS240_APP_VERSION")
 #define MyAppPublisher "240 Control System"
 #define MyAppExeName "ControlSystem240.exe"
@@ -31,9 +31,9 @@ Source: "reconfigure.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Control System 240\Reconfigurar sincronización"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\reconfigure.ps1"""
-Name: "{userprograms}\Control System 240\Sincronizar ahora"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--once"
-Name: "{userprograms}\Control System 240\Buscar actualizaciones"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""
+Name: "{userprograms}\240 Control System\Reconfigurar sincronización"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\reconfigure.ps1"""
+Name: "{userprograms}\240 Control System\Sincronizar ahora"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--once"
+Name: "{userprograms}\240 Control System\Buscar actualizaciones"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
