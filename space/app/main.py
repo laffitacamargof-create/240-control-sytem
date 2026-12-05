@@ -1942,7 +1942,7 @@ def _original_report_page(report_type: str, year: int | None = None,
     else:
         result = original_report(
             report_type, year, month, department_id, code,
-            min(1000, safe_offset + safe_limit)
+            safe_offset + safe_limit
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
