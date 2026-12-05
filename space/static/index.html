@@ -343,7 +343,7 @@ tr:hover td{background:#f1f6ff}
  <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
  <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
  <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.1/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.0/app-debug.apk" target="_blank" rel="noopener">Descargar APK Android (beta)</a>
+ <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.1/app-debug.apk" download="240-Control-System-Android.apk">Descargar e instalar aplicación Android (APK)</a><p class="settings-note">En Android, el navegador descarga el APK; abre el archivo desde Descargas y confirma Instalar. Es un paso de seguridad obligatorio de Android; la web no puede instalar paquetes silenciosamente.</p>
  <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
  <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
@@ -1410,15 +1410,23 @@ try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme(
 
 let deferredPwaPrompt=null;
 const installPwaButton=$('installPwa');
+const ANDROID_APK_URL='https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.1/app-debug.apk';
+const isAndroidDevice=/Android/i.test(navigator.userAgent);
+const isEmbeddedAndroidWebView=/;\s*wv\)|\bVersion\/\d+\.\d+.*Chrome/i.test(navigator.userAgent);
+if(installPwaButton&&isAndroidDevice&&!isEmbeddedAndroidWebView)installPwaButton.style.display='inline-block';
 window.addEventListener('beforeinstallprompt',event=>{
  event.preventDefault();deferredPwaPrompt=event;
- if(installPwaButton)installPwaButton.style.display='inline-block';
+ if(installPwaButton)installPwaInstallLabel();
 });
+function installPwaInstallLabel(){if(installPwaButton){installPwaButton.style.display='inline-block';installPwaButton.textContent='Instalar app';}}
 if(installPwaButton)installPwaButton.addEventListener('click',async()=>{
- if(!deferredPwaPrompt)return;
- deferredPwaPrompt.prompt();
- try{await deferredPwaPrompt.userChoice}catch(e){}
- deferredPwaPrompt=null;installPwaButton.style.display='none';
+ if(deferredPwaPrompt){
+  deferredPwaPrompt.prompt();
+  try{await deferredPwaPrompt.userChoice}catch(e){}
+  deferredPwaPrompt=null;installPwaButton.style.display='none';return;
+ }
+ if(isAndroidDevice){window.location.href=ANDROID_APK_URL;return;}
+ alert('Para instalar la aplicación web, abre el menú del navegador y selecciona «Instalar aplicación» o «Añadir a pantalla de inicio».');
 });
 window.addEventListener('appinstalled',()=>{
  deferredPwaPrompt=null;if(installPwaButton)installPwaButton.style.display='none';
