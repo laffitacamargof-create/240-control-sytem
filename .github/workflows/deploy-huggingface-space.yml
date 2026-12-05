@@ -112,7 +112,7 @@ jobs:
           const vm = require('node:vm');
           const html = fs.readFileSync('space/static/index.html', 'utf8');
           const start = html.indexOf('async function downloadReportPdf(){');
-          const end = html.indexOf("\\n}\\n$('reportActionPdf')", start);
+          const end = html.indexOf("\n}\n$('reportActionPdf')", start);
           if (start < 0 || end < 0) throw new Error('PDF function could not be extracted');
           const source = html.slice(start, end + 2);
           const button = {disabled:false,textContent:'PDF de este informe'};
