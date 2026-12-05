@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Control System 240</title>
+<title>240 Control System</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
 *{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:flex;flex-direction:column}
@@ -153,7 +153,7 @@ tr:hover td{background:#f1f6ff}
 
 </style></head>
 <body><div class="app">
-<header class="titlebar"><span class="brand">CONTROL SYSTEM 240</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -174,7 +174,7 @@ tr:hover td{background:#f1f6ff}
 <main class="workspace">
 <div class="alert" id="dbAlert"></div>
 <section class="panel" id="homePanel">
-<div class="panelhead"><h1>Resumen general</h1><span class="badge">Control System 240</span></div>
+<div class="panelhead"><h1>Resumen general</h1><span class="badge">240 Control System</span></div>
 <div class="panelbody">
 <div class="welcome">Sistema de gestión comercial</div><div class="muted">Panel principal del programa. Seleccione una opción del menú para abrir un módulo.</div>
 <div class="cards">
@@ -200,7 +200,7 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">CONTROL SYSTEM 240 · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
