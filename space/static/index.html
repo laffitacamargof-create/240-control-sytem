@@ -335,11 +335,19 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
  .editorbox{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
  .footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
+.settings-menu>summary{display:none!important}
+#cs240AiConnectBox .ai-shell{background:#fff;border:1px solid #e5eaf1;border-radius:16px;box-shadow:0 24px 70px rgba(4,20,40,.28);overflow:hidden}
+#cs240AiConnectBox .ai-head{background:linear-gradient(110deg,#10243b,#1c4c70);color:#fff;padding:16px 20px;font-weight:750}
+#cs240AiConnectBox .ai-body{background:#fff;color:#172536;padding:clamp(16px,2.5vw,26px)}
+#cs240AiConnectBox .ai-card{background:#f7f9fc;border:1px solid #e5eaf1;border-radius:12px;padding:14px}
+#cs240AiConnectBox button{border:1px solid #dce4ee;border-radius:9px;background:#f7f9fc;color:#34465b;font-weight:650}
+#cs240AiConnectBox button.primary{background:#245fc5;border-color:#245fc5;color:#fff}
+#cs240AiConnectBox .ai-mono{background:#f1f5fa;border:1px solid #e1e8f0;border-radius:9px;color:#33465b}
 </style>
 <!-- PDF export smoke-tested by CI: generated multi-page application/pdf download -->
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="homeButton" type="button" onclick="showHome()" title="Ir al inicio">Inicio</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="homeButton" type="button" onclick="toggleSettingsMenu()" title="Abrir ajustes">Ajustes</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -355,8 +363,6 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
  <label for="settingsScope">Guardar configuración en</label>
  <select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
  <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
- <div class="settings-caption">SERVICIOS DE PLATAFORMA</div>
- <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
   <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
 
@@ -1805,7 +1811,7 @@ body.settings-open{overflow:hidden}
  const status=s=>$('cs240AiStatus').textContent=s;
  const copy=async(value,message)=>{
   try{await navigator.clipboard.writeText(value);status(message)}
-  catch(e){status('No se pudo copiar automáticamente. Selecciona el texto y cópialo manualmente.')}
+  catch(e){status('No disponible')}
  };
  async function loadTokens(){
   if(!authToken){$('cs240AiTokens').textContent='Inicia sesión y abre un negocio.';return}
@@ -1821,7 +1827,7 @@ body.settings-open{overflow:hidden}
     const scopes=Array.isArray(item.scopes)?item.scopes.join(', '):String(item.scopes||'');
     return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · Vence: '+esc(expiry)+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
    }).join('');
-  }catch(e){$('cs240AiTokens').textContent='No se pudieron cargar las conexiones: '+e.message}
+  }catch(e){$('cs240AiTokens').textContent='No disponible'}
  }
  open.addEventListener('click',()=>{box.style.display='flex';$('cs240AiIssued').hidden=true;activeToken=null;if(!authToken)status('Inicia sesión y selecciona un negocio.');else{status('');loadTokens()}});
  $('cs240AiClose').addEventListener('click',()=>{box.style.display='none';$('cs240AiToken').textContent='';$('cs240AiConfig').textContent='';$('cs240AiEndpoint').textContent=endpoint;$('cs240AiIssued').hidden=true;activeToken=null});
@@ -1843,7 +1849,7 @@ body.settings-open{overflow:hidden}
    $('cs240AiIssued').hidden=false;
    status(($('cs240AiExpiry').value==='permanent'?'Conexión permanente creada.':'Conexión creada.')+' El token no podrá volver a consultarse; cópialo ahora.');
    await loadTokens();
-  }catch(e){status(e.message||'No se pudo crear la autorización.')}
+  }catch(e){status('No disponible')}
   finally{$('cs240AiIssue').disabled=false}
  });
  $('cs240AiCopyToken').addEventListener('click',()=>activeToken&&copy(activeToken,'Token copiado.'));
@@ -1854,7 +1860,7 @@ body.settings-open{overflow:hidden}
   const id=b.dataset.aiRevoke;if(!id||!confirm('¿Revocar esta conexión de IA? Las consultas nuevas dejarán de estar autorizadas.'))return;
   b.disabled=true;
   try{await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});status('Autorización revocada.');await loadTokens()}
-  catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
+  catch(err){status('No disponible');b.disabled=false}
  });
 })();
 </script>
