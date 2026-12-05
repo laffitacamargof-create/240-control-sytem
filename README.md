@@ -41,3 +41,9 @@ En **GitHub → Settings → Secrets and variables → Actions** crea estos secr
 - `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
 
 El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
+
+## Alcance real del Windows Desktop Manager
+
+El paquete Windows incluye una interfaz de administración y un agente de sincronización complementario. El agente espera a que OptimaVentas cierre y sube una copia estable de data.CAB; no modifica ni reemplaza el archivo Access y todavía no realiza sincronización bidireccional de escrituras web hacia Jet/ACE. Puede abrir una instalación existente de OptimaVentas. No debe confundirse con una migración completa del ERP.
+
+El código C# recuperado está en legacy/OptimaVentas/source. El paquete original tenía vacíos RedCajas.cs y TasaCambio.cs; además faltan los ensamblados comerciales DevExpress 11.1. Se reconstruyó el punto de entrada mínimo, pero la compilación completa y la equivalencia funcional todavía requieren recuperar esas piezas y probar con una copia de data.CAB.
