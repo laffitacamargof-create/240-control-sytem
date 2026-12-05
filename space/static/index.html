@@ -359,8 +359,9 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool settings-quick" type="button" onclick="toggleSettingsMenu()">⚙ Ajustes</button>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
-<span class="statusline" id="connection">Conectando con el servidor…</span>
+<div class="global-search" role="search" style="display:flex;gap:6px;align-items:center;min-width:min(360px,100%);flex:1 1 320px"><input id="globalSearchInput" type="search" placeholder="Buscar en todo el negocio…" aria-label="Buscar en todo el negocio" style="min-width:0;flex:1;height:34px;padding:6px 10px;border:1px solid #9eb2c5;border-radius:6px"><button class="tool" id="globalSearchButton" type="button">Buscar</button></div><span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
+<section id="globalSearchResults" aria-live="polite" style="display:none;margin:10px 14px;padding:12px;background:var(--panel,#fff);border:1px solid var(--line,#d4dde7);border-radius:10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong>Resultados de búsqueda</strong><button type="button" class="tool" id="closeGlobalSearch">Cerrar</button></div><div id="globalSearchContent" style="margin-top:10px"></div></section>
 <main class="workspace">
 <div class="alert" id="dbAlert"></div>
 <section class="panel" id="homePanel">
@@ -1425,6 +1426,49 @@ window.addEventListener('appinstalled',()=>{
 if('serviceWorker' in navigator){
  window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{}));
 }
+
+
+async function runGlobalSearch(){
+ const input=$('globalSearchInput'),button=$('globalSearchButton'),panel=$('globalSearchResults'),content=$('globalSearchContent');
+ const query=(input?.value||'').trim();
+ if(query.length<2){alert('Escribe al menos 2 caracteres para buscar.');input?.focus();return}
+ if(!authToken){alert('Inicia sesión para buscar en los datos del negocio.');return}
+ panel.style.display='block';content.textContent='Buscando en productos y tablas del negocio…';
+ if(button){button.disabled=true;button.textContent='Buscando…'}
+ try{
+  const [products,tables]=await Promise.all([
+   api('original/products?q='+encodeURIComponent(query)).catch(()=>[]),
+   api('legacy/tables').catch(()=>[])
+  ]);
+  const found=[];
+  for(const p of (Array.isArray(products)?products:[]).slice(0,12)){
+   found.push({source:'Productos',title:p.name||p.nombre||'Producto',detail:Object.entries(p).slice(0,6).map(([k,v])=>k+': '+String(v??'')).join(' · ')});
+  }
+  const searchable=(Array.isArray(tables)?tables:[]).filter(t=>t&&t.name&&!['Usuarios','Config'].includes(t.name)).slice(0,24);
+  for(let i=0;i<searchable.length;i+=6){
+   const batch=searchable.slice(i,i+6);
+   const results=await Promise.all(batch.map(async table=>{
+    try{return {table:table.name,data:await api('legacy/tables/'+encodeURIComponent(table.name)+'?q='+encodeURIComponent(query)+'&offset=0&limit=5')}}
+    catch(e){return {table:table.name,data:null}}
+   }));
+   for(const result of results){
+    const rows=result.data?.rows||[];
+    for(const row of rows.slice(0,5)){
+     found.push({source:result.table,title:Object.values(row).filter(v=>v!==null&&v!=='').slice(0,2).join(' · ')||result.table,detail:Object.entries(row).slice(0,7).map(([k,v])=>k+': '+String(v??'')).join(' · ')});
+     if(found.length>=40)break;
+    }
+    if(found.length>=40)break;
+   }
+   if(found.length>=40)break;
+  }
+  if(!found.length){content.innerHTML='<p class="muted">No se encontraron coincidencias para «'+esc(query)+'».</p>';return}
+  content.innerHTML='<p class="muted">'+found.length+' coincidencia(s) encontradas. Se muestran hasta 40 resultados.</p><div style="display:grid;gap:8px">'+found.map((item,index)=>'<article style="padding:10px;border:1px solid var(--line,#d8e0e8);border-radius:8px;background:var(--surface,#fff)"><strong>'+esc(item.title)+'</strong><div class="muted" style="font-size:11px;margin:3px 0">'+esc(item.source)+'</div><div style="font-size:12px;overflow-wrap:anywhere">'+esc(item.detail)+'</div></article>').join('')+'</div>';
+ }catch(error){content.innerHTML='<p class="loginerror">No se pudo completar la búsqueda: '+esc(error.message||error)+'</p>'}
+ finally{if(button){button.disabled=false;button.textContent='Buscar'}}
+}
+$('globalSearchButton')?.addEventListener('click',runGlobalSearch);
+$('globalSearchInput')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();runGlobalSearch()}});
+$('closeGlobalSearch')?.addEventListener('click',()=>{$('globalSearchResults').style.display='none'});
 
 init();
 </script>
