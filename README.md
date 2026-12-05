@@ -6,6 +6,7 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 - Interfaz web estándar y PWA: `space/static/`
 - Backend FastAPI: `space/app/`
 - Aplicación Android de consulta: `android/`
+- Aplicación Windows de consulta web: `desktop_web/`
 - Cliente Windows de sincronización local: `desktop_sync/`
 - Migraciones y seguridad de datos: `supabase/migrations/`
 - Código heredado y recursos disponibles: `legacy/OptimaVentas/`
