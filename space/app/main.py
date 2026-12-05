@@ -2001,9 +2001,12 @@ def _original_report_page(report_type: str, year: int | None = None,
             ).fetchall()
             page = [dict(row) for row in rows]
     else:
+        # Materialize the complete report before slicing the requested page.
+        # Passing safe_offset + safe_limit here made the first response report
+        # its truncated length as `total`, disabling the Next button at row 100.
         result = original_report(
             report_type, year, month, department_id, code,
-            safe_offset + safe_limit
+            100000
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
