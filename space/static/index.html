@@ -234,7 +234,7 @@ tr:hover td{background:#f1f6ff}
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
+let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
@@ -533,6 +533,9 @@ async function deleteProduct(code){
 }
 async function loadTable(){
  if(!currentModule)return;
+ const loadId=++tableLoadSequence;
+ const requestedModule=currentModule.id;
+ const requestedTable=currentTable;
  $('pageLabel').textContent='Cargando registros…';
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
  try{
@@ -546,41 +549,56 @@ async function loadTable(){
       rows=rows.map(r=>({'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value}));
     }
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
-    const total=rows.length;renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
+    const total=rows.length;if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
   }
   if(currentModule.id==='productos'){
     const all=await api('original/products?q='+encodeURIComponent($('searchBox').value||''));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
     let rows=await api('original/sales?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
     let rows=await api('original/receipts?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
   }
   if(currentTable==='__recipes'){
     let rows=await api('original/recipes');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderRecipeTable(rows);return;
   }
   if(currentTable.startsWith('__master-')){
     const type=currentTable.slice(9);
     let rows=await api('original/master/'+type);
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderMasterTable(type,rows);return;
   }
   if(currentTable==='__users'){
     const rows=await api('admin/users');
     const filtered=q?rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q))):rows;
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderUserTable(filtered);return;
   }
   if(currentTable==='__backup'||currentTable==='__restore'){
     const status=await api('admin/database/status');
     const rows=Object.entries(status).map(([k,v])=>({'Indicador':k,'Estado':typeof v==='object'?JSON.stringify(v):String(v)}));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderTable(['Indicador','Estado'],rows,rows.length);return;
   }
   if(currentTable.startsWith('__report-')){
@@ -594,22 +612,30 @@ async function loadTable(){
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderPOSTable(rows);return;
   }
   if(currentTable==='__expenses'){
     let rows=await api('original/expenses?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
     let rows=await api('original/elaborations?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
@@ -617,6 +643,8 @@ async function loadTable(){
     let rows=await api('original/recipe-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const idField=type==='cuentas-casa'?'IdCuentaCasa':'IdMermaCT';
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderDocumentTable(type,rows,[idField,'Fecha','DepartamentoNombre','Lineas','Inventariada']);return;
   }
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
@@ -626,12 +654,16 @@ async function loadTable(){
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
       ['IdMerma','Fecha','DepartamentoNombre','Lineas','Inventariada'];
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
     renderDocumentTable(type,rows,cols);return;
   }
   currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
   const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
+  if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule||currentTable!==requestedTable)return;
+
   renderTable(d.columns,d.rows,d.total);
- }catch(e){$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>'}
+ }catch(e){if(loadId!==tableLoadSequence)return;$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>'}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
@@ -917,7 +949,7 @@ async function postDocument(type,id){
   await api(path,{method:'POST'});$('moduleInfo').textContent='Documento '+id+' inventariado correctamente.';loadTable()
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
-function pageBy(n){const pages=Math.max(1,Math.ceil(totalRows/pageSize));offset=Math.min(Math.max(0,offset+n*pageSize),(pages-1)*pageSize);loadTable();}
+function pageBy(n){const pages=Math.max(1,Math.ceil(totalRows/pageSize));offset=Math.min(Math.max(0,offset+Number(n)*pageSize),(pages-1)*pageSize);$('pageLabel').textContent=paginationLabel();loadTable();}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
 function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
