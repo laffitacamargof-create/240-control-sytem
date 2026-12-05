@@ -24,8 +24,8 @@ RestartApplications=no
 
 [Files]
 Source: "..\dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "desktop_sync\install.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "desktop_sync\update.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "update.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
