@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - "feat/android-release-ci-fix"
       - "feat/android-release-and-chart-polish"
     tags:
       - "android-v*"
@@ -47,7 +48,22 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build release variant
-        run: gradle --no-daemon -p android assembleRelease
+        run: gradle --no-daemon -p android assembleRelease assembleDebug
+
+      - name: Verify installable debug APK for phone testing
+        if: github.event_name == 'pull_request'
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload installable Android beta APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 240-control-system-android-beta-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Prepare signing key
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/android-v')
