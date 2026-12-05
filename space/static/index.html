@@ -1495,7 +1495,7 @@ $('closeGlobalSearch')?.addEventListener('click',()=>{$('globalSearchResults').s
 init();
 </script>
 <style>
-#cs240PlatformLauncher{position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}
+#cs240PlatformLauncher{display:none!important}
 #cs240PlatformConsole{display:none;position:fixed;inset:0;z-index:100;background:#0b1d30aa;backdrop-filter:blur(4px);padding:16px;overflow:auto}
 #cs240PlatformConsole .pc-shell{max-width:1040px;margin:4vh auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px #0005;overflow:hidden;color:#172536}
 #cs240PlatformConsole .pc-head{background:#10243b;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1513,7 +1513,7 @@ init();
 #cs240PlatformConsole .pc-muted{color:#64748b;font-size:12px}
 #cs240PlatformConsole .pc-error{color:#b42318;margin-top:10px}
 </style>
-<button id="cs240PlatformLauncher" type="button">Administración global</button>
+<button id="cs240PlatformLauncher" type="button" hidden aria-hidden="true" tabindex="-1">Administración global</button>
 <div id="cs240PlatformConsole" role="dialog" aria-modal="true" aria-label="Administración global">
  <div class="pc-shell">
   <div class="pc-head"><strong>240 Control System · Administración global</strong><button id="cs240PcClose" type="button">Cerrar</button></div>
