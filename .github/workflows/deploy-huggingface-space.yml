@@ -81,6 +81,30 @@ jobs:
           open('/tmp/controlsystem240.js', 'w', encoding='utf-8').write('\n'.join(scripts))
           PY
           node --check /tmp/controlsystem240.js
+      - name: Assert corrected mobile navigation, settings and PDF controls
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path('space/static/index.html').read_text(encoding='utf-8')
+          checks = {
+              'Home button immediately before logout': bool(re.search(r'id="homeButton".{0,220}id="logoutButton"', html, re.S)),
+              'one settings entry': html.count('<summary>Ajustes</summary>') == 1,
+              'settings close action': 'onclick="closeSettingsMenu()"' in html,
+              'full-screen settings viewport': 'inset:0!important' in html and 'height:100dvh!important' in html,
+              'Escape closes settings': "e.key==='Escape'" in html,
+              'only account and chain administration action': html.count('Administración de cuentas, cadenas y negocios') == 1 and 'Administrar interfaz del negocio' not in html,
+              'no repeated settings quick button': 'settings-quick' not in html,
+              'no floating settings button': 'settingsFloatingButton' not in html,
+              'no redundant Back button': '>Volver</button>' not in html,
+              'real downloadable PDF blob': "new Blob([pdf],{type:'application/pdf'})" in html and 'a.download=name' in html,
+          }
+          for label, ok in checks.items():
+              print(('PASS ' if ok else 'FAIL ') + label)
+          failed = [label for label, ok in checks.items() if not ok]
+          if failed:
+              raise SystemExit('UI acceptance checks failed: ' + ', '.join(failed))
+          PY
 
       - name: Validate Android PWA assets
         run: |
