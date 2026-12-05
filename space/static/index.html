@@ -982,6 +982,7 @@ init();
   const response=await fetch(apiUrl('platform/'+path),{...opts,headers});
   let data={};try{data=await response.json()}catch(e){}
   if(!response.ok||data.error)throw new Error(data.detail||data.error||('HTTP '+response.status));
+  if(data.audit_persisted===false)msg('Operación completada, pero la auditoría no pudo persistirse. Revisa el almacenamiento privado.');
   return data;
  };
  const table=(rows,kind)=>{
