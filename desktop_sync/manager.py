@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import threading
 import webbrowser
@@ -53,6 +54,7 @@ class DesktopManager:
         self.endpoint = tk.StringVar(value=sync_client.DEFAULT_ENDPOINT)
         self.token = tk.StringVar()
         self.license = tk.StringVar()
+        self.access_password = tk.StringVar()
         self.optima = tk.StringVar()
         self._field(box, "Archivo data.CAB", self.cab, 0, browse=True)
         self._field(box, "Endpoint HTTPS", self.endpoint, 1)
@@ -126,6 +128,7 @@ class DesktopManager:
             "endpoint": endpoint,
             "token": token,
             "license_key": license_key,
+            "access_db_password": self.access_password.get().strip() or str(self.old_config.get("access_db_password") or ""),
             "optima_exe": original,
             "last_sha256": self.old_config.get("last_sha256", ""),
         }
@@ -134,6 +137,7 @@ class DesktopManager:
             self.old_config = config
             self.token.set("")
             self.license.set("")
+            self.access_password.set("")
             self.status.set("Configuración guardada y cifrada con DPAPI.")
             messagebox.showinfo("240 Control System", "Configuración guardada de forma segura.")
         except Exception as exc:
@@ -180,7 +184,10 @@ class DesktopManager:
             messagebox.showinfo("240 Control System", "Selecciona la ruta de OptimaVentas.exe en la configuración.")
             return
         try:
-            subprocess.Popen([path], cwd=str(Path(path).parent))
+            env = os.environ.copy()
+            if self.old_config.get("access_db_password"):
+                env["OPTIMAVENTAS_DB_PASSWORD"] = str(self.old_config["access_db_password"])
+            subprocess.Popen([path], cwd=str(Path(path).parent), env=env)
         except Exception as exc:
             messagebox.showerror("240 Control System", str(exc))
 
