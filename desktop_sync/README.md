@@ -27,7 +27,7 @@ Para una comprobación única:
 python sync_client.py --once
 ```
 
-El cliente vigila cambios, espera a que el archivo esté estable y cerrado, crea un snapshot temporal, compara SHA-256 y lo envía por HTTPS. Si el archivo está abierto, bloqueado o cambia durante la copia, no lo sube y reintenta. No descarga versiones del servidor ni reemplaza el archivo local.
+El cliente envía el archivo por el gateway privado de Supabase hacia el Space privado de Hugging Face; no necesita exponer ni almacenar el token de acceso al Space. Vigila cambios, espera a que el archivo esté estable y cerrado, crea un snapshot temporal, compara SHA-256 y lo envía por HTTPS. Si el archivo está abierto, bloqueado o cambia durante la copia, no lo sube y reintenta. No descarga versiones del servidor ni reemplaza el archivo local.
 
 ## Límites actuales
 
