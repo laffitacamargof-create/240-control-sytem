@@ -191,7 +191,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter'){offset=0;loadTable()}"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="offset=0;loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
@@ -203,7 +203,7 @@ tr:hover td{background:#f1f6ff}
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">CONTROL SYSTEM 240 · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
+let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, lastLoadedSearch=null;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
@@ -241,7 +241,7 @@ function renderMenus(){
 function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
 async function openModule(id){
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;lastLoadedSearch=null;
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
@@ -457,6 +457,7 @@ async function deleteProduct(code){
 async function loadTable(){
  if(!currentModule)return;
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
+ if(q!==lastLoadedSearch){offset=0;lastLoadedSearch=q;}
  try{
   if(currentModule.virtual_view==='stock'){
     let rows=await api('original/stock?active_only=true');
@@ -475,12 +476,12 @@ async function loadTable(){
     renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
-    let rows=await api('original/sales?limit=500');
+    let rows=await api('original/sales?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
-    let rows=await api('original/receipts?limit=500');
+    let rows=await api('original/receipts?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
   }
@@ -509,7 +510,7 @@ async function loadTable(){
     const type=currentTable.slice(9);
     let url='original/reports/'+type;
     if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='?code='+reportFilters.code+'&department_id='+reportFilters.department_id;
-    const rows=await api(url);
+    const rows=await api(url+(url.includes('?')?'&':'?')+'limit=100000');
     const mapped=rows.map(r=>{
       const x={...r};
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
@@ -518,31 +519,31 @@ async function loadTable(){
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__pos'){
-    let rows=await api('original/pos?limit=1000');
+    let rows=await api('original/pos?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderPOSTable(rows);return;
   }
   if(currentTable==='__expenses'){
-    let rows=await api('original/expenses?limit=1000');
+    let rows=await api('original/expenses?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
     renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
-    let rows=await api('original/elaborations?limit=500');
+    let rows=await api('original/elaborations?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
     const type=currentTable.slice(9);
-    let rows=await api('original/recipe-docs/'+type+'?limit=500');
+    let rows=await api('original/recipe-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const idField=type==='cuentas-casa'?'IdCuentaCasa':'IdMermaCT';
     renderDocumentTable(type,rows,[idField,'Fecha','DepartamentoNombre','Lineas','Inventariada']);return;
   }
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
     const type=currentTable.slice(2);
-    let rows=await api('original/stock-docs/'+type+'?limit=500');
+    let rows=await api('original/stock-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
