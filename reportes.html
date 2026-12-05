@@ -644,10 +644,10 @@
                 html += '<div style="padding:20px;color:var(--muted);">No hay mermas registradas.</div>';
             } else {
                 html += '<table><thead><tr><th>Fecha</th><th>Departamento</th><th>Producto</th><th class="num">Cantidad</th><th>Observaciones</th></tr></thead><tbody>' +
-                    listado.slice(0,200).map(function(d) {
+                    listado.map(function(d) {
                         return '<tr><td>' + (d.fecha||'') + '</td><td>' + d.depto + '</td><td>' + nombreDeProducto(d.codigo) + '</td><td class="num">' + numero(d.cantidad) + '</td><td>' + (d.obs||'') + '</td></tr>';
                     }).join('') + '</tbody></table>';
-                if (listado.length > 200) html += '<div style="padding:12px 20px;color:var(--muted);font-size:0.82rem;">Mostrando las 200 más recientes de ' + listado.length + '.</div>';
+
             }
             html += '</div>';
         }
