@@ -15,6 +15,10 @@ on:
         default: "0.1.1"
         type: string
 
+concurrency:
+  group: cs240-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
