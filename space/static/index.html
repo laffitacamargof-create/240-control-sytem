@@ -365,7 +365,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
  <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
   <button type="button" id="cs240AiConnectLink">Conectar IA</button>
-  <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
+  <button type="button" id="cs240OpenPlatformAdmin">Administración de cuentas, cadenas y negocios</button>
 
 </div></details>
 </nav>
@@ -1495,7 +1495,6 @@ $('closeGlobalSearch')?.addEventListener('click',()=>{$('globalSearchResults').s
 init();
 </script>
 <style>
-#cs240PlatformLauncher{display:none!important}
 #cs240PlatformConsole{display:none;position:fixed;inset:0;z-index:100;background:#0b1d30aa;backdrop-filter:blur(4px);padding:16px;overflow:auto}
 #cs240PlatformConsole .pc-shell{max-width:1040px;margin:4vh auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px #0005;overflow:hidden;color:#172536}
 #cs240PlatformConsole .pc-head{background:#10243b;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1513,7 +1512,6 @@ init();
 #cs240PlatformConsole .pc-muted{color:#64748b;font-size:12px}
 #cs240PlatformConsole .pc-error{color:#b42318;margin-top:10px}
 </style>
-<button id="cs240PlatformLauncher" type="button" hidden aria-hidden="true" tabindex="-1">Administración global</button>
 <div id="cs240PlatformConsole" role="dialog" aria-modal="true" aria-label="Administración global">
  <div class="pc-shell">
   <div class="pc-head"><strong>240 Control System · Administración global</strong><button id="cs240PcClose" type="button">Cerrar</button></div>
@@ -1594,7 +1592,7 @@ init();
   if(notify)msg('Sesión administrativa cerrada.');
   if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+old}}).catch(()=>{});
  }
- $('cs240PlatformLauncher').addEventListener('click',()=>{root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}});
+ $('cs240OpenPlatformAdmin').addEventListener('click',()=>{closeSettingsMenu();root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}else{$('cs240PcLogin').hidden=false;$('cs240PcApp').hidden=true;$('cs240PcUser').focus()}});
  $('cs240PcClose').addEventListener('click',()=>root.style.display='none');
  $('cs240PcLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();msg('Validando credenciales…');
