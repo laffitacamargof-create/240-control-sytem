@@ -2127,7 +2127,13 @@ async def mcp_endpoint(request: Request):
             ai_access = getattr(request.state, "ai_access", None)
             current_user = getattr(request.state, "current_user", None)
             if not ai_access and (not current_user or str(current_user.get("id", "")).startswith("ai:")):
-                authorization = request.headers.get("authorization", "")
+                # The Supabase gateway authenticates to the private Space with
+                # its own HF token and forwards the owner's AI grant separately.
+                # Prefer that forwarded end-user credential, falling back to a
+                # direct Bearer token for clients that call the Space themselves.
+                authorization = request.headers.get(
+                    "x-cs240-user-authorization", request.headers.get("authorization", "")
+                )
                 bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
                 if bearer:
                     token_hash = hashlib.sha256(bearer.encode()).hexdigest()
