@@ -28,7 +28,7 @@ El conversor admite CUP, USD y EUR en ambos sentidos. La modalidad automática c
 - Mantener el Space que contiene datos empresariales como privado.
 - Utilizar cuentas individuales, autorización por cadena/negocio y tokens revocables.
 - No compartir el archivo real `data.CAB` en repositorios públicos.
-- La clave de activación del sincronizador se verifica en servidor; no se incrusta como secreto en un ejecutable.
+- La clave de activación del sincronizador se guarda cifrada con DPAPI en Windows y se valida en servidor cuando `CS240_GENERAL_LICENSE` está configurado. Para exigirla, configura también `CS240_REQUIRE_GENERAL_LICENSE=1` en los secretos del Space. No se incrusta como secreto en un ejecutable.
 
 ## Instalación Android
 El proyecto Android está en `android/`. El proyecto Windows de consulta web está en `desktop_web/` y su workflow genera un instalador NSIS. El flujo `.github/workflows/build-android-apk.yml` compila un APK beta de depuración. La firma de publicación requiere una keystore privada gestionada como secreto del proceso de CI.
