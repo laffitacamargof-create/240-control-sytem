@@ -19,6 +19,19 @@ from pathlib import Path
 import requests
 
 APP_NAME = "ControlSystem240"
+APP_VERSION = "0.1.0"
+
+
+def app_version() -> str:
+    base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+    version_file = base / "version.txt"
+    try:
+        value = version_file.read_text(encoding="utf-8").strip()
+        return value or APP_VERSION
+    except OSError:
+        return APP_VERSION
+
+
 DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
 POLL_SECONDS = 30
 STABLE_SECONDS = 15
@@ -189,12 +202,17 @@ def run(args) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincronizador seguro de data.CAB para Windows")
     parser.add_argument("--setup", action="store_true", help="Configurar CAB, endpoint y token cifrado")
+    parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
     parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")
     parser.add_argument("--once", action="store_true", help="Ejecutar una comprobación y salir")
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.version:
+        print(app_version())
+        return 0
+    log_path = config_path().parent / "sync.log"
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.StreamHandler(), logging.FileHandler(log_path, encoding="utf-8")])
     try:
         if args.setup:
             setup(args)

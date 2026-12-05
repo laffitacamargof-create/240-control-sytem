@@ -197,7 +197,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" id="customUiButton" type="button" style="display:none">Personalizar interfaz</button>
 <label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
@@ -255,11 +255,31 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'}if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
-  modules=menu;renderMenus();
+  modules=menu;
+  try{
+   const ui=await api('business/interface');
+   if(ui.mode==='custom'&&ui.config){
+    const config=ui.config, theme=config.theme||{};
+    for(const [key,value] of Object.entries(theme)){
+     if(/^--[A-Za-z0-9_-]{1,40}$/.test(key)&&typeof value==='string'&&value.length<=80&&/^(#[0-9a-fA-F]{3,8}|rgb[a]?\([0-9.,%\s]+\)|hsl[a]?\([0-9.,%\s]+\)|white|black|transparent|[A-Za-z]{1,20})$/.test(value))
+      document.documentElement.style.setProperty(key,value);
+    }
+    const enabled=Array.isArray(config.enabled_modules)?config.enabled_modules:[];
+    const order=Array.isArray(config.layout)?new Map(config.layout.filter(x=>x&&typeof x.id==='string').map((x,i)=>[x.id,Number.isFinite(Number(x.position))?Number(x.position):i])):new Map();
+    if(enabled.length||order.size){
+     modules=menu.map(group=>{
+      let items=group.items.filter(item=>!enabled.length||enabled.includes(item.id));
+      if(order.size)items=items.slice().sort((a,b)=>(order.has(a.id)?order.get(a.id):1e9)-(order.has(b.id)?order.get(b.id):1e9));
+      return {...group,items};
+     }).filter(group=>group.items.length);
+    }
+   }
+  }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
+  renderMenus();
   const count=legacy.table_count||0;
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
@@ -940,10 +960,10 @@ init();
     </form>
    </div>
    <div id="cs240PcApp" hidden>
-    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcCreateChain">Crear cadena</button><button id="cs240PcCreateBusiness">Crear negocio</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
+    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcAudit">Historial global</button><button id="cs240PcCreateChain">Crear cadena</button><button id="cs240PcCreateBusiness">Crear negocio</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
     <p class="pc-muted">Los cambios de nombre y las desactivaciones se aplican al registro de plataforma. Desactivar no elimina físicamente la base de datos.</p>
     <h3>Cadenas</h3><div id="cs240PcChains"></div>
-    <h3>Negocios</h3><div id="cs240PcBusinesses"></div>
+    <h3>Negocios</h3><div id="cs240PcBusinesses"></div><h3>Auditoría global</h3><div id="cs240PcAuditOutput" class="pc-muted">Consulta el historial de acciones administrativas.</div>
    </div>
    <div id="cs240PcMessage" class="pc-error" role="status"></div>
   </div>
@@ -962,6 +982,7 @@ init();
   const response=await fetch(apiUrl('platform/'+path),{...opts,headers});
   let data={};try{data=await response.json()}catch(e){}
   if(!response.ok||data.error)throw new Error(data.detail||data.error||('HTTP '+response.status));
+  if(data.audit_persisted===false)msg('Operación completada, pero la auditoría no pudo persistirse. Revisa el almacenamiento privado.');
   return data;
  };
  const table=(rows,kind)=>{
@@ -989,6 +1010,17 @@ init();
    msg('Datos actualizados.');
   }catch(e){msg(e.message);if(/sesión|session|401/i.test(e.message))logout(false)}
  }
+ async function loadAudit(){
+  const host=$('cs240PcAuditOutput');host.textContent='Cargando historial…';
+  try{
+   const d=await call('audit?limit=100'),rows=d.items||[];
+   if(!rows.length){host.textContent='No hay acciones registradas.';return}
+   host.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Fecha UTC</th><th>Administrador</th><th>Acción</th><th>Detalles no sensibles</th></tr></thead><tbody>'+
+    rows.map(x=>'<tr><td>'+esc(x.created_at||'')+'</td><td>'+esc(x.actor_name||'')+'</td><td>'+esc(x.action||'')+'</td><td>'+esc(JSON.stringify(x.details||{}))+'</td></tr>').join('')+
+    '</tbody></table></div>';
+  }catch(e){host.textContent='No se pudo cargar la auditoría: '+e.message}
+ }
+ $('cs240PcAudit').addEventListener('click',loadAudit);
  function logout(notify=true){
   const old=token;token='';sessionStorage.removeItem('cs240_platform_admin_token');
   $('cs240PcApp').hidden=true;$('cs240PcLogin').hidden=false;
@@ -1115,6 +1147,87 @@ init();
   if(!issuedTokenId||!confirm('¿Revocar este token de escritorio?'))return;
   try{await api('desktop/sync-token/'+issuedTokenId+'/revoke',{method:'POST'});$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;$('cs240DesktopMessage').textContent='Token revocado.'}
   catch(e){$('cs240DesktopMessage').textContent=e.message}
+ });
+})();
+</script>
+
+<style>
+#cs240UiEditor{display:none;position:fixed;inset:0;z-index:110;background:#0e263dcc;align-items:center;justify-content:center;padding:14px}
+#cs240UiEditor .ui-shell{background:#fff;width:min(900px,100%);max-height:92vh;overflow:auto;border:1px solid #aeb8c2;box-shadow:0 18px 50px #0005;color:#243447}
+#cs240UiEditor .ui-head{background:#173b5b;color:white;padding:13px 16px;display:flex;justify-content:space-between;align-items:center}
+#cs240UiEditor .ui-body{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#cs240UiEditor label{display:block;font-weight:bold;color:#40556b;margin-bottom:5px}
+#cs240UiEditor input,#cs240UiEditor textarea{width:100%;padding:8px;border:1px solid #bcc7d1;font:inherit}
+#cs240UiEditor textarea{min-height:90px;font-family:monospace;font-size:12px}
+#cs240UiEditor .wide{grid-column:1/-1}
+#cs240UiEditor .ui-actions{padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap}
+#cs240UiEditor .ui-status{padding:0 16px 14px;color:#526477}
+@media(max-width:650px){#cs240UiEditor .ui-body{grid-template-columns:1fr}}
+</style>
+<div id="cs240UiEditor" role="dialog" aria-modal="true" aria-label="Editor de interfaz personalizada">
+ <div class="ui-shell">
+  <div class="ui-head"><strong>Editor de interfaz del negocio</strong><button id="cs240UiClose" type="button">Cerrar</button></div>
+  <div class="ui-body">
+   <div><label for="cs240UiName">Nombre de la interfaz</label><input id="cs240UiName" maxlength="80" value="Interfaz personalizada"></div>
+   <div><label for="cs240UiVersion">Versión publicada</label><input id="cs240UiVersion" maxlength="30" value="1.0.0"></div>
+   <div class="wide"><label for="cs240UiTheme">Tema (JSON de propiedades CSS)</label><textarea id="cs240UiTheme">{}</textarea></div>
+   <div><label for="cs240UiModules">Módulos habilitados (JSON array)</label><textarea id="cs240UiModules">[]</textarea></div>
+   <div><label for="cs240UiLayout">Diseño y distribución (JSON array)</label><textarea id="cs240UiLayout">[]</textarea></div>
+   <div class="wide"><label for="cs240UiFields">Campos personalizados (JSON array)</label><textarea id="cs240UiFields">[]</textarea></div>
+   <div class="wide"><label for="cs240UiVersions">Versiones publicadas</label><select id="cs240UiVersions" style="width:100%;padding:8px;border:1px solid #bcc7d1"><option value="">Cargando versiones…</option></select></div>
+  </div>
+  <div class="ui-actions"><button id="cs240UiLoad" type="button">Cargar configuración actual</button><button id="cs240UiSave" class="btn primary" type="button">Publicar versión</button><button id="cs240UiRollback" type="button">Restaurar versión seleccionada</button><button id="cs240UiDefault" type="button">Volver a interfaz estándar</button><button id="cs240UiAudit" type="button">Ver historial administrativo</button></div><pre id="cs240UiAuditOutput" class="ui-status" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre>
+  <div id="cs240UiStatus" class="ui-status" role="status"></div>
+ </div>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const root=$('cs240UiEditor');
+ const status=s=>$('cs240UiStatus').textContent=s||'';
+ const parse=(id,expected)=>{const value=JSON.parse($(id).value||'null');if(!Array.isArray(value)&&expected==='array')throw new Error('El campo '+id+' debe ser un array JSON.');if((!value||Array.isArray(value)||typeof value!=='object')&&expected==='object')throw new Error('El campo '+id+' debe ser un objeto JSON.');return value};
+ async function load(){
+  status('Cargando configuración…');
+  try{
+   const d=await api('business/interface');
+   const c=d.config||{};
+   $('cs240UiName').value=c.name||'Interfaz personalizada';
+   $('cs240UiVersion').value=c.version||'1.0.0';
+   $('cs240UiTheme').value=JSON.stringify(c.theme||{},null,2);
+   $('cs240UiModules').value=JSON.stringify(c.enabled_modules||[],null,2);
+   $('cs240UiLayout').value=JSON.stringify(c.layout||[],null,2);
+   $('cs240UiFields').value=JSON.stringify(c.custom_fields||[],null,2);
+   const v=await api('business/interface/versions');
+   $('cs240UiVersions').innerHTML=(v.versions||[]).map(x=>'<option value="'+String(x.version).replace(/[^A-Za-z0-9._-]/g,'')+'">'+String(x.version).replace(/[&<>"]/g,'')+'</option>').join('')||'<option value="">No hay versiones publicadas</option>';
+   status(d.mode==='custom'?'Interfaz personalizada cargada.':'No hay una configuración personalizada activa; se usa la interfaz estándar.');
+  }catch(e){status('No se pudo cargar: '+e.message)}
+ }
+ $('customUiButton').addEventListener('click',()=>{root.style.display='flex';load()});
+ $('cs240UiClose').addEventListener('click',()=>{root.style.display='none'});
+ $('cs240UiLoad').addEventListener('click',load);
+ $('cs240UiSave').addEventListener('click',async()=>{
+  status('Publicando versión…');
+  try{
+   const payload={name:$('cs240UiName').value.trim(),version:$('cs240UiVersion').value.trim(),theme:parse('cs240UiTheme','object'),enabled_modules:parse('cs240UiModules','array'),layout:parse('cs240UiLayout','array'),custom_fields:parse('cs240UiFields','array')};
+   const r=await api('business/interface',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   status('Versión '+r.version+' publicada. Persistencia: '+(r.persisted?'almacenamiento privado confirmado':'solo almacenamiento local; revisa la configuración de Hugging Face.'));
+   await load();
+  }catch(e){status('No se pudo publicar: '+e.message)}
+ });
+ $('cs240UiRollback').addEventListener('click',async()=>{
+  const version=$('cs240UiVersions').value;if(!version){status('Selecciona una versión.');return}
+  if(!confirm('¿Restaurar la versión '+version+'?'))return;
+  try{const r=await api('business/interface/rollback/'+encodeURIComponent(version),{method:'POST'});status('Versión '+r.version+' restaurada.');await load()}
+  catch(e){status('No se pudo restaurar: '+e.message)}
+ });
+ $('cs240UiAudit').addEventListener('click',async()=>{
+  try{const d=await api('business/admin-audit?limit=100');$('cs240UiAuditOutput').textContent=(d.items||[]).map(r=>[r.created_at,r.actor_name,r.action,r.details_json].join(' · ')).join('\\n')||'No hay acciones registradas.'}
+  catch(e){$('cs240UiAuditOutput').textContent='No se pudo cargar el historial: '+e.message}
+ });
+ $('cs240UiDefault').addEventListener('click',async()=>{
+  if(!confirm('¿Desactivar la interfaz personalizada y volver a la estándar?'))return;
+  try{const r=await api('business/interface',{method:'DELETE'});status('Interfaz estándar activada. Persistencia: '+(r.persisted?'confirmada':'local'));await load()}
+  catch(e){status('No se pudo restaurar la interfaz estándar: '+e.message)}
  });
 })();
 </script>

@@ -14,6 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
+from .platform_audit import write_platform_audit, list_platform_audit
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -572,17 +573,29 @@ def select_business(payload: SelectBusinessIn, request: Request):
                                     "business_id": payload.business_id, "detail": str(exc)[:240]}
             raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
     elif payload.business_id not in _RESTORED_BUSINESSES:
-        restored = restore_database_from_supabase(token)
+        # Prefer the durable, tenant-scoped Hugging Face read-model snapshot
+        # published by desktop sync. Supabase cache is retained as a fallback.
+        from app.enterprise_extensions import restore_business_database_from_hf
+        restored = restore_business_database_from_hf(payload.business_id, db_path)
         if restored:
             with db() as connection:
                 count = int(connection.execute(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
                 ).fetchone()[0])
             data_ready = count > 0
-            data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+            data_source = "huggingface_database_snapshot" if data_ready else "awaiting_desktop_sync"
         else:
-            LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
-                                    "business_id": payload.business_id}
+            restored = restore_database_from_supabase(token)
+            if restored:
+                with db() as connection:
+                    count = int(connection.execute(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+                    ).fetchone()[0])
+                data_ready = count > 0
+                data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+            else:
+                LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
+                                        "business_id": payload.business_id}
         _RESTORED_BUSINESSES.add(payload.business_id)
 
     return {"success":True,"business":selected["business"],
@@ -625,6 +638,11 @@ def platform_login(credentials: LoginIn):
         raise HTTPException(503, "No se pudo contactar el servicio de administración.") from exc
     if result.get("error") or not result.get("access_token"):
         raise HTTPException(401, "Credenciales administrativas incorrectas.")
+    try:
+        write_platform_audit(str(result.get("admin_id", "")), str(result.get("username", "")),
+                             "platform.login", {})
+    except Exception as audit_error:
+        print("Platform audit persistence failed:", str(audit_error)[:240])
     return result
 
 def _platform_call(request: Request, function_name: str, params: dict | None = None):
@@ -634,7 +652,38 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
     result = supabase_rpc(function_name, {"p_token": token, **(params or {})})
     if result.get("error"):
         raise HTTPException(403, "Operación administrativa no autorizada.")
+    admin = getattr(request.state, "platform_admin", {}) or {}
+    action_map = {
+        "cs240_platform_create_chain": "chain.create",
+        "cs240_platform_create_business": "business.create",
+        "cs240_platform_rename_chain": "chain.rename",
+        "cs240_platform_rename_business": "business.rename",
+        "cs240_platform_delete_chain": "chain.deactivate",
+        "cs240_platform_delete_business": "business.deactivate",
+        "cs240_platform_reset_chain_password": "chain.password_reset",
+        "cs240_platform_change_password": "platform.password_change",
+        "cs240_platform_logout": "platform.logout",
+    }
+    action = action_map.get(function_name)
+    audit_result = {"persisted": False}
+    if action:
+        try:
+            audit_result = write_platform_audit(
+                str(admin.get("admin_id", "")), str(admin.get("username", "")),
+                action, params or {}
+            )
+        except Exception as audit_error:
+            print("Platform audit persistence failed:", str(audit_error)[:240])
+    if isinstance(result, dict):
+        result = {**result, "audit_persisted": bool(audit_result.get("persisted"))}
     return result
+
+@app.get("/api/platform/audit")
+def platform_audit_history(request: Request, limit: int = 100, offset: int = 0):
+    try:
+        return list_platform_audit(limit=limit, offset=offset)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo consultar el historial global de auditoría.") from exc
 
 @app.get("/api/platform/overview")
 def platform_overview(request: Request):
@@ -764,13 +813,18 @@ async def desktop_sync(request: Request):
 
         business_db = business_dir / "controlsystem240.sqlite3"
         os.replace(staging_db, business_db)
+        # Persist a tenant-isolated, scrubbed SQLite snapshot as well as the raw
+        # Access file. The raw CAB remains the authoritative desktop source;
+        # this snapshot restores the web read model after an ephemeral Space restart.
+        from app.enterprise_extensions import archive_business_database_to_hf
+        snapshot_status = archive_business_database_to_hf(business_id, business_db)
         global LEGACY_IMPORT_STATUS
         LEGACY_IMPORT_STATUS = import_status
         _RESTORED_BUSINESSES.add(business_id)
         return {"success": True, "business_id": business_id, "sha256": info["sha256"],
                 "size_bytes": info["size_bytes"], "table_count": import_status.get("table_count"),
                 "sync_version": registered.get("sync_version"), "repository": repo_id,
-                "file_path": path_in_repo}
+                "file_path": path_in_repo, "database_snapshot": snapshot_status}
     finally:
         for path in (cab_path, staging_db):
             try:
@@ -1735,8 +1789,16 @@ def _mcp_tools():
     ]
 
 def _require_ai_scope(request: Request | None, scope: str):
+    # Ordinary signed-in users retain the normal UI permissions. External AI
+    # tokens, however, must explicitly carry every requested read scope; an
+    # empty scope list is not an unrestricted grant.
+    user = getattr(request.state, "current_user", None) if request is not None else None
+    is_ai_client = bool(
+        (isinstance(user, dict) and str(user.get("id", "")).startswith("ai:"))
+        or (request is not None and hasattr(request.state, "ai_access"))
+    )
     access = getattr(request.state, "ai_access", None) if request is not None else None
-    if access and scope not in access.get("scopes", []):
+    if is_ai_client and (not isinstance(access, dict) or scope not in access.get("scopes", [])):
         raise ValueError("La autorización de esta IA no incluye el permiso " + scope + ".")
 
 def _table_scope(table_name: str) -> str:
@@ -2059,6 +2121,31 @@ async def mcp_endpoint(request: Request):
         return success({"tools": _mcp_tools()}, cache_scope="private", ttl_ms=60000)
     if method == "tools/call":
         try:
+            # Resolve external AI grants again at the MCP boundary. Some ASGI
+            # middleware stacks do not preserve request.state across mounted
+            # applications; the bearer token must never become an unscoped user.
+            ai_access = getattr(request.state, "ai_access", None)
+            current_user = getattr(request.state, "current_user", None)
+            if not ai_access and (not current_user or str(current_user.get("id", "")).startswith("ai:")):
+                authorization = request.headers.get("authorization", "")
+                bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+                if bearer:
+                    token_hash = hashlib.sha256(bearer.encode()).hexdigest()
+                    validated = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": token_hash})
+                    if validated.get("valid"):
+                        ai_access = {
+                            "token_hash": token_hash,
+                            "token_id": validated.get("token_id"),
+                            "business_id": validated.get("business_id"),
+                            "scopes": validated.get("scopes") or [],
+                            "label": validated.get("label", "AI client")
+                        }
+                        request.state.ai_access = ai_access
+                        request.state.current_user = {
+                            "id": "ai:" + str(validated.get("token_id")),
+                            "username": ai_access["label"], "admin": False,
+                            "selected_business_id": validated.get("business_id")
+                        }
             result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
             structured_result = result if isinstance(result, dict) else {"items": result}
             ai_access = getattr(request.state, "ai_access", None)

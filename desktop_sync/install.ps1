@@ -1,19 +1,27 @@
 $ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Python = (Get-Command python -ErrorAction Stop).Source
-Write-Host "Instalando dependencias del sincronizador..."
-& $Python -m pip install --upgrade requests pywin32
-if ($LASTEXITCODE -ne 0) { throw "No se pudieron instalar las dependencias." }
-$Client = Join-Path $Root "sync_client.py"
-Write-Host "Configura ahora data.CAB y pega el token del negocio correcto."
-& $Python $Client --setup
-if ($LASTEXITCODE -ne 0) { throw "No se pudo guardar la configuración DPAPI." }
+$InstallRoot = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
+$Exe = Join-Path $InstallRoot "ControlSystem240.exe"
+if (-not (Test-Path $Exe)) { throw "No se encontró ControlSystem240.exe en $InstallRoot" }
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Title = "Selecciona la base de datos local de OptimaVentas"
+$dialog.Filter = "Bases Access (*.CAB;*.mdb)|*.CAB;*.mdb|Todos los archivos (*.*)|*.*"
+$dialog.FileName = "data.CAB"
+$dialog.CheckFileExists = $true
+if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { throw "Instalación cancelada: selecciona data.CAB." }
+Write-Host "El token se guardará cifrado con DPAPI en tu perfil de Windows."
+& $Exe --setup --cab $dialog.FileName
+if ($LASTEXITCODE -ne 0) { throw "No se pudo guardar la configuración." }
 $TaskName = "240 Control System - Desktop Sync"
-$Action = New-ScheduledTaskAction -Execute $Python -Argument ('"' + $Client + '"')
-$Trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$Action = New-ScheduledTaskAction -Execute $Exe -Argument "--interval 30"
+$Trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 2) -ExecutionTimeLimit ([TimeSpan]::Zero)
-$Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "Sincroniza data.CAB solo cuando OptimaVentas la deja cerrada y estable." -Force | Out-Null
+$Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "Sincroniza una copia de data.CAB cuando OptimaVentas la deja cerrada y estable." -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName
-Write-Host "Instalación completada. La tarea arranca al iniciar sesión en Windows."
-Write-Host "El sincronizador no escribe ni reemplaza data.CAB."
+$Updater = Join-Path $InstallRoot "update.ps1"
+$UpdateAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -ExecutionPolicy Bypass -File "' + $Updater + '"')
+$UpdateTrigger = New-ScheduledTaskTrigger -Daily -At 3:15am
+Register-ScheduledTask -TaskName "240 Control System - Actualizaciones" -Action $UpdateAction -Trigger $UpdateTrigger -Principal $Principal -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)) -Description "Busca actualizaciones oficiales de Control System 240." -Force | Out-Null
+Write-Host "Instalación completada. Sincronización al iniciar sesión y actualizaciones diarias."
+Write-Host "El programa no escribe ni reemplaza data.CAB."

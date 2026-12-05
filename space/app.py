@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 from app.main import app, startup
 from app.enterprise_extensions import router as enterprise_router
-app.include_router(enterprise_router)
+app.include_router(enterprise_router)  # Tenant UI, read-only integrations and MCP routes
 
 # FastAPI's native telemetry logger currently calls the OpenTelemetry Logs API
 # with an incompatible signature when a global LoggerProvider is installed.
