@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess
+import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
