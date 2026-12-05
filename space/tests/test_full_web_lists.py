@@ -68,3 +68,20 @@ def test_original_sales_and_pos_lists_are_not_truncated_at_old_limits(monkeypatc
     assert len(top) == 150
 
     main._REQUEST_DB_PATH.set(None)
+
+
+def test_demo_report_pagination_keeps_full_total_on_first_and_later_pages(monkeypatch, tmp_path):
+    database = tmp_path / "business.sqlite3"
+    _seed_large_history(database)
+    monkeypatch.setattr(main, "DB_PATH", database)
+    main._REQUEST_DB_PATH.set(None)
+
+    first = main._original_report_page("top-ventas", offset=0, limit=100)
+    second = main._original_report_page("top-ventas", offset=100, limit=100)
+
+    assert first["total"] == 150
+    assert len(first["rows"]) == 100
+    assert first["has_more"] is True
+    assert second["total"] == 150
+    assert len(second["rows"]) == 50
+    assert second["has_more"] is False
