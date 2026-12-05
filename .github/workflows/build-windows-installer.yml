@@ -48,7 +48,7 @@ jobs:
       - name: Write installer version
         shell: pwsh
         run: |
-          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } elseif ("${{ github.event.head_commit.message }}".Contains("[release-desktop]")) { "0.1.1" } else { "0.1.0" }
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } elseif ("${{ github.event.head_commit.message }}".Contains("[release-desktop]")) { "0.1.2" } else { "0.1.0" }
           Set-Content -Path dist/version.txt -Value $version -NoNewline
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
@@ -92,7 +92,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-desktop]')
         uses: softprops/action-gh-release@v2
         with:
-          name: 240 Control System ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.1') }}
+          name: 240 Control System ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.2') }}
           tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.1') }}
           target_commitish: ${{ github.sha }}
           overwrite_files: true
