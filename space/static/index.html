@@ -1291,7 +1291,7 @@ async function refreshCurrencyRates(){
   const usd=Number(data.rates?.USD),eur=Number(data.rates?.EUR);
   if(!(usd>0&&eur>0))throw new Error('La respuesta de elTOQUE no contiene USD y EUR válidos.');
   currencyRates={USD:usd,EUR:eur,source:'elTOQUE'};
-  $('currencySource').textContent='Referencia elTOQUE · actualizada '+new Date(data.fetched_at||Date.now()).toLocaleString('es-ES');
+  $('currencySource').textContent='Referencia elTOQUE · actualizada '+new Date(data.rate_timestamp||data.fetched_at||Date.now()).toLocaleString('es-ES');
   convertCurrency();
  }catch(e){$('currencySource').textContent='Automática no disponible: '+e.message+' · Configura ELTOQUE_API_TOKEN en el servidor o selecciona Manual.'}
 }
