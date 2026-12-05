@@ -24,6 +24,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    // Web consultation uses the same official interface as the desktop web client.
     private val appUrl = "https://240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app/"
     // GitHub Pages redirects to this exact Hugging Face Space. Do not trust
     // the entire huggingface.co host: another Space must open outside the app.
