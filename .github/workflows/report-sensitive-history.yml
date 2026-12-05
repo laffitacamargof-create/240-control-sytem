@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   report:
-    if: \${{ !contains(github.event.head_commit.message, '[history-report-complete]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
