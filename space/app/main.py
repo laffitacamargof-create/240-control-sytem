@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess
+import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -783,8 +783,21 @@ def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
         raise HTTPException(403, "No se pudo revocar el token.")
     return result
 
+def _general_license_valid(presented: str, configured: str) -> bool:
+    return bool(presented and configured and hmac.compare_digest(presented, configured))
+
+
 @app.post("/api/desktop/sync")
 async def desktop_sync(request: Request):
+    configured_license = os.getenv("CS240_GENERAL_LICENSE", "").strip()
+    require_license = os.getenv("CS240_REQUIRE_GENERAL_LICENSE", "0").strip().lower() in {"1", "true", "yes"}
+    presented_license = request.headers.get("X-CS240-License", "").strip()
+    if require_license and not configured_license:
+        raise HTTPException(503, "La licencia general todavía no está configurada en el servidor.")
+    if configured_license and not _general_license_valid(presented_license, configured_license):
+        raise HTTPException(403, "Licencia general no válida.")
+    if require_license and not presented_license:
+        raise HTTPException(403, "Falta la licencia general del sincronizador.")
     business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
     sync_token = request.state.desktop_sync_token
     body = await request.body()
