@@ -23,6 +23,9 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: desktop_web/package.json
+      - name: Copy shared application icon
+        shell: pwsh
+        run: Copy-Item app.ico desktop_web/icon.ico -Force
       - name: Install dependencies
         working-directory: desktop_web
         run: npm install --no-audit --no-fund
