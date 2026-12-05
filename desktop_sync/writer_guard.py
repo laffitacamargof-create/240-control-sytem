@@ -86,6 +86,7 @@ class NewWriterLease:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
         kernel32.CreateMutexW.restype = wintypes.HANDLE
+        ctypes.set_last_error(0)
         handle = kernel32.CreateMutexW(None, True, MUTEX_NAME)
         if not handle:
             raise ctypes.WinError(ctypes.get_last_error())
