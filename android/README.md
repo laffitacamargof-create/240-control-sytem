@@ -18,3 +18,5 @@ El workflow `.github/workflows/android-apk-release.yml` compila la variante rele
 Ejecuta el workflow manualmente para producir un artefacto firmado, o publica un tag `android-v*` para adjuntar el APK firmado a un GitHub Release. Conserva el mismo keystore y alias para que las actualizaciones puedan instalarse sobre la versión anterior.
 
 No se incluye ninguna clave privada en el repositorio. La descarga PDF usa el puente nativo Android para guardar los informes en Descargas / 240 Control System; en navegador web continúa usando descarga directa.
+
+El workflow fija explícitamente platform-tools, Android 35 y Build Tools 35.0.0 para evitar instalar el paquete obsoleto `tools` del SDK.
