@@ -110,12 +110,13 @@ jobs:
           git clone --mirror "$REMOTE" verify.git
           cd verify.git
 
-          if git rev-list --objects refs/heads/* refs/tags/* | grep -Ei '\.rar$'; then
+          REFS="$(git for-each-ref --format='%(refname)' refs/heads refs/tags)"
+          if printf '%s\n' "$REFS" | git rev-list --objects --stdin | grep -Ei '\.rar$'; then
             echo "ERROR: RAR object paths remain reachable from branches or tags."
             exit 1
           fi
 
-          if git log refs/heads/* refs/tags/* --format='%s' -- '**/AdoFacil.cs' | grep -v 'security: restore sanitized AdoFacil source after history purge'; then
+          if printf '%s\n' "$REFS" | git log --stdin --format='%s' -- '**/AdoFacil.cs' | grep -v 'security: restore sanitized AdoFacil source after history purge'; then
             echo "ERROR: An old AdoFacil.cs history entry remains reachable from branches or tags."
             exit 1
           fi
