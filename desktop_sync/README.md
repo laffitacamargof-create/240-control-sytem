@@ -42,3 +42,12 @@ El cliente exige una licencia en su configuración local y la transmite por HTTP
 ## Administrador de escritorio
 
 El ejecutable `ControlSystem240Manager.exe` ofrece una interfaz gráfica para seleccionar `data.CAB`, guardar endpoint, token y licencia, lanzar una sincronización puntual, revisar `sync.log` y abrir `OptimaVentas.exe` si se configura su ruta. Los secretos se guardan cifrados con DPAPI. La interfaz no modifica la base Access ni sustituye la lógica de OptimaVentas.
+
+## Secretos necesarios para activar funciones protegidas
+
+En **GitHub → Settings → Secrets and variables → Actions** crea estos secretos del repositorio:
+
+- `ELTOQUE_API_TOKEN`: token privado emitido por elTOQUE para habilitar la tasa automática.
+- `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
+
+El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
