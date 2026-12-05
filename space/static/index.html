@@ -324,6 +324,18 @@ tr:hover td{background:#f1f6ff}
 @media(max-width:760px){#settingsFloatingButton{display:block!important;visibility:visible!important;opacity:1!important}.toolbar{padding-bottom:12px}.menubar{position:relative;top:auto;z-index:35}}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 <style>@media(max-width:760px){.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;flex-wrap:initial;position:relative;top:auto}.toolbar>.tool{width:100%;min-width:0}.toolbar .global-search{grid-column:1/-1;order:-1;display:flex!important;flex:initial;min-width:0!important;width:100%;max-width:none}.toolbar .global-search input{width:100%;min-width:0!important;height:42px!important}.toolbar .global-search button{min-height:42px}.toolbar .readonly-note,.toolbar .statusline{grid-column:1/-1}.toolbar .statusline{width:100%;margin:0}}</style>
+<style id="mobile-safe-area-hardening">
+html{width:100%;max-width:100%;-webkit-text-size-adjust:100%;scroll-padding-top:12px}
+body{min-width:0;max-width:100%;overflow-x:hidden}
+@media(max-width:760px){
+ .loginveil{padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+ .loginbox{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overflow:auto}
+ .loginbody input,.loginbody button,#businessChoices button{min-height:44px}
+ .dropdown{max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}
+ .editorbox{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
+</style>
 </head>
 <body><div class="app">
 <header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
