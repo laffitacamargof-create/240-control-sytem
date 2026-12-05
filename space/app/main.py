@@ -764,13 +764,18 @@ async def desktop_sync(request: Request):
 
         business_db = business_dir / "controlsystem240.sqlite3"
         os.replace(staging_db, business_db)
+        # Persist a tenant-isolated, scrubbed SQLite snapshot as well as the raw
+        # Access file. The raw CAB remains the authoritative desktop source;
+        # this snapshot restores the web read model after an ephemeral Space restart.
+        from app.enterprise_extensions import archive_business_database_to_hf
+        snapshot_status = archive_business_database_to_hf(business_id, business_db)
         global LEGACY_IMPORT_STATUS
         LEGACY_IMPORT_STATUS = import_status
         _RESTORED_BUSINESSES.add(business_id)
         return {"success": True, "business_id": business_id, "sha256": info["sha256"],
                 "size_bytes": info["size_bytes"], "table_count": import_status.get("table_count"),
                 "sync_version": registered.get("sync_version"), "repository": repo_id,
-                "file_path": path_in_repo}
+                "file_path": path_in_repo, "database_snapshot": snapshot_status}
     finally:
         for path in (cab_path, staging_db):
             try:
