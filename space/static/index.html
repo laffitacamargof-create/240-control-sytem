@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173b5b"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="./manifest.webmanifest"><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>240 Control System</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
@@ -173,7 +173,7 @@ tr:hover td{background:#f1f6ff}
 .report-chart-tools label{display:grid;gap:5px;color:#53657a;font-size:11px;font-weight:700}
 .report-chart-tools select{height:38px;min-width:130px;border:1px solid #dce4ee;border-radius:8px;padding:6px 9px;background:#fff;color:#26384d}
 .report-chart-panel{margin-top:14px;padding:14px;border:1px solid #e2eaf3;border-radius:10px;background:#fff;min-height:260px}
-.report-chart-panel canvas{width:100%;max-height:440px}
+.report-chart-panel svg{display:block;width:100%;height:auto;max-height:560px}.report-chart-panel svg text{font-family:inherit}
 :root[data-theme="dark"] .report-chart-tools,:root[data-theme="midnight"] .report-chart-tools,:root[data-theme="aurora"] .report-chart-tools{background:#1b2a3b;color:#e5edf6;border-color:#40546a}
 :root[data-theme="dark"] .report-chart-heading,:root[data-theme="midnight"] .report-chart-heading,:root[data-theme="aurora"] .report-chart-heading{color:#e5edf6}
 :root[data-theme="dark"] .report-chart-tools select,:root[data-theme="midnight"] .report-chart-tools select,:root[data-theme="aurora"] .report-chart-tools select{background:#132235;color:#e5edf6;border-color:#40546a}
@@ -210,7 +210,7 @@ tr:hover td{background:#f1f6ff}
  .report-chart-tools .toolbar2 label select{grid-column:auto;width:100%;min-width:0;height:44px}
  .report-chart-tools .toolbar2 button{grid-column:span 1}
  .report-chart-panel{min-height:250px;padding:8px;overflow:hidden}
- .report-chart-panel canvas{max-height:320px}
+ .report-chart-panel svg{max-height:380px}
  .editorveil{align-items:flex-end;padding:0}
  .editorbox{width:100%;max-height:92dvh;border-radius:18px 18px 0 0}
  .editorbody{grid-template-columns:1fr}
@@ -367,7 +367,7 @@ tr:hover td{background:#f1f6ff}
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter'){offset=0;loadTable()}"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" onclick="offset=0;loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
-<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><canvas id="reportChartCanvas" height="110"></canvas></div></div>
+<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pageFirstButton" type="button" onclick="goToFirstPage()">Primera</button><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button><button class="btn" id="pageLastButton" type="button" onclick="goToLastPage()">Última</button></div>
 </div></section>
@@ -701,17 +701,41 @@ function configureReportChartFields(rows){
 function renderSelectedReportChart(){
  if(!reportChartRows.length)return;
  const labelKey=$('reportChartLabel').value,valueKey=$('reportChartValue').value,type=$('reportChartType').value;
- if(!labelKey||!valueKey){$('moduleInfo').textContent='Selecciona un campo de etiquetas y otro numérico.';return}
- const rows=reportChartRows.slice(0,500);
- const labels=rows.map(r=>String(r[labelKey]??'Sin dato'));
- const values=rows.map(r=>Number(String(r[valueKey]??0).replace(/,/g,''))||0);
- const ctx=$('reportChartCanvas').getContext('2d');
- if(reportChartInstance)reportChartInstance.destroy();
- const palette=['#2563eb','#0d9488','#e59b32','#8b5cf6','#dc5a62','#0891b2','#65a30d','#d946ef','#64748b','#f97316'];
- reportChartInstance=new Chart(ctx,{type,data:{labels,datasets:[{label:valueKey,data:values,backgroundColor:type==='line'?'rgba(37,99,235,.16)':labels.map((_,i)=>palette[i%palette.length]),borderColor:type==='line'?'#2563eb':labels.map((_,i)=>palette[i%palette.length]),borderWidth:2,fill:type==='line',tension:.28}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:type==='pie'||type==='doughnut'||labels.length<12,position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+Number(c.raw).toLocaleString('es-ES')}}},scales:(type==='pie'||type==='doughnut')?{}:{y:{beginAtZero:true}}}});
- $('reportChartPanel').style.display='block';
+ if(!labelKey||!valueKey)return;
+ const source=reportChartRows.slice(0,20);
+ const labels=source.map(r=>String(r[labelKey]??'Sin dato'));
+ const values=source.map(r=>Number(String(r[valueKey]??0).replace(/,/g,''))||0);
+ const max=Math.max(1,...values),sum=values.reduce((a,b)=>a+b,0);
+ const colors=['#2563eb','#0d9488','#e59b32','#8b5cf6','#dc5a62','#0891b2','#65a30d','#d946ef','#64748b','#f97316'];
+ const safe=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ let svg='';
+ if(type==='pie'||type==='doughnut'){
+  const cx=450,cy=185,r=135,inner=type==='doughnut'?76:0;let angle=-Math.PI/2;
+  const paths=values.map((v,i)=>{
+   const next=angle+(sum>0?v/sum:0)*Math.PI*2;
+   const x1=cx+r*Math.cos(angle),y1=cy+r*Math.sin(angle),x2=cx+r*Math.cos(next),y2=cy+r*Math.sin(next),large=next-angle>Math.PI?1:0;
+   let d;
+   if(inner){d='M '+(cx+inner*Math.cos(angle))+' '+(cy+inner*Math.sin(angle))+' L '+x1+' '+y1+' A '+r+' '+r+' 0 '+large+' 1 '+x2+' '+y2+' L '+(cx+inner*Math.cos(next))+' '+(cy+inner*Math.sin(next))+' A '+inner+' '+inner+' 0 '+large+' 0 '+(cx+inner*Math.cos(angle))+' '+(cy+inner*Math.sin(angle))+' Z'}
+   else{d='M '+cx+' '+cy+' L '+x1+' '+y1+' A '+r+' '+r+' 0 '+large+' 1 '+x2+' '+y2+' Z'}
+   angle=next;return '<path d="'+d+'" fill="'+colors[i%colors.length]+'" stroke="white" stroke-width="2"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></path>';
+  }).join('');
+  const legend=labels.map((l,i)=>'<g transform="translate(20 '+(25+i*17)+')"><rect width="10" height="10" rx="2" fill="'+colors[i%colors.length]+'"/><text x="16" y="9" font-size="11" fill="currentColor">'+safe(l.slice(0,38))+' · '+values[i].toLocaleString('es-ES')+'</text></g>').join('');
+  svg='<svg viewBox="0 0 900 '+Math.max(380,labels.length*18+35)+'" role="img" aria-label="Gráfica circular"><g>'+paths+'</g><g>'+legend+'</g></svg>';
+ }else{
+  const left=66,top=24,w=810,h=236,step=w/Math.max(1,values.length);
+  const grid=[0,.25,.5,.75,1].map(k=>{const y=top+h-k*h;return '<line x1="'+left+'" y1="'+y+'" x2="'+(left+w)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/><text x="'+(left-10)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="currentColor">'+Math.round(max*k).toLocaleString('es-ES')+'</text>'}).join('');
+  const points=values.map((v,i)=>({x:left+step*(i+.5),y:top+h-(v/max)*h}));
+  const marks=type==='line'?'<polyline points="'+points.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>'+points.map((p,i)=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#2563eb"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></circle>').join(''):points.map((p,i)=>'<rect x="'+(p.x-step*.32)+'" y="'+p.y+'" width="'+Math.max(2,step*.64)+'" height="'+(top+h-p.y)+'" rx="4" fill="'+colors[i%colors.length]+'"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></rect>').join('');
+  const ticks=labels.map((l,i)=>'<text transform="translate('+points[i].x+' '+(top+h+14)+') rotate(35)" text-anchor="start" font-size="11" fill="currentColor">'+safe(l.slice(0,24))+'</text>').join('');
+  svg='<svg viewBox="0 0 900 350" role="img" aria-label="Gráfica '+(type==='line'?'de líneas':'de barras')+'">'+grid+marks+ticks+'</svg>';
+ }
+ $('reportChartCanvas').innerHTML=svg;
+ $('reportChartCanvas').style.width='100%';
+ $('reportChartCanvas').style.minHeight='220px';
+ $('reportChartCanvas').style.color='var(--ink,#334155)';
  const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
  try{localStorage.setItem(prefsKey,JSON.stringify({label:labelKey,value:valueKey,type}))}catch(e){}
+ if(reportChartRows.length>20)$('moduleInfo').textContent='Gráfica resumida a los primeros 20 registros del reporte. La tabla conserva todos los datos y su paginación.';
 }
 async function showReportChart(){
  if(!isReportModule())return;
