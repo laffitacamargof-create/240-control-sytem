@@ -16,7 +16,7 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 
 Abre la interfaz original directamente desde el navegador del teléfono o de la computadora:
 
-https://control-sytem-240.vercel.app/
+https://240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app/
 
 La aplicación web de consulta y la aplicación Android utilizan esta interfaz de Vercel. El backend y la base de datos permanecen en los servicios protegidos. La publicación del APK firmado se habilita mediante GitHub Releases cuando se configuren los secretos de firma. El backend y la base de datos permanecen en los servicios protegidos.
 
