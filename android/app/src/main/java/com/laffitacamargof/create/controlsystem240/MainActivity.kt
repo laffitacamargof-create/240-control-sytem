@@ -21,7 +21,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val appUrl = "https://laffitacamargof-create.github.io/240-control-sytem/"
     private val trustedHosts = setOf(
-        "laffitacamargof-create.github.io"
+        "laffitacamargof-create.github.io",
+        "control-sytem-240.vercel.app"
     )
 
     @SuppressLint("SetJavaScriptEnabled")
