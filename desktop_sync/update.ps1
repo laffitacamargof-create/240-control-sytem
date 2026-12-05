@@ -1,4 +1,4 @@
-$param([switch]$SmokeTest)
+param([switch]$SmokeTest)
 $ErrorActionPreference = "Stop"
 $LogDir = Join-Path $env:LOCALAPPDATA "ControlSystem240"
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
