@@ -8,7 +8,7 @@
 :root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
 *{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:flex;flex-direction:column}
 .titlebar{height:38px;background:#173b5b;color:#fff;display:flex;align-items:center;padding:0 14px;gap:10px;border-bottom:1px solid #0d2a43}
-.brand{font-weight:bold;font-size:15px;letter-spacing:.2px}.build{color:#b8c8d6;font-size:11px}.user{margin-left:auto;color:#dce7ef}.logout{display:none;background:#315a79;color:#fff;border:1px solid #7992a7;padding:5px 10px;cursor:pointer}.pwaInstall{display:none;background:#e8f1f8;color:#173b5b;border:1px solid #9eb4c7;padding:5px 10px;cursor:pointer;font-weight:bold}.loginveil{position:fixed;inset:0;background:#0e263dcc;display:flex;align-items:center;justify-content:center;z-index:100;padding:18px}.loginbox{width:min(420px,100%);background:#fff;border:1px solid #aeb8c2;box-shadow:0 18px 50px #0005}.loginhead{background:#173b5b;color:#fff;padding:16px 20px;font-size:16px;font-weight:bold}.loginbody{padding:20px}.loginbody label{display:block;color:#44586b;margin:12px 0 5px}.loginbody input{width:100%;height:36px;padding:7px 10px;border:1px solid #b9c5d0}.loginbody button{margin-top:18px;width:100%;height:36px;background:#244d70;color:#fff;border:1px solid #173b5b;cursor:pointer}.loginerror{color:#a52b2b;margin-top:10px;min-height:18px}
+.brand{font-weight:bold;font-size:15px;letter-spacing:.2px;display:inline-flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 2px 7px rgba(0,0,0,.22))}.build{color:#b8c8d6;font-size:11px}.user{margin-left:auto;color:#dce7ef}.logout{display:none;background:#315a79;color:#fff;border:1px solid #7992a7;padding:5px 10px;cursor:pointer}.pwaInstall{display:none;background:#e8f1f8;color:#173b5b;border:1px solid #9eb4c7;padding:5px 10px;cursor:pointer;font-weight:bold}.loginveil{position:fixed;inset:0;background:#0e263dcc;display:flex;align-items:center;justify-content:center;z-index:100;padding:18px}.loginbox{width:min(420px,100%);background:#fff;border:1px solid #aeb8c2;box-shadow:0 18px 50px #0005}.loginhead{background:#173b5b;color:#fff;padding:16px 20px;font-size:16px;font-weight:bold}.loginbody{padding:20px}.loginbody label{display:block;color:#44586b;margin:12px 0 5px}.loginbody input{width:100%;height:36px;padding:7px 10px;border:1px solid #b9c5d0}.loginbody button{margin-top:18px;width:100%;height:36px;background:#244d70;color:#fff;border:1px solid #173b5b;cursor:pointer}.loginerror{color:#a52b2b;margin-top:10px;min-height:18px}
 .menubar{background:#f5f6f7;border-bottom:1px solid #b8c0c8;display:flex;gap:2px;padding:3px 8px;flex-wrap:wrap}
 .menu{position:relative}.menu summary{list-style:none;padding:7px 12px;cursor:pointer;border:1px solid transparent}.menu summary::-webkit-details-marker{display:none}.menu[open] summary,.menu summary:hover{background:#e4edf5;border-color:#a8bacb}
 .dropdown{position:absolute;z-index:20;top:31px;left:0;min-width:220px;background:#fff;border:1px solid #aeb8c2;box-shadow:0 5px 15px #0002;padding:4px}
@@ -45,7 +45,7 @@ html{background:#f3f6fa}
 body{margin:0;min-height:100vh;background:linear-gradient(180deg,#edf3fa 0,#f5f7fb 220px,#f5f7fb 100%)}
 .app{min-height:100vh;display:flex;flex-direction:column}
 .titlebar{height:68px;min-height:68px;background:linear-gradient(110deg,#0e2238,#173b5b 68%,#1c4c70);color:#fff;padding:0 clamp(16px,3vw,34px);gap:13px;border:0;box-shadow:0 5px 18px rgba(10,31,53,.16)}
-.brand{font-size:15px;font-weight:800;letter-spacing:.11em}
+.brand{font-size:15px;font-weight:800;letter-spacing:.11em}.brand-mark{width:42px;height:42px;border-radius:11px}
 .brand:before{content:"";display:inline-block;width:10px;height:10px;margin-right:11px;border-radius:3px;background:#62b4ff;box-shadow:0 0 0 5px rgba(98,180,255,.13);vertical-align:1px}
 .build{font-size:12px;color:#b9cce0;border-left:1px solid rgba(255,255,255,.2);padding-left:14px}
 .user{font-size:12px;color:#d6e4f2}
@@ -110,7 +110,7 @@ tr:hover td{background:#f1f6ff}
 #businessChoices button{border-radius:9px!important;padding:13px 15px!important;font-weight:650!important;background:#245fc5!important}
 @media(max-width:760px){
  .titlebar{height:auto;min-height:62px;padding:12px 15px;flex-wrap:wrap;gap:8px}
- .brand{font-size:13px}.build{font-size:10px;padding-left:9px}
+ .brand{font-size:13px}.brand-mark{width:36px;height:36px}.build{font-size:10px;padding-left:9px}
  .user{display:none}
  .menubar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px 10px}
  .menu summary{text-align:center;padding:10px 5px;font-size:12px}
@@ -317,7 +317,7 @@ tr:hover td{background:#f1f6ff}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -381,7 +381,7 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0, tableLoading=false;
