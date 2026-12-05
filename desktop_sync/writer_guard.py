@@ -60,6 +60,10 @@ def new_writer_active() -> bool:
         if result == 0:
             kernel32.ReleaseMutex(handle)
             return False
+        if result == 0x00000080:  # WAIT_ABANDONED: previous writer crashed.
+            # We acquired ownership, but treat the CAB as unsafe until reviewed.
+            kernel32.ReleaseMutex(handle)
+            return True
         return True
     finally:
         kernel32.CloseHandle(handle)
