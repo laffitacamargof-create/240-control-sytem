@@ -1,4 +1,4 @@
-# Control System 240 — Instalador de escritorio para Windows
+# 240 Control System — Instalador de escritorio para Windows
 
 **Versión inicial del sincronizador: 0.1.0.** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
 

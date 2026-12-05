@@ -60,7 +60,7 @@ def top_sales(c, limit=20):
       JOIN legacy__Ventas v ON CAST(v.IdVenta AS INTEGER)=CAST(d.IdVenta AS INTEGER)
       JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-      GROUP BY r.Codigo,r.Nombre ORDER BY Importe DESC LIMIT ?''',(max(1,min(limit,100)),)).fetchall()
+      GROUP BY r.Codigo,r.Nombre ORDER BY Importe DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
     return [dict(r) for r in rows]
 
 def inventory_value(c, department_id=None):

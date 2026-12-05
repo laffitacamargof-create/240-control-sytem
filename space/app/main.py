@@ -1207,7 +1207,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
               LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
               LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
               WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
+              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
             return [dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
                     (month is None or int(str(x["Fecha"])[5:7] or 0)==month)]
         if report_type=="salidas-periodo":
@@ -1337,7 +1337,7 @@ def original_expenses(limit: int=200):
             return []
         rows=c.execute('''SELECT g.*,r.Razon AS RazonNombre FROM legacy__OtrosGastos g
           LEFT JOIN legacy__RazonGastos r ON CAST(r.IdRazon AS TEXT)=CAST(g.Razon AS TEXT)
-          ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
+          ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         return [dict(x) for x in rows]
 
 @app.post("/api/original/expenses",status_code=201)
@@ -1361,7 +1361,7 @@ def original_elaborations(limit: int = 100):
           FROM legacy__Elaboraciones_Hechas h
           LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(h.Codigo AS TEXT)
           LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
-          ORDER BY CAST(h.IdEH AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+          ORDER BY CAST(h.IdEH AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         return [dict(x) for x in rows]
 
 @app.get("/api/original/elaborations/{elaboration_id}")
@@ -1415,7 +1415,7 @@ def original_recipe_docs(doc_type: str, limit: int = 100):
           (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas
           FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
-          ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+          ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         return [dict(x) for x in rows]
 
 @app.post("/api/original/recipe-docs/{doc_type}",status_code=201)
@@ -1463,7 +1463,7 @@ def original_stock_docs(doc_type: str, limit: int = 100):
               FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''
-        return [dict(x) for x in c.execute(sql,(max(1,min(limit,500)),))]
+        return [dict(x) for x in c.execute(sql,(max(1,min(limit,100000)),))]
 
 @app.post("/api/original/stock-docs/{doc_type}",status_code=201)
 def original_stock_doc_create(doc_type: str, payload: StockDocCreateIn, request: Request):
@@ -1510,7 +1510,7 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones
           FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-          ORDER BY CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+          ORDER BY CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         result=[]
         for row in rows:
             item=dict(row)
@@ -1591,7 +1591,7 @@ def original_receipts(limit: int = 100):
           (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas
           FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
-          ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
+          ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         return [dict(x) for x in rows]
 
 @app.get("/api/original/receipts/{receipt_id}")
@@ -1970,7 +1970,7 @@ def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
                          code: int | None = None, offset: int = 0, limit: int = 100):
     safe_offset = max(0, int(offset))
-    safe_limit = max(1, min(int(limit), 1000))
+    safe_limit = max(1, min(int(limit), 100000))
     if report_type == "ventas-periodo-detallado":
         with db() as connection:
             where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
