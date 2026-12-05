@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - feature/local-writer-coordination
     paths:
       - "android/**"
       - ".github/workflows/build-android-apk.yml"
