@@ -1,0 +1,41 @@
+#define MyAppName "Control System 240"
+#define MyAppVersion "0.1.0"
+#define MyAppPublisher "240 Control System"
+#define MyAppExeName "ControlSystem240.exe"
+
+[Setup]
+AppId={{8A77A8F0-5D62-4B5D-A69A-240C0240A240}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+DefaultDirName={localappdata}\Programs\ControlSystem240
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=..\dist\setup
+OutputBaseFilename=ControlSystem240-Setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\{#MyAppExeName}
+ArchitecturesInstallIn64BitMode=x64
+CloseApplications=yes
+RestartApplications=no
+
+[Files]
+Source: "..\dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "update.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{userprograms}\Control System 240"; Filename: "{app}\{#MyAppExeName}"
+
+[Run]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\ControlSystem240"

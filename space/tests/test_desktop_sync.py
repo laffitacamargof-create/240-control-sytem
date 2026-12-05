@@ -55,6 +55,11 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     assert result["business_id"] == business_id
     assert result["sync_version"] == 1
     assert result["table_count"] == 43
-    assert calls == [("upload", f"businesses/{business_id}/data.CAB", "owner/private-dataset")]
+    assert result["database_snapshot"]["persisted"] is True
+    uploaded_paths = [path for _, path, _ in calls]
+    assert f"businesses/{business_id}/data.CAB" in uploaded_paths
+    assert any(path.startswith(f"businesses/{business_id}/database/") and path.endswith(".sqlite3.gz") for path in uploaded_paths)
+    assert f"businesses/{business_id}/database/manifest.json" in uploaded_paths
+    assert all(repo == "owner/private-dataset" for _, _, repo in calls)
     imported_db = tmp_path / "businesses" / business_id / "controlsystem240.sqlite3"
     assert imported_db.is_file()
