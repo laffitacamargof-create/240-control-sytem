@@ -141,6 +141,39 @@ jobs:
           CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
         run: pytest -q space/tests
 
+      - name: Sync optional application secrets to private Space
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ELTOQUE_API_TOKEN: ${{ secrets.ELTOQUE_API_TOKEN }}
+          CS240_GENERAL_LICENSE: ${{ secrets.CS240_GENERAL_LICENSE }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          token = os.environ["HF_TOKEN"]
+          space_id = os.environ["HF_SPACE_ID"]
+          api = HfApi(token=token)
+          configured = []
+          for key in ("ELTOQUE_API_TOKEN", "CS240_GENERAL_LICENSE"):
+              value = os.environ.get(key, "").strip()
+              if value:
+                  api.add_space_secret(repo_id=space_id, key=key, value=value, token=token)
+                  configured.append(key)
+          if os.environ.get("CS240_GENERAL_LICENSE", "").strip():
+              api.add_space_variable(
+                  repo_id=space_id,
+                  key="CS240_REQUIRE_GENERAL_LICENSE",
+                  value="1",
+                  description="Require the private general license for Windows Desktop Sync",
+                  token=token,
+              )
+          missing = [key for key in ("ELTOQUE_API_TOKEN", "CS240_GENERAL_LICENSE") if not os.environ.get(key, "").strip()]
+          print("Synced private Space secrets:", configured or "none")
+          print("GitHub Actions secrets still missing:", missing or "none")
+          PY
+
       - name: Upload server to private Hugging Face Space
         if: github.event_name != 'pull_request'
         env:
