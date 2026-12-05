@@ -105,6 +105,46 @@ jobs:
           if failed:
               raise SystemExit('UI acceptance checks failed: ' + ', '.join(failed))
           PY
+      - name: Execute real PDF generation and download smoke test
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('space/static/index.html', 'utf8');
+          const start = html.indexOf('async function downloadReportPdf(){');
+          const end = html.indexOf("\\n}\\n$('reportActionPdf')", start);
+          if (start < 0 || end < 0) throw new Error('PDF function could not be extracted');
+          const source = html.slice(start, end + 2);
+          const button = {disabled:false,textContent:'PDF de este informe'};
+          const info = {textContent:''};
+          let downloadedBlob = null, downloadedName = '', clicked = false;
+          const anchor = {style:{},click(){clicked=true},remove(){}};
+          const sandbox = {
+            isReportModule:()=>true,
+            currentTable:'__report-ipv',
+            currentModule:{name:'Informe de prueba'},
+            reportFilters:{code:'',department_id:''},
+            api:async path=>({rows:Array.from({length:58},(_,i)=>({Producto:'Producto '+i,Cantidad:i+1,Valor:(i+1)*2.5}))}),
+            $:id=>id==='reportActionPdf'?button:info,
+            Blob,
+            URL:{createObjectURL(blob){downloadedBlob=blob;return 'blob:pdf-test'}},
+            document:{createElement:()=>anchor,body:{appendChild(){}}},
+            setTimeout:()=>0,
+            alert:message=>{throw new Error(message)}
+          };
+          (async()=>{
+            vm.runInNewContext(source,sandbox);
+            await sandbox.downloadReportPdf();
+            if(!downloadedBlob || downloadedBlob.type!=='application/pdf') throw new Error('PDF Blob missing or wrong MIME type');
+            const bytes=Buffer.from(await downloadedBlob.arrayBuffer());
+            const pdf=bytes.toString('latin1');
+            if(!pdf.startsWith('%PDF-1.4') || !pdf.trimEnd().endsWith('%%EOF')) throw new Error('Invalid PDF header/trailer');
+            if(!pdf.includes('/Count 3')) throw new Error('Expected three pages for 58 report rows');
+            if(!clicked || anchor.href!=='blob:pdf-test' || !anchor.download.endsWith('_240_Control_System.pdf')) throw new Error('Browser download was not triggered correctly');
+            if(!info.textContent.includes('58 registros') || button.disabled) throw new Error('Download completion UI did not reset correctly');
+            console.log('PASS real PDF generation: '+bytes.length+' bytes, 3 pages, browser download triggered');
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          JS
 
       - name: Validate Android PWA assets
         run: |
