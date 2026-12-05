@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import requests
+from writer_guard import access_lock_present, legacy_process_running, new_writer_active
 
 APP_NAME = "ControlSystem240"
 APP_VERSION = "0.1.0"
@@ -97,13 +98,10 @@ def is_exclusively_available(path: Path) -> bool:
     return True
 
 
-def access_lock_present(path: Path) -> bool:
-    # Jet/ACE lock files are a second conservative signal that the app is open.
-    return path.with_suffix(".ldb").exists() or path.with_suffix(".laccdb").exists()
-
-
 def stable_closed_snapshot(path: Path) -> Path | None:
     if not path.is_file() or path.stat().st_size < 1024 or path.stat().st_size > MAX_BYTES:
+        return None
+    if legacy_process_running() or new_writer_active():
         return None
     if access_lock_present(path) or not is_exclusively_available(path):
         return None
