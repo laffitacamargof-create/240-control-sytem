@@ -1453,7 +1453,7 @@ async function runGlobalSearch(){
   for(const p of (Array.isArray(products)?products:[]).slice(0,12)){
    found.push({source:'Productos',title:p.name||p.nombre||'Producto',detail:Object.entries(p).slice(0,6).map(([k,v])=>k+': '+String(v??'')).join(' · ')});
   }
-  const searchable=(Array.isArray(tables)?tables:[]).filter(t=>t&&t.name&&!['Usuarios','Config'].includes(t.name)).slice(0,24);
+  const searchable=(Array.isArray(tables)?tables:[]).filter(t=>t&&t.name&&!['Usuarios','Config'].includes(t.name));
   for(let i=0;i<searchable.length;i+=6){
    const batch=searchable.slice(i,i+6);
    const results=await Promise.all(batch.map(async table=>{
