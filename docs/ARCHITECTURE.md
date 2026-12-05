@@ -33,6 +33,7 @@ Usuarios web / Android / Windows Web
 - **Compatibilidad heredada:** Microsoft Access/Jet y lectura/importación a SQLite.
 - **Cliente Windows:** Python empaquetado con PyInstaller, PowerShell e Inno Setup; protección local de tokens mediante Windows DPAPI.
 - **Android:** Kotlin, Android WebView y Gradle.
+- **Windows web de consulta:** Electron con Chromium, instalador NSIS y acceso directo a la interfaz web por HTTPS.
 - **CI/CD:** GitHub Actions para validación, APK, instalador Windows y publicación web/Space.
 
 ## Aislamiento multiempresa
@@ -49,6 +50,7 @@ La jerarquía lógica es plataforma → cadena → negocio. La identidad activa 
 - `space/app/`: API, autenticación, lógica heredada, operaciones, informes, extensiones empresariales y auditoría.
 - `space/static/`: interfaz web estándar, PWA, iconos y Service Worker.
 - `android/`: contenedor Android de consulta.
+- `desktop_web/`: aplicación Electron Windows para consulta directa de la web.
 - `desktop_sync/`: agente y empaquetado Windows para sincronización local.
 - `supabase/migrations/`: evolución del esquema y controles de seguridad.
 - `.github/workflows/`: automatización de compilación y despliegue.
