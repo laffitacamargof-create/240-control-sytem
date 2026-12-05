@@ -783,6 +783,7 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_delete_chain": "chain.deactivate",
         "cs240_platform_delete_business": "business.deactivate",
         "cs240_platform_reset_chain_password": "chain.password_reset",
+        "cs240_platform_reset_business_password": "business.password_reset",
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
     }
@@ -792,7 +793,10 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         try:
             audit_result = write_platform_audit(
                 str(admin.get("admin_id", "")), str(admin.get("username", "")),
-                action, params or {}
+                action, {
+                    key: value for key, value in (params or {}).items()
+                    if "password" not in key.lower() and "token" not in key.lower()
+                }
             )
         except Exception as audit_error:
             print("Platform audit persistence failed:", str(audit_error)[:240])
@@ -841,6 +845,12 @@ def platform_rename_chain(chain_id: uuid.UUID, payload: PlatformNameIn, request:
 def platform_reset_chain_password(chain_id: uuid.UUID, payload: PlatformPasswordIn, request: Request):
     return _platform_call(request, "cs240_platform_reset_chain_password",
                           {"p_chain_id": str(chain_id), "p_new_password": payload.new_password})
+
+@app.post("/api/platform/businesses/{business_id}/password")
+def platform_reset_business_password(business_id: uuid.UUID, payload: PlatformPasswordIn, request: Request):
+    return _platform_call(request, "cs240_platform_reset_business_password", {
+        "p_business_id": str(business_id), "p_new_password": payload.new_password
+    })
 
 @app.patch("/api/platform/businesses/{business_id}")
 def platform_rename_business(business_id: uuid.UUID, payload: PlatformNameIn, request: Request):
