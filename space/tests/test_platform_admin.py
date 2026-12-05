@@ -49,7 +49,10 @@ def test_platform_admin_create_chain_and_business_routes(monkeypatch):
     assert "cs240_platform_create_business" in rpc_names
 
 
-def test_platform_tenant_creation_rejects_short_passwords():
+def test_platform_tenant_creation_rejects_short_passwords(monkeypatch):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    monkeypatch.setenv("CS240_SUPABASE_SYNC", "0")
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, session_token=None: {"success": True})
     with TestClient(main.app) as client:
         headers = {"Authorization": "Bearer any"}
         response = client.post("/api/platform/chains", headers=headers, json={
