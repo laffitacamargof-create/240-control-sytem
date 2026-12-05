@@ -144,6 +144,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
+          CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
           CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
         run: |
           python - <<'PY'
@@ -157,6 +158,18 @@ jobs:
           info = api.repo_info(repo_id=space_id, repo_type="space")
           if not getattr(info, "private", False):
               raise SystemExit("Refusing to upload the business database: the Space must remain private.")
+          # Provision a dedicated private dataset for tenant CAB snapshots.
+          data_repo_id = os.environ["CS240_DATA_REPO_ID"]
+          try:
+              data_info = api.repo_info(repo_id=data_repo_id, repo_type="dataset")
+          except Exception:
+              api.create_repo(repo_id=data_repo_id, repo_type="dataset", private=True, exist_ok=True)
+              data_info = api.repo_info(repo_id=data_repo_id, repo_type="dataset")
+          if not getattr(data_info, "private", False):
+              raise SystemExit("Refusing to store tenant databases: the dataset must remain private.")
+          # The runtime needs a write-capable token to publish tenant-scoped CAB snapshots.
+          api.add_space_secret(repo_id=space_id, key="CS240_HF_DATA_TOKEN", value=token)
+          api.add_space_variable(repo_id=space_id, key="CS240_DATA_REPO_ID", value=data_repo_id)
           # Gradio custom frontend and writable ephemeral SQLite path on free ZeroGPU.
           try:
               api.delete_space_variable(repo_id=space_id, key="GRADIO_HOT_RELOAD")
