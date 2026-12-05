@@ -21,7 +21,7 @@ $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" 
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "Sincroniza una copia de data.CAB cuando OptimaVentas la deja cerrada y estable." -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName
 $Updater = Join-Path $InstallRoot "update.ps1"
-$UpdateAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -ExecutionPolicy Bypass -File "' + $Updater + '"')
+$UpdateAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $Updater + '"')
 $UpdateTrigger = New-ScheduledTaskTrigger -Daily -At 3:15am
 Register-ScheduledTask -TaskName "240 Control System - Actualizaciones" -Action $UpdateAction -Trigger $UpdateTrigger -Principal $Principal -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)) -Description "Busca actualizaciones oficiales de Control System 240." -Force | Out-Null
 Write-Host "Instalación completada. Sincronización al iniciar sesión y actualizaciones diarias."
