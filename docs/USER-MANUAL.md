@@ -47,3 +47,9 @@ En **GitHub → Settings → Secrets and variables → Actions** crea estos secr
 - `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
 
 El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
+
+## Alcance actual del sincronizador Windows
+
+El agente actual es de solo lectura respecto a data.CAB: comprueba que OptimaVentas esté cerrado, que no existan bloqueos Jet/ACE ni un mutex de otro escritor, crea una copia estable y la transmite al servidor. No descarga ni escribe cambios del servidor de vuelta al archivo Access. El Administrador de escritorio permite configurar DPAPI, sincronizar ahora, revisar registros y abrir la instalación local de OptimaVentas. No es todavía un reemplazo del ERP ni una sincronización bidireccional.
+
+El proyecto C# original está recuperado en legacy/OptimaVentas/source, pero el paquete original tenía vacíos RedCajas.cs y TasaCambio.cs y depende de ensamblados DevExpress 11.1 no incluidos. La reconstrucción total requiere recuperar esas implementaciones y probar sobre una copia de la base Access.
