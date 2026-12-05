@@ -168,6 +168,45 @@ tr:hover td{background:#f1f6ff}
 :root[data-theme="dark"] .report-chart-tools select,:root[data-theme="midnight"] .report-chart-tools select,:root[data-theme="aurora"] .report-chart-tools select{background:#132235;color:#e5edf6;border-color:#40546a}
 :root[data-theme="dark"] .report-chart-panel,:root[data-theme="midnight"] .report-chart-panel,:root[data-theme="aurora"] .report-chart-panel{background:#172438;border-color:#40546a}
 @media(max-width:650px){.report-chart-tools .toolbar2 label{flex:1 1 42%}.report-chart-tools .toolbar2 select{width:100%;min-width:0}.report-chart-panel{padding:8px;min-height:220px}}
+@media(max-width:650px){
+ body{font-size:14px}
+ .app{min-height:100dvh}
+ .menubar{position:sticky;top:0;z-index:30;padding:8px 10px;gap:8px;min-height:54px}
+ .brand{font-size:14px;letter-spacing:.02em}
+ .brand small{display:none}
+ .toolbar{position:sticky;top:54px;z-index:25;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;padding:8px 10px;min-height:54px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+ .toolbar>*{flex:0 0 auto;scroll-snap-align:start}
+ .toolbar button,.toolbar .btn,.toolbar select{min-height:40px}
+ .workspace{padding:10px;gap:10px}
+ .panel{border-radius:14px}
+ .panelhead{padding:13px 14px;gap:8px;flex-wrap:wrap}
+ .panelhead h1{font-size:17px}
+ .panelbody{padding:12px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .card{padding:12px;border-radius:12px;min-width:0}
+ .card strong{font-size:20px}
+ .toolbar2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .toolbar2 input,.toolbar2 select{grid-column:1/-1;width:100%;min-width:0;min-height:44px;font-size:14px}
+ .toolbar2 .btn{width:100%;min-height:42px;margin:0}
+ #modulePanel .panelbody>.toolbar2:first-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #modulePanel .panelbody>.toolbar2:first-child input,#modulePanel .panelbody>.toolbar2:first-child select{grid-column:1/-1}
+ .gridwrap{max-height:none;overflow:auto;border-radius:10px;-webkit-overflow-scrolling:touch}
+ table{min-width:650px}
+ .report-chart-tools{padding:12px;border-radius:12px}
+ .report-chart-heading{display:grid;gap:4px}
+ .report-chart-tools .toolbar2{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .report-chart-tools .toolbar2 label{min-width:0;display:grid;gap:6px}
+ .report-chart-tools .toolbar2 label select{grid-column:auto;width:100%;min-width:0;height:44px}
+ .report-chart-tools .toolbar2 button{grid-column:span 1}
+ .report-chart-panel{min-height:250px;padding:8px;overflow:hidden}
+ .report-chart-panel canvas{max-height:320px}
+ .editorveil{align-items:flex-end;padding:0}
+ .editorbox{width:100%;max-height:92dvh;border-radius:18px 18px 0 0}
+ .editorbody{grid-template-columns:1fr}
+ .editorbody>*{grid-column:1!important}
+ .loginbox{width:min(100% - 24px,420px);border-radius:16px}
+ .footer{padding:10px;gap:6px;flex-wrap:wrap;font-size:10px}
+}
 
 /* 240 Control System selectable themes */
 .actionbtn{display:none!important}
@@ -658,8 +697,8 @@ async function showReportChart(){
  try{
   $('showReportChart').disabled=true;$('showReportChart').textContent='Preparando…';
   const type=currentTable.slice(9);
-  const result=await api('v1/reports/'+type+'?offset=0&limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
-  reportChartRows=result.rows||[];
+  const result=await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
+  reportChartRows=Array.isArray(result)?result:(result.rows||[]);
   if(!reportChartRows.length){$('moduleInfo').textContent='Este reporte no tiene datos para graficar.';$('reportChartPanel').style.display='none';return}
   if(configureReportChartFields(reportChartRows)){renderSelectedReportChart()}
  }catch(e){$('moduleInfo').textContent='No se pudo generar la gráfica: '+e.message}
