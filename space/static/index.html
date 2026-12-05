@@ -350,7 +350,7 @@ function renderTable(columns,rows,total){
 }
 function renderDocumentTable(type,rows,columns){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
- $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ $('pageLabel').textContent=paginationLabel();
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
@@ -362,7 +362,7 @@ function renderDocumentTable(type,rows,columns){
 }
 function renderRecipeTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' cartas técnicas';
- $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ $('pageLabel').textContent=paginationLabel();
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
  const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
@@ -402,7 +402,7 @@ async function deleteRecipe(id){
 }
 function renderMasterTable(type,rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
- $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ $('pageLabel').textContent=paginationLabel();
  const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM','razones-gastos':'IdRazon','red-cajas':'IdCaja'}[type];
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay registros.</div>';return}
@@ -437,7 +437,7 @@ async function deleteMaster(type,id){
 }
 function renderUserTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' usuarios';
- $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ $('pageLabel').textContent=paginationLabel();
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay usuarios.</div>';return}
  const body=page.map(r=>'<tr><td>'+esc(r.user_id)+'</td><td>'+esc(r.username)+'</td><td>'+esc(r.role)+'</td><td>'+(r.admin?'Sí':'No')+'</td><td>'+(r.active?'Activo':'Inactivo')+'</td><td><button class="actionbtn" onclick="editUser(\''+esc(r.user_id)+'\')">Editar</button> <button class="actionbtn" onclick="deleteUser(\''+esc(r.user_id)+'\')">Desactivar</button></td></tr>').join('');
@@ -461,7 +461,7 @@ async function deleteUser(id){
 }
 function renderPOSTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' vales';
- $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ $('pageLabel').textContent=paginationLabel();
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay vales POS.</div>';return}
  const body=page.map(r=>'<tr><td>'+esc(r.IdVenta)+'</td><td>'+esc(r.Fecha)+'</td><td>'+esc(r.Importe)+'</td><td>'+esc(r.TotalEfectivo)+'</td><td>'+esc(r.TotalTransferencia)+'</td><td>'+esc(r.EfectivoDevuelto)+'</td><td>'+esc(r.TransferenciaDevuelta)+'</td><td>'+esc(r.Lineas)+'</td><td><button class="actionbtn" onclick="openPosReturn('+Number(r.IdVenta)+')">Devolución</button></td></tr>').join('');
@@ -480,7 +480,7 @@ async function openPosReturn(id){
 }
 function renderProductTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
- $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
+ $('pageLabel').textContent=paginationLabel();
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
  const body=page.map(r=>'<tr>'+
