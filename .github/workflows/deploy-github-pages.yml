@@ -43,6 +43,31 @@ jobs:
           Path('/tmp/cs240-pages.js').write_text('\n'.join(scripts), encoding='utf-8')
           PY
           node --check /tmp/cs240-pages.js
+      - name: Smoke-test Supabase API gateway and mobile CORS
+        env:
+          CS240_PUBLIC_API_KEY: sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d
+        run: |
+          node --input-type=module <<'JS'
+          const origin = 'https://laffitacamargof-create.github.io';
+          const endpoint = 'https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fhealth';
+          const preflight = await fetch(endpoint, {
+            method: 'OPTIONS',
+            headers: {
+              Origin: origin,
+              'Access-Control-Request-Method': 'POST',
+              'Access-Control-Request-Headers': 'apikey,authorization,content-type'
+            }
+          });
+          if (preflight.status !== 204) throw new Error('CORS preflight failed: HTTP ' + preflight.status + ' ' + await preflight.text());
+          if (preflight.headers.get('access-control-allow-origin') !== origin) throw new Error('CORS origin was not allowed');
+          const health = await fetch(endpoint, {
+            headers: { Origin: origin, apikey: process.env.CS240_PUBLIC_API_KEY }
+          });
+          const body = await health.text();
+          if (!health.ok) throw new Error('API health failed: HTTP ' + health.status + ' ' + body.slice(0, 500));
+          JSON.parse(body);
+          console.log('CORS preflight and API health passed.');
+          JS
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
