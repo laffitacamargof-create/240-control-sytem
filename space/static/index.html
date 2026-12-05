@@ -373,7 +373,7 @@ tr:hover td{background:#f1f6ff}
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en los registros"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" id="searchSubmitButton" type="button">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
-<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
+<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Mostrar registros <select id="reportChartLimit"><option value="20">20</option><option value="50">50</option><option value="100">100</option><option value="250">250</option><option value="all">Todos</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pageFirstButton" type="button" onclick="goToFirstPage()">Primera</button><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button><button class="btn" id="pageLastButton" type="button" onclick="goToLastPage()">Última</button></div>
 </div></section>
@@ -701,14 +701,14 @@ function configureReportChartFields(rows){
  value.innerHTML=numeric.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
  if(!numeric.length){$('moduleInfo').textContent='Este reporte no contiene campos numéricos para graficar.';return false}
  const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
- try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');if(p.label&&[...label.options].some(o=>o.value===p.label))label.value=p.label;if(p.value&&[...value.options].some(o=>o.value===p.value))value.value=p.value;if(p.type&&[...$('reportChartType').options].some(o=>o.value===p.type))$('reportChartType').value=p.type}catch(e){}
+ try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');if(p.label&&[...label.options].some(o=>o.value===p.label))label.value=p.label;if(p.value&&[...value.options].some(o=>o.value===p.value))value.value=p.value;if(p.type&&[...$('reportChartType').options].some(o=>o.value===p.type))$('reportChartType').value=p.type;if(p.limit&&$('reportChartLimit')&&[...$('reportChartLimit').options].some(o=>o.value===p.limit))$('reportChartLimit').value=p.limit}catch(e){}
  return true;
 }
 function renderSelectedReportChart(){
  if(!reportChartRows.length)return;
  const labelKey=$('reportChartLabel').value,valueKey=$('reportChartValue').value,type=$('reportChartType').value;
  if(!labelKey||!valueKey)return;
- const source=reportChartRows.slice(0,20);
+ const limit=$('reportChartLimit')?.value||'all';\n const source=limit==='all'?reportChartRows:reportChartRows.slice(0,Number(limit));
  const labels=source.map(r=>String(r[labelKey]??'Sin dato'));
  const values=source.map(r=>Number(String(r[valueKey]??0).replace(/,/g,''))||0);
  const max=Math.max(1,...values),sum=values.reduce((a,b)=>a+b,0);
@@ -731,11 +731,11 @@ function renderSelectedReportChart(){
   const left=66,top=24,w=810,h=236,step=w/Math.max(1,values.length);
   const grid=[0,.25,.5,.75,1].map(k=>{const y=top+h-k*h;return '<line x1="'+left+'" y1="'+y+'" x2="'+(left+w)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/><text x="'+(left-10)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="currentColor">'+Math.round(max*k).toLocaleString('es-ES')+'</text>'}).join('');
   const points=values.map((v,i)=>({x:left+step*(i+.5),y:top+h-(v/max)*h}));
-  const marks=type==='line'?'<polyline points="'+points.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>'+points.map((p,i)=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#2563eb"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></circle>').join(''):points.map((p,i)=>'<rect x="'+(p.x-step*.32)+'" y="'+p.y+'" width="'+Math.max(2,step*.64)+'" height="'+(top+h-p.y)+'" rx="4" fill="'+colors[i%colors.length]+'"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></rect>').join('');
+  const poly=points.map(p=>p.x+','+p.y).join(' ');\n  const line='<polyline points="'+poly+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>'+points.map((p,i)=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#2563eb"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></circle>').join('');\n  const area='<polygon points="'+left+','+(top+h)+' '+poly+' '+(left+w)+','+(top+h)+'" fill="#2563eb" opacity=".22"/><polyline points="'+poly+'" fill="none" stroke="#2563eb" stroke-width="3"/>';\n  const bars=points.map((p,i)=>'<rect x="'+(p.x-step*.32)+'" y="'+p.y+'" width="'+Math.max(2,step*.64)+'" height="'+(top+h-p.y)+'" rx="4" fill="'+colors[i%colors.length]+'"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></rect>').join('');\n  const marks=type==='line'?line:type==='area'?area:bars;
   const ticks=labels.map((l,i)=>'<text transform="translate('+points[i].x+' '+(top+h+14)+') rotate(35)" text-anchor="start" font-size="11" fill="currentColor">'+safe(l.slice(0,24))+'</text>').join('');
   svg='<svg viewBox="0 0 900 350" role="img" aria-label="Gráfica '+(type==='line'?'de líneas':'de barras')+'">'+grid+marks+ticks+'</svg>';
  }
- $('reportChartCanvas').innerHTML=svg;
+ $('reportChartCanvas').innerHTML=svg;\n $('reportChartPanel').style.display='block';
  $('reportChartCanvas').style.width='100%';
  $('reportChartCanvas').style.minHeight='220px';
  $('reportChartCanvas').style.color='var(--ink,#334155)';
@@ -760,7 +760,7 @@ $('showReportChart').addEventListener('click',showReportChart);
 $('hideReportChart').addEventListener('click',()=>{$('reportChartPanel').style.display='none'});
 $('reportChartType').addEventListener('change',renderSelectedReportChart);
 $('reportChartLabel').addEventListener('change',renderSelectedReportChart);
-$('reportChartValue').addEventListener('change',renderSelectedReportChart);
+$('reportChartValue').addEventListener('change',renderSelectedReportChart);\n$('reportChartLimit').addEventListener('change',renderSelectedReportChart);
 
 const searchSubmit=$('searchSubmitButton');
 if(searchSubmit)searchSubmit.addEventListener('click',()=>{
