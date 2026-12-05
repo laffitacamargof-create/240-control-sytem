@@ -1442,13 +1442,9 @@ function applySectionTheme(){
  document.documentElement.dataset.theme=value;
  if($('themeSelect'))$('themeSelect').value=value;
 }
-function applySectionTheme(){
- let value='original';
- try{const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';value=localStorage.getItem(base+'default')||localStorage.getItem('cs240_theme')||'original';if(currentModule?.id){const scoped=localStorage.getItem(base+'module_'+currentModule.id);if(scoped){value=scoped;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false}else $('themeCurrentOnly').checked=false}catch(e){}
- document.documentElement.dataset.theme=value;
- if($('themeSelect'))$('themeSelect').value=value;
-}
-try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
+// La apariencia efectiva se resuelve desde la configuración persistida del negocio
+// y, si no existe, hereda la de la cadena. Sin personalización: tema original.
+applySectionTheme();
 
 if('serviceWorker' in navigator){
  navigator.serviceWorker.getRegistrations().then(registrations=>registrations.forEach(registration=>registration.unregister())).catch(()=>{});
