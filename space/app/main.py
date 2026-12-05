@@ -2084,6 +2084,31 @@ async def mcp_endpoint(request: Request):
         return success({"tools": _mcp_tools()}, cache_scope="private", ttl_ms=60000)
     if method == "tools/call":
         try:
+            # Resolve external AI grants again at the MCP boundary. Some ASGI
+            # middleware stacks do not preserve request.state across mounted
+            # applications; the bearer token must never become an unscoped user.
+            ai_access = getattr(request.state, "ai_access", None)
+            current_user = getattr(request.state, "current_user", None)
+            if not ai_access and (not current_user or str(current_user.get("id", "")).startswith("ai:")):
+                authorization = request.headers.get("authorization", "")
+                bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+                if bearer:
+                    token_hash = hashlib.sha256(bearer.encode()).hexdigest()
+                    validated = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": token_hash})
+                    if validated.get("valid"):
+                        ai_access = {
+                            "token_hash": token_hash,
+                            "token_id": validated.get("token_id"),
+                            "business_id": validated.get("business_id"),
+                            "scopes": validated.get("scopes") or [],
+                            "label": validated.get("label", "AI client")
+                        }
+                        request.state.ai_access = ai_access
+                        request.state.current_user = {
+                            "id": "ai:" + str(validated.get("token_id")),
+                            "username": ai_access["label"], "admin": False,
+                            "selected_business_id": validated.get("business_id")
+                        }
             result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
             structured_result = result if isinstance(result, dict) else {"items": result}
             ai_access = getattr(request.state, "ai_access", None)
