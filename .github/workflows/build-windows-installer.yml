@@ -31,7 +31,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($file in @("desktop_sync/install.ps1", "desktop_sync/update.ps1")) {
+          foreach ($file in @("desktop_sync/install.ps1", "desktop_sync/update.ps1", "desktop_sync/run-sync.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
