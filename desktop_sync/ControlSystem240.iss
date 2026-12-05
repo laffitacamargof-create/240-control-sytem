@@ -25,6 +25,7 @@ RestartApplications=no
 
 [Files]
 Source: "..\dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\ControlSystem240Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "update.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "run-sync.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -32,6 +33,8 @@ Source: "reconfigure.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+Name: "{userprograms}\240 Control System\Administrador de escritorio"; Filename: "{app}\ControlSystem240Manager.exe"
+Name: "{autodesktop}\240 Control System"; Filename: "{app}\ControlSystem240Manager.exe"
 Name: "{userprograms}\240 Control System\Reconfigurar sincronización"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\reconfigure.ps1"""
 Name: "{userprograms}\240 Control System\Sincronizar ahora"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--once"
 Name: "{userprograms}\240 Control System\Buscar actualizaciones"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""
