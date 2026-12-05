@@ -1,0 +1,44 @@
+name: Build 240 Control System Windows Web App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "desktop_web/**"
+      - "app.ico"
+      - ".github/workflows/build-windows-web-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop_web/package.json
+      - name: Install dependencies
+        working-directory: desktop_web
+        run: npm install --no-audit --no-fund
+      - name: Build Windows consultation app
+        working-directory: desktop_web
+        run: npm run dist:win
+      - name: Verify installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem desktop_web/dist -Filter *.exe | Select-Object -First 1
+          if (-not $installer) { throw "Windows web consultation installer was not generated." }
+          if ($installer.Length -lt 1MB) { throw "Windows installer is unexpectedly small." }
+      - name: Upload Windows consultation installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ControlSystem240-Windows-Web-Consultation
+          path: desktop_web/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
