@@ -452,8 +452,10 @@ async function init(){
   if($('currencyMode')){const saved=loadManualCurrencyRates();$('currencyUsdRate').value=saved.USD||'';$('currencyEurRate').value=saved.EUR||'';$('currencyMode').value=businessSettings.currency_mode||chainSettings.currency_mode||'auto';setCurrencyMode(false)}
   try{
    const ui=await api('business/interface');
-   if(ui.mode==='custom'&&ui.config){
-    const config=ui.config, theme=config.theme||{};
+   const chainUi=chainSettings.interface;
+   const effectiveUi=ui.mode==='custom'?ui:(chainUi?.mode==='custom'?{mode:'custom',config:chainUi.config,source:'chain'}:ui);
+   if(effectiveUi.mode==='custom'&&effectiveUi.config){
+    const config=effectiveUi.config, theme=config.theme||{};
     for(const [key,value] of Object.entries(theme)){
      if(/^--[A-Za-z0-9_-]{1,40}$/.test(key)&&typeof value==='string'&&value.length<=80&&/^(#[0-9a-fA-F]{3,8}|rgb[a]?\([0-9.,%\s]+\)|hsl[a]?\([0-9.,%\s]+\)|white|black|transparent|[A-Za-z]{1,20})$/.test(value))
       document.documentElement.style.setProperty(key,value);
@@ -1685,7 +1687,12 @@ init();
  async function load(){
   status('Cargando configuración…');
   try{
-   const d=await api('business/interface');
+   const businessUi=await api('business/interface');
+   const chainUi=chainSettings.interface;
+   const scope=$('settingsScope')?.value||'business';
+   const d=scope==='chain'&&canManageChain
+    ?(chainUi?.mode==='custom'?{mode:'custom',config:chainUi.config,source:'chain'}:{mode:'default',source:'chain'})
+    :(businessUi.mode==='custom'?businessUi:(chainUi?.mode==='custom'?{mode:'custom',config:chainUi.config,source:'chain'}:businessUi));
    const c=d.config||{};
    $('cs240UiName').value=c.name||'Interfaz personalizada';
    $('cs240UiVersion').value=c.version||'1.0.0';
@@ -1705,8 +1712,13 @@ init();
   status('Publicando versión…');
   try{
    const payload={name:$('cs240UiName').value.trim(),version:$('cs240UiVersion').value.trim(),theme:parse('cs240UiTheme','object'),enabled_modules:parse('cs240UiModules','array'),layout:parse('cs240UiLayout','array'),custom_fields:parse('cs240UiFields','array')};
-   const r=await api('business/interface',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-   status('Versión '+r.version+' publicada. Persistencia: '+(r.persisted?'almacenamiento privado confirmado':'solo almacenamiento local; revisa la configuración de Hugging Face.'));
+   if(($('settingsScope')?.value||'business')==='chain'&&canManageChain){
+    await persistScopedSettings('chain',{interface:{mode:'custom',version:payload.version,config:payload}});
+    status('Interfaz personalizada publicada para toda la cadena. Versión '+payload.version+'.');
+   }else{
+    const r=await api('business/interface',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    status('Versión '+r.version+' publicada para este negocio. Persistencia: '+(r.persisted?'almacenamiento privado confirmado':'solo almacenamiento local; revisa la configuración de Hugging Face.'));
+   }
    await load();
   }catch(e){status('No se pudo publicar: '+e.message)}
  });
@@ -1722,8 +1734,16 @@ init();
  });
  $('cs240UiDefault').addEventListener('click',async()=>{
   if(!confirm('¿Desactivar la interfaz personalizada y volver a la estándar?'))return;
-  try{const r=await api('business/interface',{method:'DELETE'});status('Interfaz estándar activada. Persistencia: '+(r.persisted?'confirmada':'local'));await load()}
-  catch(e){status('No se pudo restaurar la interfaz estándar: '+e.message)}
+  try{
+   if(($('settingsScope')?.value||'business')==='chain'&&canManageChain){
+    await persistScopedSettings('chain',{interface:{mode:'default'}});
+    status('La cadena volverá a heredar la interfaz estándar; los negocios con una interfaz propia conservarán su excepción.');
+   }else{
+    const r=await api('business/interface',{method:'DELETE'});
+    status('Interfaz estándar activada para este negocio. Persistencia: '+(r.persisted?'confirmada':'local'));
+   }
+   await load();
+  }catch(e){status('No se pudo restaurar la interfaz estándar: '+e.message)}
  });
 })();
 </script>
