@@ -1752,8 +1752,12 @@ def _mcp_tools():
     ]
 
 def _require_ai_scope(request: Request | None, scope: str):
-    access = getattr(request.state, "ai_access", None) if request is not None else None
-    if access and scope not in access.get("scopes", []):
+    # Ordinary signed-in users retain the normal UI permissions. External AI
+    # tokens, however, must explicitly carry every requested read scope; an
+    # empty scope list is not an unrestricted grant.
+    is_ai_client = request is not None and hasattr(request.state, "ai_access")
+    access = getattr(request.state, "ai_access", None) if is_ai_client else None
+    if is_ai_client and (not access or scope not in access.get("scopes", [])):
         raise ValueError("La autorización de esta IA no incluye el permiso " + scope + ".")
 
 def _table_scope(table_name: str) -> str:
