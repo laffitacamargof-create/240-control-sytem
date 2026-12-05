@@ -385,6 +385,9 @@ class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=50)
     password: str = Field(min_length=1, max_length=100)
 
+class SettingsPayload(BaseModel):
+    config: dict = Field(default_factory=dict)
+
 class PlatformNameIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
 
@@ -629,6 +632,88 @@ def auth_me(request: Request):
     if user is None:
         return {"authenticated": os.getenv("CS240_AUTH_REQUIRED", "1") != "1", "user": None}
     return {"authenticated": True, "user": user, "business_selected": bool(user.get("selected_business_id")), "selected_business_id": user.get("selected_business_id")}
+
+def _settings_session_token(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    if not token:
+        raise HTTPException(401, "Sesión requerida.")
+    return token
+
+
+def _validate_settings_config(config: dict) -> dict:
+    if not isinstance(config, dict) or len(json.dumps(config, ensure_ascii=False)) > 32768:
+        raise HTTPException(400, "Configuración no válida o demasiado grande.")
+    allowed = {"theme", "module_themes", "exchange_rates", "currency_mode"}
+    if set(config) - allowed:
+        raise HTTPException(400, "La configuración contiene campos no permitidos.")
+    themes = {"original", "dark", "blue", "green", "midnight", "arctic", "emerald", "sandstone", "aurora", "forest"}
+    if "theme" in config and config["theme"] not in themes:
+        raise HTTPException(400, "Tema no válido.")
+    if "module_themes" in config:
+        values = config["module_themes"]
+        if not isinstance(values, dict) or len(values) > 100 or any(v not in themes for v in values.values()):
+            raise HTTPException(400, "Temas por módulo no válidos.")
+    if "exchange_rates" in config:
+        rates = config["exchange_rates"]
+        if not isinstance(rates, dict):
+            raise HTTPException(400, "Tasas de cambio no válidas.")
+        for key in ("USD", "EUR"):
+            value = rates.get(key)
+            if value is not None and (not isinstance(value, (int, float)) or value <= 0 or value > 1000000):
+                raise HTTPException(400, "Las tasas manuales deben ser numéricas y mayores que cero.")
+    if "currency_mode" in config and config["currency_mode"] not in {"auto", "manual"}:
+        raise HTTPException(400, "Modo de moneda no válido.")
+    return config
+
+
+@app.get("/api/settings/context")
+def get_context_settings(request: Request):
+    token = _settings_session_token(request)
+    try:
+        result = supabase_rpc("cs240_get_context_settings", {}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo cargar la configuración de cadena y negocio.") from exc
+    if result.get("error") == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if result.get("error"):
+        raise HTTPException(404, "No se encontró la cadena o el negocio activo.")
+    return result
+
+
+@app.put("/api/settings/business")
+def save_business_settings(payload: SettingsPayload, request: Request):
+    token = _settings_session_token(request)
+    config = _validate_settings_config(payload.config)
+    try:
+        result = supabase_rpc("cs240_save_business_settings", {"p_config": config}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo guardar la configuración del negocio.") from exc
+    if result.get("error") == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if result.get("error") == "forbidden":
+        raise HTTPException(403, "Solo el administrador del negocio puede guardar esta configuración.")
+    if result.get("error"):
+        raise HTTPException(400, "Configuración de negocio no válida.")
+    return result
+
+
+@app.put("/api/settings/chain")
+def save_chain_settings(payload: SettingsPayload, request: Request):
+    token = _settings_session_token(request)
+    config = _validate_settings_config(payload.config)
+    try:
+        result = supabase_rpc("cs240_save_chain_settings", {"p_config": config}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo guardar la configuración de la cadena.") from exc
+    if result.get("error") == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if result.get("error") == "forbidden":
+        raise HTTPException(403, "Solo el administrador principal de la cadena puede guardar la configuración compartida.")
+    if result.get("error"):
+        raise HTTPException(400, "Configuración de cadena no válida.")
+    return result
+
 
 @app.post("/api/auth/logout")
 def auth_logout(request: Request):
