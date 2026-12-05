@@ -27,7 +27,7 @@ def legacy_process_running() -> bool:
             errors="replace", timeout=10,
         ).stdout
         for row in csv.reader(io.StringIO(output)):
-            if row and row[0].strip().lower() in LEGACY_PROCESS_NAMES:
+            if row and row[0].strip().lower().replace(" ", "").replace("_", "") in {"optimaventas.exe", "sistemaventas.exe"}:
                 return True
     except (OSError, subprocess.SubprocessError):
         # Fail closed: inability to inspect processes is not proof of safety.
