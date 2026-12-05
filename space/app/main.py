@@ -1903,6 +1903,7 @@ class AiTokenCreateIn(BaseModel):
     label: str = Field(min_length=2, max_length=80)
     scopes: list[str] = Field(min_length=1)
     expires_days: int = Field(default=30, ge=1, le=90)
+    permanent: bool = False
 
 @app.post("/api/admin/ai-tokens")
 def admin_issue_ai_token(payload: AiTokenCreateIn, request: Request):
@@ -1915,7 +1916,7 @@ def admin_issue_ai_token(payload: AiTokenCreateIn, request: Request):
                "read:purchases", "read:finance", "read:operations"}
     if not set(payload.scopes).issubset(allowed):
         raise HTTPException(400, "Uno o más permisos no están permitidos.")
-    expires_at = (datetime.now(timezone.utc) + timedelta(days=payload.expires_days)).isoformat()
+    expires_at = None if payload.permanent else (datetime.now(timezone.utc) + timedelta(days=payload.expires_days)).isoformat()
     try:
         result = supabase_rpc("cs240_issue_ai_token", {
             "p_token_hash": token_hash, "p_label": payload.label,
