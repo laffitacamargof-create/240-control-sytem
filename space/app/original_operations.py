@@ -540,7 +540,7 @@ def list_pos_sales(c, limit: int=200) -> list[dict]:
       COALESCE((SELECT SUM(CAST(r.TotalEfectivo AS REAL)) FROM legacy__POS_Devolucion r WHERE CAST(r.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS EfectivoDevuelto,
       COALESCE((SELECT SUM(CAST(r.TotalTransferencia AS REAL)) FROM legacy__POS_Devolucion r WHERE CAST(r.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS TransferenciaDevuelta,
       (SELECT COUNT(*) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)) AS Lineas
-      FROM legacy__POS p ORDER BY CAST(p.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
+      FROM legacy__POS p ORDER BY CAST(p.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
     return [dict(x) for x in rows]
 
 def pos_sale_detail(c, sale_id: int) -> dict | None:
