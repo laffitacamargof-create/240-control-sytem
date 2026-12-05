@@ -114,6 +114,7 @@ El historial Git anterior puede seguir conservando el archivo comprimido origina
           if [ ! -f data.CAB ] && [ ! -f data.mdb ]; then
             echo "# Access database inspection" > output/ACCESS_SCHEMA_REPORT.md
             echo "No public Access database file was present in the repository; private business data was not downloaded into this source-inspection workflow." >> output/ACCESS_SCHEMA_REPORT.md
+            : > output/ACCESS_QUERIES.sql
             exit 0
           fi
           {
@@ -191,7 +192,10 @@ El historial Git anterior puede seguir conservando el archivo comprimido origina
         uses: actions/upload-artifact@v4
         with:
           name: sistema-ventas-analysis
-          path: output/
+          path: |
+            output/ARCHIVE_INVENTORY.md
+            output/ACCESS_SCHEMA_REPORT.md
+          if-no-files-found: ignore
           retention-days: 7
       - name: Delete previous artifact that contained unsanitized legacy source
         if: always()
