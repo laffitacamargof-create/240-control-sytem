@@ -23,12 +23,12 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: desktop_web/package.json
-      - name: Generate shared high-resolution icon
-        working-directory: desktop_web
-        run: npm run build-icon
       - name: Install dependencies
         working-directory: desktop_web
         run: npm install --no-audit --no-fund
+      - name: Generate shared high-resolution icon
+        working-directory: desktop_web
+        run: npm run build-icon
       - name: Build Windows consultation app
         working-directory: desktop_web
         run: npm run dist:win
