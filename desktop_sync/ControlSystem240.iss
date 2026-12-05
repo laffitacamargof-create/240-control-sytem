@@ -32,7 +32,7 @@ Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{userprograms}\Control System 240"; Filename: "{app}\{#MyAppExeName}"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: waituntilterminated; Check: not IsSilent; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
