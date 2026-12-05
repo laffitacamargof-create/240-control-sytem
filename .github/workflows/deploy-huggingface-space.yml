@@ -384,4 +384,80 @@ jobs:
               raise SystemExit("Space verification failed: " + last_error)
           PY
 
+
+      - name: Install browser automation for deployed mobile acceptance
+        if: github.event_name != 'pull_request'
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Test deployed mobile navigation and full-screen settings
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const assert = (condition, message) => { if (!condition) throw new Error(message); };
+          (async () => {
+            const [owner, name] = process.env.HF_SPACE_ID.split('/');
+            const url = `https://${owner}-${name}.hf.space/`;
+            const browser = await chromium.launch({headless:true});
+            const failures = [];
+            try {
+              for (const size of [
+                {name:'small-android',width:360,height:800},
+                {name:'android',width:390,height:844},
+                {name:'large-android',width:412,height:915},
+                {name:'tablet',width:768,height:1024},
+                {name:'desktop',width:1365,height:900}
+              ]) {
+                const page = await browser.newPage({
+                  viewport:{width:size.width,height:size.height},
+                  isMobile:size.width<600,hasTouch:size.width<600,
+                  extraHTTPHeaders:{Authorization:'Bearer '+process.env.HF_TOKEN}
+                });
+                page.on('pageerror',error=>failures.push(size.name+': '+error.message));
+                const response = await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+                assert(response && response.status()===200,size.name+': page did not load');
+                await page.locator('#loginForm').waitFor({state:'visible',timeout:30000});
+                const initial = await page.evaluate(() => ({
+                  viewport:innerWidth,document:document.documentElement.scrollWidth,
+                  login:!!document.querySelector('#loginForm'),
+                  homeNextToLogout:document.querySelector('#homeButton')?.nextElementSibling?.id==='logoutButton',
+                  settingsCount:document.querySelectorAll('#settingsMenu').length,
+                  duplicateSettings:document.querySelectorAll('.settings-quick,#settingsFloatingButton').length,
+                  oldInterfaceAdmin:[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Administrar interfaz del negocio')),
+                  installApp:[...document.querySelectorAll('button,a')].some(b=>/instalar app/i.test(b.textContent))
+                }));
+                assert(initial.document<=initial.viewport+2,size.name+': horizontal overflow');
+                assert(initial.login,size.name+': login form missing');
+                assert(initial.homeNextToLogout,size.name+': Home is not next to logout');
+                assert(initial.settingsCount===1,size.name+': settings menu is duplicated');
+                assert(initial.duplicateSettings===0,size.name+': duplicate settings control remains');
+                assert(!initial.oldInterfaceAdmin,size.name+': obsolete interface administration remains');
+                assert(!initial.installApp,size.name+': install app control remains');
+                await page.locator('#loginVeil').evaluate(el=>el.style.display='none');
+                await page.locator('#settingsMenu > summary').click();
+                const panel = await page.locator('#settingsMenu > .settings-dropdown').evaluate(el=>{
+                  const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+                  return {position:s.position,x:r.x,y:r.y,width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight};
+                });
+                assert(panel.position==='fixed' && panel.x<=1 && panel.y<=1 && panel.width>=size.width-2 && panel.height>=size.height-2,
+                  size.name+': settings does not cover the whole screen: '+JSON.stringify(panel));
+                await page.locator('.settings-close').click();
+                assert(!(await page.locator('#settingsMenu').evaluate(el=>el.open)),size.name+': close settings button failed');
+                await page.locator('#settingsMenu > summary').click();
+                await page.keyboard.press('Escape');
+                assert(!(await page.locator('#settingsMenu').evaluate(el=>el.open)),size.name+': Escape did not close settings');
+                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',close:'button+Escape',home:'next to logout'}));
+                await page.close();
+              }
+              assert(failures.length===0,'Uncaught browser errors: '+failures.join(' | '));
+              console.log('PASS deployed mobile UI: 5 viewports, no uncaught browser errors');
+            } finally { await browser.close(); }
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          JS
+
 # Rebuild deployment after read-only API, scoped MCP, paginated reports, per-business UI metadata and telemetry fix in every entrypoint and desktop-only write-policy tests.
