@@ -142,6 +142,7 @@ jobs:
         run: pytest -q space/tests
 
       - name: Upload server to private Hugging Face Space
+        if: github.event_name != 'pull_request'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
@@ -217,6 +218,7 @@ jobs:
           PY
 
       - name: Wait for Hugging Face startup and capture logs
+        if: github.event_name != 'pull_request'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
@@ -238,6 +240,7 @@ jobs:
           PY
 
       - name: Verify deployed interface, API and database
+        if: github.event_name != 'pull_request'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: francilaffita1027/controlsystem240
