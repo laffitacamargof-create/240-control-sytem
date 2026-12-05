@@ -747,6 +747,7 @@ function renderSelectedReportChart(){
  const safe=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  let svg='';
  if(type==='pie'||type==='doughnut'){
+  if(sum<=0){$('reportChartCanvas').innerHTML='<p class="muted">No hay valores numéricos positivos para construir esta gráfica.</p>';$('reportChartPanel').style.display='block';return}
   const cx=450,cy=185,r=135,inner=type==='doughnut'?76:0;let angle=-Math.PI/2;
   const paths=values.map((v,i)=>{
    const next=angle+(sum>0?v/sum:0)*Math.PI*2;
@@ -776,8 +777,8 @@ function renderSelectedReportChart(){
  $('reportChartCanvas').style.minHeight='220px';
  $('reportChartCanvas').style.color='var(--ink,#334155)';
  const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
- try{localStorage.setItem(prefsKey,JSON.stringify({label:labelKey,value:valueKey,type}))}catch(e){}
- if(reportChartRows.length>20)$('moduleInfo').textContent='Gráfica resumida a los primeros 20 registros del reporte. La tabla conserva todos los datos y su paginación.';
+ try{localStorage.setItem(prefsKey,JSON.stringify({label:labelKey,value:valueKey,type,limit}))}catch(e){}
+ $('moduleInfo').textContent='Gráfica: '+source.length+' de '+reportChartRows.length+' registros. La tabla conserva todos los datos y su paginación.';
 }
 async function showReportChart(){
  if(!isReportModule())return;
