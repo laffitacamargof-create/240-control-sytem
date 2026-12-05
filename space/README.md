@@ -14,6 +14,10 @@ pinned: false
 
 Reconstrucción web del sistema comercial original OptimaVentas. El Space utiliza Gradio Server como servidor ASGI FastAPI, conservando una interfaz HTML propia, rutas REST, middleware y ciclo de vida en una única aplicación. Está configurado para el hardware ZeroGPU existente.
 
+## Conector de IA
+
+Los propietarios y administradores pueden crear conexiones MCP desde el botón **Conectar IA** de la interfaz. Cada autorización queda limitada al negocio activo, tiene permisos de solo lectura y fecha de expiración, y puede revocarse desde el mismo panel. El token se muestra una sola vez. Consulta \`MCP.md\` para el protocolo y los encabezados de conexión.
+
 ## Datos y autenticación
 
 - Importa de forma de solo lectura el archivo data.CAB al iniciar y conserva las tablas Access en SQLite.
