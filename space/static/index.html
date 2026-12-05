@@ -12,7 +12,7 @@
 .dropdown{position:absolute;z-index:20;top:31px;left:0;min-width:220px;background:#fff;border:1px solid #aeb8c2;box-shadow:0 5px 15px #0002;padding:4px}
 .dropdown button{display:block;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;color:#27394b;cursor:pointer;font:inherit}
 .dropdown button:hover{background:#e7f0f8}.sep{height:1px;background:#d7dde3;margin:4px 2px}
-.toolbar{min-height:40px;height:auto;background:linear-gradient(#fff,#e9edf1);border-bottom:1px solid #c4cbd2;display:flex;align-items:center;gap:5px;padding:6px 10px;flex-wrap:wrap}.settings-quick{font-weight:800;border-color:#8da8c3;background:#eaf2fb;color:#173b5b}.settings-quick:focus-visible,.btn:focus-visible,.tool:focus-visible{outline:3px solid #78a9e5;outline-offset:2px}
+.toolbar{min-height:40px;height:auto;background:linear-gradient(#fff,#e9edf1);border-bottom:1px solid #c4cbd2;display:flex;align-items:center;gap:5px;padding:6px 10px;flex-wrap:wrap}.btn:focus-visible,.tool:focus-visible{outline:3px solid #78a9e5;outline-offset:2px}
 .tool{border:1px solid #c1c9d1;background:#f8fafb;color:#2d4053;border-radius:3px;padding:6px 11px;cursor:pointer}.tool:hover{background:#e5eef6;border-color:#90a8bc}
 .statusline{margin-left:auto;color:#526578;font-size:11px}
 .workspace{padding:14px;flex:1;max-width:1500px;width:100%;margin:0 auto}
@@ -164,7 +164,7 @@ tr:hover td{background:#f1f6ff}
 :root[data-theme="dark"] .settings-dropdown button,:root[data-theme="midnight"] .settings-dropdown button,:root[data-theme="aurora"] .settings-dropdown button{background:#1b2940;color:#e5edf6;border-color:#40546a}
 :root[data-theme="dark"] .settings-dropdown select,:root[data-theme="midnight"] .settings-dropdown select,:root[data-theme="aurora"] .settings-dropdown select{background:#132235;color:#e5edf6;border-color:#40546a}
 :root[data-theme="dark"] .settings-dropdown .settings-caption,:root[data-theme="midnight"] .settings-dropdown .settings-caption,:root[data-theme="aurora"] .settings-dropdown .settings-caption{color:#aabbd0}
-@media(max-width:650px){.toolbar{position:sticky;top:0;z-index:15}.settings-menu{position:relative}.settings-dropdown{position:fixed;left:10px;right:10px;top:108px;width:auto;max-width:none;max-height:calc(100dvh - 120px);overflow:auto;z-index:1000;box-shadow:0 18px 50px #0f172a30}.settings-dropdown button{min-height:44px}.settings-dropdown select{min-height:44px}}
+@media(max-width:650px){.toolbar{position:sticky;top:0;z-index:15}.settings-dropdown button{min-height:44px}.settings-dropdown select{min-height:44px}}
 .report-actions-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0 14px;padding:12px 14px;border:1px solid #d7e3f0;border-radius:11px;background:#eef5fd}.report-actions-bar strong{margin-right:auto;color:#24435e;font-size:13px}.report-actions-bar button{min-height:40px}
 @media(max-width:650px){.report-actions-bar{display:grid;grid-template-columns:1fr 1fr}.report-actions-bar strong{grid-column:1/-1}.report-actions-bar button{width:100%;min-height:44px}}
 /* Report charts: responsive controls, independent from report table pagination */
