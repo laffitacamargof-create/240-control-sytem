@@ -1,8 +1,8 @@
 # 240 Control System — Instalador de escritorio para Windows
 
-**Versión inicial del sincronizador: 0.1.0.** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
+**Sincronizador complementario: 0.1.x.** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
 
-El instalador configura un sincronizador complementario para OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
+El instalador actual configura un sincronizador complementario para OptimaVentas. **Todavía no instala el nuevo ERP de escritorio ni reproduce toda la lógica empresarial original.** No abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
 ## Instalación
 
@@ -19,7 +19,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 
 - La aplicación original sigue siendo el único proceso que escribe en `data.CAB`.
 - El sincronizador exige acceso exclusivo, ausencia de archivos de bloqueo Jet/ACE, 15 segundos de estabilidad y una copia temporal verificada mediante SHA-256.
-- Si OptimaVentas está abierto, el archivo cambia, la red falla o el servidor rechaza la carga, no borra datos y vuelve a intentarlo.
+- Si OptimaVentas está abierto, el archivo cambia, la red falla o el servidor rechaza la carga, no borra datos y vuelve a intentarlo.\n- El sincronizador también pausa la carga si detecta el proceso del ejecutable antiguo o el mutex de escritor del futuro cliente nuevo.\n- El módulo `writer_guard.py` proporciona el lease/mutex que el nuevo cliente deberá mantener durante toda sesión de escritura. Esta protección todavía no sustituye la integración en el ejecutable empresarial nuevo.
 - El token se cifra con DPAPI en el perfil Windows; no se comparte entre usuarios ni equipos.
 - El actualizador solo descarga el instalador adjunto a una Release oficial de este repositorio. Si GitHub publica el digest SHA-256 del activo, lo comprueba antes de ejecutarlo.
 - El registro del actualizador se guarda en `%LOCALAPPDATA%\ControlSystem240\updater.log`.
