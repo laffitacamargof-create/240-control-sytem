@@ -372,6 +372,21 @@ class PlatformPasswordIn(BaseModel):
 class DesktopSyncTokenIn(BaseModel):
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
+class PlatformChainCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    login_username: str = Field(min_length=3, max_length=80)
+    password: str = Field(min_length=12, max_length=128)
+    business_name: str = Field(min_length=2, max_length=120)
+    business_code: str = Field(min_length=3, max_length=40)
+
+class PlatformBusinessCreateIn(BaseModel):
+    chain_id: uuid.UUID
+    name: str = Field(min_length=2, max_length=120)
+    code: str = Field(min_length=3, max_length=40)
+    owner_username: str = Field(min_length=3, max_length=80)
+    owner_password: str = Field(min_length=12, max_length=128)
+
+
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     protected = (
@@ -625,6 +640,27 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
 @app.get("/api/platform/overview")
 def platform_overview(request: Request):
     return _platform_call(request, "cs240_platform_overview")
+
+@app.post("/api/platform/chains")
+def platform_create_chain(payload: PlatformChainCreateIn, request: Request):
+    return _platform_call(request, "cs240_platform_create_chain", {
+        "p_name": payload.name,
+        "p_login_username": payload.login_username,
+        "p_password": payload.password,
+        "p_business_name": payload.business_name,
+        "p_business_code": payload.business_code
+    })
+
+@app.post("/api/platform/businesses")
+def platform_create_business(payload: PlatformBusinessCreateIn, request: Request):
+    return _platform_call(request, "cs240_platform_create_business", {
+        "p_chain_id": str(payload.chain_id),
+        "p_name": payload.name,
+        "p_code": payload.code,
+        "p_owner_username": payload.owner_username,
+        "p_owner_password": payload.owner_password
+    })
+
 
 @app.patch("/api/platform/chains/{chain_id}")
 def platform_rename_chain(chain_id: uuid.UUID, payload: PlatformNameIn, request: Request):
