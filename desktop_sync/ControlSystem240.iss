@@ -1,5 +1,5 @@
 #define MyAppName "Control System 240"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion GetEnv("CS240_APP_VERSION")
 #define MyAppPublisher "240 Control System"
 #define MyAppExeName "ControlSystem240.exe"
 
