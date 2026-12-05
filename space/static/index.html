@@ -681,7 +681,7 @@ async function deleteProduct(code){
 }
 let reportChartInstance=null;
 let reportChartRows=[];
-function isReportModule(){return !!(currentTable&&currentTable.startsWith('__report-'))}
+function isReportModule(){return !!(currentTable&&(currentTable.startsWith('__report-')||currentTable==='__stock'))}
 function setReportChartVisibility(){
  const tools=$('reportChartTools');if(!tools)return;
  tools.style.display=isReportModule()?'block':'none';
@@ -744,8 +744,9 @@ async function showReportChart(){
  if(!isReportModule())return;
  try{
   $('showReportChart').disabled=true;$('showReportChart').textContent='Preparando…';
-  const type=currentTable.slice(9);
-  const result=await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
+  const isStock=currentTable==='__stock';
+  const type=isStock?'stock':currentTable.slice(9);
+  const result=isStock?await api('original/stock?active_only=true'):await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
   reportChartRows=Array.isArray(result)?result:(result.rows||[]);
   if(!reportChartRows.length){$('moduleInfo').textContent='Este reporte no tiene datos para graficar.';$('reportChartPanel').style.display='none';return}
   if(configureReportChartFields(reportChartRows)){renderSelectedReportChart()}
