@@ -197,7 +197,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" id="customUiButton" type="button" style="display:none">Personalizar interfaz</button>
 <label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
@@ -255,7 +255,7 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'}if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user.admin)$('customUiButton').style.display='inline-block'if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
@@ -1115,6 +1115,83 @@ init();
   if(!issuedTokenId||!confirm('¿Revocar este token de escritorio?'))return;
   try{await api('desktop/sync-token/'+issuedTokenId+'/revoke',{method:'POST'});$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;$('cs240DesktopMessage').textContent='Token revocado.'}
   catch(e){$('cs240DesktopMessage').textContent=e.message}
+ });
+})();
+</script>
+
+<style>
+#cs240UiEditor{display:none;position:fixed;inset:0;z-index:110;background:#0e263dcc;align-items:center;justify-content:center;padding:14px}
+#cs240UiEditor .ui-shell{background:#fff;width:min(900px,100%);max-height:92vh;overflow:auto;border:1px solid #aeb8c2;box-shadow:0 18px 50px #0005;color:#243447}
+#cs240UiEditor .ui-head{background:#173b5b;color:white;padding:13px 16px;display:flex;justify-content:space-between;align-items:center}
+#cs240UiEditor .ui-body{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#cs240UiEditor label{display:block;font-weight:bold;color:#40556b;margin-bottom:5px}
+#cs240UiEditor input,#cs240UiEditor textarea{width:100%;padding:8px;border:1px solid #bcc7d1;font:inherit}
+#cs240UiEditor textarea{min-height:90px;font-family:monospace;font-size:12px}
+#cs240UiEditor .wide{grid-column:1/-1}
+#cs240UiEditor .ui-actions{padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap}
+#cs240UiEditor .ui-status{padding:0 16px 14px;color:#526477}
+@media(max-width:650px){#cs240UiEditor .ui-body{grid-template-columns:1fr}}
+</style>
+<div id="cs240UiEditor" role="dialog" aria-modal="true" aria-label="Editor de interfaz personalizada">
+ <div class="ui-shell">
+  <div class="ui-head"><strong>Editor de interfaz del negocio</strong><button id="cs240UiClose" type="button">Cerrar</button></div>
+  <div class="ui-body">
+   <div><label for="cs240UiName">Nombre de la interfaz</label><input id="cs240UiName" maxlength="80" value="Interfaz personalizada"></div>
+   <div><label for="cs240UiVersion">Versión publicada</label><input id="cs240UiVersion" maxlength="30" value="1.0.0"></div>
+   <div class="wide"><label for="cs240UiTheme">Tema (JSON de propiedades CSS)</label><textarea id="cs240UiTheme">{}</textarea></div>
+   <div><label for="cs240UiModules">Módulos habilitados (JSON array)</label><textarea id="cs240UiModules">[]</textarea></div>
+   <div><label for="cs240UiLayout">Diseño y distribución (JSON array)</label><textarea id="cs240UiLayout">[]</textarea></div>
+   <div class="wide"><label for="cs240UiFields">Campos personalizados (JSON array)</label><textarea id="cs240UiFields">[]</textarea></div>
+   <div class="wide"><label for="cs240UiVersions">Versiones publicadas</label><select id="cs240UiVersions" style="width:100%;padding:8px;border:1px solid #bcc7d1"><option value="">Cargando versiones…</option></select></div>
+  </div>
+  <div class="ui-actions"><button id="cs240UiLoad" type="button">Cargar configuración actual</button><button id="cs240UiSave" class="btn primary" type="button">Publicar versión</button><button id="cs240UiRollback" type="button">Restaurar versión seleccionada</button><button id="cs240UiDefault" type="button">Volver a interfaz estándar</button></div>
+  <div id="cs240UiStatus" class="ui-status" role="status"></div>
+ </div>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const root=$('cs240UiEditor');
+ const status=s=>$('cs240UiStatus').textContent=s||'';
+ const parse=(id,expected)=>{const value=JSON.parse($(id).value||'null');if(!Array.isArray(value)&&expected==='array')throw new Error('El campo '+id+' debe ser un array JSON.');if((!value||Array.isArray(value)||typeof value!=='object')&&expected==='object')throw new Error('El campo '+id+' debe ser un objeto JSON.');return value};
+ async function load(){
+  status('Cargando configuración…');
+  try{
+   const d=await api('business/interface');
+   const c=d.config||{};
+   $('cs240UiName').value=c.name||'Interfaz personalizada';
+   $('cs240UiVersion').value=c.version||'1.0.0';
+   $('cs240UiTheme').value=JSON.stringify(c.theme||{},null,2);
+   $('cs240UiModules').value=JSON.stringify(c.enabled_modules||[],null,2);
+   $('cs240UiLayout').value=JSON.stringify(c.layout||[],null,2);
+   $('cs240UiFields').value=JSON.stringify(c.custom_fields||[],null,2);
+   const v=await api('business/interface/versions');
+   $('cs240UiVersions').innerHTML=(v.versions||[]).map(x=>'<option value="'+String(x.version).replace(/[^A-Za-z0-9._-]/g,'')+'">'+String(x.version).replace(/[&<>"]/g,'')+'</option>').join('')||'<option value="">No hay versiones publicadas</option>';
+   status(d.mode==='custom'?'Interfaz personalizada cargada.':'No hay una configuración personalizada activa; se usa la interfaz estándar.');
+  }catch(e){status('No se pudo cargar: '+e.message)}
+ }
+ $('customUiButton').addEventListener('click',()=>{root.style.display='flex';load()});
+ $('cs240UiClose').addEventListener('click',()=>{root.style.display='none'});
+ $('cs240UiLoad').addEventListener('click',load);
+ $('cs240UiSave').addEventListener('click',async()=>{
+  status('Publicando versión…');
+  try{
+   const payload={name:$('cs240UiName').value.trim(),version:$('cs240UiVersion').value.trim(),theme:parse('cs240UiTheme','object'),enabled_modules:parse('cs240UiModules','array'),layout:parse('cs240UiLayout','array'),custom_fields:parse('cs240UiFields','array')};
+   const r=await api('business/interface',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   status('Versión '+r.version+' publicada. Persistencia: '+(r.persisted?'almacenamiento privado confirmado':'solo almacenamiento local; revisa la configuración de Hugging Face.'));
+   await load();
+  }catch(e){status('No se pudo publicar: '+e.message)}
+ });
+ $('cs240UiRollback').addEventListener('click',async()=>{
+  const version=$('cs240UiVersions').value;if(!version){status('Selecciona una versión.');return}
+  if(!confirm('¿Restaurar la versión '+version+'?'))return;
+  try{const r=await api('business/interface/rollback/'+encodeURIComponent(version),{method:'POST'});status('Versión '+r.version+' restaurada.');await load()}
+  catch(e){status('No se pudo restaurar: '+e.message)}
+ });
+ $('cs240UiDefault').addEventListener('click',async()=>{
+  if(!confirm('¿Desactivar la interfaz personalizada y volver a la estándar?'))return;
+  try{const r=await api('business/interface',{method:'DELETE'});status('Interfaz estándar activada. Persistencia: '+(r.persisted?'confirmada':'local'));await load()}
+  catch(e){status('No se pudo restaurar la interfaz estándar: '+e.message)}
  });
 })();
 </script>
