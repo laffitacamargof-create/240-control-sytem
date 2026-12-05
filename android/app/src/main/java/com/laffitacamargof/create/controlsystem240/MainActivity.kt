@@ -2,6 +2,10 @@ package com.laffitacamargof.create.controlsystem240
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.Context
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.JavascriptInterface
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.CookieManager
@@ -41,6 +45,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
+        webView.addJavascriptInterface(ReportPrintBridge(), "AndroidPrint")
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -57,6 +62,39 @@ class MainActivity : Activity() {
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState)
         else webView.loadUrl(appUrl)
+    }
+
+
+    private inner class ReportPrintBridge {
+        @JavascriptInterface
+        fun printHtml(html: String) {
+            if (html.length > 8_000_000) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "El informe es demasiado grande para imprimir.", Toast.LENGTH_LONG).show() }
+                return
+            }
+            runOnUiThread {
+                val printView = WebView(this@MainActivity)
+                printView.settings.javaScriptEnabled = false
+                printView.settings.domStorageEnabled = false
+                printView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        try {
+                            val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                            val adapter = view.createPrintDocumentAdapter("240-Control-System-Informe")
+                            val attributes = PrintAttributes.Builder()
+                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                                .build()
+                            manager.print("240 Control System - Informe", adapter, attributes)
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, "No se pudo abrir la impresión PDF: ${error.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                printView.loadDataWithBaseURL(appUrl, html, "text/html", "UTF-8", null)
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
