@@ -32,10 +32,11 @@ def _config():
 def _safe_details(details: dict[str, Any] | None) -> dict[str, Any]:
     clean: dict[str, Any] = {}
     for key, value in (details or {}).items():
-        if key not in _ALLOWED_DETAIL_KEYS or value is None:
+        safe_key = key[2:] if key.startswith("p_") else key
+        if safe_key not in _ALLOWED_DETAIL_KEYS or value is None:
             continue
         if isinstance(value, (str, int, float, bool)):
-            clean[key] = str(value)[:200] if isinstance(value, str) else value
+            clean[safe_key] = str(value)[:200] if isinstance(value, str) else value
     return clean
 
 
