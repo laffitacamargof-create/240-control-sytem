@@ -44,6 +44,32 @@ def _open(request: Request):
     con.row_factory = sqlite3.Row
     return con
 
+
+def _log_business_admin_action(request: Request, action: str, details: dict | None = None):
+    path = _db_path(request)
+    if not path.is_file():
+        return
+    con = sqlite3.connect(path)
+    try:
+        con.execute("""CREATE TABLE IF NOT EXISTS cs240_business_admin_audit (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            actor_id TEXT NOT NULL,
+            actor_name TEXT NOT NULL,
+            action TEXT NOT NULL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""")
+        user = getattr(request.state, "current_user", {}) or {}
+        con.execute(
+            "INSERT INTO cs240_business_admin_audit(actor_id,actor_name,action,details_json,created_at) VALUES(?,?,?,?,?)",
+            (str(user.get("id", "")), str(user.get("username", "")), action,
+             json.dumps(details or {}, ensure_ascii=False, separators=(",", ":")),
+             datetime.now(timezone.utc).isoformat())
+        )
+        con.commit()
+    finally:
+        con.close()
+
 def _init_keys(con):
     con.execute("""CREATE TABLE IF NOT EXISTS cs240_external_clients(
       token_hash TEXT PRIMARY KEY, client_name TEXT NOT NULL,
@@ -291,6 +317,7 @@ def put_interface(payload: UIConfig, request: Request):
     temp.write_text(serialized, encoding="utf-8")
     temp.replace(path)
     result = _save_hf(path, f"businesses/{business_id}/interface/manifest.json")
+    _log_business_admin_action(request, "interface.publish", {"version": version, "persisted": bool(result.get("persisted"))})
     return {"success":True,"mode":"custom","business_id":business_id,"version":version,**result}
 
 @router.delete("/api/business/interface")
@@ -302,7 +329,30 @@ def delete_interface(request: Request):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"disabled":True,"version":"1"}), encoding="utf-8")
     result = _save_hf(path, f"businesses/{_business_id(request)}/interface/manifest.json")
+    _log_business_admin_action(request, "interface.reset", {"persisted": bool(result.get("persisted"))})
     return {"success":True,"mode":"default","source":"github",**result}
+
+@router.get("/api/business/admin-audit")
+def list_business_admin_audit(request: Request, limit: int = 100, offset: int = 0):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador puede consultar el historial.")
+    path = _db_path(request)
+    if not path.is_file():
+        raise HTTPException(404, "Base de datos del negocio no inicializada.")
+    con = sqlite3.connect(path)
+    con.row_factory = sqlite3.Row
+    try:
+        exists = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cs240_business_admin_audit'").fetchone()
+        if not exists:
+            return {"items": [], "total": 0, "limit": max(1, min(limit, 500)), "offset": max(0, offset)}
+        safe_limit, safe_offset = max(1, min(int(limit), 500)), max(0, int(offset))
+        total = con.execute("SELECT COUNT(*) FROM cs240_business_admin_audit").fetchone()[0]
+        rows = con.execute("SELECT id,actor_id,actor_name,action,details_json,created_at FROM cs240_business_admin_audit ORDER BY id DESC LIMIT ? OFFSET ?", (safe_limit, safe_offset)).fetchall()
+        return {"items": [dict(row) for row in rows], "total": total, "limit": safe_limit, "offset": safe_offset}
+    finally:
+        con.close()
+
 
 @router.get("/api/business/interface/versions")
 def list_interface_versions(request: Request):
@@ -362,6 +412,7 @@ def rollback_interface_version(version: str, request: Request):
     temp.write_text(json.dumps(config, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     temp.replace(target)
     result = _save_hf(target, f"businesses/{business_id}/interface/manifest.json")
+    _log_business_admin_action(request, "interface.rollback", {"version": version, "persisted": bool(result.get("persisted"))})
     return {"success": True, "mode": "custom", "version": version, **result}
 
 
