@@ -1755,9 +1755,13 @@ def _require_ai_scope(request: Request | None, scope: str):
     # Ordinary signed-in users retain the normal UI permissions. External AI
     # tokens, however, must explicitly carry every requested read scope; an
     # empty scope list is not an unrestricted grant.
-    is_ai_client = request is not None and hasattr(request.state, "ai_access")
-    access = getattr(request.state, "ai_access", None) if is_ai_client else None
-    if is_ai_client and (not access or scope not in access.get("scopes", [])):
+    user = getattr(request.state, "current_user", None) if request is not None else None
+    is_ai_client = bool(
+        (isinstance(user, dict) and str(user.get("id", "")).startswith("ai:"))
+        or (request is not None and hasattr(request.state, "ai_access"))
+    )
+    access = getattr(request.state, "ai_access", None) if request is not None else None
+    if is_ai_client and (not isinstance(access, dict) or scope not in access.get("scopes", [])):
         raise ValueError("La autorización de esta IA no incluye el permiso " + scope + ".")
 
 def _table_scope(table_name: str) -> str:
