@@ -1874,6 +1874,56 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
                 "total": total, "offset": safe_offset, "limit": safe_limit}
 
 
+@app.get("/api/search")
+def global_business_search(q: str, limit: int = 40):
+    """Search business-visible legacy tables in one authenticated request."""
+    query = (q or "").strip()
+    if len(query) < 2:
+        raise HTTPException(400, "Escribe al menos 2 caracteres para buscar.")
+    safe_limit = max(1, min(int(limit), 100))
+    results = []
+    with db() as connection:
+        catalog = [
+            item for item in read_legacy_tables(connection)
+            if item["name"] not in {"Usuarios", "Config"}
+        ]
+        for table in catalog:
+            if len(results) >= safe_limit:
+                break
+            columns = table.get("columns") or []
+            if not columns:
+                continue
+            actual = "legacy__" + table["name"]
+            quoted_table = '"' + actual.replace('"', '""') + '"'
+            where = " OR ".join(
+                'CAST("' + str(column).replace('"', '""') + '" AS TEXT) LIKE ?'
+                for column in columns
+            )
+            params = [f"%{query}%"] * len(columns)
+            remaining = min(5, safe_limit - len(results))
+            try:
+                rows = connection.execute(
+                    f"SELECT * FROM {quoted_table} WHERE {where} LIMIT ?",
+                    params + [remaining]
+                ).fetchall()
+            except sqlite3.OperationalError:
+                continue
+            for row in rows:
+                item = dict(row)
+                values = [str(value) for value in item.values() if value is not None and str(value).strip()]
+                results.append({
+                    "source": table["name"],
+                    "title": " · ".join(values[:2]) or table["name"],
+                    "detail": " · ".join(
+                        f"{key}: {value}" for key, value in list(item.items())[:8]
+                        if value is not None and str(value).strip()
+                    )
+                })
+                if len(results) >= safe_limit:
+                    break
+    return {"query": query, "count": len(results), "results": results}
+
+
 # 240 Control System: read-only general API v1 and authenticated MCP server.
 MCP_PROTOCOL_VERSION = "2026-07-28"
 MCP_LEGACY_PROTOCOL_VERSION = "2025-03-26"
