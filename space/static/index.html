@@ -1548,7 +1548,7 @@ init();
     const middle=isChain?('<td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt);
     return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+(x.active?'Activo':'Inactivo')+'</td>'+middle+'<td><div class="pc-actions">'+
      '<button data-pc-action="rename" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Renombrar</button>'+
-     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de cadena</button>':'')+
+     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de cadena</button>':'<button data-pc-action="reset-business" data-id="'+esc(x.id)+'">Restablecer contraseña del negocio</button>')+
      (x.active?'<button class="danger" data-pc-action="disable" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Desactivar</button>':'')+
     '</div></td></tr>';
    }).join('')+'</tbody></table>';
@@ -1638,6 +1638,11 @@ init();
     const p=prompt('Nueva contraseña para la cadena (mínimo 10 caracteres):');if(p===null)return;
     if(p.length<10)throw new Error('La contraseña debe tener al menos 10 caracteres.');
     await call('chains/'+id+'/password',{method:'POST',body:JSON.stringify({new_password:p})});
+   }else if(action==='reset-business'){
+    const p=prompt('Nueva contraseña para este negocio (mínimo 10 caracteres):');if(p===null)return;
+    if(p.length<10)throw new Error('La contraseña debe tener al menos 10 caracteres.');
+    await call('businesses/'+id+'/password',{method:'POST',body:JSON.stringify({new_password:p})});
+    msg('Contraseña del negocio restablecida. Entrega la nueva credencial de forma segura.');
    }else if(action==='disable'){
     if(!confirm('¿Desactivar '+b.dataset.name+'? La operación revocará el acceso y no borrará físicamente sus datos.'))return;
     await call((kind==='chain'?'chains/':'businesses/')+id,{method:'DELETE'});
