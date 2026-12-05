@@ -17,7 +17,13 @@ if (-not $Asset) { throw "La versión $Latest no contiene el instalador oficial.
 $TempInstaller = Join-Path $env:TEMP "ControlSystem240-Setup-$Latest.exe"
 Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $TempInstaller
 $Hash = (Get-FileHash -Path $TempInstaller -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($Asset.digest -and $Asset.digest -match "^sha256:(.+)$" -and $Hash -ne $Matches[1].ToLowerInvariant()) {
+$ChecksumAsset = $Release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+if ($ChecksumAsset) {
+  $ChecksumFile = Join-Path $env:TEMP "ControlSystem240-SHA256SUMS.txt"
+  Invoke-WebRequest -Uri $ChecksumAsset.browser_download_url -OutFile $ChecksumFile
+  $Expected = (Get-Content $ChecksumFile | Where-Object { $_ -match "ControlSystem240-Setup.exe$" } | Select-Object -First 1).Split(" ")[0].ToLowerInvariant()
+  if ($Expected -ne $Hash) { Remove-Item $TempInstaller -Force; throw "La verificación SHA-256 del instalador no coincide." }
+} elseif ($Asset.digest -and $Asset.digest -match "^sha256:(.+)$" -and $Hash -ne $Matches[1].ToLowerInvariant()) {
   Remove-Item $TempInstaller -Force
   throw "La verificación SHA-256 del instalador no coincide."
 }
