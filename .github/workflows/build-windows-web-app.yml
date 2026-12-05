@@ -11,7 +11,7 @@ on:
       - ".github/workflows/build-windows-web-app.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -45,3 +45,12 @@ jobs:
           path: desktop_web/dist/*.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish Windows consultation installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-web-beta-v1.0.0
+          name: 240 Control System Windows Web Beta v1.0.0
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: desktop_web/dist/*.exe
