@@ -6,7 +6,9 @@ Plataforma de gestión comercial para consultar información empresarial, operar
 ## Aplicaciones previstas
 1. **Web/PWA de consulta:** interfaz web publicada y susceptible de instalarse como aplicación desde el navegador.
 2. **Android de consulta:** contenedor Android que abre la aplicación web remota. Requiere conexión a Internet para consultar datos.
-3. **Windows Desktop Sync:** cliente local complementario para Windows que vigila el archivo Access `data.CAB` y transmite una copia estable al servicio. No reemplaza OptimaVentas ni escribe sobre el archivo original.
+3. **Windows de consulta web:** aplicación Electron que abre la misma plataforma web por HTTPS, sin guardar la base de datos local.
+4. **Windows Desktop Sync:** cliente local complementario para Windows que vigila el archivo Access `data.CAB` y transmite una copia estable al servicio. No reemplaza OptimaVentas ni escribe sobre el archivo original.
+
 
 ## Inicio de uso
 1. Abrir la URL web publicada.
@@ -29,7 +31,7 @@ El conversor admite CUP, USD y EUR en ambos sentidos. La modalidad automática c
 - La clave de activación del sincronizador se verifica en servidor; no se incrusta como secreto en un ejecutable.
 
 ## Instalación Android
-El proyecto Android está en `android/`. El flujo `.github/workflows/build-android-apk.yml` compila un APK beta de depuración. La firma de publicación requiere una keystore privada gestionada como secreto del proceso de CI.
+El proyecto Android está en `android/`. El proyecto Windows de consulta web está en `desktop_web/` y su workflow genera un instalador NSIS. El flujo `.github/workflows/build-android-apk.yml` compila un APK beta de depuración. La firma de publicación requiere una keystore privada gestionada como secreto del proceso de CI.
 
 ## Instalación Windows
 El cliente está en `desktop_sync/`. El flujo `.github/workflows/build-windows-installer.yml` genera el instalador Inno Setup. Seleccionar el `data.CAB` real, vincular el equipo desde el negocio correcto y comprobar el registro del sincronizador.
