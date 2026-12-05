@@ -1,6 +1,6 @@
 # 240 Control System — Aplicación Windows de consulta
 
-Esta es la aplicación de escritorio Windows para consultar directamente la interfaz web oficial. No contiene una copia local de la base de datos ni reemplaza al sincronizador de escritorio.
+Esta es la aplicación de escritorio Windows para consultar directamente la interfaz oficial publicada en Vercel. No contiene una copia local de la base de datos ni reemplaza al sincronizador de escritorio.
 
 ## Requisitos
 - Windows 10/11 x64.
@@ -16,7 +16,7 @@ npm run dist:win
 
 ## Seguridad y arquitectura
 - Electron con Node Integration desactivada, context isolation, sandbox y web security.
-- Carga únicamente la web oficial por HTTPS.
+- Carga únicamente la interfaz oficial de Vercel por HTTPS.
 - Los enlaces externos se abren en el navegador predeterminado.
 - El cliente no almacena contraseñas, tokens ni datos empresariales en archivos locales.
 - El icono de Windows utiliza el logotipo compartido de candado abierto y llave.
