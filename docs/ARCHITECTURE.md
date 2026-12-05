@@ -37,7 +37,7 @@ Usuarios web / Android / Windows Web
 - **CI/CD:** GitHub Actions para validación, APK, instalador Windows y publicación web/Space.
 
 ## Aislamiento multiempresa
-La jerarquía lógica es plataforma → cadena → negocio. La identidad activa debe resolverse en el servidor; no se confía en identificadores enviados por el navegador para conceder acceso. La configuración de cadena y negocio se almacena separada, y las operaciones de consulta/sincronización deben validar el contexto de autorización en cada solicitud.
+La jerarquía lógica es plataforma → cadena → negocio. La identidad activa debe resolverse en el servidor; no se confía en identificadores enviados por el navegador para conceder acceso. La configuración predeterminada de cada cadena se almacena en `cs240_private.chain_settings`; las excepciones de cada negocio se almacenan en `cs240_private.business_settings`. El negocio hereda los valores de la cadena cuando no tiene una excepción propia. Las funciones RPC validan el token de sesión, el rol y que solo el usuario principal de la cadena pueda modificar los valores compartidos. Las tablas privadas tienen RLS habilitado y no conceden acceso directo a `anon` ni `authenticated`.
 
 ## Seguridad
 - Los secretos de servidor (Supabase service role, token de elTOQUE, claves de proveedores IA y secreto de licencias) solo se configuran como variables secretas del entorno.
