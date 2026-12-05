@@ -289,6 +289,67 @@ def delete_interface(request: Request):
     result = _save_hf(path, f"businesses/{_business_id(request)}/interface/manifest.json")
     return {"success":True,"mode":"default","source":"github",**result}
 
+@router.get("/api/business/interface/versions")
+def list_interface_versions(request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador puede consultar versiones de interfaz.")
+    business_id = _business_id(request)
+    directory = DATA_DIR / "businesses" / business_id / "interface" / "versions"
+    versions = {}
+    if directory.is_dir():
+        for item in directory.glob("*.json"):
+            if re.fullmatch(r"[A-Za-z0-9._-]{1,30}", item.stem):
+                try:
+                    data = json.loads(item.read_text("utf-8"))
+                    versions[item.stem] = {"version": item.stem, "name": data.get("name", ""),
+                                           "created_at": datetime.fromtimestamp(item.stat().st_mtime, timezone.utc).isoformat(),
+                                           "source": "local"}
+                except Exception:
+                    continue
+    token = os.getenv("CS240_HF_DATA_TOKEN") or os.getenv("HF_TOKEN", "")
+    repo = os.getenv("CS240_DATA_REPO_ID") or os.getenv("CS240_CUSTOM_UI_REPO", "")
+    if token and repo:
+        try:
+            from huggingface_hub import HfApi
+            prefix = f"businesses/{business_id}/interface/versions/"
+            for path in HfApi(token=token).list_repo_files(repo_id=repo, repo_type="dataset"):
+                if path.startswith(prefix) and path.endswith(".json"):
+                    version = path[len(prefix):-5]
+                    if re.fullmatch(r"[A-Za-z0-9._-]{1,30}", version):
+                        versions.setdefault(version, {"version": version, "source": "private-dataset"})
+        except Exception:
+            pass
+    return {"versions": sorted(versions.values(), key=lambda item: item["version"], reverse=True)}
+
+
+@router.post("/api/business/interface/rollback/{version}")
+def rollback_interface_version(version: str, request: Request):
+    user = getattr(request.state, "current_user", {}) or {}
+    if not user.get("admin"):
+        raise HTTPException(403, "Solo el administrador puede restaurar versiones.")
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,30}", version):
+        raise HTTPException(400, "Identificador de versión no válido.")
+    business_id = _business_id(request)
+    directory = DATA_DIR / "businesses" / business_id / "interface"
+    source = directory / "versions" / f"{version}.json"
+    if not source.is_file():
+        if not _load_hf(f"businesses/{business_id}/interface/versions/{version}.json", source):
+            raise HTTPException(404, "La versión solicitada no existe.")
+    try:
+        config = json.loads(source.read_text("utf-8"))
+        UIConfig.model_validate(config)
+    except Exception as exc:
+        raise HTTPException(409, "La versión guardada está dañada o no es compatible.") from exc
+    target = _ui_path(request)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_suffix(".rollback.tmp")
+    temp.write_text(json.dumps(config, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    temp.replace(target)
+    result = _save_hf(target, f"businesses/{business_id}/interface/manifest.json")
+    return {"success": True, "mode": "custom", "version": version, **result}
+
+
 @router.post("/api/integrations/clients")
 def create_client_grant(payload: ClientGrant, request: Request):
     user = getattr(request.state, "current_user", {}) or {}
