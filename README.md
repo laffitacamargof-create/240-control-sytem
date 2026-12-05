@@ -12,13 +12,15 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 - Código heredado y recursos disponibles: `legacy/OptimaVentas/`
 - Manual y arquitectura: `docs/`
 
-## Acceso web oficial
+## Acceso web principal
 
-Abre la plataforma original de consultas directamente en el navegador:
+Abre la interfaz original directamente desde el navegador del teléfono o de la computadora:
 
-https://huggingface.co/spaces/francilaffita1027/controlsystem240
+https://laffitacamargof-create.github.io/240-control-sytem/
 
-No necesitas descargar ni instalar aplicaciones para acceder a la interfaz web.
+No necesitas instalar APK ni descargar aplicaciones. La página de GitHub Pages sirve la interfaz; el backend privado y la base de datos permanecen en los servicios protegidos.
+
+El espacio privado del backend está aquí: https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
 ## Documentación
 - [Arquitectura técnica](docs/ARCHITECTURE.md)
