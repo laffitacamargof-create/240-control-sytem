@@ -15,6 +15,9 @@ class FakeApi:
         self.uploaded.append(kwargs)
         self.files.append(kwargs["path_in_repo"])
 
+    def list_repo_files(self, **kwargs):
+        return list(self.files)
+
 
 def test_platform_audit_writes_immutable_secret_scrubbed_event(monkeypatch):
     FakeApi.uploaded = []
@@ -25,7 +28,7 @@ def test_platform_audit_writes_immutable_secret_scrubbed_event(monkeypatch):
 
     first = platform_audit.write_platform_audit(
         "admin-1", "root", "chain.create",
-        {"name": "Cadena Uno", "p_password": "DO_NOT_STORE", "p_token": "SECRET"},
+        {"p_name": "Cadena Uno", "p_password": "DO_NOT_STORE", "p_token": "SECRET"},
         api_factory=FakeApi, now=fixed,
     )
     second = platform_audit.write_platform_audit(
