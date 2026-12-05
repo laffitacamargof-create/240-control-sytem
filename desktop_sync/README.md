@@ -2,7 +2,7 @@
 
 **Versión inicial del sincronizador: 0.1.0.** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
 
-El instalador configura un sincronizador complementario para OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
+El instalador incluye dos componentes: un sincronizador en segundo plano y **ControlSystem240Manager**, una interfaz Windows para configurar la base, guardar credenciales cifradas, ejecutar sincronizaciones manuales, consultar el registro y abrir OptimaVentas. El sincronizador complementa OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
 ## Instalación
 
@@ -13,7 +13,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 5. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
-- En el menú Inicio quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
+- En el menú Inicio y el escritorio queda **Administrador de escritorio**, desde donde puedes guardar la configuración, sincronizar ahora, consultar el registro y abrir la aplicación original. También quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
 
 ## Seguridad y comportamiento
 
@@ -38,3 +38,7 @@ El instalador automatiza la instalación, las tareas de Windows y las actualizac
 ## Licencia general
 
 El cliente exige una licencia en su configuración local y la transmite por HTTPS en el encabezado `X-CS240-License`. El servidor puede imponer la validación configurando los secretos `CS240_GENERAL_LICENSE` (valor de licencia) y `CS240_REQUIRE_GENERAL_LICENSE=1` en el entorno privado del Space. No publiques esos valores en GitHub ni en el instalador. Si el requisito está activado sin el secreto del servidor, la sincronización se bloquea de forma segura.
+
+## Administrador de escritorio
+
+El ejecutable `ControlSystem240Manager.exe` ofrece una interfaz gráfica para seleccionar `data.CAB`, guardar endpoint, token y licencia, lanzar una sincronización puntual, revisar `sync.log` y abrir `OptimaVentas.exe` si se configura su ruta. Los secretos se guardan cifrados con DPAPI. La interfaz no modifica la base Access ni sustituye la lógica de OptimaVentas.
