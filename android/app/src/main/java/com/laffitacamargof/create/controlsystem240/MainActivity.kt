@@ -10,9 +10,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import android.app.Activity
+import android.os.Build
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val appUrl = "https://laffitacamargof-create.github.io/240-control-sytem/"
     private val trustedHosts = setOf(
@@ -34,7 +35,9 @@ class MainActivity : ComponentActivity() {
         webView.settings.setSupportMultipleWindows(false)
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
-        webView.settings.safeBrowsingEnabled = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.settings.safeBrowsingEnabled = true
+        }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
