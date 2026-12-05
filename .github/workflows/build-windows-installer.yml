@@ -47,7 +47,10 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build Setup.exe
-        run: iscc desktop_sync/ControlSystem240.iss
+        shell: pwsh
+        run: |
+          $env:CS240_APP_VERSION = (Get-Content dist/version.txt -Raw).Trim()
+          iscc desktop_sync/ControlSystem240.iss
       - name: Smoke-test installed executable and uninstaller
         shell: pwsh
         run: |
