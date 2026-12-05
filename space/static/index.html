@@ -364,6 +364,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
  <select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
  <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
+  <button type="button" id="cs240AiConnectLink">Conectar IA</button>
   <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
 
 </div></details>
@@ -1666,7 +1667,7 @@ init();
 
 
 <style>
-#cs240AiConnectLink{position:fixed;right:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#173b5b;color:#fff;font-weight:700;box-shadow:0 8px 26px #10243b33;cursor:pointer}
+#cs240AiConnectLink{display:inline-flex;align-items:center;justify-content:center;max-width:720px;min-height:46px;padding:10px 16px;border:1px solid var(--line,#d7e0ea);border-radius:10px;background:var(--surface,#f3f6fa);color:var(--text,#203047);font-weight:700;cursor:pointer}
 #cs240AiConnectBox{display:none;position:fixed;inset:0;z-index:120;background:#0e263dcc;align-items:center;justify-content:center;padding:14px}
 #cs240AiConnectBox .ai-shell{background:#fff;width:min(760px,100%);max-height:92vh;overflow:auto;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 18px 50px #10243b44;color:#172536}
 #cs240AiConnectBox .ai-head{position:sticky;top:0;background:#173b5b;color:white;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;z-index:1}
@@ -1684,7 +1685,7 @@ init();
 #cs240AiConnectBox .ai-status{font-size:12px;color:#536579;min-height:18px}
 #cs240AiConnectBox .ai-token-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #e3eaf2;padding:10px 0}
 #cs240AiConnectBox .ai-token-row small{display:block;color:#68788a;margin-top:4px}
-@media(max-width:650px){#cs240AiConnectLink{right:12px;bottom:12px;padding:11px 13px}#cs240AiConnectBox .ai-body{padding:12px}}
+@media(max-width:650px){#cs240AiConnectBox .ai-body{padding:12px}}
 
 /* UI acceptance build 2026-12-05: mobile nav, fullscreen settings, PDF export */
 /* Full-screen settings workspace */
@@ -1713,7 +1714,7 @@ init();
 body.settings-open{overflow:hidden}
 
 </style>
-<button id="cs240AiConnectLink" type="button">Conectar IA</button>
+
 <div id="cs240AiConnectBox" role="dialog" aria-modal="true" aria-label="Conectar una IA a 240 Control System">
  <div class="ai-shell">
   <div class="ai-head"><strong>Conectar una IA a 240 Control System</strong><button id="cs240AiClose" type="button">Cerrar</button></div>
