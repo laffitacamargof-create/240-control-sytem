@@ -572,17 +572,29 @@ def select_business(payload: SelectBusinessIn, request: Request):
                                     "business_id": payload.business_id, "detail": str(exc)[:240]}
             raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
     elif payload.business_id not in _RESTORED_BUSINESSES:
-        restored = restore_database_from_supabase(token)
+        # Prefer the durable, tenant-scoped Hugging Face read-model snapshot
+        # published by desktop sync. Supabase cache is retained as a fallback.
+        from app.enterprise_extensions import restore_business_database_from_hf
+        restored = restore_business_database_from_hf(payload.business_id, db_path)
         if restored:
             with db() as connection:
                 count = int(connection.execute(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
                 ).fetchone()[0])
             data_ready = count > 0
-            data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+            data_source = "huggingface_database_snapshot" if data_ready else "awaiting_desktop_sync"
         else:
-            LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
-                                    "business_id": payload.business_id}
+            restored = restore_database_from_supabase(token)
+            if restored:
+                with db() as connection:
+                    count = int(connection.execute(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+                    ).fetchone()[0])
+                data_ready = count > 0
+                data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+            else:
+                LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
+                                        "business_id": payload.business_id}
         _RESTORED_BUSINESSES.add(payload.business_id)
 
     return {"success":True,"business":selected["business"],
