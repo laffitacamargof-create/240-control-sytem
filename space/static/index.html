@@ -1288,7 +1288,7 @@ init();
     <div class="ai-actions" style="margin-top:9px"><button id="cs240AiCopyEndpoint" type="button">Copiar dirección</button></div>
     <label style="margin-top:12px">Configuración de conexión (referencia para clientes MCP)</label><div id="cs240AiConfig" class="ai-mono"></div>
     <div class="ai-actions" style="margin-top:9px"><button id="cs240AiCopyConfig" type="button">Copiar configuración</button></div>
-    <p class="muted">Protocolo MCP: 2026-07-28. Autenticación: encabezado Authorization: Bearer. Transporte: Streamable HTTP. El cliente debe enviar MCP-Protocol-Version y Mcp-Method; en tools/call también Mcp-Name, junto con los metadatos _meta descritos en la documentación.</p>
+    <p class="muted">Protocolo MCP: 2026-07-28. El encabezado apikey usa una clave publishable pública del proyecto; Authorization: Bearer contiene tu token privado. Transporte: Streamable HTTP. El cliente debe enviar MCP-Protocol-Version y Mcp-Method; en tools/call también Mcp-Name, junto con los metadatos _meta descritos en la documentación.</p>
    </div>
    <div>
     <strong>Conexiones autorizadas</strong>
@@ -1302,7 +1302,8 @@ init();
 (()=>{
  const $=id=>document.getElementById(id);
  const box=$('cs240AiConnectBox'), open=$('cs240AiConnectLink');
- const endpoint='https://francilaffita1027-controlsystem240.hf.space/mcp';
+ const endpoint='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fmcp';
+ const publishableKey='sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d';
  let activeToken=null;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const status=s=>$('cs240AiStatus').textContent=s;
@@ -1341,7 +1342,7 @@ init();
    activeToken=d.token;
    $('cs240AiToken').textContent=d.token;
    $('cs240AiEndpoint').textContent=endpoint;
-   $('cs240AiConfig').textContent=JSON.stringify({url:endpoint,transport:'streamable-http',protocolVersion:'2026-07-28',headers:{Authorization:'Bearer '+d.token},readOnly:true},null,2);
+   $('cs240AiConfig').textContent=JSON.stringify({url:endpoint,transport:'streamable-http',protocolVersion:'2026-07-28',headers:{apikey:publishableKey,Authorization:'Bearer '+d.token},readOnly:true},null,2);
    $('cs240AiIssued').hidden=false;
    status('Conexión creada. El token no podrá volver a consultarse; cópialo ahora.');
    await loadTokens();
