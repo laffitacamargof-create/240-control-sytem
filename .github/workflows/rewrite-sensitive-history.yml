@@ -105,7 +105,7 @@ jobs:
           git clone --mirror "$REMOTE" verify.git
           cd verify.git
 
-          if git rev-list --objects --all | grep -Ei '\\.rar$'; then
+          if git rev-list --objects --all | grep -Ei '\.rar$'; then
             echo "ERROR: RAR object paths remain reachable."
             exit 1
           fi
