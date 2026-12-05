@@ -3,7 +3,7 @@ name: Rewrite sensitive Git history
 on:
   push:
     branches:
-      - security/history-rewrite
+      - main
 
 permissions:
   contents: write
@@ -87,11 +87,8 @@ jobs:
 
           # Prevent the workflow's own force-push from starting a second rewrite.
           git checkout security/history-rewrite
-          printf '%s\n' "Sensitive history rewrite completed. Do not reintroduce archived binaries or credentials." > SECURITY_HISTORY_REWRITE_COMPLETE.md
-          git add SECURITY_HISTORY_REWRITE_COMPLETE.md
-          if ! git diff --cached --quiet; then
-            git commit -m "[history-rewrite-complete] record completed sensitive history rewrite"
-          fi
+          git checkout main
+          git commit --allow-empty -m "[history-rewrite-complete] record completed sensitive history rewrite"
 
           git remote set-url origin "$REMOTE"
           git push --force origin --all
