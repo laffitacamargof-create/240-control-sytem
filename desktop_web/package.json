@@ -20,10 +20,11 @@
     },
     "files": [
       "main.cjs",
-      "package.json"
+      "package.json",
+      "icon.ico"
     ],
     "win": {
-      "icon": "../app.ico",
+      "icon": "icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -41,5 +42,6 @@
       "createStartMenuShortcut": true,
       "shortcutName": "240 Control System"
     }
-  }
+  },
+  "author": "240 Control System"
 }
