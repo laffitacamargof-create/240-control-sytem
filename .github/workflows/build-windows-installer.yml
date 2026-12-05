@@ -5,6 +5,7 @@ on:
     branches:
       - rebuild/activate-tenant-extensions
       - rebuild/sistema-ventas-web-api
+      - feature/local-writer-coordination
     tags:
       - "desktop-v*"
   workflow_dispatch:
