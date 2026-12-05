@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - feat/android-release-ci-fix
     paths:
       - "desktop_web/**"
       - "app.ico"
@@ -46,6 +47,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish Windows consultation installer
+        if: github.ref == 'refs/heads/rebuild/sistema-ventas-web-api'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-web-beta-v1.0.0
