@@ -1374,8 +1374,10 @@ async function setTheme(theme){
  const selector=$('themeSelect');if(selector)selector.value=value;
  try{
   if(scoped){
-   const modules={...(businessSettings.module_themes||{})};modules[currentModule.id]=value;
-   await persistScopedSettings('business',{module_themes:modules});
+   const scope=$('settingsScope')?.value||'business';
+   const target=scope==='chain'&&canManageChain?'chain':'business';
+   const modules={...((target==='chain'?chainSettings:businessSettings).module_themes||{})};modules[currentModule.id]=value;
+   await persistScopedSettings(target,{module_themes:modules});
   }else{
    const scope=$('settingsScope')?.value||'business';
    await persistScopedSettings(scope,{theme:value});
@@ -1389,7 +1391,7 @@ function applySectionTheme(){
   const scope=$('settingsScope')?.value||'business';
   value=scope==='chain'&&canManageChain?(chainSettings.theme||'original'):(businessSettings.theme||localStorage.getItem(base+'default')||chainSettings.theme||'original');
   if(currentModule?.id){
-   const moduleTheme=(businessSettings.module_themes||{})[currentModule.id]||localStorage.getItem(base+'module_'+currentModule.id);
+   const moduleTheme=(businessSettings.module_themes||{})[currentModule.id]||localStorage.getItem(base+'module_'+currentModule.id)||(chainSettings.module_themes||{})[currentModule.id];
    if(moduleTheme){value=moduleTheme;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false;
   }else $('themeCurrentOnly').checked=false;
  }catch(e){}
