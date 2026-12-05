@@ -1327,7 +1327,7 @@ init();
   }catch(e){$('cs240AiTokens').textContent='No se pudieron cargar las conexiones: '+e.message}
  }
  open.addEventListener('click',()=>{box.style.display='flex';$('cs240AiIssued').hidden=true;activeToken=null;if(!authToken)status('Inicia sesión y selecciona un negocio.');else{status('');loadTokens()}});
- $('cs240AiClose').addEventListener('click',()=>{box.style.display='none';$('cs240AiToken').textContent='';$('cs240AiIssued').hidden=true;activeToken=null});
+ $('cs240AiClose').addEventListener('click',()=>{box.style.display='none';$('cs240AiToken').textContent='';$('cs240AiConfig').textContent='';$('cs240AiEndpoint').textContent=endpoint;$('cs240AiIssued').hidden=true;activeToken=null});
  $('cs240AiReload').addEventListener('click',loadTokens);
  $('cs240AiIssue').addEventListener('click',async()=>{
   if(!authToken){status('Inicia sesión y abre un negocio antes de crear una conexión.');return}
