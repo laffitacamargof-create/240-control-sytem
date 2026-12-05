@@ -87,4 +87,71 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-# Trigger deployment verification after confirming Pages configuration.
+  mobile-acceptance:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install Node and Playwright
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test deployed app on phone, tablet and desktop viewports
+        env:
+          PAGES_URL: ${{ needs.deploy.outputs.page_url }}
+          CS240_PUBLIC_API_KEY: sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({headless:true});
+          const errors=[];
+          try {
+            for (const v of [
+              {width:360,height:800,name:'small-android'},
+              {width:390,height:844,name:'android'},
+              {width:412,height:915,name:'large-android'},
+              {width:768,height:1024,name:'tablet'},
+              {width:1365,height:900,name:'desktop'}
+            ]) {
+              const page=await browser.newPage({viewport:{width:v.width,height:v.height},isMobile:v.width<600,hasTouch:v.width<600});
+              page.on('pageerror',e=>errors.push(v.name+': '+e.message));
+              let response;
+              for(let attempt=0;attempt<12;attempt++){
+                try{response=await page.goto(process.env.PAGES_URL,{waitUntil:'domcontentloaded',timeout:30000});if(response?.ok())break}catch{}
+                await page.waitForTimeout(10000);
+              }
+              if(!response?.ok())throw new Error(v.name+': Pages did not return HTTP success');
+              await page.locator('#loginForm').waitFor({state:'visible',timeout:30000});
+              const s=await page.evaluate(()=>({
+                title:document.title,
+                viewport:document.documentElement.clientWidth,
+                document:document.documentElement.scrollWidth,
+                form:document.querySelector('#loginForm').getBoundingClientRect().width,
+                visible:getComputedStyle(document.querySelector('#loginVeil')).display!=='none',
+                user:!!document.querySelector('#loginUser'),
+                password:!!document.querySelector('#loginPassword'),
+                submit:!!document.querySelector('#loginForm button[type="submit"]')
+              }));
+              if(!s.visible||!s.user||!s.password||!s.submit||s.form>s.viewport+1||s.document>s.viewport+2)
+                throw new Error(v.name+': mobile layout/login assertion failed '+JSON.stringify(s));
+              console.log('PASS '+v.name+' '+JSON.stringify(s));
+              await page.close();
+            }
+            const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+            await page.goto(process.env.PAGES_URL,{waitUntil:'domcontentloaded',timeout:30000});
+            await page.locator('#loginForm').waitFor({state:'visible',timeout:30000});
+            const api=await page.evaluate(async key=>{
+              const r=await fetch('https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fhealth',{headers:{apikey:key}});
+              const body=await r.text();if(!r.ok)throw new Error('API HTTP '+r.status+' '+body.slice(0,300));JSON.parse(body);return r.status;
+            },process.env.CS240_PUBLIC_API_KEY);
+            if(api!==200)throw new Error('Browser API health did not return 200');
+            if(errors.length)throw new Error('Uncaught browser errors: '+errors.join(' | '));
+            console.log('PASS mobile browser CORS/API health and no uncaught JS errors');
+            await page.close();
+          } finally { await browser.close(); }
+          JS
+
