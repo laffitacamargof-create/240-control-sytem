@@ -259,7 +259,27 @@ async function init(){
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
-  modules=menu;renderMenus();
+  modules=menu;
+  try{
+   const ui=await api('business/interface');
+   if(ui.mode==='custom'&&ui.config){
+    const config=ui.config, theme=config.theme||{};
+    for(const [key,value] of Object.entries(theme)){
+     if(/^--[A-Za-z0-9_-]{1,40}$/.test(key)&&typeof value==='string'&&value.length<=80&&/^(#[0-9a-fA-F]{3,8}|rgb[a]?\([0-9.,%\s]+\)|hsl[a]?\([0-9.,%\s]+\)|white|black|transparent|[A-Za-z]{1,20})$/.test(value))
+      document.documentElement.style.setProperty(key,value);
+    }
+    const enabled=Array.isArray(config.enabled_modules)?config.enabled_modules:[];
+    const order=Array.isArray(config.layout)?new Map(config.layout.filter(x=>x&&typeof x.id==='string').map((x,i)=>[x.id,Number.isFinite(Number(x.position))?Number(x.position):i])):new Map();
+    if(enabled.length||order.size){
+     modules=menu.map(group=>{
+      let items=group.items.filter(item=>!enabled.length||enabled.includes(item.id));
+      if(order.size)items=items.slice().sort((a,b)=>(order.has(a.id)?order.get(a.id):1e9)-(order.has(b.id)?order.get(b.id):1e9));
+      return {...group,items};
+     }).filter(group=>group.items.length);
+    }
+   }
+  }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
+  renderMenus();
   const count=legacy.table_count||0;
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
