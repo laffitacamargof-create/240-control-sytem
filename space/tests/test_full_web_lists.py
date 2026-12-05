@@ -13,7 +13,7 @@ def _seed_large_history(path):
             TotalTransferencia REAL, Consignacion TEXT, Pagado REAL,
             Cliente TEXT, Entregado TEXT, Cajero TEXT
         );
-        CREATE TABLE legacy__Ventas_Detalle(IdVenta INTEGER, PVenta REAL, Cantidad REAL);
+        CREATE TABLE legacy__Ventas_Detalle(IdVenta INTEGER, IdCartaTecnica INTEGER, PVenta REAL, Cantidad REAL);
         CREATE TABLE legacy__Ventas_Extracciones(IdVenta INTEGER, Cantidad REAL);
         CREATE TABLE legacy__POS(
             IdVenta INTEGER PRIMARY KEY, Fecha TEXT, Importe REAL,
@@ -39,8 +39,8 @@ def _seed_large_history(path):
         [(i, str(i), "Producto " + str(i)) for i in range(1, 151)]
     )
     connection.executemany(
-        "INSERT INTO legacy__Ventas_Detalle VALUES(?,?,?)",
-        [(i, 1, 1) for i in range(1, 151)]
+        "INSERT INTO legacy__Ventas_Detalle VALUES(?,?,?,?)",
+        [(i, i, 1, 1) for i in range(1, 151)]
     )
     connection.commit()
     connection.close()
