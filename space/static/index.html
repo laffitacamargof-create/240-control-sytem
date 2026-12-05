@@ -348,7 +348,7 @@ tr:hover td{background:#f1f6ff}
  <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
  <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
  <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.2/app-debug.apk" download="240-Control-System-Android.apk">Descargar e instalar aplicación Android (APK)</a><p class="settings-note">En Android, el navegador descarga el APK; abre el archivo desde Descargas y confirma Instalar. Es un paso de seguridad obligatorio de Android; la web no puede instalar paquetes silenciosamente.</p>
+ <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.3/app-debug.apk" download="240-Control-System-Android.apk">Descargar e instalar aplicación Android (APK)</a><p class="settings-note">En Android, el navegador descarga el APK; abre el archivo desde Descargas y confirma Instalar. Es un paso de seguridad obligatorio de Android; la web no puede instalar paquetes silenciosamente.</p>
  <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
  <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
@@ -826,8 +826,11 @@ async function downloadReportPdf(){
  const button=$('downloadReportPdf');if(button){button.disabled=true;button.textContent='Preparando PDF…'}
  let popup=null;
  try{
-  popup=window.open('','_blank');
-  if(!popup)throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');
+  const nativePrint=!!(window.AndroidPrint&&typeof window.AndroidPrint.printHtml==='function');
+  if(!nativePrint){
+   popup=window.open('','_blank');
+   if(!popup)throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');
+  }
   const isStock=currentTable==='__stock';
   const type=isStock?'stock':currentTable.slice(9);
   const result=isStock?await api('original/stock?active_only=true'):await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
@@ -853,6 +856,7 @@ async function downloadReportPdf(){
 }
 </style>
 </body></html>`;
+  if(nativePrint){window.AndroidPrint.printHtml(html);return;}
   popup.document.open();popup.document.write(html);popup.document.close();popup.document.title=title.replace(/[\\\\/:*?\"<>|]+/g,'-')+' - 240 Control System';popup.focus();setTimeout(()=>{if(!popup.closed)popup.print()},350);
  }catch(e){if(popup&&!popup.closed)popup.close();alert('No se pudo preparar el PDF: '+e.message)}
  finally{if(button){button.disabled=false;button.textContent='Descargar informe PDF'}}
@@ -1437,7 +1441,7 @@ try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme(
 
 let deferredPwaPrompt=null;
 const installPwaButton=$('installPwa');
-const ANDROID_APK_URL='https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.2/app-debug.apk';
+const ANDROID_APK_URL='https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.3/app-debug.apk';
 const isAndroidDevice=/Android/i.test(navigator.userAgent);
 const isEmbeddedAndroidWebView=/;\s*wv\)|\bVersion\/\d+\.\d+.*Chrome/i.test(navigator.userAgent);
 if(installPwaButton&&isAndroidDevice&&!isEmbeddedAndroidWebView)installPwaButton.style.display='inline-block';
