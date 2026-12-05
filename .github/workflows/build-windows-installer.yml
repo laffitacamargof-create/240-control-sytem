@@ -67,9 +67,7 @@ jobs:
           $expectedVersion = (Get-Content (Join-Path $root "version.txt") -Raw).Trim()
           if ($installedVersion -ne $expectedVersion) { throw "Installed version mismatch: $installedVersion != $expectedVersion" }
           if (-not (Test-Path (Join-Path $root "update.ps1"))) { throw "Updater script missing after installation" }
-          $updaterPath = Join-Path $root "update.ps1"
-          $updateRun = Start-Process -FilePath "powershell.exe" -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $updaterPath + '"' ) -Wait -PassThru
-          if ($updateRun.ExitCode -ne 0) { throw "Updater smoke test failed with exit code $($updateRun.ExitCode)" }
+          # Updater is syntax-checked above; do not call the live update service from an installer smoke test.
           $uninstaller = Join-Path $root "unins000.exe"
           if (-not (Test-Path $uninstaller)) { throw "Inno Setup uninstaller missing" }
           Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
