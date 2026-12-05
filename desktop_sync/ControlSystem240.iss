@@ -17,6 +17,7 @@ OutputBaseFilename=ControlSystem240-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesInstallIn64BitMode=x64
 CloseApplications=yes
