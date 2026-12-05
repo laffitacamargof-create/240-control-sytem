@@ -414,7 +414,7 @@ tr:hover td{background:#f1f6ff}
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
 <button id="settingsFloatingButton" type="button" onclick="toggleSettingsMenu()" aria-label="Abrir ajustes">⚙ Ajustes</button>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><div class="muted" style="margin-top:10px;padding:10px;border-radius:8px;background:#eef4fa;color:#24435f">Acceso desde móvil: abre esta página directamente en el navegador. No necesitas instalar APK ni descargar aplicaciones; puedes guardar el enlace en Favoritos.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0, tableLoading=false;
@@ -423,8 +423,9 @@ let activeBusinessId='global',activeChainId=null,chainSettings={},businessSettin
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
-async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function api(path,options={}){const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
 async function showBusinessPicker(businesses){
  $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
  const box=$('businessChoices');box.innerHTML='';
@@ -1307,7 +1308,7 @@ function toggleSettingsMenu(){
 }
 function showHome(){
  tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null;applySectionTheme()}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
@@ -1511,7 +1512,7 @@ init();
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const msg=s=>$('cs240PcMessage').textContent=s||'';
  const call=async(path,opts={})=>{
-  const headers={...(opts.headers||{})};
+  const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(opts.headers||{})};
   if(token)headers.Authorization='Bearer '+token;
   if(opts.body)headers['Content-Type']='application/json';
   const response=await fetch(apiUrl('platform/'+path),{...opts,headers});
@@ -1560,14 +1561,14 @@ init();
   const old=token;token='';sessionStorage.removeItem('cs240_platform_admin_token');
   $('cs240PcApp').hidden=true;$('cs240PcLogin').hidden=false;
   if(notify)msg('Sesión administrativa cerrada.');
-  if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{Authorization:'Bearer '+old}}).catch(()=>{});
+  if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+old}}).catch(()=>{});
  }
  $('cs240PlatformLauncher').addEventListener('click',()=>{root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}});
  $('cs240PcClose').addEventListener('click',()=>root.style.display='none');
  $('cs240PcLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();msg('Validando credenciales…');
   try{
-   const r=await fetch(apiUrl('platform/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
+   const r=await fetch(apiUrl('platform/login'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
    const d=await r.json();if(!r.ok||!d.access_token)throw new Error(d.detail||'Acceso denegado');
    token=d.access_token;sessionStorage.setItem('cs240_platform_admin_token',token);
    $('cs240PcPass').value='';$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;await load();
@@ -1745,7 +1746,7 @@ init();
  const $=id=>document.getElementById(id);
  const box=$('cs240AiConnectBox'), open=$('cs240AiConnectLink');
  const endpoint='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fmcp';
- const publishableKey='sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d';
+ const publishableKey=SUPABASE_PUBLISHABLE_KEY;
  let activeToken=null;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const status=s=>$('cs240AiStatus').textContent=s;
