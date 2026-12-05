@@ -27,3 +27,25 @@ def test_business_settings_allow_supported_preferences():
 def test_business_settings_reject_invalid_values(config):
     with pytest.raises(Exception):
         _validate_settings_config(config)
+
+def test_chain_settings_allow_valid_custom_interface():
+    config = {
+        "interface": {
+            "mode": "custom",
+            "version": "1.2.0",
+            "config": {
+                "name": "Interfaz de cadena",
+                "version": "1.2.0",
+                "theme": {"--accent": "#173b5b"},
+                "enabled_modules": ["sales", "inventory"],
+                "layout": [{"id": "sales", "position": 0}],
+                "custom_fields": [],
+            },
+        }
+    }
+    assert _validate_settings_config(config)["interface"]["mode"] == "custom"
+
+
+def test_chain_settings_reject_invalid_custom_interface():
+    with pytest.raises(Exception):
+        _validate_settings_config({"interface": {"mode": "custom", "config": {"version": "1.0.0", "theme": "not-an-object"}}})
