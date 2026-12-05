@@ -1,0 +1,140 @@
+"""Business calculations ported from the original Access saved queries.
+
+The stock formula follows ConsultaExistencias_Calculo and its component queries
+extracted from data.CAB. All quantities are calculated from inventory-posted
+transactions only (Inventariada=True), matching the original system.
+"""
+from __future__ import annotations
+from typing import Any
+
+def _table(c, name: str) -> bool:
+    return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", ("legacy__"+name,)).fetchone() is not None
+
+def _num(value: Any) -> float:
+    try:
+        return float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        return 0.0
+
+def _true(value: Any) -> bool:
+    return str(value).strip().lower() in {"true", "1", "-1", "yes", "si", "sí"}
+
+def _sum(c, sql: str) -> dict[tuple[int,int], float]:
+    result = {}
+    for row in c.execute(sql):
+        key = (int(_num(row[0])), int(_num(row[1])))
+        result[key] = _num(row[2])
+    return result
+
+def _sum_or_empty(c, sql: str) -> dict[tuple[int,int], float]:
+    try:
+        return _sum(c, sql)
+    except Exception:
+        return {}
+
+def _posted(table_alias: str) -> str:
+    return f"lower(CAST({table_alias}.Inventariada AS TEXT)) IN ('true','1','-1','yes','si','sí')"
+
+def calculate_stock(c, department: int | None = None, code: int | None = None) -> list[dict[str, Any]]:
+    required = ["Departamentos","Productos","UM","Familias"]
+    if not all(_table(c, t) for t in required):
+        return []
+    # The component queries in the original Access database:
+    receipts = _sum_or_empty(c, f'''SELECT r.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      FROM legacy__Recepciones r JOIN legacy__Recepciones_Detalle d ON d.IdRecepcion=r.IdRecepcion
+      WHERE {_posted("r")} GROUP BY r.Departamento,d.Codigo''') if _table(c,"Recepciones") else {}
+    transfer_out = _sum_or_empty(c, f'''SELECT t.Origen,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      FROM legacy__Transferencias t JOIN legacy__Transferencias_Detalle d ON d.IdTransferencia=t.IdTransferencia
+      WHERE {_posted("t")} GROUP BY t.Origen,d.Codigo''') if _table(c,"Transferencias") else {}
+    transfer_in = _sum_or_empty(c, f'''SELECT t.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      FROM legacy__Transferencias t JOIN legacy__Transferencias_Detalle d ON d.IdTransferencia=t.IdTransferencia
+      WHERE {_posted("t")} GROUP BY t.Departamento,d.Codigo''') if _table(c,"Transferencias") else {}
+    waste = _sum_or_empty(c, f'''SELECT m.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      FROM legacy__Mermas m JOIN legacy__Mermas_Detalle d ON d.IdMerma=m.IdMerma
+      WHERE {_posted("m")} GROUP BY m.Departamento,d.Codigo''') if _table(c,"Mermas") else {}
+    sales = _sum_or_empty(c, f'''SELECT x.Departamento,x.Codigo,
+      SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))
+      FROM legacy__Ventas v
+      JOIN legacy__Ventas_Detalle vd ON vd.IdVenta=v.IdVenta
+      JOIN legacy__Ventas_Detalle_Codigos x ON x.IdVenta=vd.IdVenta AND x.IdCartaTecnica=vd.IdCartaTecnica
+      WHERE {_posted("v")} GROUP BY x.Departamento,x.Codigo''') if _table(c,"Ventas") else {}
+    waste_recipe = _sum_or_empty(c, f'''SELECT x.Departamento,x.Codigo,
+      SUM(CAST(md.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))
+      FROM legacy__MermasCT m
+      JOIN legacy__MermasCT_Detalle md ON md.IdMermaCT=m.IdMermaCT
+      JOIN legacy__MermasCT_Detalle_Codigos x ON x.IdMermaCT=md.IdMermaCT AND x.IdCartaTecnica=md.IdCartaTecnica
+      WHERE {_posted("m")} GROUP BY x.Departamento,x.Codigo''') if _table(c,"MermasCT") else {}
+    house = _sum_or_empty(c, f'''SELECT x.Departamento,x.Codigo,
+      SUM(CAST(d.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))
+      FROM legacy__CuentasCasa h
+      JOIN legacy__CuentasCasa_Detalle d ON d.IdCuentaCasa=h.IdCuentaCasa
+      JOIN legacy__CuentasCasa_Detalle_Codigos x ON x.IdCuentaCasa=d.IdCuentaCasa AND x.IdCartaTecnica=d.IdCartaTecnica
+      WHERE {_posted("h")} GROUP BY x.Departamento,x.Codigo''') if _table(c,"CuentasCasa") else {}
+    made = _sum_or_empty(c, f'''SELECT h.Departamento,h.Codigo,SUM(CAST(h.Cantidad AS REAL))
+      FROM legacy__Elaboraciones_Hechas h WHERE {_posted("h")} GROUP BY h.Departamento,h.Codigo''') if _table(c,"Elaboraciones_Hechas") else {}
+    used = _sum_or_empty(c, f'''SELECT d.Departamento,d.Codigo,
+      SUM(CAST(h.Cantidad AS REAL)*CAST(d.Cantidad AS REAL))
+      FROM legacy__Elaboraciones_Hechas h
+      JOIN legacy__Elaboraciones_Hechas_Detalle d ON d.IdEH=h.IdEH
+      WHERE {_posted("h")} GROUP BY d.Departamento,d.Codigo''') if _table(c,"Elaboraciones_Hechas") else {}
+    exits = _sum_or_empty(c, f'''SELECT h.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      FROM legacy__Salidas h JOIN legacy__Salidas_Detalle d ON d.IdSalida=h.IdSalida
+      WHERE {_posted("h")} GROUP BY h.Departamento,d.Codigo''') if _table(c,"Salidas") else {}
+    # Weighted acquisition cost from PreciosPonderados.
+    weighted = {}
+    if _table(c,"Recepciones"):
+        for row in c.execute(f'''SELECT d.Codigo,
+          SUM(CAST(d.PCosto AS REAL)*CAST(d.Cantidad AS REAL))/NULLIF(SUM(CAST(d.Cantidad AS REAL)),0)
+          FROM legacy__Recepciones h JOIN legacy__Recepciones_Detalle d ON d.IdRecepcion=h.IdRecepcion
+          WHERE {_posted("h")} GROUP BY d.Codigo'''):
+            weighted[int(_num(row[0]))] = _num(row[1])
+
+    result = []
+    sql = '''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,p.IdFamilia,
+                    d.IdDpto,d.Departamento,u.UM AS Unidad,f.Familia
+             FROM legacy__Productos p
+             CROSS JOIN legacy__Departamentos d
+             LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+             LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
+             ORDER BY d.IdDpto,p.Codigo'''
+    for row in c.execute(sql):
+        product_code = int(_num(row["Codigo"]))
+        dept_id = int(_num(row["IdDpto"]))
+        if department is not None and dept_id != int(department):
+            continue
+        if code is not None and product_code != int(code):
+            continue
+        key = (dept_id, product_code)
+        saldo = (receipts.get(key,0.0) - transfer_out.get(key,0.0) - waste.get(key,0.0)
+                 - sales.get(key,0.0) + transfer_in.get(key,0.0) - waste_recipe.get(key,0.0)
+                 - house.get(key,0.0) + made.get(key,0.0) - used.get(key,0.0) - exits.get(key,0.0))
+        active = _true(row["Activo"])
+        cost = weighted.get(product_code, _num(row["PCosto"]))
+        result.append({
+            "department_id":dept_id, "department":row["Departamento"],
+            "code":product_code, "name":row["Nombre"], "unit_id":row["UM"],
+            "unit":row["Unidad"], "family_id":row["IdFamilia"], "family":row["Familia"],
+            "stock":saldo, "stock_min":_num(row["StockMin"]), "active":active,
+            "unit_cost":cost, "stock_value":saldo*cost,
+        })
+    return result
+
+def list_original_products(c) -> list[dict[str, Any]]:
+    if not _table(c,"Productos"):
+        return []
+    stock = calculate_stock(c)
+    stock_by_code = {}
+    for item in stock:
+        stock_by_code[item["code"]] = stock_by_code.get(item["code"],0.0)+item["stock"]
+    rows = []
+    for r in c.execute('''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,p.IdFamilia,
+      f.Familia,u.UM AS Unidad FROM legacy__Productos p
+      LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
+      LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+      ORDER BY p.Codigo'''):
+        code=int(_num(r["Codigo"]))
+        rows.append({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
+                     "family_id":r["IdFamilia"],"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
+                     "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
+                     "stock_total":stock_by_code.get(code,0.0)})
+    return rows

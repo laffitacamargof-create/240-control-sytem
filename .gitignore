@@ -1,0 +1,17 @@
+# Private business databases and local exports
+*.CAB
+*.cab
+*.MDB
+*.mdb
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Local runtime artifacts
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>240 Control System · Mi Negocio</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="config-db.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f4f7fc; min-height: 100vh; padding: 16px; }
+        .app-container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 40px; box-shadow: 0 20px 60px rgba(11,43,68,0.12); overflow: hidden; }
+        .app-header { background: linear-gradient(135deg,#0b2b44 0%,#1a4b6d 100%); padding: 16px 32px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #ffb347; }
+        .logo-icon { font-size: 2rem; color: #ffb347; }
+        .brand-name { font-size: 1.6rem; font-weight: 700; color: white; display: flex; align-items: center; gap: 8px; }
+        .brand-name span { background: #ffb347; color: #0b2b44; padding: 0 14px; border-radius: 100px; font-size: 1.3rem; font-weight: 800; }
+        .header-actions { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .badge { background: rgba(255,255,255,0.15); color: white; padding: 6px 18px; border-radius: 40px; font-weight: 500; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.1); }
+        .badge i { color: #ffb347; margin-right: 6px; }
+        .btn-outline { background: transparent; color: white; border: 1px solid rgba(255,255,255,0.3); padding: 8px 20px; border-radius: 40px; font-weight: 600; cursor: pointer; transition: 0.2s; font-family: 'Inter', sans-serif; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+        .btn-outline:hover { background: rgba(255,255,255,0.1); border-color: #ffb347; }
+        .panel { padding: 20px 32px 32px; }
+        .report-tabs { display: flex; flex-wrap: wrap; gap: 4px; background: #f0f4fa; border-radius: 16px; padding: 6px; margin-bottom: 20px; }
+        .report-tab-btn { padding: 10px 18px; border: none; background: transparent; border-radius: 12px; font-weight: 600; color: #4a5b6e; cursor: pointer; transition: 0.2s; font-family: 'Inter', sans-serif; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; white-space: nowrap; }
+        .report-tab-btn i { color: #6a7b8e; font-size: 0.9rem; }
+        .report-tab-btn:hover { background: rgba(255,179,71,0.1); }
+        .report-tab-btn.active { background: white; color: #0b2b44; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+        .report-tab-btn.active i { color: #ffb347; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+        h2 { font-size: 1.3rem; font-weight: 600; color: #0b2b44; display: flex; align-items: center; gap: 10px; }
+        h2 i { color: #ffb347; }
+        .table-wrap { overflow-x: auto; border-radius: 20px; border: 1px solid #eef2f6; margin-top: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: white; }
+        th { background: #f0f4fa; color: #1e3a5f; font-weight: 600; padding: 10px 12px; text-align: left; position: sticky; top: 0; }
+        td { padding: 9px 12px; border-bottom: 1px solid #eef2f6; color: #1e2f44; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #f8fafc; }
+        .empty-state { padding: 60px 20px; text-align: center; color: #7a8b9e; }
+        .empty-state i { font-size: 3rem; color: #d0dbe8; margin-bottom: 16px; display: block; }
+        .loading { display: flex; justify-content: center; align-items: center; padding: 60px; gap: 16px; color: #4a5b6e; }
+        .loading i { font-size: 2rem; color: #ffb347; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .badge-count { background: #ffb34720; color: #8a5a1a; padding: 4px 14px; border-radius: 40px; font-size: 0.75rem; font-weight: 600; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .stat-card { background: white; border-radius: 16px; padding: 14px 20px; border: 1px solid #eef2f6; text-align: center; }
+        .stat-card .num { font-size: 1.6rem; font-weight: 700; color: #0b2b44; }
+        .stat-card .num.green { color: #28a745; }
+        .stat-card .num.orange { color: #ffc107; }
+        .stat-card .label { color: #5f738c; font-size: 0.75rem; letter-spacing: 0.3px; }
+        .servidor-status { background: #e8f5e9; padding: 10px 20px; border-radius: 12px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-left: 4px solid #28a745; font-size: 0.85rem; color: #1e3a5f; }
+        .servidor-status.error { background: #fbe9e7; border-left-color: #dc3545; }
+        .servidor-status.warning { background: #fff8e1; border-left-color: #ffc107; }
+        .servidor-status i { color: #ffb347; }
+        .config-info { background: #f0f4fa; padding: 10px 18px; border-radius: 12px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: #4a5b6e; border: 1px solid #eef2f6; }
+        .config-info .tag { background: #ffb347; color: #0b2b44; padding: 2px 12px; border-radius: 20px; font-weight: 600; font-size: 0.7rem; }
+        .config-info .tag.default { background: #17a2b8; color: white; }
+        .config-info i { color: #ffb347; }
+        .refresh-btn { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: white; padding: 6px 16px; border-radius: 40px; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 0.8rem; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+        .refresh-btn:hover { background: rgba(255,255,255,0.1); border-color: #ffb347; }
+        .chart-container {
+            margin: 0 0 16px; padding: 16px; background: white; border-radius: 16px;
+            border: 1px solid #eef2f6; position: relative; height: 280px;
+        }
+        .chart-container canvas { width: 100% !important; height: 100% !important; }
+        .aviso-banner {
+            padding: 12px 18px; border-radius: 14px; margin-bottom: 10px;
+            display: flex; align-items: center; gap: 10px; font-size: 0.85rem;
+            border-left: 4px solid #ffc107; background: #fff8e1; color: #856404;
+        }
+        .aviso-banner.aviso-error { border-left-color: #dc3545; background: #fbe9e7; color: #a13d3a; }
+        .aviso-banner.aviso-info { border-left-color: #17a2b8; background: #e3f6fa; color: #0b5566; }
+        .input-stockmin {
+            width: 80px; padding: 6px 10px; border: 1px solid #dce3ec;
+            border-radius: 10px; font-size: 0.85rem; font-family: 'Inter', sans-serif;
+        }
+        .input-stockmin:focus { outline: none; border-color: #ffb347; box-shadow: 0 0 0 3px #ffb34730; }
+        .input-stockmin:disabled { opacity: 0.5; }
+        .filtros-bar {
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+            background: #f8fafc; border: 1px solid #eef2f6; border-radius: 18px;
+            padding: 16px; margin-bottom: 16px;
+        }
+        .filtro-campo { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+        .filtro-campo label { font-size: 0.72rem; font-weight: 600; color: #5f738c; text-transform: uppercase; letter-spacing: 0.3px; }
+        .filtro-campo input, .filtro-campo select {
+            padding: 8px 12px; border: 1px solid #dce3ec; border-radius: 10px;
+            font-family: 'Inter', sans-serif; font-size: 0.85rem; background: white;
+        }
+        .btn-filtrar, .btn-limpiar {
+            border: none; border-radius: 40px; padding: 9px 20px; font-weight: 700;
+            font-size: 0.85rem; cursor: pointer; font-family: 'Inter', sans-serif;
+            display: flex; align-items: center; gap: 8px; height: fit-content;
+        }
+        .btn-filtrar { background: #0b2b44; color: white; }
+        .btn-filtrar:hover { background: #1a4b6d; }
+        .btn-limpiar { background: transparent; color: #5f738c; border: 1px solid #dce3ec; }
+        .btn-limpiar:hover { background: #f0f4fa; }
+        .txt-verde { color: #28a745; font-weight: 600; }
+        .txt-rojo { color: #dc3545; font-weight: 600; }
+        .txt-naranja { color: #d68a00; font-weight: 600; }
+        .link-carta { color: #1a4b6d; font-weight: 600; text-decoration: none; }
+        .link-carta:hover { text-decoration: underline; color: #ffb347; }
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(11,43,68,0.55);
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px; z-index: 1000;
+        }
+        .modal-box {
+            background: white; border-radius: 28px; padding: 28px;
+            max-width: 720px; width: 100%; max-height: 85vh; overflow-y: auto;
+            position: relative; box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+        }
+        .modal-cerrar {
+            position: absolute; top: 18px; right: 18px; background: #f0f4fa;
+            border: none; width: 34px; height: 34px; border-radius: 50%;
+            cursor: pointer; color: #4a5b6e; font-size: 0.9rem;
+        }
+        .modal-cerrar:hover { background: #ffb34730; }
+        @media (max-width:700px){
+            .app-header{flex-direction:column;align-items:start;}
+            .header-actions{margin-left:0;width:100%;}
+            .panel{padding:16px;}
+            .report-tab-btn{font-size:0.7rem;padding:6px 12px;}
+            .stats-grid{grid-template-columns:1fr 1fr;}
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <header class="app-header">
+        <i class="fas fa-cubes logo-icon"></i>
+        <div class="brand-name">Control System <span>240</span></div>
+        <div class="header-actions">
+            <span class="badge" id="cadenaBadge"><i class="fas fa-network-wired"></i> -</span>
+            <span class="badge" id="negocioBadge"><i class="fas fa-store"></i> Sin sesión</span>
+            <button class="refresh-btn" id="btnRefrescar"><i class="fas fa-sync-alt"></i> Refrescar</button>
+            <button class="btn-outline" id="btnVolver"><i class="fas fa-arrow-left"></i> Mis Negocios</button>
+            <button class="btn-outline" id="btnCerrarSesion"><i class="fas fa-sign-out-alt"></i> Salir</button>
+        </div>
+    </header>
+
+    <div class="panel">
+        <div class="servidor-status" id="servidorStatus">
+            <i class="fas fa-database"></i>
+            <span id="estadoConexion">Conectando a Supabase...</span>
+        </div>
+
+        <div class="config-info" id="configInfo">
+            <i class="fas fa-file-code"></i>
+            <span>Configuración: <strong id="configNombre">Cargando...</strong></span>
+            <span class="tag" id="configTag">Específica</span>
+            <span id="tablasDetectadas" style="margin-left:auto;font-size:0.75rem;color:#7a8b9e;"></span>
+        </div>
+
+        <div class="report-tabs" id="reportTabs"></div>
+
+        <div id="reportesContainer">
+            <div class="loading"><i class="fas fa-spinner"></i> Cargando configuración...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        'use strict';
+
+        // ============================================================
+        // SESIÓN
+        // ============================================================
+        var sesionData = localStorage.getItem('controlSystem240_sesion');
+        if (!sesionData) { window.location.href = 'index.html'; return; }
+        var sesion;
+        try { sesion = JSON.parse(sesionData); }
+        catch(e) { window.location.href = 'index.html'; return; }
+
+        var nombreNegocio = sesion.negocio;
+        var cadenaKey = sesion.cadena;
+        var cadenaNombre = sesion.cadenaNombre || cadenaKey;
+        var configNegocio = sesion.config;
+
+        document.getElementById('cadenaBadge').innerHTML = '<i class="fas fa-network-wired"></i> ' + cadenaNombre;
+        document.getElementById('negocioBadge').innerHTML = '<i class="fas fa-store"></i> ' + nombreNegocio;
+
+        var supabaseConfig = configNegocio.supabase;
+        if (!supabaseConfig) {
+            alert('Error: No hay configuración de Supabase');
+            window.location.href = 'mi-cadena.html';
+            return;
+        }
+        var SUPABASE_URL = supabaseConfig.url;
+        var SUPABASE_KEY = supabaseConfig.anonKey || supabaseConfig.key;
+
+        // ============================================================
+        // VARIABLES GLOBALES
+        // ============================================================
+        var configEspecifica = null;
+        var reglasNegocio = {};
+        var modoPredeterminado = false;
+
+        // ============================================================
+        // CARGAR CONFIG ESPECÍFICA
+        // ============================================================
+        function cargarConfigEspecifica() {
+            return new Promise(function(resolve) {
+                var configFile = configNegocio.configEspecifica;
+                if (!configFile) {
+                    modoPredeterminado = true;
+                    document.getElementById('configNombre').textContent = 'Sin config específica';
+                    document.getElementById('configTag').textContent = 'Predeterminado';
+                    document.getElementById('configTag').classList.add('default');
+                    resolve();
+                    return;
+                }
+
+                var script = document.createElement('script');
+                script.src = configFile;
+                script.async = false;
+                document.head.appendChild(script);
+
+                script.onload = function() {
+                    if (typeof CONFIG_ESPECIFICA !== 'undefined') {
+                        configEspecifica = CONFIG_ESPECIFICA;
+                        reglasNegocio = configEspecifica.reglasNegocio || {};
+                        document.getElementById('configNombre').textContent = configFile;
+                        document.getElementById('configTag').textContent = '✓ Específica';
+                        resolve();
+                    } else {
+                        modoPredeterminado = true;
+                        resolve();
+                    }
+                };
+                script.onerror = function() {
+                    modoPredeterminado = true;
+                    document.getElementById('configNombre').textContent = 'No encontrada: ' + configFile;
+                    document.getElementById('configTag').textContent = 'Predeterminado';
+                    document.getElementById('configTag').classList.add('default');
+                    resolve();
+                };
+            });
+        }
+
+        // ============================================================
+        // GENERAR TABS (solo 3 módulos)
+        // ============================================================
+        function generarTabs() {
+            var tabsContainer = document.getElementById('reportTabs');
+
+            if (modoPredeterminado || !configEspecifica || !configEspecifica.modulos) {
+                tabsContainer.innerHTML = '';
+                document.getElementById('reportesContainer').innerHTML =
+                    '<div class="empty-state"><i class="fas fa-file-code"></i><p>Falta configuración específica con modulos.</p></div>';
+                return;
+            }
+
+            var modulos = configEspecifica.modulos;
+            var moduloTabsConfig = {
+                balanceVentas: { icon: 'fa-chart-line', label: 'Balance de Ventas' },
+                inventario:    { icon: 'fa-warehouse',  label: 'Inventario' },
+                mermas:        { icon: 'fa-trash-alt',  label: 'Mermas' }
+            };
+
+            var tabsHtml = '';
+            var primerModulo = null;
+            ['balanceVentas', 'inventario', 'mermas'].forEach(function(mKey) {
+                if (!modulos[mKey]) return;
+                var info = moduloTabsConfig[mKey];
+                tabsHtml += '<button class="report-tab-btn" data-modulo="' + mKey + '">' +
+                            '<i class="fas ' + info.icon + '"></i> ' + info.label + '</button>';
+                if (!primerModulo) primerModulo = mKey;
+            });
+
+            tabsContainer.innerHTML = tabsHtml;
+
+            var tabs = tabsContainer.querySelectorAll('.report-tab-btn');
+            tabs.forEach(function(tab) {
+                tab.addEventListener('click', function() {
+                    tabs.forEach(function(t) { t.classList.remove('active'); });
+                    this.classList.add('active');
+                    cargarModulo(this.dataset.modulo);
+                });
+            });
+
+            if (primerModulo) {
+                var firstTab = tabsContainer.querySelector('.report-tab-btn');
+                if (firstTab) {
+                    firstTab.classList.add('active');
+                    setTimeout(function() { cargarModulo(primerModulo); }, 150);
+                }
+            }
+
+            document.getElementById('tablasDetectadas').textContent = '🔍 3 módulos';
+        }
+
+        // ============================================================
+        // UTILIDADES
+        // ============================================================
+        function formatearMoneda(valor) {
+            var simbolo = (reglasNegocio && reglasNegocio.moneda) || '€';
+            return parseFloat(valor || 0).toFixed(2) + ' ' + simbolo;
+        }
+
+        function valoresUnicos(filas, campo) {
+            var set = {};
+            filas.forEach(function(f) {
+                var v = f[campo];
+                if (v !== undefined && v !== null && v !== '') set[v] = true;
+            });
+            return Object.keys(set).sort();
+        }
+
+        function aISO(fechaValor) {
+            if (!fechaValor) return '';
+            var s = String(fechaValor).trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+            var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (m) {
+                var dd = ('0' + m[1]).slice(-2);
+                var mm = ('0' + m[2]).slice(-2);
+                return m[3] + '-' + mm + '-' + dd;
+            }
+            var d = new Date(fechaValor);
+            if (isNaN(d.getTime())) return '';
+            return d.toISOString().slice(0, 10);
+        }
+
+        function dentroDeRango(fechaValor, desde, hasta) {
+            var f = aISO(fechaValor);
+            if (!f) return false;
+            if (desde && f < desde) return false;
+            if (hasta && f > hasta) return false;
+            return true;
+        }
+
+        function hoyISO() {
+            var d = new Date();
+            var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+            var dd = ('0' + d.getDate()).slice(-2);
+            return d.getFullYear() + '-' + mm + '-' + dd;
+        }
+
+        // ============================================================
+        // TRAER TODAS LAS FILAS (paginado por Range)
+        // ============================================================
+        function fetchTodasLasFilas(urlBase) {
+            var TAMANO_PAGINA = 1000;
+            var todas = [];
+            function pedirDesde(desde) {
+                return fetch(urlBase, {
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_KEY,
+                        'Range-Unit': 'items',
+                        'Range': desde + '-' + (desde + TAMANO_PAGINA - 1),
+                        'Prefer': 'count=none'
+                    }
+                }).then(function(r) {
+                    if (!r.ok && r.status !== 206) {
+                        throw new Error('HTTP ' + r.status + ' en ' + urlBase);
+                    }
+                    return r.json();
+                }).then(function(pagina) {
+                    if (!Array.isArray(pagina)) return todas;
+                    todas = todas.concat(pagina);
+                    if (pagina.length === TAMANO_PAGINA) {
+                        return pedirDesde(desde + TAMANO_PAGINA);
+                    }
+                    return todas;
+                });
+            }
+            return pedirDesde(0);
+        }
+
+        // ============================================================
+        // BARRA DE FILTROS
+        // ============================================================
+        function renderBarraFiltros(idPrefix, opciones) {
+            var html = '<div class="filtros-bar">';
+            if (opciones.fechas) {
+                html += '<div class="filtro-campo"><label>Desde</label><input type="date" id="' + idPrefix + '_desde" value="' + (opciones.desdeDefault || '') + '"></div>';
+                html += '<div class="filtro-campo"><label>Hasta</label><input type="date" id="' + idPrefix + '_hasta" value="' + (opciones.hastaDefault || '') + '"></div>';
+            }
+            if (opciones.departamentos && opciones.departamentos.length) {
+                html += '<div class="filtro-campo"><label>Departamento</label><select id="' + idPrefix + '_depto"><option value="">Todos</option>';
+                opciones.departamentos.forEach(function(d) { html += '<option value="' + d + '">' + d + '</option>'; });
+                html += '</select></div>';
+            }
+            if (opciones.familias && opciones.familias.length) {
+                html += '<div class="filtro-campo"><label>Familia</label><select id="' + idPrefix + '_familia"><option value="">Todas</option>';
+                opciones.familias.forEach(function(f) { html += '<option value="' + f + '">' + f + '</option>'; });
+                html += '</select></div>';
+            }
+            if (opciones.items && opciones.items.length) {
+                html += '<div class="filtro-campo"><label>' + (opciones.itemsLabel || 'Item') + '</label><select id="' + idPrefix + '_item"><option value="">Todos</option>';
+                opciones.items.forEach(function(it) { html += '<option value="' + it.id + '">' + it.label + '</option>'; });
+                html += '</select></div>';
+            }
+            html += '<button class="btn-filtrar" id="' + idPrefix + '_buscar"><i class="fas fa-search"></i> Buscar</button>';
+            html += '<button class="btn-limpiar" id="' + idPrefix + '_limpiar"><i class="fas fa-eraser"></i> Limpiar</button>';
+            html += '</div>';
+            return html;
+        }
+
+        // ============================================================
+        // MODAL
+        // ============================================================
+        var modalOverlay = null;
+        function abrirModal(contenidoHtml) {
+            cerrarModal();
+            var overlay = document.createElement('div');
+            overlay.className = 'modal-overlay';
+            overlay.innerHTML = '<div class="modal-box"><button class="modal-cerrar" id="modalCerrarBtn"><i class="fas fa-times"></i></button>' + contenidoHtml + '</div>';
+            document.body.appendChild(overlay);
+            modalOverlay = overlay;
+            overlay.addEventListener('click', function(e) { if (e.target === overlay) cerrarModal(); });
+            document.getElementById('modalCerrarBtn').addEventListener('click', cerrarModal);
+        }
+        function cerrarModal() {
+            if (modalOverlay) { modalOverlay.remove(); modalOverlay = null; }
+        }
+
+        // ============================================================
+        // GRÁFICAS
+        // ============================================================
+        var chartInstancesModulos = {};
+        function destruirGraficoModulo(id) {
+            if (chartInstancesModulos[id]) { chartInstancesModulos[id].destroy(); delete chartInstancesModulos[id]; }
+        }
+        function renderGraficoBarrasSimple(containerId, labels, datos, titulo) {
+            var cont = document.getElementById(containerId);
+            if (!cont || typeof Chart === 'undefined') return;
+            destruirGraficoModulo(containerId);
+            cont.innerHTML = '';
+            var canvas = document.createElement('canvas');
+            cont.appendChild(canvas);
+            chartInstancesModulos[containerId] = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: { labels: labels, datasets: [{ label: titulo, data: datos, backgroundColor: '#ffb347' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: titulo } } }
+            });
+        }
+        function renderGraficoLineaSimple(containerId, labels, datos, titulo) {
+            var cont = document.getElementById(containerId);
+            if (!cont || typeof Chart === 'undefined') return;
+            destruirGraficoModulo(containerId);
+            cont.innerHTML = '';
+            var canvas = document.createElement('canvas');
+            cont.appendChild(canvas);
+            chartInstancesModulos[containerId] = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: { labels: labels, datasets: [{ label: titulo, data: datos, borderColor: '#28a745', backgroundColor: '#28a74533', tension: 0.3, fill: true }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: titulo } } }
+            });
+        }
+
+        // ============================================================
+        // DESPACHADOR
+        // ============================================================
+        function cargarModulo(mKey) {
+            if (mKey === 'balanceVentas') cargarBalanceVentas();
+            else if (mKey === 'inventario') cargarInventario();
+            else if (mKey === 'mermas') cargarMermasModulo();
+        }
+
+        // ============================================================
+        // MÓDULO 1: BALANCE DE VENTAS
+        // ============================================================
+        function cargarBalanceVentas() {
+            var container = document.getElementById('reportesContainer');
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando balance de ventas...</div>';
+
+            var cfgMod = (configEspecifica.modulos || {}).balanceVentas;
+            if (!cfgMod) { container.innerHTML = '<div class="empty-state">Módulo no configurado.</div>'; return; }
+            var T = cfgMod.tablas, C = cfgMod.columnas;
+
+            Promise.all([
+                fetchTodasLasFilas(SUPABASE_URL + T.ventas + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.ventasDetalle + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.cartas + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.cartasDetalle + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*')
+            ]).then(function(res) {
+                var ventas = res[0], ventasDet = res[1], cartas = res[2], cartasDet = res[3], productos = res[4];
+
+                var cartaPorId = {};
+                cartas.forEach(function(c) { cartaPorId[String(c[C.carta.id])] = c; });
+
+                var costoPorProducto = {};
+                productos.forEach(function(p) { costoPorProducto[String(p[C.producto.id])] = parseFloat(p[C.producto.costo] || 0); });
+
+                var costoUnitarioPorCarta = {};
+                cartasDet.forEach(function(d) {
+                    var cid = String(d[C.cartaDetalle.cartaId]);
+                    var pid = String(d[C.cartaDetalle.productoId]);
+                    var cant = parseFloat(d[C.cartaDetalle.cantidad] || 0);
+                    var costoProd = costoPorProducto[pid] || 0;
+                    costoUnitarioPorCarta[cid] = (costoUnitarioPorCarta[cid] || 0) + cant * costoProd;
+                });
+
+                var deptos = valoresUnicos(cartas, C.carta.departamento);
+                var familias = valoresUnicos(cartas, C.carta.familia);
+                var itemsOpciones = cartas.map(function(c) { return { id: c[C.carta.id], label: c[C.carta.nombre] }; });
+
+                var hoy = hoyISO();
+                var idPrefix = 'bv';
+
+                var html = '<div class="flex-between"><h2><i class="fas fa-chart-line"></i> Balance de Ventas</h2></div>';
+                html += renderBarraFiltros(idPrefix, {
+                    fechas: true, desdeDefault: hoy, hastaDefault: hoy,
+                    departamentos: deptos, familias: familias,
+                    items: itemsOpciones, itemsLabel: 'Carta técnica'
+                });
+                html += '<div class="chart-container" id="bvChart"></div>';
+                html += '<div id="bvResultados"></div>';
+                container.innerHTML = html;
+
+                function recalcular() {
+                    var desde = document.getElementById(idPrefix + '_desde').value;
+                    var hasta = document.getElementById(idPrefix + '_hasta').value;
+                    var deptoEl = document.getElementById(idPrefix + '_depto');
+                    var familiaEl = document.getElementById(idPrefix + '_familia');
+                    var itemEl = document.getElementById(idPrefix + '_item');
+                    var depto = deptoEl ? deptoEl.value : '';
+                    var familia = familiaEl ? familiaEl.value : '';
+                    var itemSel = itemEl ? itemEl.value : '';
+
+                    var idsVentasValidas = {};
+                    ventas.forEach(function(v) {
+                        if (!dentroDeRango(v[C.venta.fecha], desde, hasta)) return;
+                        if (depto && v[C.venta.departamento] !== depto) return;
+                        idsVentasValidas[String(v[C.venta.id])] = true;
+                    });
+
+                    var acumPorCarta = {};
+                    ventasDet.forEach(function(d) {
+                        var vid = String(d[C.ventaDetalle.ventaId]);
+                        if (!idsVentasValidas[vid]) return;
+                        var cid = String(d[C.ventaDetalle.cartaId]);
+                        var carta = cartaPorId[cid];
+                        if (!carta) return;
+                        if (familia && carta[C.carta.familia] !== familia) return;
+                        if (itemSel && cid !== String(itemSel)) return;
+
+                        var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
+                        var precioUnit = parseFloat(d[C.ventaDetalle.precioVenta] || carta[C.carta.precioVenta] || 0);
+                        var descuento = parseFloat(d[C.ventaDetalle.descuento] || 0);
+                        var dinero = cant * precioUnit - descuento;
+                        var costoUnit = costoUnitarioPorCarta[cid] || 0;
+                        var gasto = cant * costoUnit;
+
+                        if (!acumPorCarta[cid]) acumPorCarta[cid] = { cantidad: 0, dinero: 0, gasto: 0, ultimaFecha: '' };
+                        acumPorCarta[cid].cantidad += cant;
+                        acumPorCarta[cid].dinero += dinero;
+                        acumPorCarta[cid].gasto += gasto;
+                    });
+
+                    // Última fecha vendida por carta (independiente del rango, para info)
+                    var ultimaFechaPorCarta = {};
+                    ventasDet.forEach(function(d) {
+                        var cid = String(d[C.ventaDetalle.cartaId]);
+                        var vid = String(d[C.ventaDetalle.ventaId]);
+                        var venta = null;
+                        for (var i = 0; i < ventas.length; i++) {
+                            if (String(ventas[i][C.venta.id]) === vid) { venta = ventas[i]; break; }
+                        }
+                        if (!venta) return;
+                        var f = aISO(venta[C.venta.fecha]);
+                        if (!f) return;
+                        if (!ultimaFechaPorCarta[cid] || f > ultimaFechaPorCarta[cid]) ultimaFechaPorCarta[cid] = f;
+                    });
+
+                    var filas = Object.keys(acumPorCarta).map(function(cid) {
+                        var carta = cartaPorId[cid] || {};
+                        var a = acumPorCarta[cid];
+                        var margen = a.dinero > 0 ? ((a.dinero - a.gasto) / a.dinero * 100) : 0;
+                        // Precio de venta: se calcula desde la VENTA DETALLADA real
+                        // (dinero obtenido ÷ cantidad vendida), no desde el precio de
+                        // referencia de cartastecnicas — así siempre concuerda con
+                        // "Dinero obtenido" y "Cantidad vendida" en esta misma fila.
+                        var precioReal = a.cantidad > 0 ? (a.dinero / a.cantidad) : parseFloat(carta[C.carta.precioVenta] || 0);
+                        return {
+                            id: cid,
+                            nombre: carta[C.carta.nombre] || ('#' + cid),
+                            cantidad: a.cantidad,
+                            dinero: a.dinero,
+                            gasto: a.gasto,
+                            beneficio: a.dinero - a.gasto,
+                            margen: margen,
+                            precioVenta: precioReal,
+                            ultimaFecha: ultimaFechaPorCarta[cid] || ''
+                        };
+                    }).sort(function(a, b) { return b.dinero - a.dinero; });
+
+                    renderResultados(filas);
+                    renderGraficoBarrasSimple('bvChart',
+                        filas.slice(0, 12).map(function(f) { return f.nombre; }),
+                        filas.slice(0, 12).map(function(f) { return f.beneficio; }),
+                        'Beneficio por carta técnica');
+                }
+
+                function renderResultados(filas) {
+                    var totalCant = 0, totalDinero = 0, totalGasto = 0, totalBeneficio = 0;
+                    var filasHtml = filas.map(function(f) {
+                        totalCant += f.cantidad; totalDinero += f.dinero; totalGasto += f.gasto; totalBeneficio += f.beneficio;
+                        return '<tr>' +
+                            '<td><a href="#" class="link-carta" data-id="' + f.id + '">' + f.nombre + '</a></td>' +
+                            '<td>' + f.cantidad.toFixed(0) + '</td>' +
+                            '<td>' + formatearMoneda(f.dinero) + '</td>' +
+                            '<td>' + formatearMoneda(f.gasto) + '</td>' +
+                            '<td class="' + (f.beneficio >= 0 ? 'txt-verde' : 'txt-rojo') + '">' + formatearMoneda(f.beneficio) + '</td>' +
+                            '<td>' + f.margen.toFixed(1) + '%</td>' +
+                            '<td>' + formatearMoneda(f.precioVenta) + '</td>' +
+                            '<td>' + (f.ultimaFecha || '-') + '</td>' +
+                        '</tr>';
+                    }).join('');
+
+                    var html = '<div class="stats-grid">' +
+                        '<div class="stat-card"><div class="num">' + filas.length + '</div><div class="label">CARTAS VENDIDAS</div></div>' +
+                        '<div class="stat-card"><div class="num">' + totalCant.toFixed(0) + '</div><div class="label">UNIDADES</div></div>' +
+                        '<div class="stat-card"><div class="num green">' + formatearMoneda(totalDinero) + '</div><div class="label">DINERO OBTENIDO</div></div>' +
+                        '<div class="stat-card"><div class="num orange">' + formatearMoneda(totalGasto) + '</div><div class="label">GASTOS</div></div>' +
+                        '<div class="stat-card"><div class="num green">' + formatearMoneda(totalBeneficio) + '</div><div class="label">BENEFICIO</div></div>' +
+                        '</div>';
+
+                    html += '<div class="table-wrap"><table><thead><tr>' +
+                        '<th>Carta técnica</th><th>Cantidad vendida</th><th>Dinero obtenido</th><th>Gastos</th><th>Beneficio</th><th>% Margen</th><th>Precio de venta (real)</th><th>Última venta</th>' +
+                        '</tr></thead><tbody>' +
+                        (filasHtml || '<tr><td colspan="8" style="text-align:center;color:#7a8b9e;">Sin ventas en este rango/filtro.</td></tr>') +
+                        '</tbody></table></div>';
+
+                    document.getElementById('bvResultados').innerHTML = html;
+
+                    document.querySelectorAll('.link-carta').forEach(function(a) {
+                        a.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            abrirDetalleCarta(this.dataset.id, cartaPorId, cartasDet, productos, ventasDet, ventas, C);
+                        });
+                    });
+                }
+
+                document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
+                document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
+                    document.getElementById(idPrefix + '_desde').value = hoy;
+                    document.getElementById(idPrefix + '_hasta').value = hoy;
+                    if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
+                    if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
+                    if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
+                    recalcular();
+                });
+
+                recalcular();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
+            });
+        }
+
+        function abrirDetalleCarta(cartaId, cartaPorId, cartasDet, productos, ventasDet, ventas, C) {
+            var carta = cartaPorId[String(cartaId)] || {};
+            var productoPorId = {};
+            productos.forEach(function(p) { productoPorId[String(p[C.producto.id])] = p; });
+            var ventaPorId = {};
+            ventas.forEach(function(v) { ventaPorId[String(v[C.venta.id])] = v; });
+
+            var ingredientes = cartasDet.filter(function(d) { return String(d[C.cartaDetalle.cartaId]) === String(cartaId); });
+            var costoTotal = 0;
+            var filasIngredientes = ingredientes.map(function(d) {
+                var pid = String(d[C.cartaDetalle.productoId]);
+                var prod = productoPorId[pid] || {};
+                var cant = parseFloat(d[C.cartaDetalle.cantidad] || 0);
+                var costoUnit = parseFloat(prod[C.producto.costo] || 0);
+                costoTotal += cant * costoUnit;
+                return '<tr><td>' + (prod[C.producto.nombre] || pid) + '</td><td>' + cant + '</td><td>' + formatearMoneda(costoUnit) + '</td><td>' + formatearMoneda(cant * costoUnit) + '</td></tr>';
+            }).join('');
+
+            var porFecha = {};
+            ventasDet.forEach(function(d) {
+                if (String(d[C.ventaDetalle.cartaId]) !== String(cartaId)) return;
+                var venta = ventaPorId[String(d[C.ventaDetalle.ventaId])];
+                if (!venta) return;
+                var fecha = aISO(venta[C.venta.fecha]);
+                if (!fecha) return;
+                var cant = parseFloat(d[C.ventaDetalle.cantidad] || 0);
+                var precio = parseFloat(d[C.ventaDetalle.precioVenta] || carta[C.carta.precioVenta] || 0);
+                porFecha[fecha] = (porFecha[fecha] || 0) + cant * precio;
+            });
+            var fechas = Object.keys(porFecha).sort();
+
+            var precioVenta = parseFloat(carta[C.carta.precioVenta] || 0);
+            var beneficioUnitario = precioVenta - costoTotal;
+
+            var html = '<h2><i class="fas fa-receipt"></i> ' + (carta[C.carta.nombre] || cartaId) + '</h2>' +
+                '<div class="stats-grid" style="margin-top:12px;">' +
+                '<div class="stat-card"><div class="num">' + formatearMoneda(precioVenta) + '</div><div class="label">PRECIO DE VENTA</div></div>' +
+                '<div class="stat-card"><div class="num orange">' + formatearMoneda(costoTotal) + '</div><div class="label">GASTO (RECETA)</div></div>' +
+                '<div class="stat-card"><div class="num ' + (beneficioUnitario >= 0 ? 'green' : '') + '">' + formatearMoneda(beneficioUnitario) + '</div><div class="label">BENEFICIO UNITARIO</div></div>' +
+                '</div>' +
+                '<h3 style="margin:16px 0 8px;font-size:1rem;color:#0b2b44;">Receta (ingredientes)</h3>' +
+                '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Costo unitario</th><th>Subtotal</th></tr></thead>' +
+                '<tbody>' + (filasIngredientes || '<tr><td colspan="4" style="text-align:center;color:#7a8b9e;">Sin ingredientes registrados.</td></tr>') + '</tbody></table></div>' +
+                '<h3 style="margin:16px 0 8px;font-size:1rem;color:#0b2b44;">Rendimiento en el tiempo</h3>' +
+                '<div class="chart-container" id="modalChart" style="height:220px;"></div>';
+
+            abrirModal(html);
+            renderGraficoLineaSimple('modalChart', fechas, fechas.map(function(f) { return porFecha[f]; }), 'Dinero obtenido por día');
+        }
+
+        // ============================================================
+        // MÓDULO 2: INVENTARIO
+        // ============================================================
+        function cargarInventario() {
+            var container = document.getElementById('reportesContainer');
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando inventario...</div>';
+
+            var cfgMod = (configEspecifica.modulos || {}).inventario;
+            if (!cfgMod) { container.innerHTML = '<div class="empty-state">Módulo no configurado.</div>'; return; }
+            var T = cfgMod.tablas, C = cfgMod.columnas;
+
+            fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*').then(function(productos) {
+                var deptos = valoresUnicos(productos, C.departamento);
+                var familias = valoresUnicos(productos, C.familia);
+                var itemsOpciones = productos.map(function(p) { return { id: p[C.id], label: p[C.nombre] }; });
+
+                var idPrefix = 'inv';
+                var html = '<div class="flex-between"><h2><i class="fas fa-warehouse"></i> Inventario</h2></div>';
+                html += renderBarraFiltros(idPrefix, {
+                    fechas: false,
+                    departamentos: deptos, familias: familias,
+                    items: itemsOpciones, itemsLabel: 'Producto'
+                });
+                html += '<div class="chart-container" id="invChart"></div>';
+                html += '<div id="invResultados"></div>';
+                container.innerHTML = html;
+
+                function recalcular() {
+                    var deptoEl = document.getElementById(idPrefix + '_depto');
+                    var familiaEl = document.getElementById(idPrefix + '_familia');
+                    var itemEl = document.getElementById(idPrefix + '_item');
+                    var depto = deptoEl ? deptoEl.value : '';
+                    var familia = familiaEl ? familiaEl.value : '';
+                    var itemSel = itemEl ? itemEl.value : '';
+
+                    var filtrados = productos.filter(function(p) {
+                        if (depto && p[C.departamento] !== depto) return false;
+                        if (familia && p[C.familia] !== familia) return false;
+                        if (itemSel && String(p[C.id]) !== String(itemSel)) return false;
+                        return true;
+                    });
+
+                    var alertas = filtrados.filter(function(p) {
+                        var actual = parseFloat(p[C.stockActual] || 0);
+                        var minimo = parseFloat(p[C.stockMinimo] || 0);
+                        return actual <= 0 || actual <= minimo;
+                    });
+
+                    var htmlAlertas = '';
+                    alertas.slice(0, 8).forEach(function(p) {
+                        var actual = parseFloat(p[C.stockActual] || 0);
+                        var minimo = parseFloat(p[C.stockMinimo] || 0);
+                        var clase = actual <= 0 ? 'aviso-error' : '';
+                        htmlAlertas += '<div class="aviso-banner ' + clase + '"><i class="fas fa-exclamation-triangle"></i> ' +
+                            (actual <= 0 ? 'Agotado: ' : 'Stock bajo: ') + (p[C.nombre] || p[C.id]) +
+                            ' (' + actual + ' / mín. ' + minimo + ')</div>';
+                    });
+                    if (alertas.length > 8) htmlAlertas += '<div class="aviso-banner aviso-info">+' + (alertas.length - 8) + ' alertas más</div>';
+
+                    var filasHtml = filtrados.map(function(p) {
+                        var actual = parseFloat(p[C.stockActual] || 0);
+                        var minimo = parseFloat(p[C.stockMinimo] || 0);
+                        var estado = actual <= 0 ? '<span class="txt-rojo">Agotado</span>' : (actual <= minimo ? '<span class="txt-naranja">Bajo</span>' : '<span class="txt-verde">OK</span>');
+                        return '<tr><td>' + (p[C.nombre] || '') + '</td><td>' + (p[C.unidad] || '') + '</td>' +
+                            '<td>' + actual + '</td>' +
+                            '<td><input type="number" step="any" class="input-stockmin" data-id="' + p[C.id] + '" value="' + minimo + '"></td>' +
+                            '<td>' + estado + '</td></tr>';
+                    }).join('');
+
+                    document.getElementById('invResultados').innerHTML = htmlAlertas +
+                        '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>Unidad</th><th>Stock actual</th><th>Stock mínimo (editable)</th><th>Estado</th></tr></thead>' +
+                        '<tbody>' + (filasHtml || '<tr><td colspan="5" style="text-align:center;color:#7a8b9e;">Sin productos.</td></tr>') + '</tbody></table></div>';
+
+                    document.querySelectorAll('.input-stockmin').forEach(function(input) {
+                        input.addEventListener('change', function() {
+                            guardarStockMinimo(this.dataset.id, parseFloat(this.value || 0), this);
+                        });
+                    });
+
+                    var top = filtrados.slice().sort(function(a, b) { return parseFloat(b[C.stockActual] || 0) - parseFloat(a[C.stockActual] || 0); }).slice(0, 15);
+                    renderGraficoBarrasSimple('invChart', top.map(function(p) { return p[C.nombre]; }), top.map(function(p) { return parseFloat(p[C.stockActual] || 0); }), 'Stock actual por producto');
+                }
+
+                function guardarStockMinimo(id, nuevoValor, inputEl) {
+                    inputEl.disabled = true;
+                    var body = {};
+                    body[C.stockMinimo] = nuevoValor;
+                    fetch(SUPABASE_URL + T.productos + '?' + C.id + '=eq.' + encodeURIComponent(id), {
+                        method: 'PATCH',
+                        headers: {
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': 'Bearer ' + SUPABASE_KEY,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=minimal'
+                        },
+                        body: JSON.stringify(body)
+                    }).then(function(r) {
+                        inputEl.disabled = false;
+                        if (!r.ok) {
+                            alert(r.status === 401 || r.status === 403
+                                ? 'No se pudo guardar: falta permiso UPDATE en Supabase para productos.'
+                                : 'No se pudo guardar (error ' + r.status + ').');
+                            return;
+                        }
+                        var prod = productos.filter(function(p) { return String(p[C.id]) === String(id); })[0];
+                        if (prod) { prod[C.stockMinimo] = nuevoValor; }
+                        recalcular();
+                    }).catch(function() {
+                        inputEl.disabled = false;
+                        alert('No se pudo guardar (sin conexión).');
+                    });
+                }
+
+                document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
+                document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
+                    if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
+                    if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
+                    if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
+                    recalcular();
+                });
+
+                recalcular();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
+            });
+        }
+
+        // ============================================================
+        // MÓDULO 3: MERMAS
+        // ============================================================
+        function cargarMermasModulo() {
+            var container = document.getElementById('reportesContainer');
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Cargando mermas...</div>';
+
+            var cfgMod = (configEspecifica.modulos || {}).mermas;
+            if (!cfgMod) { container.innerHTML = '<div class="empty-state">Módulo no configurado.</div>'; return; }
+            var T = cfgMod.tablas, C = cfgMod.columnas;
+
+            Promise.all([
+                fetchTodasLasFilas(SUPABASE_URL + T.mermas + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.mermasDetalle + '?select=*'),
+                fetchTodasLasFilas(SUPABASE_URL + T.productos + '?select=*')
+            ]).then(function(res) {
+                var mermas = res[0], mermasDet = res[1], productos = res[2];
+                var mermaPorId = {};
+                mermas.forEach(function(m) { mermaPorId[String(m[C.merma.id])] = m; });
+                var productoPorId = {};
+                productos.forEach(function(p) { productoPorId[String(p[C.producto.id])] = p; });
+
+                var deptos = valoresUnicos(mermas, C.merma.departamento);
+                var familias = valoresUnicos(productos, C.producto.familia);
+                var itemsOpciones = productos.map(function(p) { return { id: p[C.producto.id], label: p[C.producto.nombre] }; });
+
+                var hoy = hoyISO();
+                var idPrefix = 'mer';
+
+                var html = '<div class="flex-between"><h2><i class="fas fa-trash-alt"></i> Mermas</h2></div>';
+                html += renderBarraFiltros(idPrefix, {
+                    fechas: true, desdeDefault: hoy, hastaDefault: hoy,
+                    departamentos: deptos, familias: familias,
+                    items: itemsOpciones, itemsLabel: 'Producto'
+                });
+                html += '<div class="chart-container" id="merChart"></div>';
+                html += '<div id="merResultados"></div>';
+                container.innerHTML = html;
+
+                function recalcular() {
+                    var desde = document.getElementById(idPrefix + '_desde').value;
+                    var hasta = document.getElementById(idPrefix + '_hasta').value;
+                    var deptoEl = document.getElementById(idPrefix + '_depto');
+                    var familiaEl = document.getElementById(idPrefix + '_familia');
+                    var itemEl = document.getElementById(idPrefix + '_item');
+                    var depto = deptoEl ? deptoEl.value : '';
+                    var familia = familiaEl ? familiaEl.value : '';
+                    var itemSel = itemEl ? itemEl.value : '';
+
+                    var idsValidos = {};
+                    mermas.forEach(function(m) {
+                        if (!dentroDeRango(m[C.merma.fecha], desde, hasta)) return;
+                        if (depto && m[C.merma.departamento] !== depto) return;
+                        idsValidos[String(m[C.merma.id])] = true;
+                    });
+
+                    var porDia = {};
+                    var totalCostoPerdido = 0;
+                    var filasDet = mermasDet.filter(function(d) {
+                        if (!idsValidos[String(d[C.mermaDetalle.mermaId])]) return false;
+                        var prod = productoPorId[String(d[C.mermaDetalle.productoId])] || {};
+                        if (familia && prod[C.producto.familia] !== familia) return false;
+                        if (itemSel && String(d[C.mermaDetalle.productoId]) !== String(itemSel)) return false;
+                        return true;
+                    });
+
+                    var filasHtml = filasDet.map(function(d) {
+                        var merma = mermaPorId[String(d[C.mermaDetalle.mermaId])] || {};
+                        var prod = productoPorId[String(d[C.mermaDetalle.productoId])] || {};
+                        var fecha = aISO(merma[C.merma.fecha]);
+                        var cant = parseFloat(d[C.mermaDetalle.cantidad] || 0);
+                        var costoUnit = parseFloat(prod[C.producto.costo] || 0);
+                        var costoPerdido = cant * costoUnit;
+                        totalCostoPerdido += costoPerdido;
+                        if (fecha) porDia[fecha] = (porDia[fecha] || 0) + cant;
+                        return '<tr><td>' + fecha + '</td><td>' + (prod[C.producto.nombre] || '') + '</td><td>' + cant + '</td><td>' + (d[C.mermaDetalle.motivo] || merma[C.merma.motivo] || '') + '</td><td>' + formatearMoneda(costoPerdido) + '</td><td>' + (merma[C.merma.observaciones] || '') + '</td></tr>';
+                    });
+
+                    var totalUnidades = filasDet.reduce(function(a, d) { return a + parseFloat(d[C.mermaDetalle.cantidad] || 0); }, 0);
+
+                    document.getElementById('merResultados').innerHTML =
+                        '<div class="stats-grid">' +
+                        '<div class="stat-card"><div class="num">' + filasDet.length + '</div><div class="label">REGISTROS</div></div>' +
+                        '<div class="stat-card"><div class="num orange">' + totalUnidades.toFixed(0) + '</div><div class="label">UNIDADES MERMADAS</div></div>' +
+                        '<div class="stat-card"><div class="num orange">' + formatearMoneda(totalCostoPerdido) + '</div><div class="label">COSTO PERDIDO</div></div>' +
+                        '</div>' +
+                        '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Motivo</th><th>Costo perdido</th><th>Observaciones</th></tr></thead>' +
+                        '<tbody>' + (filasHtml.join('') || '<tr><td colspan="6" style="text-align:center;color:#7a8b9e;">Sin mermas en este rango/filtro.</td></tr>') + '</tbody></table></div>';
+
+                    var dias = Object.keys(porDia).sort();
+                    renderGraficoLineaSimple('merChart', dias, dias.map(function(d) { return porDia[d]; }), 'Unidades mermadas por día');
+                }
+
+                document.getElementById(idPrefix + '_buscar').addEventListener('click', recalcular);
+                document.getElementById(idPrefix + '_limpiar').addEventListener('click', function() {
+                    document.getElementById(idPrefix + '_desde').value = hoy;
+                    document.getElementById(idPrefix + '_hasta').value = hoy;
+                    if (document.getElementById(idPrefix + '_depto')) document.getElementById(idPrefix + '_depto').value = '';
+                    if (document.getElementById(idPrefix + '_familia')) document.getElementById(idPrefix + '_familia').value = '';
+                    if (document.getElementById(idPrefix + '_item')) document.getElementById(idPrefix + '_item').value = '';
+                    recalcular();
+                });
+
+                recalcular();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error: ' + err.message + '</p></div>';
+            });
+        }
+
+        // ============================================================
+        // BOTONES
+        // ============================================================
+        document.getElementById('btnCerrarSesion').addEventListener('click', function() {
+            localStorage.removeItem('controlSystem240_cadena');
+            localStorage.removeItem('controlSystem240_sesion');
+            window.location.href = 'index.html';
+        });
+
+        document.getElementById('btnVolver').addEventListener('click', function() {
+            localStorage.removeItem('controlSystem240_sesion');
+            window.location.href = 'mi-cadena.html';
+        });
+
+        document.getElementById('btnRefrescar').addEventListener('click', function() {
+            var activeTab = document.querySelector('.report-tab-btn.active');
+            if (activeTab && activeTab.dataset.modulo) {
+                cargarModulo(activeTab.dataset.modulo);
+            } else {
+                location.reload();
+            }
+        });
+
+        // ============================================================
+        // INICIALIZAR
+        // ============================================================
+        function init() {
+            cargarConfigEspecifica()
+                .then(function() {
+                    generarTabs();
+                    document.getElementById('estadoConexion').innerHTML =
+                        '<i class="fas fa-check-circle" style="color:#28a745;"></i> Conectado a Supabase';
+                    document.getElementById('servidorStatus').className = 'servidor-status';
+                })
+                .catch(function(err) {
+                    document.getElementById('estadoConexion').innerHTML =
+                        '<i class="fas fa-exclamation-triangle" style="color:#ffc107;"></i> Error: ' + err.message;
+                    document.getElementById('servidorStatus').className = 'servidor-status error';
+                });
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>

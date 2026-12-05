@@ -1,0 +1,107 @@
+name: Build Windows desktop installer
+
+on:
+  push:
+    branches:
+      - rebuild/activate-tenant-extensions
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "desktop_sync/**"
+      - "app.ico"
+      - ".github/workflows/build-windows-installer.yml"
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a publicar, por ejemplo 0.1.1"
+        required: true
+        default: "0.1.1"
+        type: string
+
+concurrency:
+  group: cs240-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pyinstaller requests pywin32 pytest
+      - name: Test single-writer coordination
+        run: python -m pytest -q space/tests/test_writer_guard.py space/tests/test_desktop_sync_snapshot.py
+      - name: Validate PowerShell installer scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @("desktop_sync/install.ps1", "desktop_sync/update.ps1", "desktop_sync/run-sync.ps1", "desktop_sync/reconfigure.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $errors | Format-List; throw "PowerShell syntax validation failed: $file" }
+          }
+      - name: Build standalone Windows executable
+        run: pyinstaller --noconfirm --clean --onefile --icon app.ico --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
+      - name: Build Windows desktop manager GUI
+        run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Manager --hidden-import win32crypt --hidden-import pywintypes desktop_sync/manager.py
+      - name: Write installer version
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } elseif ("${{ github.event.head_commit.message }}".Contains("[release-desktop]")) { "0.1.2" } else { "0.1.0" }
+          Set-Content -Path dist/version.txt -Value $version -NoNewline
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Setup.exe
+        shell: pwsh
+        run: |
+          $env:CS240_APP_VERSION = (Get-Content dist/version.txt -Raw).Trim()
+          iscc desktop_sync/ControlSystem240.iss
+      - name: Smoke-test installed executable and uninstaller
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "dist/setup/ControlSystem240-Setup.exe").Path
+          Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          $root = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
+          $exe = Join-Path $root "ControlSystem240.exe"
+          if (-not (Test-Path $exe)) { throw "The installer did not install ControlSystem240.exe" }
+          $manager = Join-Path $root "ControlSystem240Manager.exe"
+          if (-not (Test-Path $manager)) { throw "The installer did not install ControlSystem240Manager.exe" }
+          $installedVersion = (& $exe --version).Trim()
+          $expectedVersion = (Get-Content (Join-Path $root "version.txt") -Raw).Trim()
+          if ($installedVersion -ne $expectedVersion) { throw "Installed version mismatch: $installedVersion != $expectedVersion" }
+          if (-not (Test-Path (Join-Path $root "update.ps1"))) { throw "Updater script missing after installation" }
+          # Updater is syntax-checked above; do not call the live update service from an installer smoke test.
+          $uninstaller = Join-Path $root "unins000.exe"
+          if (-not (Test-Path $uninstaller)) { throw "Inno Setup uninstaller missing" }
+          Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          if (Test-Path $exe) { throw "Uninstall smoke test left the application executable behind" }
+      - name: Generate installer checksum
+        shell: pwsh
+        run: (Get-FileHash dist/setup/ControlSystem240-Setup.exe -Algorithm SHA256).Hash.ToLower() + "  ControlSystem240-Setup.exe" | Set-Content dist/setup/SHA256SUMS.txt
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ControlSystem240-Windows-Installer
+          path: |
+            dist/setup/ControlSystem240-Setup.exe
+            dist/setup/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-desktop]')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 240 Control System ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.2') }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.2') }}
+          target_commitish: ${{ github.sha }}
+          overwrite_files: true
+          files: |
+            dist/setup/ControlSystem240-Setup.exe
+            dist/setup/SHA256SUMS.txt

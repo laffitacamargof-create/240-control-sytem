@@ -1,0 +1,323 @@
+name: Deploy 240 Control System to Hugging Face
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "space/**"
+      - "desktop_sync/**"
+      - ".github/workflows/deploy-huggingface-space.yml"
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "space/**"
+      - "desktop_sync/**"
+      - ".github/workflows/deploy-huggingface-space.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controlsystem240-hf-deploy-v3
+  cancel-in-progress: true
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout deployment branch
+        uses: actions/checkout@v4
+
+      - name: Download the private Access database from Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python -m pip install --upgrade "huggingface_hub<2.0,>=1.16.1"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi, hf_hub_download
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN repository secret is not configured")
+          repo_id = os.environ["HF_SPACE_ID"]
+          api = HfApi(token=token)
+          info = api.repo_info(repo_id=repo_id, repo_type="space")
+          if not getattr(info, "private", False):
+              raise SystemExit("Refusing to download business data: the Hugging Face Space must remain private.")
+          target = Path(os.environ["RUNNER_TEMP"]) / "private-data"
+          target.mkdir(parents=True, exist_ok=True)
+          path = hf_hub_download(repo_id=repo_id, repo_type="space", filename="data.CAB", token=token, local_dir=str(target))
+          if not Path(path).is_file() or Path(path).stat().st_size < 1000:
+              raise SystemExit("Private Access database download failed or returned an invalid file.")
+          print("Private database retrieved for tests and deployment; it is not stored in the repository checkout.")
+          PY
+
+      - name: Set up supported Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.12"
+          cache: pip
+          cache-dependency-path: space/requirements.txt
+
+      - name: Validate Gradio Server deployment source
+        run: |
+          test -f space/README.md
+          test -f space/app.py
+          test -f space/requirements.txt
+          test -f space/packages.txt
+          ! test -f space/Dockerfile
+
+      - name: Validate frontend JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          html = open('space/static/index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          open('/tmp/controlsystem240.js', 'w', encoding='utf-8').write('\n'.join(scripts))
+          PY
+          node --check /tmp/controlsystem240.js
+
+      - name: Validate Android PWA assets
+        run: |
+          python -m json.tool space/static/manifest.webmanifest > /dev/null
+          node --check space/static/sw.js
+
+      - name: Validate Windows desktop sync client
+        run: python -m py_compile desktop_sync/sync_client.py
+
+      - name: Install Access database reader
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mdbtools
+
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r space/requirements.txt
+
+      - name: Install Gradio Server SDK for entrypoint smoke test
+        run: python -m pip install "gradio==6.19.0"
+
+      - name: Smoke-test the actual Gradio Server entrypoint
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-entrypoint-smoke
+          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
+          CS240_AUTH_REQUIRED: "0"
+          CS240_SUPABASE_SYNC: "0"
+          CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
+          CS240_HF_DATA_TOKEN: ${{ secrets.HF_TOKEN }}
+          CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
+        run: |
+          python - <<'PY'
+          import runpy
+          from fastapi.testclient import TestClient
+          namespace = runpy.run_path("space/app.py", run_name="cs240_space_entrypoint_test")
+          app = namespace["application"]
+          with TestClient(app) as client:
+              page = client.get("/")
+              assert page.status_code == 200, page.status_code
+              assert "text/html" in page.headers.get("content-type", "")
+              health = client.get("/api/health")
+              assert health.status_code == 200, health.text
+              data = health.json()
+              assert data.get("ok") is True, data
+              assert data.get("tables", 0) > 0 and data.get("products", 0) > 0, data
+              print({"ui": page.status_code, "health": data})
+          PY
+
+      - name: Run API integration tests against the original database
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
+          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
+          CS240_AUTH_REQUIRED: "0"
+          CS240_SUPABASE_SYNC: "0"
+          CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
+          CS240_HF_DATA_TOKEN: ${{ secrets.HF_TOKEN }}
+          CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
+        run: pytest -q space/tests
+
+      - name: Sync optional application secrets to private Space
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ELTOQUE_API_TOKEN: ${{ secrets.ELTOQUE_API_TOKEN }}
+          CS240_GENERAL_LICENSE: ${{ secrets.CS240_GENERAL_LICENSE }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          token = os.environ["HF_TOKEN"]
+          space_id = os.environ["HF_SPACE_ID"]
+          api = HfApi(token=token)
+          configured = []
+          for key in ("ELTOQUE_API_TOKEN", "CS240_GENERAL_LICENSE"):
+              value = os.environ.get(key, "").strip()
+              if value:
+                  api.add_space_secret(repo_id=space_id, key=key, value=value, token=token)
+                  configured.append(key)
+          if os.environ.get("CS240_GENERAL_LICENSE", "").strip():
+              api.add_space_variable(
+                  repo_id=space_id,
+                  key="CS240_REQUIRE_GENERAL_LICENSE",
+                  value="1",
+                  token=token,
+              )
+          missing = [key for key in ("ELTOQUE_API_TOKEN", "CS240_GENERAL_LICENSE") if not os.environ.get(key, "").strip()]
+          print("Synced private Space secrets:", configured or "none")
+          print("GitHub Actions secrets still missing:", missing or "none")
+          PY
+
+      - name: Upload server to private Hugging Face Space
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+          CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
+          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN repository secret is not configured")
+          api = HfApi(token=token)
+          space_id = os.environ["HF_SPACE_ID"]
+          info = api.repo_info(repo_id=space_id, repo_type="space")
+          if not getattr(info, "private", False):
+              raise SystemExit("Refusing to upload the business database: the Space must remain private.")
+          # Provision a dedicated private dataset for tenant CAB snapshots.
+          data_repo_id = os.environ["CS240_DATA_REPO_ID"]
+          try:
+              data_info = api.repo_info(repo_id=data_repo_id, repo_type="dataset")
+          except Exception:
+              api.create_repo(repo_id=data_repo_id, repo_type="dataset", private=True, exist_ok=True)
+              data_info = api.repo_info(repo_id=data_repo_id, repo_type="dataset")
+          if not getattr(data_info, "private", False):
+              raise SystemExit("Refusing to store tenant databases: the dataset must remain private.")
+          # The runtime needs a write-capable token to publish tenant-scoped CAB snapshots.
+          api.add_space_secret(repo_id=space_id, key="CS240_HF_DATA_TOKEN", value=token)
+          api.add_space_variable(repo_id=space_id, key="CS240_DATA_REPO_ID", value=data_repo_id)
+          # Gradio custom frontend and writable ephemeral SQLite path on free ZeroGPU.
+          try:
+              api.delete_space_variable(repo_id=space_id, key="GRADIO_HOT_RELOAD")
+          except Exception:
+              pass
+          for key, value in {
+              "GRADIO_SSR_MODE": "false",
+              "CS240_DATA_DIR": "/tmp/cs240-data",
+          }.items():
+              try:
+                  api.delete_space_variable(repo_id=space_id, key=key)
+              except Exception:
+                  pass
+              api.add_space_variable(repo_id=space_id, key=key, value=value)
+          api.upload_folder(
+              folder_path="space",
+              repo_id=space_id,
+              repo_type="space",
+              commit_message="Deploy 240 Control System with Gradio Server and ZeroGPU",
+              ignore_patterns=[
+                  ".git/**", ".github/**", "Dockerfile", "**/*.mdb", "**/*.MDB",
+                  "**/*.cab", "**/*.CAB", "**/*.rar", "**/*.exe",
+                  "**/*.dll", "**/*.pdb", "**/.env", "**/*secret*"
+              ],
+          )
+          api.upload_file(
+              path_or_fileobj=os.environ["CS240_ACCESS_DB"],
+              path_in_repo="data.CAB",
+              repo_id=space_id,
+              repo_type="space",
+              commit_message="Attach original Access database to private Space",
+          )
+          for stale in ("dockerfile", "server.js", "package.json", "apt.txt"):
+              try:
+                  api.delete_file(
+                      path_in_repo=stale,
+                      repo_id=space_id,
+                      repo_type="space",
+                      commit_message="Remove obsolete runtime configuration",
+                  )
+              except Exception:
+                  pass
+          print("Gradio application and private Access database uploaded.")
+          PY
+
+      - name: Wait for Hugging Face startup and capture logs
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space_id = os.environ["HF_SPACE_ID"]
+          runtime = api.wait_for_space(repo_id=space_id, timeout=180, poll_interval=5)
+          print("Space runtime stage:", runtime.stage)
+          for label, build in (("BUILD LOGS", True), ("RUNTIME LOGS", False)):
+              try:
+                  lines = list(api.fetch_space_logs(repo_id=space_id, build=build, follow=False))
+                  print(f"===== {label} =====")
+                  print("\\n".join(lines[-160:]) if lines else "No logs returned.")
+              except Exception as exc:
+                  print(f"{label} unavailable:", type(exc).__name__, str(exc)[:500])
+          PY
+
+      - name: Verify deployed interface, API and database
+        if: github.event_name != 'pull_request'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: francilaffita1027/controlsystem240
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request, urllib.error
+          owner, name = os.environ["HF_SPACE_ID"].split("/", 1)
+          base = f"https://{owner}-{name}.hf.space"
+          headers = {"Authorization": "Bearer " + os.environ["HF_TOKEN"]}
+          last_error = "Space did not become healthy"
+          for attempt in range(6):
+              try:
+                  probe_req = urllib.request.Request(base + "/api/health", headers=headers)
+                  with urllib.request.urlopen(probe_req, timeout=5) as probe:
+                      print("API_HEALTH_PROBE", probe.status, probe.read().decode("utf-8", "replace")[:1000])
+                  page_req = urllib.request.Request(base + "/", headers=headers)
+                  with urllib.request.urlopen(page_req, timeout=5) as response:
+                      page = response.read().decode("utf-8", "replace")
+                      assert response.status == 200
+                      assert "text/html" in response.headers.get("Content-Type", "")
+                      assert "loginForm" in page and "240 CONTROL SYSTEM" in page
+                  auth_req = urllib.request.Request(base + "/api/auth/me", headers=headers)
+                  try:
+                      urllib.request.urlopen(auth_req, timeout=5)
+                      raise SystemExit("Unauthenticated API access was unexpectedly allowed")
+                  except urllib.error.HTTPError as exc:
+                      if exc.code != 401:
+                          raise
+                  health_req = urllib.request.Request(base + "/api/health", headers=headers)
+                  with urllib.request.urlopen(health_req, timeout=5) as response:
+                      data = json.loads(response.read())
+                  if data.get("ok") is True and data.get("tables", 0) > 0 and data.get("products", 0) > 0:
+                      print(json.dumps({"interface":"ok","login_form":"present","auth_guard":"ok","health":data}, ensure_ascii=False))
+                      break
+                  last_error = "Unexpected health response: " + repr(data)[:300]
+              except urllib.error.HTTPError as exc:
+                  body = exc.read().decode("utf-8", "replace")[:500]
+                  last_error = f"{base} request HTTP {exc.code}: {body}"
+                  if exc.code in (401, 403):
+                      raise SystemExit("HF_TOKEN cannot access the private Space: " + last_error)
+              except Exception as exc:
+                  last_error = type(exc).__name__ + ": " + str(exc)[:180]
+              time.sleep(5)
+          else:
+              raise SystemExit("Space verification failed: " + last_error)
+          PY
+
+# Rebuild deployment after read-only API, scoped MCP, paginated reports, per-business UI metadata and telemetry fix in every entrypoint and desktop-only write-policy tests.

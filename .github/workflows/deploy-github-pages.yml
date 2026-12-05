@@ -1,0 +1,65 @@
+name: Deploy Control System 240 interface to GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "space/static/**"
+      - "index.html"
+      - ".github/workflows/deploy-github-pages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cs240-github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout deployment branch
+        uses: actions/checkout@v4
+      - name: Build static interface only
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -R space/static/. _site/
+          test -s _site/index.html
+          python - <<'PY'
+          from pathlib import Path
+          forbidden = [p for p in Path('_site').rglob('*') if p.is_file() and p.suffix.lower() in {'.cab', '.mdb', '.env'}]
+          if forbidden:
+              raise SystemExit(f'Private files found in Pages artifact: {forbidden}')
+          PY
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('_site/index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          Path('/tmp/cs240-pages.js').write_text('\n'.join(scripts), encoding='utf-8')
+          PY
+          node --check /tmp/cs240-pages.js
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+# Trigger deployment verification after confirming Pages configuration.

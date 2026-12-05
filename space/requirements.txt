@@ -1,0 +1,9 @@
+fastapi==0.165.1
+uvicorn[standard]==0.34.0
+pydantic==2.11.10
+pytest==8.3.4
+httpx==0.28.1
+bcrypt==4.2.1
+requests==2.32.5
+gradio==6.19.0
+huggingface_hub>=1.27.0,<2.0
