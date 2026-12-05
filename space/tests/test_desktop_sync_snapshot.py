@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).parents[2] / "desktop_sync" / "sync_client.py"
+sys.path.insert(0, str(MODULE_PATH.parent))
 SPEC = importlib.util.spec_from_file_location("cs240_sync_client_test", MODULE_PATH)
 sync = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
