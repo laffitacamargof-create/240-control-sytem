@@ -1029,4 +1029,59 @@ init();
 })();
 </script>
 
+
+<style>
+#cs240DesktopLink{position:fixed;left:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#fff;color:#173b5b;font-weight:700;box-shadow:0 8px 26px #10243b22;cursor:pointer}
+#cs240DesktopBox{display:none;position:fixed;left:14px;bottom:72px;z-index:95;width:min(440px,calc(100vw - 28px));background:white;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 18px 50px #10243b33;padding:16px;color:#172536}
+#cs240DesktopBox input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin:7px 0}
+#cs240DesktopBox button{border:1px solid #cbd5e1;border-radius:8px;padding:8px 11px;cursor:pointer;background:#f8fafc}
+#cs240DesktopBox .primary{background:#245fc5;color:white;border-color:#245fc5}
+#cs240DesktopToken{overflow-wrap:anywhere;font-family:monospace;background:#f1f5f9;padding:10px;border-radius:8px;user-select:all}
+</style>
+<button id="cs240DesktopLink" type="button">Vincular escritorio</button>
+<div id="cs240DesktopBox" role="dialog" aria-label="Vincular escritorio">
+ <strong>Sincronización de escritorio</strong>
+ <p class="pc-muted">Emite un token limitado al negocio que tienes abierto. El token solo se muestra al crearlo; guárdalo en el sincronizador de Windows.</p>
+ <label for="cs240DesktopLabel">Nombre del equipo</label>
+ <input id="cs240DesktopLabel" maxlength="80" value="240Sync desktop">
+ <div class="pc-actions"><button id="cs240DesktopIssue" class="primary" type="button">Generar token</button><button id="cs240DesktopClose" type="button">Cerrar</button></div>
+ <div id="cs240DesktopResult" hidden>
+  <p><strong>Token de sincronización (visible una sola vez):</strong></p>
+  <div id="cs240DesktopToken"></div>
+  <p class="pc-actions"><button id="cs240DesktopCopy" class="primary" type="button">Copiar token</button><button id="cs240DesktopRevoke" type="button">Revocar token</button></p>
+ </div>
+ <p id="cs240DesktopMessage" role="status" class="pc-muted"></p>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const box=$('cs240DesktopBox'), button=$('cs240DesktopLink');
+ let issuedTokenId=null;
+ button.addEventListener('click',()=>{
+  box.style.display=box.style.display==='block'?'none':'block';
+  if(!authToken){$('cs240DesktopMessage').textContent='Inicia sesión y abre un negocio antes de generar el token.';}
+ });
+ $('cs240DesktopClose').addEventListener('click',()=>{box.style.display='none';$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;});
+ $('cs240DesktopIssue').addEventListener('click',async()=>{
+  $('cs240DesktopMessage').textContent='Generando token…';
+  try{
+   const d=await api('desktop/sync-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:$('cs240DesktopLabel').value.trim()||'240Sync desktop'})});
+   if(!d.sync_token||!d.token_id)throw new Error('El servidor no devolvió un token válido.');
+   issuedTokenId=d.token_id;$('cs240DesktopToken').textContent=d.sync_token;$('cs240DesktopResult').hidden=false;
+   $('cs240DesktopMessage').textContent='Token emitido. Copia ahora el valor y configúralo en Windows. Caduca: '+(d.expires_at||'según política del servidor');
+  }catch(e){$('cs240DesktopMessage').textContent=e.message}
+ });
+ $('cs240DesktopCopy').addEventListener('click',async()=>{
+  const value=$('cs240DesktopToken').textContent;
+  try{await navigator.clipboard.writeText(value);$('cs240DesktopMessage').textContent='Token copiado.'}
+  catch(e){$('cs240DesktopMessage').textContent='Selecciona y copia el token manualmente.'}
+ });
+ $('cs240DesktopRevoke').addEventListener('click',async()=>{
+  if(!issuedTokenId||!confirm('¿Revocar este token de escritorio?'))return;
+  try{await api('desktop/sync-token/'+issuedTokenId+'/revoke',{method:'POST'});$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;$('cs240DesktopMessage').textContent='Token revocado.'}
+  catch(e){$('cs240DesktopMessage').textContent=e.message}
+ });
+})();
+</script>
+
 </body></html>
