@@ -31,7 +31,7 @@ Source: "reconfigure.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Control System 240\Reconfigurar sincronización"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup"
+Name: "{userprograms}\Control System 240\Reconfigurar sincronización"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\reconfigure.ps1"""
 Name: "{userprograms}\Control System 240\Sincronizar ahora"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--once"
 Name: "{userprograms}\Control System 240\Buscar actualizaciones"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""
 
