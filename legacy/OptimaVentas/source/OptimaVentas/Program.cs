@@ -1,23 +1,24 @@
 using System;
 using System.Windows.Forms;
 
-namespace OptimaVentas;
-
-internal static class Program
+namespace OptimaVentas
 {
-    public static bool Admin = false;
-
-    [STAThread]
-    private static void Main()
+    internal static class Program
     {
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
+        public static bool Admin = false;
 
-        using (var acceso = new Acceso())
+        [STAThread]
+        private static void Main()
         {
-            if (acceso.ShowDialog() == DialogResult.OK)
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            using (var acceso = new Acceso())
             {
-                Application.Run(new Form1());
+                if (acceso.ShowDialog() == DialogResult.OK)
+                {
+                    Application.Run(new Form1());
+                }
             }
         }
     }
