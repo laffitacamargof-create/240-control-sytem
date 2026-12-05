@@ -14,6 +14,7 @@ on:
       - rebuild/sistema-ventas-web-api
     paths:
       - "space/**"
+      - "desktop_sync/**"
       - ".github/workflows/deploy-huggingface-space.yml"
 
 permissions:
