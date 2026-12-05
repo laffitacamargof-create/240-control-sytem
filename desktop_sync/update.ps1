@@ -1,0 +1,23 @@
+$ErrorActionPreference = "Stop"
+$Owner = "laffitacamargof-create"
+$Repo = "240-control-sytem"
+$InstallRoot = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
+$VersionFile = Join-Path $InstallRoot "version.txt"
+$Current = "0.0.0"
+if (Test-Path $VersionFile) { $Current = (Get-Content $VersionFile -Raw).Trim() }
+$Release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Owner/$Repo/releases/latest" -Headers @{ "User-Agent" = "ControlSystem240-Updater" }
+$Latest = ([string]$Release.tag_name).TrimStart("v")
+try { $IsNewer = [version]$Latest -gt [version]$Current } catch { throw "Versión inválida recibida desde GitHub." }
+if (-not $IsNewer) { Write-Output "Control System 240 ya está actualizado ($Current)."; exit 0 }
+$Asset = $Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup.exe" } | Select-Object -First 1
+if (-not $Asset) { throw "La versión $Latest no contiene el instalador oficial." }
+$TempInstaller = Join-Path $env:TEMP "ControlSystem240-Setup-$Latest.exe"
+Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $TempInstaller
+$Hash = (Get-FileHash -Path $TempInstaller -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($Asset.digest -and $Asset.digest -match "^sha256:(.+)$" -and $Hash -ne $Matches[1].ToLowerInvariant()) {
+  Remove-Item $TempInstaller -Force
+  throw "La verificación SHA-256 del instalador no coincide."
+}
+$Process = Start-Process -FilePath $TempInstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS" -Wait -PassThru
+if ($Process.ExitCode -ne 0) { throw "El instalador terminó con código $($Process.ExitCode)." }
+Write-Output "Actualización instalada: $Current -> $Latest"
