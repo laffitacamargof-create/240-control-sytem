@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 
 APP_NAME = "ControlSystem240"
-DEFAULT_ENDPOINT = "https://francilaffita1027-controlsystem240.hf.space/api/desktop/sync"
+DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
 POLL_SECONDS = 30
 STABLE_SECONDS = 15
 MAX_BYTES = 100 * 1024 * 1024
