@@ -24,7 +24,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private val appUrl = "https://laffitacamargof-create.github.io/240-control-sytem/"
+    private val appUrl = "https://control-sytem-240.vercel.app/"
     // GitHub Pages redirects to this exact Hugging Face Space. Do not trust
     // the entire huggingface.co host: another Space must open outside the app.
     private fun isTrustedUrl(uri: Uri): Boolean {
