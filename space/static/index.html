@@ -155,6 +155,7 @@ tr:hover td{background:#f1f6ff}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 
+.settings-scope{display:flex;align-items:center;gap:8px;font-size:12px!important;font-weight:600;margin:4px 2px}.settings-scope input{width:16px;height:16px}
 .settings-dropdown{min-width:260px;padding:13px;display:grid;gap:8px}
 .settings-dropdown .settings-caption{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71839a;margin:8px 2px 1px}
 .settings-dropdown label{font-size:12px;font-weight:700;color:#334155}
@@ -327,11 +328,13 @@ tr:hover td{background:#f1f6ff}
  <div class="settings-caption">PERSONALIZACIÓN</div>
  <label for="themeSelect">Tema de interfaz</label>
  <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
+ <label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
  <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
  <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
  <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
  <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
  <button type="button" id="settingsAccountButton" onclick="document.getElementById('customUiButton').click()">Administrar interfaz del negocio</button>
+ <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
  <p class="settings-note">La sincronización de data.CAB se realiza desde el equipo Windows vinculado. La interfaz web permite consultar y administrar el negocio.</p>
 </div></details>
 </nav>
@@ -436,7 +439,7 @@ function renderMenus(){
 function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
 async function openModule(id){
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;applySectionTheme();
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
@@ -1177,7 +1180,8 @@ async function postDocument(type,id){
 }
 function pageBy(n){if(tableLoading)return;const pages=Math.max(1,Math.ceil(totalRows/pageSize));const next=Math.min(Math.max(0,offset+Math.sign(Number(n)||0)*pageSize),(pages-1)*pageSize);if(next===offset)return;offset=next;loadTable();}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
-function showHome(){tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
+function showHome(){
+ applySectionTheme();tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
@@ -1185,9 +1189,16 @@ $('editorForm').addEventListener('submit',submitEditor);
 function setTheme(theme){
  const allowed=['original','dark','blue','green','midnight','arctic','emerald','sandstone','aurora','forest'];
  const value=allowed.includes(theme)?theme:'original';
+ const scoped=!!($('themeCurrentOnly')?.checked&&currentModule?.id);
  document.documentElement.dataset.theme=value;
- try{localStorage.setItem('cs240_theme',value)}catch(e){}
+ try{if(scoped)localStorage.setItem('cs240_theme_module_'+currentModule.id,value);else localStorage.setItem('cs240_theme',value)}catch(e){}
  const selector=$('themeSelect');if(selector)selector.value=value;
+}
+function applySectionTheme(){
+ let value='original';
+ try{value=localStorage.getItem('cs240_theme')||'original';if(currentModule?.id){const scoped=localStorage.getItem('cs240_theme_module_'+currentModule.id);if(scoped){value=scoped;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false}else $('themeCurrentOnly').checked=false}catch(e){}
+ document.documentElement.dataset.theme=value;
+ if($('themeSelect'))$('themeSelect').value=value;
 }
 try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
 
