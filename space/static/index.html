@@ -155,6 +155,17 @@ tr:hover td{background:#f1f6ff}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 
+.settings-dropdown{min-width:260px;padding:13px;display:grid;gap:8px}
+.settings-dropdown .settings-caption{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71839a;margin:8px 2px 1px}
+.settings-dropdown label{font-size:12px;font-weight:700;color:#334155}
+.settings-dropdown select{width:100%;min-height:40px;border:1px solid #d5dfeb;border-radius:9px;padding:7px 10px;background:#fff;color:#24364b}
+.settings-dropdown button{width:100%;text-align:left;padding:10px 11px;border:1px solid #e1e8f0;border-radius:9px;background:#f8fafc;color:#26384d}
+.settings-dropdown button:hover{background:#edf4ff;border-color:#b9cef0}
+.settings-note{font-size:11px;line-height:1.5;color:#718096;margin:4px 2px}
+:root[data-theme="dark"] .settings-dropdown button,:root[data-theme="midnight"] .settings-dropdown button,:root[data-theme="aurora"] .settings-dropdown button{background:#1b2940;color:#e5edf6;border-color:#40546a}
+:root[data-theme="dark"] .settings-dropdown select,:root[data-theme="midnight"] .settings-dropdown select,:root[data-theme="aurora"] .settings-dropdown select{background:#132235;color:#e5edf6;border-color:#40546a}
+:root[data-theme="dark"] .settings-dropdown .settings-caption,:root[data-theme="midnight"] .settings-dropdown .settings-caption,:root[data-theme="aurora"] .settings-dropdown .settings-caption{color:#aabbd0}
+@media(max-width:650px){.settings-menu{position:relative}.settings-dropdown{position:fixed;left:10px;right:10px;top:108px;width:auto;max-width:none;max-height:calc(100dvh - 120px);overflow:auto;z-index:1000;box-shadow:0 18px 50px #0f172a30}.settings-dropdown button{min-height:44px}.settings-dropdown select{min-height:44px}}
 /* Report charts: responsive controls, independent from report table pagination */
 .report-chart-tools{margin:12px 0 16px;padding:14px;border:1px solid #dce5ef;border-radius:13px;background:#f8fbff}
 .report-chart-heading{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px;color:#243d59}
@@ -312,6 +323,17 @@ tr:hover td{background:#f1f6ff}
 <details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
 <details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
 <details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
+<details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
+ <div class="settings-caption">PERSONALIZACIÓN</div>
+ <label for="themeSelect">Tema de interfaz</label>
+ <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
+ <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
+ <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
+ <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
+ <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
+ <button type="button" id="settingsAccountButton" onclick="document.getElementById('customUiButton').click()">Administrar interfaz del negocio</button>
+ <p class="settings-note">La sincronización de data.CAB se realiza desde el equipo Windows vinculado. La interfaz web permite consultar y administrar el negocio.</p>
+</div></details>
 </nav>
 <div class="toolbar">
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
@@ -319,8 +341,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" id="customUiButton" type="button" style="display:none">Personalizar interfaz</button>
-<label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
