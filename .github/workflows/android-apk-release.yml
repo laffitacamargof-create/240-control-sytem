@@ -51,13 +51,13 @@ jobs:
         run: gradle --no-daemon -p android assembleRelease assembleDebug
 
       - name: Verify installable debug APK for phone testing
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/android-release-ci-fix'
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload installable Android beta APK
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/android-release-ci-fix'
         uses: actions/upload-artifact@v4
         with:
           name: 240-control-system-android-beta-${{ github.run_number }}
