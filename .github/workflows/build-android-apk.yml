@@ -63,8 +63,8 @@ jobs:
       - name: Publish beta APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-beta-v1.0.0
-          name: 240 Control System Android Beta v1.0.0
+          tag_name: android-beta-v1.0.1
+          name: 240 Control System Android Beta v1.0.1
           prerelease: true
           make_latest: false
           overwrite_files: true
