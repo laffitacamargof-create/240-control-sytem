@@ -222,7 +222,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter'){offset=0;loadTable()}"><select id="tableSelect" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="offset=0;loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
@@ -507,6 +507,7 @@ async function deleteProduct(code){
 }
 async function loadTable(){
  if(!currentModule)return;
+ $('pageLabel').textContent='Cargando registros…';
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
  try{
   if(currentModule.virtual_view==='stock'){
@@ -526,12 +527,12 @@ async function loadTable(){
     renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
-    let rows=await api('original/sales?limit=500');
+    let rows=await api('original/sales?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
-    let rows=await api('original/receipts?limit=500');
+    let rows=await api('original/receipts?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
   }
@@ -570,31 +571,31 @@ async function loadTable(){
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
   }
   if(currentTable==='__pos'){
-    let rows=await api('original/pos?limit=1000');
+    let rows=await api('original/pos?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderPOSTable(rows);return;
   }
   if(currentTable==='__expenses'){
-    let rows=await api('original/expenses?limit=1000');
+    let rows=await api('original/expenses?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
     renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
-    let rows=await api('original/elaborations?limit=500');
+    let rows=await api('original/elaborations?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
     const type=currentTable.slice(9);
-    let rows=await api('original/recipe-docs/'+type+'?limit=500');
+    let rows=await api('original/recipe-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const idField=type==='cuentas-casa'?'IdCuentaCasa':'IdMermaCT';
     renderDocumentTable(type,rows,[idField,'Fecha','DepartamentoNombre','Lineas','Inventariada']);return;
   }
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
     const type=currentTable.slice(2);
-    let rows=await api('original/stock-docs/'+type+'?limit=500');
+    let rows=await api('original/stock-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
@@ -890,7 +891,12 @@ async function postDocument(type,id){
   await api(path,{method:'POST'});$('moduleInfo').textContent='Documento '+id+' inventariado correctamente.';loadTable()
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
-function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
+function pageBy(n){
+ const next=Math.max(0,offset+n*pageSize);
+ if(n>0&&next>=totalRows)return;
+ offset=next;
+ loadTable();
+}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
 function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
