@@ -393,7 +393,6 @@ async def require_original_user(request: Request, call_next):
         (request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/auth/login", "/api/platform/login"
         })
-        or request.url.path == "/mcp"
     )
     # Browser and mobile clients are read-only for original business data.
     if request.method in {"POST", "PUT", "PATCH", "DELETE"} and (
