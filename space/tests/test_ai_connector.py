@@ -3,6 +3,7 @@ import hashlib
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 import app.main as main
 
@@ -90,7 +91,7 @@ def test_mcp_gateway_uses_forwarded_ai_bearer_instead_of_space_token(monkeypatch
 
     monkeypatch.setattr(main, "DATA_DIR", tmp_path)
     monkeypatch.setattr(main, "DB_PATH", business_db)
-    monkeypatch.setattr(main, "_REQUEST_DB_PATH", main.contextvars.ContextVar("test_request_db", default=None))
+    main._REQUEST_DB_PATH.set(None)
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
     main.init_db()
 
@@ -112,5 +113,22 @@ def test_mcp_gateway_uses_forwarded_ai_bearer_instead_of_space_token(monkeypatch
 
     monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
     ai_token = "240ai_gateway_test"
-    with main.TestClient(main.app) if hasattr(main, "TestClient") else pytest.raises(Exception):
-        pass
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/mcp",
+            headers={
+                "Authorization": "Bearer private-space-gateway-token",
+                "X-CS240-User-Authorization": "Bearer " + ai_token,
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": "list_business_data_tables", "arguments": {}},
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["isError"] is False
+    assert seen_hashes == [hashlib.sha256(ai_token.encode()).hexdigest()]
+    main._REQUEST_DB_PATH.set(None)
