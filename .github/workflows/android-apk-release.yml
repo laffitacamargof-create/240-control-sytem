@@ -7,6 +7,8 @@ on:
       - ".github/workflows/android-apk-release.yml"
   workflow_dispatch:
   push:
+    branches:
+      - "feat/android-release-and-chart-polish"
     tags:
       - "android-v*"
 
