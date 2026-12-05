@@ -1,9 +1,8 @@
 const { app, BrowserWindow, shell, dialog } = require("electron");
 
-const APP_URL = "https://laffitacamargof-create.github.io/240-control-sytem/";
+const APP_URL = "https://240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app/";
 const TRUSTED_HOSTS = new Set([
-  "laffitacamargof-create.github.io",
-  "control-sytem-240.vercel.app"
+  "240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app"
 ]);
 
 let mainWindow;
