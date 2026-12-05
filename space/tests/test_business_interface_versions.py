@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import sqlite3
 
 from app import enterprise_extensions as extensions
 
@@ -17,6 +18,9 @@ def test_business_interface_versions_rollback_and_audit(monkeypatch, tmp_path):
     monkeypatch.delenv("CS240_DATA_REPO_ID", raising=False)
     monkeypatch.delenv("CS240_CUSTOM_UI_REPO", raising=False)
     request = _request()
+    database_path = extensions._db_path(request)
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+    sqlite3.connect(database_path).close()
 
     first = extensions.UIConfig(
         name="Interfaz tienda", version="1.0.0",
