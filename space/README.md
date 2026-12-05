@@ -37,3 +37,7 @@ La equivalencia completa con todos los formularios, reportes, POS, arqueos y adm
 La aplicación móvil es de consulta y no escribe en \`data.CAB\`. Se puede instalar desde el navegador compatible mediante **Instalar app** o **Añadir a pantalla de inicio**. La entrada principal prevista es Vercel; si el host principal no responde o devuelve un error HTTP, el service worker redirige la navegación a la copia publicada en GitHub Pages. Si GitHub Pages tampoco está disponible, su service worker utiliza la última interfaz estática almacenada en caché. Las solicitudes de API nunca se guardan en caché.
 
 La publicación de GitHub Pages se automatiza desde \`rebuild/sistema-ventas-web-api\` y copia exclusivamente \`space/static\`. La publicación de Vercel depende de la configuración del proyecto Vercel y de su rama de producción; debe verificarse por separado en el panel de Vercel.
+
+## Configuración privada de activación
+
+Para exigir la licencia general del sincronizador Windows, define en los secretos del Hugging Face Space `CS240_GENERAL_LICENSE` y `CS240_REQUIRE_GENERAL_LICENSE=1`. El cliente la solicita durante la configuración, la protege con Windows DPAPI y la envía solo por HTTPS. Ninguna clave de licencia se guarda en el repositorio.
