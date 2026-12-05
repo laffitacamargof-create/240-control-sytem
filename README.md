@@ -14,7 +14,7 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 
 ## Descargas beta
 
-- **Android — consulta web:** [Descargar APK](https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.1/app-debug.apk). Compilación beta de depuración; requiere conexión a Internet.
+- **Android — consulta web:** [Descargar APK](https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.2/app-debug.apk). Compilación beta de depuración; requiere conexión a Internet.
 - **Windows — consulta web:** [Descargar instalador](https://github.com/laffitacamargof-create/240-control-sytem/releases/download/windows-web-beta-v1.0.0/240.Control.System.Setup.1.0.0.exe). Abre la plataforma web oficial.
 - **Windows — Desktop Manager + sincronizador:** [Descargar instalador](https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe). Incluye el administrador gráfico, el sincronizador en segundo plano y accesos para abrir OptimaVentas.
 
