@@ -16,9 +16,9 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 
 Abre la interfaz original directamente desde el navegador del teléfono o de la computadora:
 
-https://laffitacamargof-create.github.io/240-control-sytem/
+https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
-No necesitas instalar APK ni descargar aplicaciones. La página de GitHub Pages sirve la interfaz; el backend privado y la base de datos permanecen en los servicios protegidos.
+No necesitas instalar APK ni descargar aplicaciones. La interfaz web original se sirve desde el Hugging Face Space privado; el backend y la base de datos permanecen en los servicios protegidos.
 
 El espacio privado del backend está aquí: https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
