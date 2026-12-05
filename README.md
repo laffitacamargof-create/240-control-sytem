@@ -24,3 +24,12 @@ No añadas contraseñas, tokens, claves API, licencias, bases de datos empresari
 
 ## Estado del proyecto
 Este repositorio contiene una reconstrucción y una capa de integración para el sistema original. La documentación diferencia componentes presentes de resultados verificados; no se declara paridad total ni estado de producción sin pruebas de aceptación y despliegues satisfactorios.
+
+## Secretos necesarios para activar funciones protegidas
+
+En **GitHub → Settings → Secrets and variables → Actions** crea estos secretos del repositorio:
+
+- `ELTOQUE_API_TOKEN`: token privado emitido por elTOQUE para habilitar la tasa automática.
+- `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
+
+El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
