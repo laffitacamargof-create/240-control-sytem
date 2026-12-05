@@ -166,7 +166,6 @@ jobs:
                   repo_id=space_id,
                   key="CS240_REQUIRE_GENERAL_LICENSE",
                   value="1",
-                  description="Require the private general license for Windows Desktop Sync",
                   token=token,
               )
           missing = [key for key in ("ELTOQUE_API_TOKEN", "CS240_GENERAL_LICENSE") if not os.environ.get(key, "").strip()]
