@@ -8,7 +8,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 
 1. Descarga `ControlSystem240-Setup.exe` desde la sección **Releases** del repositorio.
 2. Ejecuta el instalador. No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
-3. En el asistente de configuración, selecciona el `data.CAB` real de OptimaVentas.
+3. En el asistente de configuración, selecciona el `data.CAB` real de OptimaVentas. Introduce también la licencia general; se guarda cifrada con DPAPI en el perfil del usuario y nunca se muestra en los registros.
 4. Desde la aplicación web, entra en el negocio correcto, pulsa **Vincular escritorio** y genera un token. Pégalo en el cuadro que abre el instalador. El token se cifra con Windows DPAPI y queda vinculado a esa cuenta de Windows.
 5. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
@@ -35,3 +35,6 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 ## Alcance de esta primera versión
 
 El instalador automatiza la instalación, las tareas de Windows y las actualizaciones del sincronizador. El agente programado corre en segundo plano; el usuario puede forzar una sincronización o reconfigurar el token desde los accesos del menú Inicio. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
+## Licencia general
+
+El cliente exige una licencia en su configuración local y la transmite por HTTPS en el encabezado `X-CS240-License`. El servidor puede imponer la validación configurando los secretos `CS240_GENERAL_LICENSE` (valor de licencia) y `CS240_REQUIRE_GENERAL_LICENSE=1` en el entorno privado del Space. No publiques esos valores en GitHub ni en el instalador. Si el requisito está activado sin el secreto del servidor, la sincronización se bloquea de forma segura.
