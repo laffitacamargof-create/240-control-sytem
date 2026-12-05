@@ -1,4 +1,7 @@
 $ErrorActionPreference = "Stop"
+$LogDir = Join-Path $env:LOCALAPPDATA "ControlSystem240"
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+Start-Transcript -Path (Join-Path $LogDir "updater.log") -Append | Out-Null
 $Owner = "laffitacamargof-create"
 $Repo = "240-control-sytem"
 $InstallRoot = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
@@ -6,7 +9,7 @@ $VersionFile = Join-Path $InstallRoot "version.txt"
 $Current = "0.0.0"
 if (Test-Path $VersionFile) { $Current = (Get-Content $VersionFile -Raw).Trim() }
 $Release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Owner/$Repo/releases/latest" -Headers @{ "User-Agent" = "ControlSystem240-Updater" }
-$Latest = ([string]$Release.tag_name).TrimStart("v")
+$Latest = ([string]$Release.tag_name).Replace("desktop-v", "").TrimStart("v")
 try { $IsNewer = [version]$Latest -gt [version]$Current } catch { throw "Versión inválida recibida desde GitHub." }
 if (-not $IsNewer) { Write-Output "Control System 240 ya está actualizado ($Current)."; exit 0 }
 $Asset = $Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup.exe" } | Select-Object -First 1
