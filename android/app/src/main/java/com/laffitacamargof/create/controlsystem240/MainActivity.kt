@@ -24,7 +24,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private val appUrl = "https://control-sytem-240.vercel.app/"
+    private val appUrl = "https://240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app/"
     // GitHub Pages redirects to this exact Hugging Face Space. Do not trust
     // the entire huggingface.co host: another Space must open outside the app.
     private fun isTrustedUrl(uri: Uri): Boolean {
@@ -34,7 +34,7 @@ class MainActivity : Activity() {
             "laffitacamargof-create.github.io" -> path.startsWith("/240-control-sytem/")
             "huggingface.co" -> path.startsWith("/spaces/francilaffita1027/controlsystem240")
             "francilaffita1027-controlsystem240.hf.space" -> true
-            "control-sytem-240.vercel.app" -> true
+            "240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app" -> true
             else -> false
         }
     }
