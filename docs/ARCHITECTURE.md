@@ -34,6 +34,7 @@ Usuarios web / Android / Windows Web
 - **Cliente Windows:** Python empaquetado con PyInstaller, PowerShell e Inno Setup; protección local de tokens mediante Windows DPAPI.
 - **Android:** Kotlin, Android WebView y Gradle.
 - **Windows web de consulta:** Electron con Chromium, instalador NSIS y acceso directo a la interfaz web por HTTPS.
+- **Windows Desktop Manager:** Python, Tkinter y PyInstaller; administra la configuración DPAPI y ejecuta sincronizaciones puntuales. El agente de sincronización conserva la ejecución programada mediante el Programador de tareas.
 - **CI/CD:** GitHub Actions para validación, APK, instalador Windows y publicación web/Space.
 
 ## Aislamiento multiempresa
