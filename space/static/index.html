@@ -1700,8 +1700,13 @@ init();
    $('cs240UiModules').value=JSON.stringify(c.enabled_modules||[],null,2);
    $('cs240UiLayout').value=JSON.stringify(c.layout||[],null,2);
    $('cs240UiFields').value=JSON.stringify(c.custom_fields||[],null,2);
-   const v=await api('business/interface/versions');
-   $('cs240UiVersions').innerHTML=(v.versions||[]).map(x=>'<option value="'+String(x.version).replace(/[^A-Za-z0-9._-]/g,'')+'">'+String(x.version).replace(/[&<>"]/g,'')+'</option>').join('')||'<option value="">No hay versiones publicadas</option>';
+   if(scope==='chain'&&canManageChain){
+    const version=c.version||'';
+    $('cs240UiVersions').innerHTML=version?'<option value="'+String(version).replace(/[^A-Za-z0-9._-]/g,'')+'">'+String(version).replace(/[&<>"]/g,'')+' (cadena)</option>':'<option value="">La cadena no tiene versiones registradas</option>';
+   }else{
+    const v=await api('business/interface/versions');
+    $('cs240UiVersions').innerHTML=(v.versions||[]).map(x=>'<option value="'+String(x.version).replace(/[^A-Za-z0-9._-]/g,'')+'">'+String(x.version).replace(/[&<>"]/g,'')+'</option>').join('')||'<option value="">No hay versiones publicadas</option>';
+   }
    status(d.mode==='custom'?'Interfaz personalizada cargada.':'No hay una configuración personalizada activa; se usa la interfaz estándar.');
   }catch(e){status('No se pudo cargar: '+e.message)}
  }
@@ -1723,6 +1728,7 @@ init();
   }catch(e){status('No se pudo publicar: '+e.message)}
  });
  $('cs240UiRollback').addEventListener('click',async()=>{
+  if(($('settingsScope')?.value||'business')==='chain'&&canManageChain){status('La interfaz de cadena se versiona publicando un nuevo número de versión; no utiliza el historial privado de un negocio.');return}
   const version=$('cs240UiVersions').value;if(!version){status('Selecciona una versión.');return}
   if(!confirm('¿Restaurar la versión '+version+'?'))return;
   try{const r=await api('business/interface/rollback/'+encodeURIComponent(version),{method:'POST'});status('Versión '+r.version+' restaurada.');await load()}
