@@ -1,10 +1,10 @@
 # Android — 240 Control System
 
-La aplicación Android es un contenedor WebView de la misma interfaz web; no duplica los módulos ni la lógica empresarial. Su punto de entrada es GitHub Pages:
+La aplicación Android es un contenedor WebView de la misma interfaz web; no duplica los módulos ni la lógica empresarial. Su punto de entrada es la versión web alternativa publicada en Vercel:
 
 https://control-sytem-240.vercel.app/
 
-GitHub Pages redirige actualmente al Space web de Hugging Face. Ambos dominios se mantienen dentro del WebView para que el inicio de sesión continúe en la aplicación. Los enlaces HTTPS externos no confiables se abren en el navegador del dispositivo.
+La aplicación abre Vercel directamente dentro del WebView. Los enlaces externos no autorizados se abren en el navegador del dispositivo. Los enlaces HTTPS externos no confiables se abren en el navegador del dispositivo.
 
 ## Construcción y firma
 
