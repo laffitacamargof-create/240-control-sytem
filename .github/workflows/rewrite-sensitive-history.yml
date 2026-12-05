@@ -58,8 +58,9 @@ jobs:
           echo "Tags to rewrite: $(git for-each-ref --format='%(refname)' refs/tags | wc -l)"
 
           git filter-repo --force \
-            --path-glob '*.rar' \
-            --path-glob '*.RAR' \
+            --path 'legacy/OptimaVentas/sistema de venta.rar' \
+            --path-glob '**/*.rar' \
+            --path-glob '**/*.RAR' \
             --path-glob '**/AdoFacil.cs' \
             --invert-paths
 
