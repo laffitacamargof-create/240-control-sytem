@@ -26,3 +26,10 @@ Reconstrucción web del sistema comercial original OptimaVentas. El Space utiliz
 La interfaz web reconstruida se sirve en / y la API se conserva bajo /api. El acceso está protegido por autenticación; las rutas privadas requieren una sesión válida.
 
 La equivalencia completa con todos los formularios, reportes, POS, arqueos y administración del programa original continúa en desarrollo. No debe presentarse como paridad total hasta verificar esos módulos.
+
+
+## Aplicación móvil / PWA
+
+La aplicación móvil es de consulta y no escribe en \`data.CAB\`. Se puede instalar desde el navegador compatible mediante **Instalar app** o **Añadir a pantalla de inicio**. La entrada principal prevista es Vercel; si el host principal no responde o devuelve un error HTTP, el service worker redirige la navegación a la copia publicada en GitHub Pages. Si GitHub Pages tampoco está disponible, su service worker utiliza la última interfaz estática almacenada en caché. Las solicitudes de API nunca se guardan en caché.
+
+La publicación de GitHub Pages se automatiza desde \`rebuild/sistema-ventas-web-api\` y copia exclusivamente \`space/static\`. La publicación de Vercel depende de la configuración del proyecto Vercel y de su rama de producción; debe verificarse por separado en el panel de Vercel.
