@@ -522,6 +522,7 @@ async function openModule(id){
   $('tableSelect').onchange=()=>{offset=0;currentTable=$('tableSelect').value;loadTable()};
   $('newButton').style.display='none'; // Web/mobile are read-only for business data.
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
+  if(id==='submayor')$('newButton').style.display='';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
@@ -549,7 +550,9 @@ async function openModule(id){
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
     currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
   }else if(reportIds.includes(id)){
-    currentTable='__report-'+id;$('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';loadTable();
+    currentTable='__report-'+id;$('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';
+    if(id==='submayor'&&!(reportFilters.code&&reportFilters.department_id)){$('moduleInfo').textContent='Selecciona el producto y el departamento para consultar su submayor.';$('tableArea').innerHTML='<div class="empty">Pulsa «Seleccionar producto» para definir el artículo y el departamento.</div>';$('reportChartTools').style.display='none';}
+    else loadTable();
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
   }else{
@@ -1198,7 +1201,7 @@ async function submitEditor(e){
     result=await api('admin/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   }else if(editorType==='submayor'){
     reportFilters={code:Number($('eReportCode').value),department_id:Number($('eReportDepartment').value)};
-    closeEditor();$('moduleInfo').textContent='Submayor del producto '+reportFilters.code+' en el departamento '+reportFilters.department_id;loadTable();return;
+    closeEditor();$('newButton').style.display='none';$('moduleInfo').textContent='Submayor del producto '+reportFilters.code+' en el departamento '+reportFilters.department_id;loadTable();return;
   }else if(editorType==='productos'||editorType==='productos-edit'){
     const payload={name:$('eName').value,unit_id:Number($('eUnit').value),family_id:Number($('eFamily').value),
       unit_cost:Number($('eCost').value),stock_min:Number($('eMin').value),active:$('eActive').checked};
