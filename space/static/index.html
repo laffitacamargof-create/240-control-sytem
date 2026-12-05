@@ -337,6 +337,9 @@ tr:hover td{background:#f1f6ff}
  <label for="themeSelect">Tema de interfaz</label>
  <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
  <label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
+ <label for="settingsScope">Guardar configuración en</label>
+ <select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
+ <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
  <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
  <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
  <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.1/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
@@ -414,7 +417,7 @@ tr:hover td{background:#f1f6ff}
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0, tableLoading=false;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';
-let activeBusinessId='global';let currencyRates={USD:0,EUR:0,source:'manual'};let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
+let activeBusinessId='global',activeChainId=null,chainSettings={},businessSettings={},canManageChain=false,canManageBusiness=false;let currencyRates={USD:0,EUR:0,source:'manual'};let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
@@ -434,12 +437,19 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');activeBusinessId=auth.selected_business_id||auth.user?.selected_business_id||auth.user?.business_id||'global';applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');activeBusinessId=auth.selected_business_id||auth.user?.selected_business_id||auth.user?.business_id||'global';
+  try{
+   const context=await api('settings/context');
+   activeChainId=context.chain_id||null;chainSettings=context.chain_config||{};businessSettings=context.business_config||{};
+   canManageChain=!!context.can_manage_chain;canManageBusiness=!!context.can_manage_business;
+   const scope=$('settingsScope');if(scope){const chainOption=[...scope.options].find(o=>o.value==='chain');if(chainOption)chainOption.disabled=!canManageChain;if(!canManageChain)scope.value='business'}
+  }catch(e){try{businessSettings=JSON.parse(localStorage.getItem('cs240_settings_business_'+String(activeBusinessId))||'{}')}catch(_e){}}
+  applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
-  if($('currencyMode')){const saved=loadManualCurrencyRates();$('currencyUsdRate').value=saved.USD||'';$('currencyEurRate').value=saved.EUR||'';setCurrencyMode()}
+  if($('currencyMode')){const saved=loadManualCurrencyRates();$('currencyUsdRate').value=saved.USD||'';$('currencyEurRate').value=saved.EUR||'';setCurrencyMode(false)}
   try{
    const ui=await api('business/interface');
    if(ui.mode==='custom'&&ui.config){
@@ -1275,14 +1285,17 @@ $('editorForm').addEventListener('submit',submitEditor);
 
 function currencyStorageKey(){return 'cs240_rates_business_'+String(activeBusinessId||'global')}
 function loadManualCurrencyRates(){
- try{const r=JSON.parse(localStorage.getItem(currencyStorageKey())||'{}');return {USD:Number(r.USD)||0,EUR:Number(r.EUR)||0}}
- catch(e){return {USD:0,EUR:0}}
+ const local=(()=>{try{return JSON.parse(localStorage.getItem(currencyStorageKey())||'{}')}catch(e){return {}}})();
+ const r=businessSettings.exchange_rates||chainSettings.exchange_rates||local;
+ return {USD:Number(r.USD)||0,EUR:Number(r.EUR)||0};
 }
-function setCurrencyMode(){
- const manual=$('currencyMode')?.value==='manual';
+async function setCurrencyMode(save=true){
+ const mode=$('currencyMode')?.value||'auto';
+ const manual=mode==='manual';
  $('currencyManual').hidden=!manual;
- if(manual){const r=loadManualCurrencyRates();$('currencyUsdRate').value=r.USD||'';$('currencyEurRate').value=r.EUR||'';currencyRates={...r,source:'manual'};$('currencySource').textContent='Tasas manuales de este negocio.'}
+ if(manual){const r=loadManualCurrencyRates();$('currencyUsdRate').value=r.USD||'';$('currencyEurRate').value=r.EUR||'';currencyRates={...r,source:'manual'};$('currencySource').textContent='Tasas manuales del negocio o heredadas de la cadena.'}
  else refreshCurrencyRates();
+ if(save)try{await persistScopedSettings($('settingsScope')?.value||'business',{currency_mode:mode})}catch(e){}
 }
 async function refreshCurrencyRates(){
  $('currencySource').textContent='Consultando la API de elTOQUE…';
@@ -1295,11 +1308,13 @@ async function refreshCurrencyRates(){
   convertCurrency();
  }catch(e){$('currencySource').textContent='Automática no disponible: '+e.message+' · Configura ELTOQUE_API_TOKEN en el servidor o selecciona Manual.'}
 }
-function saveManualCurrencyRates(){
+async function saveManualCurrencyRates(){
  const USD=Number($('currencyUsdRate').value),EUR=Number($('currencyEurRate').value);
  if(!(USD>0&&EUR>0)){alert('Introduce tasas mayores que cero para USD y EUR por separado.');return}
- try{localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}));currencyRates={USD,EUR,source:'manual'};$('currencySource').textContent='Tasas manuales guardadas para este negocio.';convertCurrency()}
- catch(e){alert('No se pudieron guardar las tasas en este navegador.')}
+ const scope=$('settingsScope')?.value||'business';
+ currencyRates={USD,EUR,source:'manual'};
+ try{await persistScopedSettings(scope,{exchange_rates:{USD,EUR},currency_mode:'manual'});localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}));$('currencySource').textContent='Tasas manuales guardadas en '+(scope==='chain'&&canManageChain?'la cadena':'este negocio')+'.';convertCurrency()}
+ catch(e){alert('No se pudieron guardar las tasas en el servidor. Se conservará el valor local si el navegador lo permite.');try{localStorage.setItem(currencyStorageKey(),JSON.stringify({USD,EUR,updated_at:new Date().toISOString()}))}catch(_e){}}
 }
 function convertCurrency(){
  const amount=Number($('currencyAmount').value),from=$('currencyFrom').value,to=$('currencyTo').value;
@@ -1311,7 +1326,7 @@ function convertCurrency(){
  const result=to==='CUP'?cup:cup/rates[to];
  $('currencyResult').textContent=money(amount)+' '+from+' = '+money(result)+' '+to;
 }
-$('currencyMode')?.addEventListener('change',setCurrencyMode);
+$('currencyMode')?.addEventListener('change',()=>setCurrencyMode(true));
 $('currencyRefresh')?.addEventListener('click',refreshCurrencyRates);
 $('currencySaveManual')?.addEventListener('click',saveManualCurrencyRates);
 $('currencyConvert')?.addEventListener('click',convertCurrency);
@@ -1319,13 +1334,59 @@ $('currencyAmount')?.addEventListener('input',convertCurrency);
 $('currencyFrom')?.addEventListener('change',convertCurrency);
 $('currencyTo')?.addEventListener('change',convertCurrency);
 
-function setTheme(theme){
+$('settingsScope')?.addEventListener('change',()=>{applySectionTheme();if($('currencyMode'))setCurrencyMode(false)});
+$('resetBusinessSettings')?.addEventListener('click',async()=>{
+ if(!confirm('¿Restablecer los ajustes de este negocio para que herede los valores de la cadena?'))return;
+ businessSettings={};
+ try{await api('settings/business',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({config:{}})})}catch(e){}
+ try{const prefix='cs240_theme_business_'+String(activeBusinessId||'global')+'_';Object.keys(localStorage).filter(k=>k.startsWith(prefix)).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('cs240_settings_business_'+String(activeBusinessId||'global'));localStorage.removeItem(currencyStorageKey())}catch(e){}
+ applySectionTheme();if($('currencyMode'))setCurrencyMode(false);
+});
+
+
+async function persistScopedSettings(scope,patch){
+ const target=scope==='chain'&&canManageChain?'chain':'business';
+ if(target==='chain'){
+  chainSettings={...chainSettings,...patch};
+  try{await api('settings/chain',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({config:chainSettings})})}
+  catch(e){$('moduleInfo').textContent='No se pudo guardar la configuración de la cadena: '+e.message;throw e}
+ }else{
+  businessSettings={...businessSettings,...patch};
+  try{localStorage.setItem('cs240_settings_business_'+String(activeBusinessId||'global'),JSON.stringify(businessSettings))}catch(e){}
+  if(canManageBusiness){
+   try{await api('settings/business',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({config:businessSettings})})}
+   catch(e){$('moduleInfo').textContent='No se pudo sincronizar la configuración del negocio: '+e.message;throw e}
+  }
+ }
+}
+async function setTheme(theme){
  const allowed=['original','dark','blue','green','midnight','arctic','emerald','sandstone','aurora','forest'];
  const value=allowed.includes(theme)?theme:'original';
  const scoped=!!($('themeCurrentOnly')?.checked&&currentModule?.id);
  document.documentElement.dataset.theme=value;
- try{const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';if(scoped)localStorage.setItem(base+'module_'+currentModule.id,value);else localStorage.setItem(base+'default',value)}catch(e){}
  const selector=$('themeSelect');if(selector)selector.value=value;
+ try{
+  if(scoped){
+   const modules={...(businessSettings.module_themes||{})};modules[currentModule.id]=value;
+   await persistScopedSettings('business',{module_themes:modules});
+  }else{
+   const scope=$('settingsScope')?.value||'business';
+   await persistScopedSettings(scope,{theme:value});
+  }
+ }catch(e){}
+}
+function applySectionTheme(){
+ let value=businessSettings.theme||chainSettings.theme||'original';
+ try{
+  const base='cs240_theme_business_'+String(activeBusinessId||'global')+'_';
+  value=businessSettings.theme||localStorage.getItem(base+'default')||chainSettings.theme||'original';
+  if(currentModule?.id){
+   const moduleTheme=(businessSettings.module_themes||{})[currentModule.id]||localStorage.getItem(base+'module_'+currentModule.id);
+   if(moduleTheme){value=moduleTheme;$('themeCurrentOnly').checked=true}else $('themeCurrentOnly').checked=false;
+  }else $('themeCurrentOnly').checked=false;
+ }catch(e){}
+ document.documentElement.dataset.theme=value;
+ if($('themeSelect'))$('themeSelect').value=value;
 }
 function applySectionTheme(){
  let value='original';
