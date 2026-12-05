@@ -20,6 +20,18 @@ import requests
 
 APP_NAME = "ControlSystem240"
 APP_VERSION = "0.1.0"
+
+
+def app_version() -> str:
+    base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+    version_file = base / "version.txt"
+    try:
+        value = version_file.read_text(encoding="utf-8").strip()
+        return value or APP_VERSION
+    except OSError:
+        return APP_VERSION
+
+
 DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
 POLL_SECONDS = 30
 STABLE_SECONDS = 15
@@ -197,7 +209,7 @@ def main() -> int:
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
     if args.version:
-        print(APP_VERSION)
+        print(app_version())
         return 0
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
