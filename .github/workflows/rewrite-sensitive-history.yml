@@ -71,7 +71,11 @@ jobs:
 
           # Recreate local branch refs so every branch can be updated with a force push.
           while IFS= read -r branch; do
-            git branch "$branch" "origin/$branch"
+            if git show-ref --verify --quiet "refs/heads/$branch"; then
+              git branch --set-upstream-to="origin/$branch" "$branch"
+            else
+              git branch "$branch" "origin/$branch"
+            fi
           done < /tmp/branches.txt
 
           # Restore the known-clean source file on branch tips that previously contained it.
