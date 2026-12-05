@@ -12,7 +12,7 @@ DefaultDirName={localappdata}\Programs\ControlSystem240
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-OutputDir=dist
+OutputDir=..\dist\setup
 OutputBaseFilename=ControlSystem240-Setup
 Compression=lzma2
 SolidCompression=yes
@@ -23,10 +23,10 @@ CloseApplications=yes
 RestartApplications=no
 
 [Files]
-Source: "dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "desktop_sync\install.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "desktop_sync\update.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\version.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Control System 240"; Filename: "{app}\{#MyAppExeName}"
