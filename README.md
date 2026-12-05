@@ -16,9 +16,9 @@ Plataforma empresarial multinegocio para consultar y sincronizar información de
 
 Abre la interfaz original directamente desde el navegador del teléfono o de la computadora:
 
-https://huggingface.co/spaces/francilaffita1027/controlsystem240
+https://control-sytem-240.vercel.app/
 
-La versión web continúa disponible en el navegador. La aplicación Android empaquetada abrirá esta misma interfaz desde GitHub Pages; la publicación del APK firmado se habilita mediante GitHub Releases cuando se configuren los secretos de firma. El backend y la base de datos permanecen en los servicios protegidos.
+La aplicación web de consulta y la aplicación Android utilizan esta interfaz de Vercel. El backend y la base de datos permanecen en los servicios protegidos. La publicación del APK firmado se habilita mediante GitHub Releases cuando se configuren los secretos de firma. El backend y la base de datos permanecen en los servicios protegidos.
 
 El espacio privado del backend está aquí: https://huggingface.co/spaces/francilaffita1027/controlsystem240
 
