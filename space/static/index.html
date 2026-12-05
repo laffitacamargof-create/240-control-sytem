@@ -940,7 +940,7 @@ init();
     </form>
    </div>
    <div id="cs240PcApp" hidden>
-    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
+    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcCreateChain">Crear cadena</button><button id="cs240PcCreateBusiness">Crear negocio</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
     <p class="pc-muted">Los cambios de nombre y las desactivaciones se aplican al registro de plataforma. Desactivar no elimina físicamente la base de datos.</p>
     <h3>Cadenas</h3><div id="cs240PcChains"></div>
     <h3>Negocios</h3><div id="cs240PcBusinesses"></div>
@@ -1001,6 +1001,35 @@ init();
   }catch(e){msg(e.message)}
  });
  $('cs240PcRefresh').addEventListener('click',load);
+ $('cs240PcCreateChain').addEventListener('click',async()=>{
+  const name=prompt('Nombre de la nueva cadena:');if(!name)return;
+  const username=prompt('Usuario propietario inicial (único en la plataforma):');if(!username)return;
+  const password=prompt('Contraseña inicial (mínimo 12 caracteres):');if(!password)return;
+  const business=prompt('Nombre del primer negocio:');if(!business)return;
+  const code=prompt('Código único del primer negocio:');if(!code)return;
+  try{
+   const d=await call('chains',{method:'POST',body:JSON.stringify({name,login_username:username,password,business_name:business,business_code:code})});
+   msg('Cadena creada: '+(d.chain_code||d.chain_id)+' · negocio '+(d.business_code||d.business_id)+'. Entrega las credenciales iniciales de forma segura.');
+   await load();
+  }catch(e){msg(e.message)}
+ });
+ $('cs240PcCreateBusiness').addEventListener('click',async()=>{
+  const d=await call('overview');
+  const active=(d.chains||[]).filter(x=>x.active);
+  if(!active.length){msg('Primero crea una cadena.');return}
+  const choices=active.map(x=>x.id+' — '+x.name).join('\n');
+  const chainId=prompt('ID de la cadena donde se creará el negocio:\n'+choices);if(!chainId)return;
+  if(!active.some(x=>x.id===chainId.trim())){msg('ID de cadena no válido.');return}
+  const name=prompt('Nombre del nuevo negocio:');if(!name)return;
+  const code=prompt('Código único del negocio:');if(!code)return;
+  const username=prompt('Usuario propietario del negocio (único en la plataforma):');if(!username)return;
+  const password=prompt('Contraseña inicial (mínimo 12 caracteres):');if(!password)return;
+  try{
+   const created=await call('businesses',{method:'POST',body:JSON.stringify({chain_id:chainId.trim(),name,code,owner_username:username,owner_password:password})});
+   msg('Negocio creado: '+(created.business_code||created.business_id)+'. Entrega las credenciales iniciales de forma segura.');
+   await load();
+  }catch(e){msg(e.message)}
+ });
  $('cs240PcLogout').addEventListener('click',()=>logout());
  $('cs240PcChangePass').addEventListener('click',async()=>{
   const p=prompt('Nueva contraseña administrativa (mínimo 10 caracteres):');
