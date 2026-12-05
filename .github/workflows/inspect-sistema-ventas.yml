@@ -6,13 +6,12 @@ on:
       - rebuild/sistema-ventas-web-api
     paths:
       - ".github/workflows/inspect-sistema-ventas.yml"
-      - "legacy/OptimaVentas/sistema de venta.rar"
-      - "data.CAB"
-      - "data.mdb"
+
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 jobs:
   inspect:
@@ -42,19 +41,72 @@ jobs:
               data = p.read_bytes()
               lines.append(f"- {rel} | {len(data)} bytes | {hashlib.sha256(data).hexdigest()}")
           Path("output/ARCHIVE_INVENTORY.md").write_text("\n".join(lines), encoding="utf-8")
-          source_ext = {".cs", ".vb", ".sql", ".config", ".xml", ".resx", ".json", ".xsd"}
-          sources = [p for p in files if p.suffix.lower() in source_ext]
-          with Path("output/SOURCE_FILES.txt").open("w", encoding="utf-8") as out:
-              out.write(f"Source-like files: {len(sources)}\n")
-              for p in sources:
-                  out.write(f"\n\n===== {p.relative_to(root).as_posix()} =====\n")
-                  try:
-                      out.write(p.read_text(encoding="utf-8", errors="replace"))
-                  except Exception as e:
-                      out.write(f"[read error: {e}]")
           PY
-          cd /tmp/sistema-ventas-extracted
-          zip -qr "$GITHUB_WORKSPACE/output/EXTRACTED_SOURCE_ARCHIVE.zip" .
+
+      - name: Organize recovered OptimaVentas source and remove embedded database password
+        run: |
+          set -euo pipefail
+          SOURCE="/tmp/sistema-ventas-extracted/sistema de venta"
+          DEST="legacy/OptimaVentas/source"
+          test -d "$SOURCE/OptimaVentas"
+          mkdir -p "$DEST"
+          cp -a "$SOURCE"/. "$DEST"/
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("legacy/OptimaVentas/source/OptimaVentas/AdoFacil.cs")
+          text = source.read_text(encoding="utf-8", errors="replace")
+          pattern = re.compile(r'";Jet OLEDB:Database Password=[^"]+"')
+          text, count = pattern.subn('";Jet OLEDB:Database Password=" + (Environment.GetEnvironmentVariable("OPTIMAVENTAS_DB_PASSWORD") ?? "")', text)
+          if count != 2:
+              raise SystemExit(f"Expected to sanitize two legacy connection strings; found {count}.")
+          source.write_text(text, encoding="utf-8")
+          if re.search(r'Jet OLEDB:Database Password=[^"]+', text):
+              raise SystemExit("A hard-coded Access database password remains.")
+          inventory = Path("output/ARCHIVE_INVENTORY.md")
+          if inventory.exists():
+              inventory.replace(Path("legacy/OptimaVentas/source/ARCHIVE_INVENTORY.md"))
+          Path("legacy/OptimaVentas/source/README.md").write_text("""# OptimaVentas - código fuente recuperado
+
+Proyecto original Windows Forms en C# con .NET Framework 4.5, destino x86 y Microsoft Jet OLE DB 4.0 para Access. La estructura original del proyecto, recursos WinForms, formularios, lógica de ventas, inventario, compras, POS, reportes y utilidades se conserva en este directorio.
+
+## Dependencias originales
+- .NET Framework 4.5 y compilación x86.
+- Microsoft Jet OLE DB 4.0 (proveedor de 32 bits).
+- DevExpress 11.1.4.0 (XtraEditors, XtraGrid, XtraCharts, Printing y Utils).
+- Interop.Word e ICSharpCode.SharpZipLib.
+- Recursos de formularios y licencia de controles incluidos en el paquete original.
+
+Las bibliotecas comerciales de terceros no se redistribuyen aquí. Se deben proporcionar desde instalaciones y licencias válidas. El proyecto no se ha certificado como compilable en un entorno limpio.
+
+## Protección de la base de datos
+La contraseña de Access no se publica en el código. Los dos usos de conexión leen la variable de entorno privada OPTIMAVENTAS_DB_PASSWORD. Configúrala en Windows antes de abrir OptimaVentas. No la añadas al repositorio ni al instalador.
+
+## Integridad
+ARCHIVE_INVENTORY.md registra nombres, tamaños y SHA-256 de los archivos recuperados. Algunos archivos originales estaban vacíos en el archivo fuente; se conservaron sin inventar contenido.
+""", encoding="utf-8")
+          root = Path("legacy/OptimaVentas")
+          for p in root.glob("OptimaVentas.*.resx"):
+              p.unlink()
+          for name in ("OptimaVentas.csproj", "OptimaVentas.exe.licenses"):
+              p = root / name
+              if p.exists(): p.unlink()
+          archive = root / "sistema de venta.rar"
+          if archive.exists(): archive.unlink()
+          Path("legacy/OptimaVentas/README.md").write_text("""# OptimaVentas - paquete heredado
+
+El código fuente recuperado y organizado está en la carpeta source/. El archivo comprimido original se retiró de la rama pública después de extraerlo, porque contenía una contraseña de base de datos incrustada. La contraseña ya no aparece en el código actual; usa OPTIMAVENTAS_DB_PASSWORD como variable de entorno privada.
+
+El historial Git anterior puede seguir conservando el archivo comprimido original. Por seguridad, rota la contraseña de data.CAB y, si necesitas eliminar completamente el secreto del historial público, purga el historial con una reescritura coordinada de ramas y etiquetas.
+""", encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add legacy/OptimaVentas
+          if ! git diff --cached --quiet; then
+            git commit -m "Recover and organize original OptimaVentas source code"
+            git push
+          fi
 
       - name: Inspect Access database format and schema without exporting records
         run: |
@@ -134,10 +186,16 @@ jobs:
               json.dump(result, f, ensure_ascii=False)
           print(f"Prepared {len(result)} password hashes. Plaintext credentials were not written to the artifact or logs.")
           PY
-      - name: Upload private workflow artifacts
+      - name: Upload sanitized archive inventory
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sistema-ventas-analysis
           path: output/
           retention-days: 7
+      - name: Delete previous artifact that contained unsanitized legacy source
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method DELETE "/repos/${{ github.repository }}/actions/artifacts/15939556778" || true
