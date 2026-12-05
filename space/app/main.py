@@ -14,6 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
+from .platform_audit import write_platform_audit, list_platform_audit
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -637,6 +638,11 @@ def platform_login(credentials: LoginIn):
         raise HTTPException(503, "No se pudo contactar el servicio de administración.") from exc
     if result.get("error") or not result.get("access_token"):
         raise HTTPException(401, "Credenciales administrativas incorrectas.")
+    try:
+        write_platform_audit(str(result.get("admin_id", "")), str(result.get("username", "")),
+                             "platform.login", {})
+    except Exception as audit_error:
+        print("Platform audit persistence failed:", str(audit_error)[:240])
     return result
 
 def _platform_call(request: Request, function_name: str, params: dict | None = None):
@@ -646,7 +652,38 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
     result = supabase_rpc(function_name, {"p_token": token, **(params or {})})
     if result.get("error"):
         raise HTTPException(403, "Operación administrativa no autorizada.")
+    admin = getattr(request.state, "platform_admin", {}) or {}
+    action_map = {
+        "cs240_platform_create_chain": "chain.create",
+        "cs240_platform_create_business": "business.create",
+        "cs240_platform_rename_chain": "chain.rename",
+        "cs240_platform_rename_business": "business.rename",
+        "cs240_platform_delete_chain": "chain.deactivate",
+        "cs240_platform_delete_business": "business.deactivate",
+        "cs240_platform_reset_chain_password": "chain.password_reset",
+        "cs240_platform_change_password": "platform.password_change",
+        "cs240_platform_logout": "platform.logout",
+    }
+    action = action_map.get(function_name)
+    audit_result = {"persisted": False}
+    if action:
+        try:
+            audit_result = write_platform_audit(
+                str(admin.get("admin_id", "")), str(admin.get("username", "")),
+                action, params or {}
+            )
+        except Exception as audit_error:
+            print("Platform audit persistence failed:", str(audit_error)[:240])
+    if isinstance(result, dict):
+        result = {**result, "audit_persisted": bool(audit_result.get("persisted"))}
     return result
+
+@app.get("/api/platform/audit")
+def platform_audit_history(request: Request, limit: int = 100, offset: int = 0):
+    try:
+        return list_platform_audit(limit=limit, offset=offset)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo consultar el historial global de auditoría.") from exc
 
 @app.get("/api/platform/overview")
 def platform_overview(request: Request):
