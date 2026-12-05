@@ -1,5 +1,7 @@
 # Control System 240 — Instalador de escritorio para Windows
 
+**Versión inicial del sincronizador: 0.1.0.** La primera publicación oficial se adjunta como Release de GitHub para habilitar la comprobación automática de actualizaciones.
+
 El instalador configura un sincronizador complementario para OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
 ## Instalación
