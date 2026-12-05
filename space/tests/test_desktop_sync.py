@@ -11,7 +11,7 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
         import pytest
         pytest.skip("data.CAB is not mounted in this test environment")
     business_id = str(uuid.uuid4())
-    monkeypatch.setenv("CS240_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
     monkeypatch.setenv("CS240_HF_DATA_TOKEN", "test-private-dataset-token")
     monkeypatch.setenv("CS240_DATA_REPO_ID", "owner/private-dataset")
     calls = []
