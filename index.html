@@ -478,12 +478,12 @@ async function loadTable(){
     renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
-    let rows=await api('original/sales?limit=500');
+    let rows=await api('original/sales?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
-    let rows=await api('original/receipts?limit=500');
+    let rows=await api('original/receipts?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
   }
@@ -512,7 +512,7 @@ async function loadTable(){
     const type=currentTable.slice(9);
     let url='original/reports/'+type;
     if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='?code='+reportFilters.code+'&department_id='+reportFilters.department_id;
-    const rows=await api(url);
+    const rows=await api(url+(url.includes('?')?'&':'?')+'limit=100000');
     const mapped=rows.map(r=>{
       const x={...r};
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
@@ -521,31 +521,31 @@ async function loadTable(){
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__pos'){
-    let rows=await api('original/pos?limit=1000');
+    let rows=await api('original/pos?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderPOSTable(rows);return;
   }
   if(currentTable==='__expenses'){
-    let rows=await api('original/expenses?limit=1000');
+    let rows=await api('original/expenses?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
     renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
-    let rows=await api('original/elaborations?limit=500');
+    let rows=await api('original/elaborations?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
     const type=currentTable.slice(9);
-    let rows=await api('original/recipe-docs/'+type+'?limit=500');
+    let rows=await api('original/recipe-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const idField=type==='cuentas-casa'?'IdCuentaCasa':'IdMermaCT';
     renderDocumentTable(type,rows,[idField,'Fecha','DepartamentoNombre','Lineas','Inventariada']);return;
   }
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
     const type=currentTable.slice(2);
-    let rows=await api('original/stock-docs/'+type+'?limit=500');
+    let rows=await api('original/stock-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
