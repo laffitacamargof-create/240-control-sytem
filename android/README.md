@@ -2,7 +2,7 @@
 
 La aplicación Android es un contenedor WebView de la misma interfaz web; no duplica los módulos ni la lógica empresarial. Su punto de entrada es la versión web alternativa publicada en Vercel:
 
-https://control-sytem-240.vercel.app/
+https://240-control-sytem-git-feat-android-rel-c1ca37-control-system240.vercel.app/
 
 La aplicación abre Vercel directamente dentro del WebView. Los enlaces externos no autorizados se abren en el navegador del dispositivo. Los enlaces HTTPS externos no confiables se abren en el navegador del dispositivo.
 
