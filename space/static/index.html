@@ -1144,7 +1144,7 @@ init();
    <div class="wide"><label for="cs240UiFields">Campos personalizados (JSON array)</label><textarea id="cs240UiFields">[]</textarea></div>
    <div class="wide"><label for="cs240UiVersions">Versiones publicadas</label><select id="cs240UiVersions" style="width:100%;padding:8px;border:1px solid #bcc7d1"><option value="">Cargando versiones…</option></select></div>
   </div>
-  <div class="ui-actions"><button id="cs240UiLoad" type="button">Cargar configuración actual</button><button id="cs240UiSave" class="btn primary" type="button">Publicar versión</button><button id="cs240UiRollback" type="button">Restaurar versión seleccionada</button><button id="cs240UiDefault" type="button">Volver a interfaz estándar</button></div>
+  <div class="ui-actions"><button id="cs240UiLoad" type="button">Cargar configuración actual</button><button id="cs240UiSave" class="btn primary" type="button">Publicar versión</button><button id="cs240UiRollback" type="button">Restaurar versión seleccionada</button><button id="cs240UiDefault" type="button">Volver a interfaz estándar</button><button id="cs240UiAudit" type="button">Ver historial administrativo</button></div><pre id="cs240UiAuditOutput" class="ui-status" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre>
   <div id="cs240UiStatus" class="ui-status" role="status"></div>
  </div>
 </div>
@@ -1187,6 +1187,10 @@ init();
   if(!confirm('¿Restaurar la versión '+version+'?'))return;
   try{const r=await api('business/interface/rollback/'+encodeURIComponent(version),{method:'POST'});status('Versión '+r.version+' restaurada.');await load()}
   catch(e){status('No se pudo restaurar: '+e.message)}
+ });
+ $('cs240UiAudit').addEventListener('click',async()=>{
+  try{const d=await api('business/admin-audit?limit=100');$('cs240UiAuditOutput').textContent=(d.items||[]).map(r=>[r.created_at,r.actor_name,r.action,r.details_json].join(' · ')).join('\\n')||'No hay acciones registradas.'}
+  catch(e){$('cs240UiAuditOutput').textContent='No se pudo cargar el historial: '+e.message}
  });
  $('cs240UiDefault').addEventListener('click',async()=>{
   if(!confirm('¿Desactivar la interfaz personalizada y volver a la estándar?'))return;
