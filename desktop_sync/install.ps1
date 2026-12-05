@@ -13,7 +13,8 @@ Write-Host "El token se guardará cifrado con DPAPI en tu perfil de Windows."
 & $Exe --setup --cab $dialog.FileName
 if ($LASTEXITCODE -ne 0) { throw "No se pudo guardar la configuración." }
 $TaskName = "240 Control System - Desktop Sync"
-$Action = New-ScheduledTaskAction -Execute $Exe -Argument "--interval 30"
+$Runner = Join-Path $InstallRoot "run-sync.ps1"
+$Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $Runner + '"' )
 $Trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 2) -ExecutionTimeLimit ([TimeSpan]::Zero)
 $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
