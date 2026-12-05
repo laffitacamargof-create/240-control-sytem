@@ -6,7 +6,7 @@ on:
       - rebuild/sistema-ventas-web-api
     paths:
       - ".github/workflows/inspect-sistema-ventas.yml"
-      - "sistema de venta.rar"
+      - "legacy/OptimaVentas/sistema de venta.rar"
       - "data.CAB"
       - "data.mdb"
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/sistema-ventas-extracted output
-          unar -f -o /tmp/sistema-ventas-extracted "sistema de venta.rar" || echo "::warning::Some legacy resource files in the RAR are damaged; continuing with recoverable source files."
+          unar -f -o /tmp/sistema-ventas-extracted "legacy/OptimaVentas/sistema de venta.rar" || echo "::warning::Some legacy resource files in the RAR are damaged; continuing with recoverable source files."
           python3 - <<'PY'
           from pathlib import Path
           import hashlib
@@ -59,6 +59,11 @@ jobs:
       - name: Inspect Access database format and schema without exporting records
         run: |
           set -euo pipefail
+          if [ ! -f data.CAB ] && [ ! -f data.mdb ]; then
+            echo "# Access database inspection" > output/ACCESS_SCHEMA_REPORT.md
+            echo "No public Access database file was present in the repository; private business data was not downloaded into this source-inspection workflow." >> output/ACCESS_SCHEMA_REPORT.md
+            exit 0
+          fi
           {
             echo "# Access database inspection"
             for f in data.CAB data.mdb; do
@@ -74,17 +79,13 @@ jobs:
                 mdb-schema "$f" mysql || true
               fi
             done
-            echo
-            echo "## Saved Access queries"
-            mdb-queries data.CAB || true
           } > output/ACCESS_SCHEMA_REPORT.md
-          mdb-queries -1 data.CAB | while IFS= read -r query; do
-            [ -n "$query" ] || continue
-            printf "\\n-- ===== %s =====\\n" "$query"
-            mdb-queries data.CAB "$query" || true
-          done > output/ACCESS_QUERIES.sql
+          if [ -f data.CAB ]; then
+            mdb-queries data.CAB > output/ACCESS_QUERIES.sql || true
+          fi
 
       - name: Exercise real data.CAB importer without exporting records
+        if: hashFiles('data.CAB') != ''
         env:
           PYTHONPATH: space
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-access-import
@@ -110,6 +111,7 @@ jobs:
           PY
 
       - name: Hash original user credentials for private application login
+        if: hashFiles('data.CAB') != ''
         run: |
           python -m pip install bcrypt
           python - <<'PY'
@@ -133,6 +135,7 @@ jobs:
           print(f"Prepared {len(result)} password hashes. Plaintext credentials were not written to the artifact or logs.")
           PY
       - name: Upload private workflow artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sistema-ventas-analysis
