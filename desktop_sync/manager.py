@@ -60,8 +60,9 @@ class DesktopManager:
         self._field(box, "Endpoint HTTPS", self.endpoint, 1)
         self._field(box, "Token de sincronización", self.token, 2, secret=True)
         self._field(box, "Licencia general", self.license, 3, secret=True)
-        self._field(box, "OptimaVentas.exe (opcional)", self.optima, 4, browse_exe=True)
-        ttk.Label(box, text="Los campos secretos quedan cifrados con DPAPI en esta cuenta de Windows. Déjalos vacíos para conservar los valores guardados.", foreground="#526579", wraplength=690).grid(row=5, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        self._field(box, "Contraseña Access (opcional)", self.access_password, 4, secret=True)
+        self._field(box, "OptimaVentas.exe (opcional)", self.optima, 5, browse_exe=True)
+        ttk.Label(box, text="Los campos secretos quedan cifrados con DPAPI en esta cuenta de Windows. Déjalos vacíos para conservar los valores guardados.", foreground="#526579", wraplength=690).grid(row=6, column=0, columnspan=3, sticky="w", pady=(8, 2))
 
         actions = ttk.LabelFrame(outer, text="Operaciones", padding=12)
         actions.pack(fill="x", pady=10)
