@@ -320,8 +320,8 @@ tr:hover td{background:#f1f6ff}
 .currency-panel input,.currency-panel select{min-height:36px;min-width:110px;max-width:100%;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--input,#fff);color:var(--ink,#172536)}
 .currency-panel strong{display:block;font-size:22px;margin:12px 0;color:var(--accent,#173b5b)}
 .currency-panel p{font-size:11px;line-height:1.45;margin-bottom:0}
-#settingsFloatingButton{display:none;position:fixed;left:14px;bottom:16px;z-index:95;border:1px solid #b8cce2;border-radius:999px;padding:12px 17px;background:#173b5b;color:#fff;font-weight:800;box-shadow:0 8px 26px #10243b44;cursor:pointer}
-@media(max-width:760px){#settingsFloatingButton{display:block!important;visibility:visible!important;opacity:1!important}.toolbar{padding-bottom:12px}.menubar{position:relative;top:auto;z-index:35}}
+
+@media(max-width:760px){.toolbar{padding-bottom:12px}.menubar{position:relative;top:auto;z-index:35}}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 <style>@media(max-width:760px){.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;flex-wrap:initial;position:relative;top:auto}.toolbar>.tool{width:100%;min-width:0}.toolbar .global-search{grid-column:1/-1;order:-1;display:flex!important;flex:initial;min-width:0!important;width:100%;max-width:none}.toolbar .global-search input{width:100%;min-width:0!important;height:42px!important}.toolbar .global-search button{min-height:42px}.toolbar .readonly-note,.toolbar .statusline{grid-column:1/-1}.toolbar .statusline{width:100%;margin:0}}</style>
 <style id="mobile-safe-area-hardening">
@@ -338,7 +338,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 </style>
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="logout" id="homeButton" type="button" onclick="showHome()" title="Ir al inicio">Inicio</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -368,7 +368,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool settings-quick" type="button" onclick="toggleSettingsMenu()">⚙ Ajustes</button>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <div class="global-search" role="search" style="display:flex;gap:6px;align-items:center;min-width:min(360px,100%);flex:1 1 320px"><input id="globalSearchInput" type="search" placeholder="Buscar en todo el negocio…" aria-label="Buscar en todo el negocio" style="min-width:0;flex:1;height:34px;padding:6px 10px;border:1px solid #9eb2c5;border-radius:6px"><button class="tool" id="globalSearchButton" type="button">Buscar</button></div><span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
@@ -414,7 +414,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en los registros"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" id="searchSubmitButton" type="button">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div class="toolbar2"><input id="searchBox" type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en los registros"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" id="searchSubmitButton" type="button">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="reportActionsBar" class="report-actions-bar" style="display:none"><strong id="reportActionTitle">Informe</strong><button class="btn primary" id="reportActionChart" type="button">Ver gráfica</button><button class="btn primary" id="reportActionPdf" type="button">PDF de este informe</button></div>
 <div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Mostrar registros <select id="reportChartLimit"><option value="20">20</option><option value="50">50</option><option value="100">100</option><option value="250">250</option><option value="all">Todos</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
@@ -425,7 +425,7 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<button id="settingsFloatingButton" type="button" onclick="toggleSettingsMenu()" aria-label="Abrir ajustes">⚙ Ajustes</button>
+
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><div class="muted" style="margin-top:10px;padding:10px;border-radius:8px;background:#eef4fa;color:#24435f">Acceso desde móvil: abre esta página directamente en el navegador. No necesitas instalar APK ni descargar aplicaciones; puedes guardar el enlace en Favoritos.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -460,7 +460,7 @@ async function init(){
    const resetButton=$('resetBusinessSettings');if(resetButton)resetButton.disabled=!canManageBusiness;
    const scope=$('settingsScope');if(scope){const chainOption=[...scope.options].find(o=>o.value==='chain');if(chainOption)chainOption.disabled=!canManageChain;if(!canManageChain)scope.value='business'}
   }catch(e){try{businessSettings=JSON.parse(localStorage.getItem('cs240_settings_business_'+String(activeBusinessId))||'{}')}catch(_e){}}
-  applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('homeButton').style.display='inline-block';$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
@@ -830,43 +830,35 @@ $('hideReportChart').addEventListener('click',()=>{$('reportChartPanel').style.d
 
 async function downloadReportPdf(){
  if(!isReportModule()){alert('Abre primero un informe.');return}
- const button=$('downloadReportPdf');if(button){button.disabled=true;button.textContent='Preparando PDF…'}
- let popup=null;
+ const button=$('reportActionPdf');if(button){button.disabled=true;button.textContent='Generando PDF…'}
  try{
-  const nativePrint=!!(window.AndroidPrint&&typeof window.AndroidPrint.printHtml==='function');
-  if(!nativePrint){
-   popup=window.open('','_blank');
-   if(!popup)throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');
-  }
   const isStock=currentTable==='__stock';
   const type=isStock?'stock':currentTable.slice(9);
   const result=isStock?await api('original/stock?active_only=true'):await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
   const rows=Array.isArray(result)?result:(result.rows||[]);
   if(!rows.length)throw new Error('El informe no contiene registros para exportar.');
-  const cols=Object.keys(rows[0]||{});
-  const escapeHtml=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const title=String(currentModule?.name||currentModule?.title||'Informe 240 Control System');
-  const svg=$('reportChartPanel')?.style.display!=='none'?($('reportChartCanvas')?.innerHTML||''):'';
-  const body=rows.map(row=>'<tr>'+cols.map(col=>'<td>'+escapeHtml(row[col])+'</td>').join('')+'</tr>').join('');
-  const table='<table><thead><tr>'+cols.map(col=>'<th>'+escapeHtml(col)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
-  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px Arial,sans-serif;color:#172536}h1{font-size:18px;margin:0 0 6px}p{color:#526273}.chart{margin:16px 0;max-width:100%;overflow:hidden}.chart svg{max-width:100%;height:auto}table{border-collapse:collapse;width:100%;font-size:8px}th,td{border:1px solid #b8c4d0;padding:4px;text-align:left;overflow-wrap:anywhere}th{background:#e8eef4}tr{break-inside:avoid}</style></head><body><h1>'+escapeHtml(title)+'</h1><p>240 Control System · Generado: '+escapeHtml(new Date().toLocaleString('es-ES'))+' · Registros: '+rows.length+'</p>'+(svg?'<section class="chart">'+svg+'</section>':'')+table+`<style>
-@media(max-width:760px){
- .toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible!important;flex-wrap:initial!important;position:relative!important;top:auto!important}
- .toolbar>.tool{width:100%;min-width:0}
- .toolbar .global-search{grid-column:1/-1!important;display:flex!important;flex:initial!important;min-width:0!important;width:100%!important;max-width:none!important;order:-1}
- .toolbar .global-search input{width:100%!important;min-width:0!important;height:42px!important}
- .toolbar .global-search button{min-height:42px}
- .toolbar .readonly-note,.toolbar .statusline{grid-column:1/-1}
- .toolbar .statusline{width:100%;margin:0}
- #settingsFloatingButton{display:block!important}
- .menubar{position:relative!important;top:auto!important;z-index:35}
-}
-</style>
-</body></html>`;
-  if(nativePrint){window.AndroidPrint.printHtml(html);return;}
-  popup.document.open();popup.document.write(html);popup.document.close();popup.document.title=title.replace(/[\\\\/:*?\"<>|]+/g,'-')+' - 240 Control System';popup.focus();setTimeout(()=>{if(!popup.closed)popup.print()},350);
- }catch(e){if(popup&&!popup.closed)popup.close();alert('No se pudo preparar el PDF: '+e.message)}
- finally{if(button){button.disabled=false;button.textContent='Descargar informe PDF'}}
+  const cols=Object.keys(rows[0]||{}),title=String(currentModule?.name||currentModule?.title||'Informe 240 Control System');
+  const cp={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
+  const hx=v=>Array.from(String(v??'')).map(ch=>(cp[ch]??(ch.codePointAt(0)<=255?ch.codePointAt(0):63)).toString(16).padStart(2,'0')).join('').toUpperCase();
+  const W=842,H=595,M=28,U=W-2*M,top=H-48,rh=22,hh=26;
+  const natural=cols.map(c=>Math.max(54,Math.min(180,String(c).length*5.4+18))),sum=natural.reduce((a,b)=>a+b,0)||U,widths=natural.map(w=>w/sum*U);
+  const pages=[];let content='',y=top,index=0;
+  const txt=(x,yy,size,v,bold)=>{content+='BT /F1 '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+yy.toFixed(2)+' Tm <'+hx(v)+'> Tj ET\n'};
+  const line=(x1,y1,x2,y2)=>{content+=x1.toFixed(2)+' '+y1.toFixed(2)+' m '+x2.toFixed(2)+' '+y2.toFixed(2)+' l S\n'};
+  const begin=()=>{content='0.75 w 0.86 0.90 0.95 rg 0 0 0 RG\n';y=top;txt(M,y,15,title,true);y-=18;txt(M,y,8,'240 Control System | Generado: '+new Date().toLocaleString('es-ES')+' | Registros: '+rows.length);y-=22;content+='0.89 0.93 0.97 rg '+M+' '+(y-hh+5)+' '+U+' '+hh+' re f\n';let x=M;cols.forEach((c,i)=>{txt(x+4,y-11,7,String(c).slice(0,34),true);x+=widths[i]});y-=hh};
+  const finish=()=>{txt(W-M-80,18,8,'240 Control System');pages.push(content)};
+  begin();
+  for(const row of rows){if(y<45){finish();begin()} if(index%2)content+='0.97 0.98 0.99 rg '+M+' '+(y-rh+5)+' '+U+' '+rh+' re f\n';let x=M;cols.forEach((col,i)=>{const raw=String(row?.[col]??'').replace(/\s+/g,' '),max=Math.max(4,Math.floor((widths[i]-8)/4.2)),v=raw.length>max?raw.slice(0,max-1)+'…':raw;txt(x+4,y-11,7,v,false);x+=widths[i]});content+='0.82 0.86 0.90 RG\n';line(M,y-rh+5,W-M,y-rh+5);y-=rh;index++}
+  finish();
+  const objs=[],add=o=>(objs.push(o),objs.length),catalog=add(''),kids=add(''),font=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),pageIds=[];
+  for(const stream of pages){const st=add('<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');pageIds.push(add('<< /Type /Page /Parent '+kids+' 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 '+font+' 0 R >> >> /Contents '+st+' 0 R >>'))}
+  objs[catalog-1]='<< /Type /Catalog /Pages '+kids+' 0 R >>';objs[kids-1]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>';
+  let pdf='%PDF-1.4\n%240CS\n',offs=[0];objs.forEach((o,i)=>{offs.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});const xref=pdf.length;pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';for(let i=1;i<offs.length;i++)pdf+=String(offs[i]).padStart(10,'0')+' 00000 n \n';pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a'),name=(title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'informe_240')+'_240_Control_System.pdf';
+  a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  $('moduleInfo').textContent='PDF descargado: '+name+' ('+rows.length+' registros, '+pages.length+' páginas).';
+ }catch(e){alert('No se pudo descargar el PDF: '+e.message);$('moduleInfo').textContent='Error al generar el PDF: '+e.message}
+ finally{if(button){button.disabled=false;button.textContent='PDF de este informe'}}
 }
 $('reportActionPdf')?.addEventListener('click',downloadReportPdf);
 $('reportActionChart')?.addEventListener('click',showReportChart);
@@ -1321,7 +1313,7 @@ function toggleSettingsMenu(){
 function showHome(){
  tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null;applySectionTheme()}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
-async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
+async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('homeButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
 
