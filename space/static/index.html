@@ -225,7 +225,7 @@ tr:hover td{background:#f1f6ff}
 <div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter'){offset=0;loadTable()}"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" onclick="offset=0;loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
-<div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="goToFirstPage()">Primera</button><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button><button class="btn" onclick="goToLastPage()">Última</button></div>
+<div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pageFirstButton" type="button" onclick="goToFirstPage()">Primera</button><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button><button class="btn" id="pageLastButton" type="button" onclick="goToLastPage()">Última</button></div>
 </div></section>
 <div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form></div></div>
 </main>
@@ -234,7 +234,7 @@ tr:hover td{background:#f1f6ff}
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0;
+let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0, tableLoading=false;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
@@ -363,8 +363,9 @@ async function openModule(id){
  }catch(e){$('moduleInfo').textContent=e.message}
 }
 function paginationLabel(){const pages=Math.max(1,Math.ceil(totalRows/pageSize));const page=Math.min(pages,Math.floor(offset/pageSize)+1);const start=totalRows?offset+1:0;const end=Math.min(offset+pageSize,totalRows);return 'Página '+page+' de '+pages+' · '+start+'–'+end+' de '+totalRows;}
-function goToFirstPage(){offset=0;loadTable();}
-function goToLastPage(){offset=Math.max(0,Math.ceil(totalRows/pageSize)-1)*pageSize;loadTable();}
+function syncPaginationControls(){const pages=Math.max(1,Math.ceil(totalRows/pageSize));const page=Math.min(pages,Math.floor(offset/pageSize)+1);const busy=tableLoading;for(const [id,disabled] of [['pageFirstButton',busy||page<=1],['pagePrevButton',busy||page<=1],['pageNextButton',busy||page>=pages],['pageLastButton',busy||page>=pages]]){const button=$(id);if(button)button.disabled=disabled;}const label=$('pageLabel');if(label&&busy)label.textContent='Cargando página '+page+' de '+pages+'…';}
+function goToFirstPage(){if(tableLoading||offset===0)return;offset=0;loadTable();}
+function goToLastPage(){if(tableLoading)return;const next=Math.max(0,Math.ceil(totalRows/pageSize)-1)*pageSize;if(next===offset)return;offset=next;loadTable();}
 function renderTable(columns,rows,total){
  totalRows=total;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=paginationLabel();
@@ -535,7 +536,9 @@ async function loadTable(){
  if(!currentModule)return;
  const loadId=++tableLoadSequence;
  const requestedModule=currentModule.id;
+ tableLoading=true;
  $('pageLabel').textContent='Cargando registros…';
+ syncPaginationControls();
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
  try{
   if(currentModule.virtual_view==='stock'){
@@ -662,7 +665,7 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
   if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
 
   renderTable(d.columns,d.rows,d.total);
- }catch(e){if(loadId!==tableLoadSequence)return;$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>'}
+ }catch(e){if(loadId!==tableLoadSequence)return;$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>';$('pageLabel').textContent=paginationLabel();}finally{if(loadId===tableLoadSequence){tableLoading=false;syncPaginationControls();$('pageLabel').textContent=paginationLabel();}}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
@@ -948,9 +951,9 @@ async function postDocument(type,id){
   await api(path,{method:'POST'});$('moduleInfo').textContent='Documento '+id+' inventariado correctamente.';loadTable()
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
-function pageBy(n){const pages=Math.max(1,Math.ceil(totalRows/pageSize));offset=Math.min(Math.max(0,offset+Number(n)*pageSize),(pages-1)*pageSize);$('pageLabel').textContent=paginationLabel();loadTable();}
+function pageBy(n){if(tableLoading)return;const pages=Math.max(1,Math.ceil(totalRows/pageSize));const next=Math.min(Math.max(0,offset+Math.sign(Number(n)||0)*pageSize),(pages-1)*pageSize);if(next===offset)return;offset=next;loadTable();}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
-function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
+function showHome(){tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
