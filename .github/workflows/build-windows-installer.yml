@@ -32,11 +32,16 @@ jobs:
         run: choco install innosetup --yes --no-progress
       - name: Build Setup.exe
         run: iscc desktop_sync/ControlSystem240.iss
+      - name: Generate installer checksum
+        shell: pwsh
+        run: (Get-FileHash dist/setup/ControlSystem240-Setup.exe -Algorithm SHA256).Hash.ToLower() + "  ControlSystem240-Setup.exe" | Set-Content dist/setup/SHA256SUMS.txt
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: ControlSystem240-Windows-Installer
-          path: dist/setup/ControlSystem240-Setup.exe
+          path: |
+            dist/setup/ControlSystem240-Setup.exe
+            dist/setup/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
       - name: Publish GitHub release
@@ -44,4 +49,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Control System 240 ${{ github.ref_name }}
-          files: dist/setup/ControlSystem240-Setup.exe
+          files: |
+            dist/setup/ControlSystem240-Setup.exe
+            dist/setup/SHA256SUMS.txt
