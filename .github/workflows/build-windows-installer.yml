@@ -5,6 +5,10 @@ on:
     branches:
       - rebuild/activate-tenant-extensions
       - rebuild/sistema-ventas-web-api
+    paths:
+      - "desktop_sync/**"
+      - "app.ico"
+      - ".github/workflows/build-windows-installer.yml"
     tags:
       - "desktop-v*"
   workflow_dispatch:
