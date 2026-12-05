@@ -960,10 +960,10 @@ init();
     </form>
    </div>
    <div id="cs240PcApp" hidden>
-    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcCreateChain">Crear cadena</button><button id="cs240PcCreateBusiness">Crear negocio</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
+    <div class="pc-actions"><button id="cs240PcRefresh" class="primary">Actualizar</button><button id="cs240PcAudit">Historial global</button><button id="cs240PcCreateChain">Crear cadena</button><button id="cs240PcCreateBusiness">Crear negocio</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
     <p class="pc-muted">Los cambios de nombre y las desactivaciones se aplican al registro de plataforma. Desactivar no elimina físicamente la base de datos.</p>
     <h3>Cadenas</h3><div id="cs240PcChains"></div>
-    <h3>Negocios</h3><div id="cs240PcBusinesses"></div>
+    <h3>Negocios</h3><div id="cs240PcBusinesses"></div><h3>Auditoría global</h3><div id="cs240PcAuditOutput" class="pc-muted">Consulta el historial de acciones administrativas.</div>
    </div>
    <div id="cs240PcMessage" class="pc-error" role="status"></div>
   </div>
@@ -1009,6 +1009,17 @@ init();
    msg('Datos actualizados.');
   }catch(e){msg(e.message);if(/sesión|session|401/i.test(e.message))logout(false)}
  }
+ async function loadAudit(){
+  const host=$('cs240PcAuditOutput');host.textContent='Cargando historial…';
+  try{
+   const d=await call('audit?limit=100'),rows=d.items||[];
+   if(!rows.length){host.textContent='No hay acciones registradas.';return}
+   host.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Fecha UTC</th><th>Administrador</th><th>Acción</th><th>Detalles no sensibles</th></tr></thead><tbody>'+
+    rows.map(x=>'<tr><td>'+esc(x.created_at||'')+'</td><td>'+esc(x.actor_name||'')+'</td><td>'+esc(x.action||'')+'</td><td>'+esc(JSON.stringify(x.details||{}))+'</td></tr>').join('')+
+    '</tbody></table></div>';
+  }catch(e){host.textContent='No se pudo cargar la auditoría: '+e.message}
+ }
+ $('cs240PcAudit').addEventListener('click',loadAudit);
  function logout(notify=true){
   const old=token;token='';sessionStorage.removeItem('cs240_platform_admin_token');
   $('cs240PcApp').hidden=true;$('cs240PcLogin').hidden=false;
