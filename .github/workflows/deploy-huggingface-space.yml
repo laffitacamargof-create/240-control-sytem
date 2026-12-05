@@ -85,6 +85,9 @@ jobs:
           python -m json.tool space/static/manifest.webmanifest > /dev/null
           node --check space/static/sw.js
 
+      - name: Validate Windows desktop sync client
+        run: python -m py_compile desktop_sync/sync_client.py
+
       - name: Install Access database reader
         run: |
           sudo apt-get update
