@@ -373,7 +373,7 @@ tr:hover td{background:#f1f6ff}
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en los registros"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" id="searchSubmitButton" type="button">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
-<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Mostrar registros <select id="reportChartLimit"><option value="20">20</option><option value="50">50</option><option value="100">100</option><option value="250">250</option><option value="all">Todos</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
+<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Mostrar registros <select id="reportChartLimit"><option value="20">20</option><option value="50">50</option><option value="100">100</option><option value="250">250</option><option value="all">Todos</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn primary" id="downloadReportPdf" type="button">Descargar informe PDF</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pageFirstButton" type="button" onclick="goToFirstPage()">Primera</button><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button><button class="btn" id="pageLastButton" type="button" onclick="goToLastPage()">Última</button></div>
 </div></section>
@@ -764,6 +764,32 @@ async function showReportChart(){
 }
 $('showReportChart').addEventListener('click',showReportChart);
 $('hideReportChart').addEventListener('click',()=>{$('reportChartPanel').style.display='none'});
+
+async function downloadReportPdf(){
+ if(!isReportModule()){alert('Abre primero un informe.');return}
+ const button=$('downloadReportPdf');if(button){button.disabled=true;button.textContent='Preparando PDF…'}
+ let popup=null;
+ try{
+  popup=window.open('','_blank');
+  if(!popup)throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');
+  const isStock=currentTable==='__stock';
+  const type=isStock?'stock':currentTable.slice(9);
+  const result=isStock?await api('original/stock?active_only=true'):await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):''));
+  const rows=Array.isArray(result)?result:(result.rows||[]);
+  if(!rows.length)throw new Error('El informe no contiene registros para exportar.');
+  const cols=Object.keys(rows[0]||{});
+  const escapeHtml=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const title=String(currentModule?.name||currentModule?.title||'Informe 240 Control System');
+  const svg=$('reportChartPanel')?.style.display!=='none'?($('reportChartCanvas')?.innerHTML||''):'';
+  const body=rows.map(row=>'<tr>'+cols.map(col=>'<td>'+escapeHtml(row[col])+'</td>').join('')+'</tr>').join('');
+  const table='<table><thead><tr>'+cols.map(col=>'<th>'+escapeHtml(col)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
+  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px Arial,sans-serif;color:#172536}h1{font-size:18px;margin:0 0 6px}p{color:#526273}.chart{margin:16px 0;max-width:100%;overflow:hidden}.chart svg{max-width:100%;height:auto}table{border-collapse:collapse;width:100%;font-size:8px}th,td{border:1px solid #b8c4d0;padding:4px;text-align:left;overflow-wrap:anywhere}th{background:#e8eef4}tr{break-inside:avoid}</style></head><body><h1>'+escapeHtml(title)+'</h1><p>240 Control System · Generado: '+escapeHtml(new Date().toLocaleString('es-ES'))+' · Registros: '+rows.length+'</p>'+(svg?'<section class="chart">'+svg+'</section>':'')+table+'</body></html>';
+  popup.document.open();popup.document.write(html);popup.document.close();popup.focus();setTimeout(()=>{if(!popup.closed)popup.print()},350);
+ }catch(e){if(popup&&!popup.closed)popup.close();alert('No se pudo preparar el PDF: '+e.message)}
+ finally{if(button){button.disabled=false;button.textContent='Descargar informe PDF'}}
+}
+$('downloadReportPdf')?.addEventListener('click',downloadReportPdf);
+
 $('reportChartType').addEventListener('change',renderSelectedReportChart);
 $('reportChartLabel').addEventListener('change',renderSelectedReportChart);
 $('reportChartValue').addEventListener('change',renderSelectedReportChart);
