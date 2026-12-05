@@ -1564,7 +1564,7 @@ init();
     <label for="cs240AiLabel">Nombre de la conexión</label>
     <input id="cs240AiLabel" maxlength="80" value="Asistente IA del negocio" autocomplete="off">
     <label for="cs240AiExpiry" style="margin-top:10px">Duración de la autorización</label>
-    <select id="cs240AiExpiry"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select>
+    <select id="cs240AiExpiry"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="permanent">Permanente · hasta revocar</option></select>
    </div>
    <div><strong>Permisos de lectura</strong><p class="muted">Selecciona solo la información que este asistente necesita. Puedes revocar el acceso en cualquier momento.</p>
     <div class="ai-scopes">
@@ -1594,7 +1594,50 @@ init();
     <strong>Conexiones autorizadas</strong>
     <div id="cs240AiTokens" class="ai-card" style="margin-top:8px">Inicia sesión y abre un negocio para consultar las conexiones.</div>
    </div>
-   <div class="muted">Seguridad: el servidor almacena el hash del token, limita cada autorización a un negocio y verifica el permiso en cada consulta. Las herramientas MCP disponibles son de solo lectura. La sincronización y escritura empresarial permanecen bajo el cliente Windows autorizado.</div>
+   <div class="muted">Seguridad: el servidor almacena el hash del token, limita cada autorización a un negocio y verifica el permiso en cada consulta. Las herramientas MCP disponibles son de solo lectura. La sincronización y escritura empresarial permanecen bajo el cliente Windows autorizado.</div>\n   <section class="ai-card" id="cs240AiHelp">
+    <strong>Centro de ayuda de Conectar IA</strong>
+    <p>Esta conexión permite que un asistente externo consulte los datos del negocio mediante el protocolo MCP. Está pensada para conservar una autorización estable: puedes crear una conexión permanente y revocarla cuando quieras, sin volver a generar claves cada pocos días.</p>
+    <div class="ai-card"><strong>¿Qué puede hacer el asistente?</strong>
+     <ul>
+      <li>Consultar el resumen del negocio y sus indicadores.</li>
+      <li>Explorar el catálogo y los datos disponibles.</li>
+      <li>Revisar inventario, existencias y movimientos disponibles.</li>
+      <li>Consultar ventas, punto de venta e informes de ventas.</li>
+      <li>Consultar compras, proveedores, finanzas y caja, según los permisos concedidos.</li>
+      <li>Consultar operaciones y otros informes habilitados.</li>
+     </ul>
+    </div>
+    <div class="ai-card"><strong>Límites y seguridad</strong>
+     <ul>
+      <li>El conector MCP es de solo lectura: no registra ventas, no modifica inventario y no altera data.CAB.</li>
+      <li>Los permisos se seleccionan al crear cada conexión y quedan limitados al negocio autorizado.</li>
+      <li>El token se muestra una sola vez. Guárdalo en el gestor seguro de credenciales del asistente; no lo pegues en conversaciones públicas.</li>
+      <li>Una conexión permanente no caduca por tiempo, pero el propietario o administrador puede revocarla desde «Conexiones autorizadas».</li>
+      <li>La sesión del usuario y la disponibilidad del servidor siguen siendo necesarias; permanente no significa acceso sin autenticación al panel.</li>
+     </ul>
+    </div>
+    <div class="ai-card"><strong>Cómo conectarla</strong>
+     <ol>
+      <li>Inicia sesión con una cuenta propietaria o administradora y abre el negocio correcto.</li>
+      <li>Asigna un nombre, selecciona solo los permisos necesarios y elige «Permanente · hasta revocar» si no quieres renovaciones periódicas.</li>
+      <li>Pulsa «Crear autorización» y copia el token y la configuración MCP que aparecerán.</li>
+      <li>En tu cliente de IA compatible con MCP, crea una conexión Streamable HTTP con la dirección y los encabezados indicados en la configuración.</li>
+      <li>Para retirar el acceso, vuelve a esta ventana y pulsa «Revocar» en la conexión correspondiente.</li>
+     </ol>
+    </div>
+    <div class="ai-card"><strong>Solución de problemas</strong>
+     <ul>
+      <li><b>401:</b> comprueba que copiaste el token completo y que no fue revocado.</li>
+      <li><b>403:</b> revisa los permisos concedidos y que el usuario que administra la conexión tenga rol de propietario o administrador.</li>
+      <li><b>No aparecen datos:</b> confirma que abriste el negocio correcto y que la sincronización de Windows terminó.</li>
+      <li><b>El cliente MCP no conecta:</b> verifica que use Streamable HTTP, la URL exacta y los encabezados generados.</li>
+     </ul>
+    </div>
+    <strong>Historial de novedades</strong>
+    <div class="ai-token-row"><div><strong>5 dic 2026 · Conexiones permanentes</strong><small>Se añadió autorización sin fecha de caducidad, revocable por el administrador, y esta guía de capacidades, configuración y diagnóstico.</small></div></div>
+    <p class="muted">Este historial se actualizará junto con cada cambio funcional de Conectar IA.</p>
+   </section>
+
   </div>
  </div>
 </div>
@@ -1621,8 +1664,9 @@ init();
    $('cs240AiTokens').innerHTML=rows.map(item=>{
     const id=item.id||item.token_id||'';
     const revoked=Boolean(item.revoked||item.revoked_at||item.status==='revoked');
+    const expiry=item.permanent||item.expires_at===null?'Permanente · hasta revocar':(item.expires_at||'sin dato');
     const scopes=Array.isArray(item.scopes)?item.scopes.join(', '):String(item.scopes||'');
-    return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · Vence: '+esc(item.expires_at||'sin dato')+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
+    return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · Vence: '+esc(expiry)+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
    }).join('');
   }catch(e){$('cs240AiTokens').textContent='No se pudieron cargar las conexiones: '+e.message}
  }
@@ -1637,14 +1681,14 @@ init();
   if(!scopes.length){status('Selecciona al menos un permiso.');return}
   $('cs240AiIssue').disabled=true;status('Creando autorización…');
   try{
-   const d=await api('admin/ai-tokens',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,scopes,expires_days:Number($('cs240AiExpiry').value)})});
+   const d=await api('admin/ai-tokens',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,scopes,permanent:$('cs240AiExpiry').value==='permanent',expires_days:$('cs240AiExpiry').value==='permanent'?30:Number($('cs240AiExpiry').value)})});
    if(!d.token)throw new Error('El servidor no devolvió el token de autorización.');
    activeToken=d.token;
    $('cs240AiToken').textContent=d.token;
    $('cs240AiEndpoint').textContent=endpoint;
    $('cs240AiConfig').textContent=JSON.stringify({url:endpoint,transport:'streamable-http',protocolVersion:'2026-07-28',headers:{apikey:publishableKey,Authorization:'Bearer '+d.token},readOnly:true},null,2);
    $('cs240AiIssued').hidden=false;
-   status('Conexión creada. El token no podrá volver a consultarse; cópialo ahora.');
+   status(($('cs240AiExpiry').value==='permanent'?'Conexión permanente creada.':'Conexión creada.')+' El token no podrá volver a consultarse; cópialo ahora.');
    await loadTokens();
   }catch(e){status(e.message||'No se pudo crear la autorización.')}
   finally{$('cs240AiIssue').disabled=false}
