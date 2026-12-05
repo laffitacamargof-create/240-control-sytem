@@ -127,7 +127,7 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     return snapshot
 
 
-def upload(endpoint: str, token: str, snapshot: Path) -> dict:
+def upload(endpoint: str, token: str, snapshot: Path, license_key: str) -> dict:
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
@@ -136,6 +136,7 @@ def upload(endpoint: str, token: str, snapshot: Path) -> dict:
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
+                "X-CS240-License": license_key,
             },
             timeout=(20, 900),
         )
@@ -158,7 +159,11 @@ def setup(args) -> None:
     token = getpass.getpass("Token de sincronización (no se mostrará): ").strip()
     if len(token) < 32:
         raise RuntimeError("El token no tiene el formato esperado.")
-    save_config({"cab": str(cab), "endpoint": endpoint, "token": token, "last_sha256": ""})
+    license_key = getpass.getpass("Licencia general 240 Control System (no se mostrará): ").strip()
+    if len(license_key) < 8:
+        raise RuntimeError("La licencia no tiene el formato esperado.")
+    save_config({"cab": str(cab), "endpoint": endpoint, "token": token,
+                 "license_key": license_key, "last_sha256": ""})
     print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
     print(f"Archivo vigilado: {cab}")
     print("No se modificará ni reemplazará data.CAB.")
@@ -168,6 +173,9 @@ def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
     endpoint = config["endpoint"]
+    license_key = str(config.get("license_key") or "")
+    if len(license_key) < 8:
+        raise RuntimeError("Falta la licencia general. Ejecuta Reconfigurar sincronización para activarla.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
     logging.info("Vigilando %s", cab)
@@ -182,7 +190,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], snapshot)
+                    result = upload(endpoint, config["token"], snapshot, license_key)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(
