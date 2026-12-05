@@ -413,8 +413,6 @@ body{min-width:0;max-width:100%;overflow-x:hidden}
 <div class="card"><label>Importe de ventas</label><strong id="total">—</strong></div>
 <div class="card"><label>Unidades en existencia</label><strong id="stock">—</strong></div>
 </div>
-<div class="sectiontitle">Base de datos original</div>
-<div id="legacyStatus" class="muted">Comprobando disponibilidad de data.CAB…</div>
 <div class="sectiontitle">Módulos disponibles</div>
 <div id="moduleSummary" class="muted">Cargando menú original…</div>
 </div></section>
@@ -865,7 +863,7 @@ async function downloadReportPdf(){
   const W=842,H=595,M=24,U=W-2*M,top=H-38,rh=14,hh=22;
   const natural=cols.map(c=>Math.max(48,Math.min(210,String(c).length*5.2+16))),sum=natural.reduce((a,b)=>a+b,0)||U,widths=natural.map(w=>w/sum*U);
   const pages=[];let content='',y=top,index=0;
-  const txt=(x,yy,size,v,bold)=>{content+='BT /F1 '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+yy.toFixed(2)+' Tm <'+hx(v)+'> Tj ET\n'};
+  const txt=(x,yy,size,v,bold)=>{content+='0 0 0 rg\nBT /F1 '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+yy.toFixed(2)+' Tm <'+hx(v)+'> Tj ET\n'};
   const line=(x1,y1,x2,y2)=>{content+=x1.toFixed(2)+' '+y1.toFixed(2)+' m '+x2.toFixed(2)+' '+y2.toFixed(2)+' l S\n'};
   const begin=()=>{content='0.75 w 0.86 0.90 0.95 rg 0 0 0 RG\n';y=top;txt(M,y,15,title,true);y-=18;txt(M,y,8,'240 Control System | Generado: '+new Date().toLocaleString('es-ES')+' | Registros: '+rows.length);y-=22;content+='0.89 0.93 0.97 rg '+M+' '+(y-hh+5)+' '+U+' '+hh+' re f\n';let x=M;cols.forEach((c,i)=>{txt(x+4,y-10,7,String(c).slice(0,34),true);x+=widths[i]});y-=hh};
   const finish=()=>{txt(W-M-80,18,8,'240 Control System');pages.push(content)};
@@ -1748,13 +1746,13 @@ body.settings-open{overflow:hidden}
     <div class="ai-actions" style="margin-top:9px"><button id="cs240AiCopyEndpoint" type="button">Copiar dirección</button></div>
     <label style="margin-top:12px">Configuración de conexión (referencia para clientes MCP)</label><div id="cs240AiConfig" class="ai-mono"></div>
     <div class="ai-actions" style="margin-top:9px"><button id="cs240AiCopyConfig" type="button">Copiar configuración</button></div>
-    <p class="muted">Protocolo MCP: 2026-07-28. El encabezado apikey usa una clave publishable pública del proyecto; Authorization: Bearer contiene tu token privado. Transporte: Streamable HTTP. El cliente debe enviar MCP-Protocol-Version y Mcp-Method; en tools/call también Mcp-Name, junto con los metadatos _meta descritos en la documentación.</p>
+    
    </div>
    <div>
     <strong>Conexiones autorizadas</strong>
     <div id="cs240AiTokens" class="ai-card" style="margin-top:8px">Inicia sesión y abre un negocio para consultar las conexiones.</div>
    </div>
-   <div class="muted">Seguridad: el servidor almacena el hash del token, limita cada autorización a un negocio y verifica el permiso en cada consulta. Las herramientas MCP disponibles son de solo lectura. La sincronización y escritura empresarial permanecen bajo el cliente Windows autorizado.</div>\n   <section class="ai-card" id="cs240AiHelp">
+   \n   <section class="ai-card" id="cs240AiHelp">
     <strong>Centro de ayuda de Conectar IA</strong>
     <p>Este conector permite que varios asistentes o cuentas de IA se conecten simultáneamente al mismo negocio mediante autorizaciones MCP independientes. Puedes crear una conexión por cada cliente o cuenta, asignar permisos diferentes y mantenerla permanente hasta revocarla. Cada conexión queda identificada por su nombre y se administra por separado.</p>
     <div class="ai-card"><strong>¿Qué puede hacer el asistente?</strong>
