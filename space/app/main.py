@@ -1266,25 +1266,26 @@ def original_master_list(master_type: str):
 @app.post("/api/original/master/{master_type}",status_code=201)
 def original_master_create(master_type: str,payload: MasterDataIn,request: Request):
     require_admin(request)
-    config={"departamentos":("Departamentos","IdDpto","Departamento"),
-            "familias":("Familias","IdFamilia","Familia"),
-            "unidades":("UM","IdUM","UM"),
-            "razones-gastos":("RazonGastos","IdRazon","Razon"),
-            "red-cajas":("RedCajas","IdCaja","Nombre")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col,label_col=config[master_type]
     try:
         with db() as c:
-            if c.execute(f'SELECT 1 FROM legacy__{table} WHERE lower("{label_col}")=lower(?)',(payload.name.strip(),)).fetchone():
+            resolved = _master_schema_entity(c, master_type)
+            if not resolved:
+                raise ValueError("La tabla o sus campos principales no existen en esta base.")
+            table, id_col, label_col = resolved
+            if master_type == "red-cajas":
+                raise ValueError("La estructura de esta red de cajas requiere adaptación específica.")
+            if c.execute(
+                f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?)",
+                (payload.name.strip(),)
+            ).fetchone():
                 raise ValueError("Ya existe un registro con ese nombre.")
-            new_id=int(c.execute(f'SELECT COALESCE(MAX(CAST("{id_col}" AS INTEGER)),0)+1 FROM legacy__{table}').fetchone()[0])
-            if master_type=="red-cajas":
-                if not payload.ip.strip() or payload.department_id is None: raise ValueError("La caja requiere IP y departamento.")
-                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=?",(payload.ip.strip(),)).fetchone(): raise ValueError("La IP ya está en uso.")
-                c.execute("INSERT INTO legacy__RedCajas(IdCaja,Nombre,No,IP,Tipo,Departamento) VALUES(?,?,?,?,?,?)",
-                    (new_id,payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id)))
-            else:
-                c.execute(f'INSERT INTO legacy__{table}("{id_col}","{label_col}") VALUES(?,?)',(new_id,payload.name.strip()))
+            new_id = int(c.execute(
+                f"SELECT COALESCE(MAX(CAST({quote_identifier(id_col)} AS INTEGER)),0)+1 FROM {quote_identifier(table)}"
+            ).fetchone()[0])
+            c.execute(
+                f"INSERT INTO {quote_identifier(table)}({quote_identifier(id_col)},{quote_identifier(label_col)}) VALUES(?,?)",
+                (new_id, payload.name.strip())
+            )
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
@@ -1293,28 +1294,32 @@ def original_master_create(master_type: str,payload: MasterDataIn,request: Reque
 @app.put("/api/original/master/{master_type}/{record_id}")
 def original_master_update(master_type: str,record_id: int,payload: MasterDataIn,request: Request):
     require_admin(request)
-    config={"departamentos":("Departamentos","IdDpto","Departamento"),
-            "familias":("Familias","IdFamilia","Familia"),
-            "unidades":("UM","IdUM","UM"),
-            "razones-gastos":("RazonGastos","IdRazon","Razon"),
-            "red-cajas":("RedCajas","IdCaja","Nombre")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col,label_col=config[master_type]
     try:
         with db() as c:
-            if not c.execute(f'SELECT 1 FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone():
+            resolved = _master_schema_entity(c, master_type)
+            if not resolved:
+                raise LookupError("La tabla o sus campos principales no existen en esta base.")
+            table, id_col, label_col = resolved
+            if master_type == "red-cajas":
+                raise ValueError("La estructura de esta red de cajas requiere adaptación específica.")
+            if not c.execute(
+                f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                (record_id,)
+            ).fetchone():
                 raise LookupError("Registro no encontrado.")
-            if c.execute(f'SELECT 1 FROM legacy__{table} WHERE lower("{label_col}")=lower(?) AND CAST("{id_col}" AS INTEGER)<>?',(payload.name.strip(),record_id)).fetchone():
+            if c.execute(
+                f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?) AND CAST({quote_identifier(id_col)} AS INTEGER)<>?",
+                (payload.name.strip(),record_id)
+            ).fetchone():
                 raise ValueError("Ya existe otro registro con ese nombre.")
-            if master_type=="red-cajas":
-                if payload.department_id is None or not payload.ip.strip(): raise ValueError("La caja requiere IP y departamento.")
-                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=? AND CAST(IdCaja AS INTEGER)<>?",(payload.ip.strip(),record_id)).fetchone(): raise ValueError("La IP ya está en uso.")
-                c.execute("UPDATE legacy__RedCajas SET Nombre=?,No=?,IP=?,Tipo=?,Departamento=? WHERE CAST(IdCaja AS INTEGER)=?",
-                    (payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id),record_id))
-            else:
-                c.execute(f'UPDATE legacy__{table} SET "{label_col}"=? WHERE CAST("{id_col}" AS INTEGER)=?',(payload.name.strip(),record_id))
-    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
-    except ValueError as exc: raise HTTPException(400,str(exc)) from exc
+            c.execute(
+                f"UPDATE {quote_identifier(table)} SET {quote_identifier(label_col)}=? WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                (payload.name.strip(),record_id)
+            )
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":record_id,"persisted":persisted}
 
