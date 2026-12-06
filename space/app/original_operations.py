@@ -173,6 +173,42 @@ def create_sale(c, *, department_id: int, doc_date: str, notes: str,
           VALUES(?,?,?,?,?)''',(sale_id,doc_date or date.today().isoformat(),item.get("type",""),amount,item.get("notes","")))
     return sale_id
 
+
+def update_sale(c, sale_id: int, *, department_id: int, doc_date: str, notes: str,
+                total_cash: float, total_transfer: float, consignment: bool,
+                client: str, delivered_to: str, cashier: str, items: list[dict],
+                extractions: list[dict] | None = None) -> int:
+    current=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+    if not current:
+        raise LookupError("Venta no encontrada.")
+    if as_true(current["Inventariada"]):
+        raise ValueError("La venta ya fue inventariada y no puede modificarse.")
+    temporary_id=create_sale(c,department_id=department_id,doc_date=doc_date,notes=notes,
+        total_cash=total_cash,total_transfer=total_transfer,consignment=consignment,
+        client=client,delivered_to=delivered_to,cashier=cashier,items=items,extractions=extractions)
+    for table in ("Ventas_Detalle_Codigos","Ventas_Detalle","Ventas_Extracciones"):
+        if exists(c,table):
+            c.execute(f"DELETE FROM legacy__{table} WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
+    c.execute("DELETE FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
+    c.execute("UPDATE legacy__Ventas SET IdVenta=? WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,temporary_id))
+    for table in ("Ventas_Detalle","Ventas_Extracciones"):
+        if exists(c,table):
+            c.execute(f"UPDATE legacy__{table} SET IdVenta=? WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,temporary_id))
+    return sale_id
+
+
+def delete_sale(c, sale_id: int) -> None:
+    current=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+    if not current:
+        raise LookupError("Venta no encontrada.")
+    if as_true(current["Inventariada"]):
+        raise ValueError("No se puede eliminar una venta inventariada.")
+    for table in ("Ventas_Detalle_Codigos","Ventas_Detalle","Ventas_Extracciones"):
+        if exists(c,table):
+            c.execute(f"DELETE FROM legacy__{table} WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
+    c.execute("DELETE FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
+
+
 def post_sale(c, sale_id: int) -> list[dict]:
     header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
     if not header:
