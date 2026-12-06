@@ -38,6 +38,8 @@ jobs:
           }
           console.log('Validated ' + scripts.length + ' browser scripts; report chart controls absent.');
           NODE
+      - name: Test original sales draft lifecycle and extractions
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_original_sales_support_extractions_consignments_and_draft_lifecycle -v
       - name: Test dynamic department and family catalog resolution
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_master_catalogs_resolve_compound_english_column_names -v
       - name: Test original schema discovery
