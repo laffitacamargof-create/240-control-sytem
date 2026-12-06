@@ -469,14 +469,31 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
+    path = request.url.path
+    # In unauthenticated smoke-test/development mode, use an isolated demo
+    # tenant database. Never route demo CAB data into the global control DB.
+    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0":
+        default_control_path = DATA_DIR / "controlsystem240.sqlite3"
+        if DB_PATH != default_control_path:
+            # Tests may explicitly replace DB_PATH with a temporary database.
+            _REQUEST_DB_PATH.set(DB_PATH)
+        else:
+            demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
+            demo_path = DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
+            _REQUEST_DB_PATH.set(demo_path)
+            if path.startswith("/api/") and path not in {"/api/health", "/api/auth/login"}:
+                try:
+                    if not ensure_business_database_loaded(demo_id):
+                        return JSONResponse({"detail":"Los datos de demostración aún se están restaurando."}, status_code=503)
+                except Exception:
+                    return JSONResponse({"detail":"No se pudo restaurar la base de demostración. Se reintentará."}, status_code=503)
     protected = (
-        (request.url.path.startswith("/api/") and request.url.path not in {
+        (path.startswith("/api/") and path not in {
             "/api/health", "/api/auth/login", "/api/platform/login"
         })
     )
     # Web/mobile business mutations are enabled for authenticated sessions.
     # Administrative master-data changes remain protected by require_admin.
-    path = request.url.path
     header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
     bearer = header[7:].strip() if header.lower().startswith("bearer ") else ""
 
@@ -640,7 +657,7 @@ def select_business(payload: SelectBusinessIn, request: Request):
         "business": selected["business"],
         "database_restored": bool(ready),
         "data_ready": bool(ready),
-        "data_source": "business_database" if ready else "awaiting_business_restore"
+        "data_source": "business_database" if ready else "awaiting_desktop_sync"
     }
 
 @app.get("/api/auth/me")
@@ -896,7 +913,8 @@ def health():
     # dedicated demonstration-business database.
     if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and ACCESS_DB_PATH.is_file():
         demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
-        demo_db_path = DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
+        demo_db_path = (DB_PATH if DB_PATH != DATA_DIR / "controlsystem240.sqlite3"
+                        else DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3")
         demo_db_path.parent.mkdir(parents=True, exist_ok=True)
         _REQUEST_DB_PATH.set(demo_db_path)
         init_db()
@@ -1411,13 +1429,7 @@ def original_recipe_update(recipe_id: int,payload: RecipeUpsertIn,request: Reque
 
 @app.delete("/api/original/recipes/{recipe_id}")
 def original_recipe_delete(recipe_id: int,request: Request):
-    require_admin(request)
-    try:
-        with db() as c: delete_recipe(c,recipe_id)
-    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
-    except ValueError as exc: raise HTTPException(409,str(exc)) from exc
-    persisted=persist_database(getattr(request.state,"supabase_token",None))
-    return {"success":True,"persisted":persisted}
+    raise HTTPException(405, "La eliminación de cartas técnicas se realiza desde el ejecutable de escritorio.")
 
 @app.get("/api/original/expense-reasons")
 def original_expense_reasons():
@@ -1642,7 +1654,9 @@ def original_stock_doc_create(doc_type: str, payload: StockDocCreateIn, request:
                 notes=payload.notes,doc_date=payload.date or "",
                 items=[x.model_dump() for x in payload.items])
     except ValueError as exc:
-        raise HTTPException(400,str(exc)) from exc
+        message = str(exc)
+        status_code = 422 if message.startswith(("Tipo de movimiento no válido", "No están cargadas las tablas")) else 400
+        raise HTTPException(status_code,message) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":doc_id,"status":"draft","persisted":persisted}
 
