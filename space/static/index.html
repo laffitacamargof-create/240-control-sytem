@@ -800,7 +800,8 @@ function renderCashReconciliation(data,from,to){
   '</div>'+
   '<p class="muted">Vales: '+Number(data.counts?.sales||0)+' · Devoluciones: '+Number(data.counts?.returns||0)+' · Líneas de detalle: '+Number(data.counts?.detail_lines||0)+'</p>'+
   (warnings.length?'<div class="notice"><strong>Advertencias de estructura de esta base de datos</strong><ul>'+warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
-  table('Ventas POS',sales)+table('Vales con transferencia',data.transfer_rows||[])+table('Detalle agrupado por vale',data.voucher_rows||[])+table('Devoluciones POS',returns)+table('Detalle de artículos vendidos',details)+table('Consumo vendido por artículo',data.product_totals||[]);\n if(data.inventory_reconciliation?.available===false){$('tableArea').innerHTML+='<div class="notice"><strong>Inventario de caja</strong><p>'+esc(data.inventory_reconciliation.reason||'No disponible para este esquema.')+'</p></div>';}
+  table('Ventas POS',sales)+table('Vales con transferencia',data.transfer_rows||[])+table('Detalle agrupado por vale',data.voucher_rows||[])+table('Devoluciones POS',returns)+table('Detalle de artículos vendidos',details)+table('Consumo vendido por artículo',data.product_totals||[]);
+ if(data.inventory_reconciliation?.available===false){$('tableArea').innerHTML+='<div class="notice"><strong>Inventario de caja</strong><p>'+esc(data.inventory_reconciliation.reason||'No disponible para este esquema.')+'</p></div>';}
  $('moduleCount').textContent='Cuadre · '+(data.counts?.sales||0)+' vales · '+(data.counts?.returns||0)+' devoluciones';
  $('pageLabel').textContent='Resumen de caja';
  $('cashReload')?.addEventListener('click',()=>loadTable());
