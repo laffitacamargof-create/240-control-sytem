@@ -1088,6 +1088,7 @@ function updateSaleTotal(){
  const salaryLabel=$('eSalesSalaryTotal');if(salaryLabel)salaryLabel.textContent=money(salary);
  const net=$('eSaleExtractionTotal');if(net)net.textContent='Extracciones: '+money(extractions)+' · Total neto: '+money(total-extractions);
 }
+function toggleConsignmentFields(){const visible=!!$('eConsignment')?.checked;const client=$('eClientField'),delivered=$('eDeliveredField');if(client)client.style.display=visible?'':'none';if(delivered)delivered.style.display=visible?'':'none'}
 let posRecipeOptions=[];
 function addPOSLine(initial={}){
  const host=$('ePOSLines');if(!host)return;
@@ -1155,7 +1156,7 @@ async function openEditor(recordId=null){
       '<div><label>Efectivo</label><input id="eCash" type="number" min="0" step="0.01" value="0"></div>'+
       '<div><label>Transferencia</label><input id="eTransfer" type="number" min="0" step="0.01" value="0"></div>'+
       '<div class="wide"><label><input id="eConsignment" type="checkbox" style="width:auto;min-height:0"> Venta por consignación</label></div>'+
-      '<div><label>Cliente</label><input id="eClient"></div><div><label>Entregado a</label><input id="eDelivered"></div>'+
+      '<div id="eClientField"><label>Cliente</label><input id="eClient"></div><div id="eDeliveredField"><label>Entregado a</label><input id="eDelivered"></div>'+
       '<div class="wide"><label>Extracciones · Tipo / Importe / Observaciones</label><div id="eSaleExtractions"></div><button type="button" class="actionbtn" id="addSaleExtraction">Añadir extracción</button><div class="editorhint">Las extracciones se descuentan del total neto de la venta, como en el formulario original.</div><strong id="eSaleExtractionTotal">Extracciones: 0,00 · Total neto: 0,00</strong></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El borrador se conserva sin afectar existencias hasta confirmar Inventariar, como en el formulario original.</div></div>';
@@ -1164,12 +1165,14 @@ async function openEditor(recordId=null){
     $('eCash').addEventListener('input',()=>{$('eCash').dataset.manual='1'});
     $('eTransfer').addEventListener('input',updateSaleTotal);
     $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0;$('eCash').dataset.manual='';}else updateSaleTotal()});
+    $('eConsignment').addEventListener('change',toggleConsignmentFields);
     if(existing){
       const h=existing.header||{};
       $('editorTitle').textContent='Modificar venta No. '+editSaleId;
       $('eDepartment').value=String(h.Departamento??'');$('eDate').value=String(h.Fecha||'').slice(0,10);
       $('eCash').value=Number(h.TotalEfectivo||0);$('eCash').dataset.manual='1';$('eTransfer').value=Number(h.TotalTransferencia||0);
       $('eConsignment').checked=['true','1','-1','yes'].includes(String(h.Consignacion).toLowerCase());
+      toggleConsignmentFields();
       $('eClient').value=h.Cliente||'';$('eDelivered').value=h.Entregado||'';$('eNotes').value=h.Observaciones||'';
       (existing.items||[]).forEach(x=>addSaleLine({recipe_id:x.IdCartaTecnica,quantity:x.Cantidad,unit_price:x.PVenta}));
       (existing.extractions||[]).forEach(x=>addSaleExtraction({type:x.Tipo,amount:x.Cantidad,notes:x.Observaciones}));
