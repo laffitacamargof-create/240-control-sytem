@@ -368,6 +368,8 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
+<button class="tool" onclick="openModule('departamentos')">Departamentos</button>
+<button class="tool" onclick="openModule('familias')">Familias</button>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
@@ -590,7 +592,7 @@ async function openModule(id){
     'cuentas-casa':['__recipe-cuentas-casa','Vista principal · Cuentas casa'],
     ajustes:['__recipe-cuentas-casa','Vista principal · Ajustes'],'mermas-ct':['__recipe-mermas-ct','Vista principal · Mermas CT'],
     elaboraciones:['__elaborations','Vista principal · Elaboraciones'],'otros-gastos':['__expenses','Vista principal · Gastos'],
-    'punto-venta':['__pos','Vista principal · Punto de venta'],'cuadre-caja':['__cash-reconciliation','Cuadre de caja'],backup:['__backup','Estado de respaldos'],
+    'punto-venta':['__pos','Vista principal · Punto de venta'],'cuadre-caja':['__cash-reconciliation','Cuadre de caja'],'arqueo-cup':['__cash-reconciliation','Arqueo CUP / USD'],backup:['__backup','Estado de respaldos'],
     restore:['__restore','Estado de restauración'],usuarios:['__users','Vista principal · Usuarios'],
     'cartas-tecnicas':['__recipes','Vista principal · Cartas técnicas'],
     departamentos:['__master-departamentos','Vista principal · Departamentos'],familias:['__master-familias','Vista principal · Familias'],
@@ -631,8 +633,14 @@ async function openModule(id){
     currentTable='__expenses';$('moduleInfo').textContent='Registro de gastos por razón, fecha, importe y observaciones.';loadTable();
   }else if(id==='punto-venta'){
     currentTable='__pos';$('moduleInfo').textContent='Punto de venta original: emisión de vales, cuenta casa y devoluciones.';loadTable();
-  }else if(id==='cuadre-caja'){
-    currentTable='__cash-reconciliation';$('moduleInfo').textContent='Cuadre de caja basado en ventas POS y devoluciones registradas. Consulta de solo lectura; los cálculos no alteran data.CAB.';loadTable();
+  }else if(id==='cuadre-caja'||id==='arqueo-cup'){
+    currentTable='__cash-reconciliation';$('moduleInfo').textContent=id==='arqueo-cup'?'Arqueo CUP / USD: desglose de efectivo, equivalencia y diferencia frente al efectivo esperado.':'Cuadre de caja basado en ventas POS y devoluciones registradas. Consulta de solo lectura; los cálculos no alteran data.CAB.';loadTable();
+  }else if(id==='borrar-caja'){
+    currentTable='__borrar-caja';$('moduleInfo').textContent='Borrado de caja original: requiere seleccionar cajas remotas y verificar respaldo antes de eliminar sus ventas.';$('tableArea').innerHTML='<div class="notice"><strong>Operación protegida</strong><p>La operación original elimina datos POS de cajas remotas y puede ser irreversible. No se ejecutará desde el navegador hasta que el puente Windows implemente selección, respaldo verificable y confirmación por caja.</p></div>';$('moduleCount').textContent='Ejecución protegida';
+  }else if(id==='clasificador'){
+    currentTable='__clasificador';$('moduleInfo').textContent='Importación del clasificador original desde un paquete ZIP validado.';$('tableArea').innerHTML='<div class="notice"><strong>Importación de clasificador</strong><p>La importación original sustituye UM, Familias y Productos. La carga web aún requiere implementar validación del paquete y vista previa antes de reemplazar esos catálogos.</p></div>';$('moduleCount').textContent='Importación pendiente de validación segura';
+  }else if(id==='sobre'){
+    currentTable='__about';$('moduleInfo').textContent='Información de 240 Control System.';$('tableArea').innerHTML='<div class="cards"><div class="card"><label>Plataforma</label><strong>240 Control System</strong></div><div class="card"><label>Motor empresarial</label><strong>OptimaVentas compatible</strong></div><div class="card"><label>Integración</label><strong>Desktop Bridge</strong></div></div>';$('moduleCount').textContent='Información del sistema';
   }else if(id==='backup'||id==='restore'){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
   }else if(id==='usuarios'){
