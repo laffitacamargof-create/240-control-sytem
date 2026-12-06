@@ -41,4 +41,13 @@ The token is stored with Windows DPAPI under the current Windows user profile. R
 - The command type is allow-listed. The only current command is `pull_pos_sales`.
 - A failed or unreachable POS is reported; the bridge does not fabricate a zero sale.
 - The bridge needs the real Access engine and the real data.CAB/POS network to be validated end-to-end. Synthetic CI tests do not prove compatibility with a particular CAB version or qdriver installation.
+
+## Offline consultation and last-read cache
+
+A successful `pull_pos_sales` result is saved in the selected business database and published as a versioned, compressed snapshot in the private business dataset. The server exposes the latest completed read at `GET /api/desktop/bridge/latest?department_id=<id>`. The web sales form offers **Usar última lectura guardada**: it loads that cached read even if every Windows workstation and POS terminal is powered off. The response includes `snapshot_at`, `age_seconds` and `is_stale`; after 15 minutes it is explicitly marked old. The UI must not present this as live POS data.
+
+When a business is selected after a server restart, the platform restores the latest verified database snapshot first. It falls back to the raw `data.CAB` import only when no usable database snapshot exists. This preserves the cached POS read and web-side business records instead of resetting them to the raw CAB on each login.
+
+A durable cache requires the private Hugging Face dataset settings (`CS240_HF_DATA_TOKEN` and `CS240_DATA_REPO_ID`) to be configured on the server. The bridge reports whether the server confirmed the snapshot upload. If it reports that the snapshot was not saved, the read may still exist in the running server's local database, but it is not guaranteed to survive an ephemeral server restart.
+
 - The server queue is tenant-scoped. Use one token per trusted workstation and revoke tokens that are no longer needed.
