@@ -343,6 +343,8 @@ tr:hover td{background:#f1f6ff}
 .settings-card .settings-scope input{width:16px;height:16px}
 .settings-note{font-size:12px;line-height:1.55;color:var(--muted,#718096);margin:3px 0 0}
 @media(max-width:650px){.settings-view{padding:14px}.settings-view-head{align-items:flex-start;flex-direction:column}.settings-back{width:100%}.settings-view-body{grid-template-columns:1fr}.settings-card{padding:16px}}
+.product-filter-row td{position:sticky;top:36px;background:var(--surface,#fff);padding:5px}
+.product-filter-row input{width:100%;min-width:85px;height:30px;border:1px solid var(--line,#dce4ee);border-radius:6px;padding:5px 7px;font-size:11px;color:var(--ink,#26384d)}
 .product-family-group th{position:static;background:#e8eef6;color:#24435e;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:9px 11px;border-top:1px solid #d5deea}
 .report-filter-panel{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:14px;border:1px solid var(--line,#dce5ef);border-radius:12px;background:var(--soft,#f8fbff)}
 .report-filter-panel label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--muted,#53657a)}
@@ -456,7 +458,7 @@ tr:hover td{background:#f1f6ff}
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100, tableLoadSequence=0, tableLoading=false;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';
-let activeBusinessId='global',activeChainId=null,chainSettings={},businessSettings={},canManageChain=false,canManageBusiness=false;let currencyRates={USD:0,EUR:0,source:'manual'};let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
+let activeBusinessId='global',activeChainId=null,chainSettings={},businessSettings={},canManageChain=false,canManageBusiness=false;let currencyRates={USD:0,EUR:0,source:'manual'};let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={},productSourceRows=[],productColumnFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
@@ -794,9 +796,17 @@ async function openPosReturn(id){
  }catch(e){$('moduleInfo').textContent='No se pudo abrir la devolución: '+e.message}
 }
 function renderProductTable(rows){
- totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ productSourceRows=rows;
+ const fields=[['Familia','family'],['Código','code'],['Descripción','name'],['UM','unit'],['PCosto','unit_cost'],['StockMin','stock_min'],['Activo','active'],['Existencia total','stock_total'],['Existencia por departamento','departments']];
+ const filtered=rows.filter(r=>fields.every(([label,key])=>{
+  const term=String(productColumnFilters[key]||'').trim().toLocaleLowerCase();if(!term)return true;
+  const value=key==='departments'?(r.departments||[]).map(d=>d.department+': '+d.stock).join(' '):key==='family'?String(r.family_id??'').padStart(2,'0')+' - '+(r.family||''):key==='active'?(r.active?'Sí':'No'):r[key];
+  return String(value??'').toLocaleLowerCase().includes(term);
+ }));
+ totalRows=filtered.length;$('moduleCount').textContent=totalRows+' registros';
+ if(offset>=totalRows&&offset>0)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);
  $('pageLabel').textContent=paginationLabel();
- const page=rows.slice(offset,offset+pageSize);
+ const page=filtered.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
  const grouped=new Map();
  page.forEach(r=>{const family=String(r.family_id??'').padStart(2,'0')+' - '+(r.family||'Sin familia');if(!grouped.has(family))grouped.set(family,[]);grouped.get(family).push(r)});
@@ -806,7 +816,11 @@ function renderProductTable(rows){
   '<td>'+esc(r.stock_total)+'</td>'+
   '<td>'+esc((r.departments||[]).map(d=>d.department+': '+d.stock).join(' · '))+'</td>'+
   '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('')).join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Familia</th><th>Código</th><th>Descripción</th><th>UM</th><th>PCosto</th><th>StockMin</th><th>Activo</th><th>Existencia total</th><th>Existencia por departamento</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ const filterRow='<tr class="product-filter-row">'+fields.map(([label,key])=>'<td><input aria-label="Filtrar '+esc(label)+'" placeholder="Filtrar…" value="'+esc(productColumnFilters[key]||'')+'" data-product-filter="'+key+'"></td>').join('')+'<td></td></tr>';
+ $('tableArea').innerHTML='<table><thead><tr><th>Familia</th><th>Código</th><th>Descripción</th><th>UM</th><th>PCosto</th><th>StockMin</th><th>Activo</th><th>Existencia total</th><th>Existencia por departamento</th><th>Acciones</th></tr>'+filterRow+'</thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').querySelectorAll('[data-product-filter]').forEach(input=>input.addEventListener('input',()=>{
+  productColumnFilters[input.dataset.productFilter]=input.value;offset=0;renderProductTable(productSourceRows);
+ }));
 }
 async function editProduct(code){
  try{
