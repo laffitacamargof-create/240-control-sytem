@@ -402,7 +402,9 @@ def _business_legacy_data_ready() -> bool:
         actual_tables = int(connection.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
         ).fetchone()[0])
-        return actual_tables >= int(state["table_count"])
+        # Snapshots intentionally omit the two sensitive Access tables Usuarios and Config.
+        expected_public_tables = max(1, int(state["table_count"]) - 2)
+        return actual_tables >= expected_public_tables
 
 
 def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
@@ -432,6 +434,8 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
         if cab_path is not None:
             try:
                 with db() as connection:
+                    # Force a complete re-import if a snapshot was only partially restored.
+                    connection.execute("DELETE FROM _legacy_import_state WHERE id=1")
                     status = import_access(cab_path, connection)
                 LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
                 ready = _business_legacy_data_ready()
