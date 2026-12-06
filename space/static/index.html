@@ -547,8 +547,8 @@ async function setupReportFilters(moduleId){
  const dept=$('reportDepartment'),product=$('reportProduct');
  dept.innerHTML='<option value="0">( TODOS )</option>';product.innerHTML='<option value="0">( TODOS )</option>';
  try{
-  const departments=await getAllLegacyRows('Departamentos');
-  departments.forEach(x=>{const o=document.createElement('option');o.value=x.IdDpto;o.textContent=x.Departamento;dept.appendChild(o)});
+  const departments=await api('original/departments');
+  departments.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;dept.appendChild(o)});
   if(productLabel.style.display!=='none'){
    const table=type==='ventas-periodo'?'CartasTecnicas':'Productos';
    const products=await getAllLegacyRows(table);
@@ -698,7 +698,7 @@ function addRecipeComponent(initial={}){
 }
 async function editRecipe(id){
  try{
-  const [detail,products,deps,families]=await Promise.all([api('original/recipes/'+id),api('original/products?active=true'),api('original/departments'),api('legacy/tables/Familias?limit=200')]);
+  const [detail,products,deps,families]=await Promise.all([api('original/recipes/'+id),api('original/products?active=true'),api('original/departments'),api('original/master/familias')]);
   const r=detail.recipe;recipeCatalog={products,departments:deps};editRecipeId=id;editorType='cartas-tecnicas-edit';$('editorTitle').textContent='Modificar carta técnica '+r.Codigo;
   $('editorBody').innerHTML='<div><label>Código</label><input id="eRecipeCode" value="'+esc(r.Codigo)+'" required></div>'+
    '<div><label>Nombre</label><input id="eRecipeName" value="'+esc(r.Nombre)+'" required></div>'+
@@ -854,7 +854,7 @@ function renderProductTable(rows){
 }
 async function editProduct(code){
  try{
-  const [all,um,fam]=await Promise.all([api('original/products?q='+encodeURIComponent(code)),api('legacy/tables/UM?limit=100'),api('legacy/tables/Familias?limit=100')]);
+  const [all,um,fam]=await Promise.all([api('original/products?q='+encodeURIComponent(code)),api('original/master/unidades'),api('original/master/familias')]);
   const p=all.find(x=>Number(x.code)===Number(code));if(!p)throw new Error('Producto no encontrado');
   editorType='productos-edit';editProductCode=Number(code);$('editorTitle').textContent='Modificar producto No. '+code;
   $('editorBody').innerHTML='<div class="wide"><label>Nombre del producto</label><input id="eName" required maxlength="50" value="'+esc(p.name)+'"></div>'+
@@ -1080,7 +1080,7 @@ async function openEditor(){
       body.innerHTML='<div class="wide"><label>Nombre</label><input id="eName" required maxlength="100" autocomplete="off"></div>';
     }
   }else if(editorType==='productos'){
-    const [um,fam]=await Promise.all([api('legacy/tables/UM?limit=100'),api('legacy/tables/Familias?limit=100')]);
+    const [um,fam]=await Promise.all([api('original/master/unidades'),api('original/master/familias')]);
     $('editorTitle').textContent='Nuevo producto';
     body.innerHTML='<div class="wide"><label>Nombre del producto</label><input id="eName" required maxlength="50"></div>'+
       '<div><label>Unidad de medida</label><select id="eUnit">'+um.rows.map(x=>'<option value="'+esc(x.IdUM)+'">'+esc(x.UM)+'</option>').join('')+'</select></div>'+
