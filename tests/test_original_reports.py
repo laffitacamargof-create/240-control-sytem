@@ -1,6 +1,6 @@
 import sqlite3
 
-from app.original_reports import sales_detail, top_sales
+from app.original_reports import sales_detail, top_sales, sales_quantity_timeseries
 
 
 def _db():
@@ -51,3 +51,35 @@ def test_sales_detail_keeps_department_family_code_quantity_price_and_amount():
     assert float(row["Cantidad"]) == 2
     assert float(row["Precio"]) == 26
     assert float(row["Importe"]) == 52
+
+
+
+def test_sales_quantity_timeseries_groups_product_family_and_department_by_month():
+    c = _db()
+    # Add a sale in the next month to prove that the result is a time series.
+    c.execute("INSERT INTO legacy__Ventas VALUES ('1003','2027-01-03','2','True')")
+    c.execute("INSERT INTO legacy__Ventas_Detalle VALUES ('1003','31','4','27.00')")
+
+    expected = {
+        "product": "501 · Jugo natural",
+        "family": "Refrescos",
+        "department": "Bebidas",
+    }
+    for group_by, label in expected.items():
+        rows = sales_quantity_timeseries(
+            c, group_by=group_by, date_from="2026-12-01", date_to="2027-01-31"
+        )
+        assert [(row["Periodo"], row["Serie"], float(row["Cantidad"])) for row in rows] == [
+            ("2026-12", label, 5.0),
+            ("2027-01", label, 4.0),
+        ]
+
+
+def test_sales_quantity_timeseries_rejects_unknown_grouping():
+    c = _db()
+    try:
+        sales_quantity_timeseries(c, group_by="branch")
+    except ValueError as exc:
+        assert "Agrupación no válida" in str(exc)
+    else:
+        raise AssertionError("Expected invalid chart grouping to be rejected")
