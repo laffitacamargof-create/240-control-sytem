@@ -209,6 +209,36 @@ def delete_sale(c, sale_id: int) -> None:
     c.execute("DELETE FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,))
 
 
+
+def sale_stock_check(c, sale_id: int) -> dict:
+    header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+    if not header:
+        raise LookupError("Venta no encontrada.")
+    details=c.execute("SELECT IdCartaTecnica,Cantidad FROM legacy__Ventas_Detalle WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
+    if not details:
+        raise ValueError("La venta no contiene artículos.")
+    stock={(x["department_id"],x["code"]):x["stock"] for x in calculate_stock(c)}
+    required={}
+    for line in details:
+        components=c.execute("""SELECT Departamento,Codigo,Cantidad FROM legacy__CartasTecnicas_Detalle
+            WHERE CAST(IdCartaTecnica AS INTEGER)=?""",(int(line["IdCartaTecnica"]),)).fetchall()
+        if not components:
+            raise ValueError(f"La carta técnica {line['IdCartaTecnica']} no tiene composición.")
+        for component in components:
+            key=(int(float(component["Departamento"] or 0)),int(float(component["Codigo"] or 0)))
+            required[key]=required.get(key,0.0)+float(line["Cantidad"] or 0)*float(component["Cantidad"] or 0)
+    rows=[]
+    for (department_id,code),quantity in required.items():
+        available=float(stock.get((department_id,code),0.0))
+        product=c.execute("SELECT Nombre FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?",(code,)).fetchone()
+        department=c.execute("SELECT Departamento FROM legacy__Departamentos WHERE CAST(IdDpto AS INTEGER)=?",(department_id,)).fetchone()
+        rows.append({"department_id":department_id,"department":department[0] if department else str(department_id),
+            "code":code,"product":product[0] if product else str(code),"required":quantity,
+            "available":available,"shortage":max(0.0,quantity-available)})
+    shortages=[row for row in rows if row["shortage"]>1e-8]
+    return {"sale_id":sale_id,"can_post":not shortages,"items":rows,"shortages":shortages}
+
+
 def post_sale(c, sale_id: int) -> list[dict]:
     header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
     if not header:
