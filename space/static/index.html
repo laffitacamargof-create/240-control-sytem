@@ -1136,7 +1136,7 @@ async function openEditor(){
     $('addSalesLine').addEventListener('click',()=>addSaleLine());
     $('eCash').addEventListener('input',()=>{$('eCash').dataset.manual='1'});
     $('eTransfer').addEventListener('input',updateSaleTotal);
-    $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0;$('eCash').dataset.manual='';}});
+    $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0;$('eCash').dataset.manual='';}else updateSaleTotal()});
     addSaleLine();
   }else if(['salidas','mermas','transferencias'].includes(editorType)){
     const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
