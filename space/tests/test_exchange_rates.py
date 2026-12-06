@@ -1,0 +1,20 @@
+from app.exchange_rates import parse_public_rates
+
+
+def test_parse_eltoque_public_usd_and_eur_rates():
+    page = """
+    <div>1 USD Dólar Estadounidense | | 980.00 CUP</div>
+    <div>1 EUR Euro | | 1020.00 CUP</div>
+    <div>1 MLC USD en saldo de cuenta bancaria | | 496.59 CUP</div>
+    """
+    assert parse_public_rates(page) == (980.0, 1020.0)
+
+
+def test_parse_eltoque_rejects_page_without_both_currencies():
+    page = "<div>1 USD Dólar Estadounidense | | 980.00 CUP</div>"
+    try:
+        parse_public_rates(page)
+    except ValueError as exc:
+        assert "ambas tasas" in str(exc)
+    else:
+        raise AssertionError("Expected missing EUR rate to be rejected")
