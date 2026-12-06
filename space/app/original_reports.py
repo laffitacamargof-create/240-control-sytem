@@ -216,11 +216,8 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
       ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC,
       CAST(r.Codigo AS INTEGER),r.Nombre COLLATE NOCASE LIMIT ? OFFSET ?"""
     return [dict(row) for row in c.execute(sql, params + [max(1, min(int(limit), 100000)), max(0, int(offset))]).fetchall()]
-def inventory_value(c, department_id=None):
-    rows=calculate_stock(c)
-    if department_id is not None:
-        rows=[r for r in rows if r["department_id"]==int(department_id)]
-    return rows
+def inventory_value(c, department_id=None, code=None):
+    return calculate_stock(c, department=department_id, code=code)
 
 def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=None):
     events=[]
