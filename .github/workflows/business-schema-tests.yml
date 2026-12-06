@@ -20,6 +20,8 @@ jobs:
         run: python -m py_compile space/app/schema_adapter.py
       - name: Compile cash reconciliation
         run: python -m py_compile space/app/original_cash.py
+      - name: Compile desktop snapshot cache
+        run: python -m py_compile space/app/desktop_bridge_cache.py
       - name: Compile application
         run: python -m py_compile space/app/main.py
       - name: Validate browser scripts and removed chart controls
@@ -50,3 +52,5 @@ jobs:
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_playbook_reports_capabilities_from_each_database_without_seed_data -v
       - name: Test missing optional tables
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_missing_optional_tables_are_reported_not_fabricated -v
+      - name: Test offline desktop POS snapshot cache
+        run: python -m unittest tests.test_desktop_bridge_cache -v
