@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import math
 import re
 from .schema_adapter import inspect_business_schema, resolve_column, quote_identifier
 
@@ -227,6 +228,8 @@ def save_cash_count(c, denominations: dict, usd_quantity: float, exchange_rate: 
         usd, rate = float(usd_quantity or 0), float(exchange_rate or 0)
     except (TypeError, ValueError) as exc:
         raise ValueError("La cantidad USD y la tasa deben ser numéricas.") from exc
+    if not math.isfinite(usd) or not math.isfinite(rate):
+        raise ValueError("La cantidad USD y la tasa deben ser valores numéricos finitos.")
     if usd < 0 or rate < 0:
         raise ValueError("La cantidad USD y la tasa no pueden ser negativas.")
 
