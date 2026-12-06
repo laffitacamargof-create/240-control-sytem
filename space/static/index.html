@@ -1129,7 +1129,7 @@ async function checkAutomaticRestore(){
    return;
   }
   if(!response.ok){
-   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 60 segundos…':'No se pudo comprobar la restauración. Se reintentará en 60 segundos…';
+   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 30 segundos…':'No se pudo comprobar la restauración. Se reintentará en 30 segundos…';
    return;
   }
   const status=await response.json();
@@ -1148,7 +1148,7 @@ async function checkAutomaticRestore(){
    void refreshCurrent();
   }
  }catch(error){
-  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 60 segundos…';
+  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 30 segundos…';
  }finally{
   clearTimeout(timeout);
   autoRestoreCheckRunning=false;
@@ -1157,7 +1157,7 @@ async function checkAutomaticRestore(){
 function startAutomaticRestore(){
  if(autoRestoreTimer)clearInterval(autoRestoreTimer);
  checkAutomaticRestore();
- autoRestoreTimer=setInterval(checkAutomaticRestore,60000);
+ autoRestoreTimer=setInterval(checkAutomaticRestore,30000);
  window.addEventListener('online',checkAutomaticRestore);
  window.addEventListener('focus',checkAutomaticRestore);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAutomaticRestore()});
