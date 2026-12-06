@@ -1344,29 +1344,51 @@ def original_master_update(master_type: str,record_id: int,payload: MasterDataIn
 @app.delete("/api/original/master/{master_type}/{record_id}")
 def original_master_delete(master_type: str,record_id: int,request: Request):
     require_admin(request)
-    config={"departamentos":("Departamentos","IdDpto"),"familias":("Familias","IdFamilia"),
-            "unidades":("UM","IdUM"),"razones-gastos":("RazonGastos","IdRazon"),
-            "red-cajas":("RedCajas","IdCaja")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col=config[master_type]
+    semantic_for_master = {
+        "departamentos": ("departments", ("department_id","origin_department_id")),
+        "familias": ("families", ("product_family_id",)),
+        "unidades": ("units", ("unit_id",)),
+        "razones-gastos": ("expense_reasons", ("reason_id",)),
+        "red-cajas": (None, ()),
+    }
+    if master_type not in semantic_for_master:
+        raise HTTPException(404,"Clasificador no encontrado.")
     try:
         with db() as c:
-            row=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone()
-            if not row: raise LookupError("Registro no encontrado.")
-            if master_type=="departamentos" and record_id<=2: raise ValueError("Los dos departamentos base no se pueden eliminar.")
-            refs={"departamentos":[("Productos","Departamento"),("Recepciones","Departamento"),("Ventas","Departamento"),("Salidas","Departamento"),("Transferencias","Departamento"),("Transferencias","Origen"),("Mermas","Departamento"),("RedCajas","Departamento"),("CartasTecnicas","Departamento"),("CartasTecnicas_Detalle","Departamento"),("Elaboraciones","Departamento"),("Elaboraciones_Hechas","Departamento"),("CuentasCasa","Departamento"),("MermasCT","Departamento"),("Ventas_Detalle_Codigos","Departamento"),("CuentasCasa_Detalle_Codigos","Departamento"),("MermasCT_Detalle_Codigos","Departamento")],
-                  "familias":[("Productos","IdFamilia"),("CartasTecnicas","Familia")],
-                  "unidades":[("Productos","UM")],
-                  "razones-gastos":[("OtrosGastos","Razon")],
-                  "red-cajas":[]}
-            for ref_table,ref_col in refs[master_type]:
-                if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+ref_table,)).fetchone():
-                    cols={x[1] for x in c.execute(f'PRAGMA table_info("legacy__{ref_table}")')}
-                    if ref_col in cols and c.execute(f'SELECT 1 FROM legacy__{ref_table} WHERE CAST("{ref_col}" AS INTEGER)=? LIMIT 1',(record_id,)).fetchone():
-                        raise ValueError(f"No se puede eliminar: el registro está utilizado en {ref_table}.")
-            c.execute(f'DELETE FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,))
-    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
-    except ValueError as exc: raise HTTPException(409,str(exc)) from exc
+            resolved = _master_schema_entity(c, master_type)
+            if not resolved:
+                raise LookupError("La tabla original no existe en esta base.")
+            table, id_col, _label_col = resolved
+            row = c.execute(
+                f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                (record_id,)
+            ).fetchone()
+            if not row:
+                raise LookupError("Registro no encontrado.")
+            semantic, reference_fields = semantic_for_master[master_type]
+            if semantic:
+                entities = inspect_business_schema(c)["entities"]
+                for entity_name, entity in entities.items():
+                    if entity_name == semantic:
+                        continue
+                    for field in reference_fields:
+                        column = resolve_column(entity, field)
+                        if column and c.execute(
+                            f"SELECT 1 FROM {quote_identifier(entity['table'])} WHERE CAST({quote_identifier(column)} AS INTEGER)=? LIMIT 1",
+                            (record_id,)
+                        ).fetchone():
+                            raise ValueError(
+                                "No se puede eliminar: el registro está utilizado en " +
+                                entity_name + "."
+                            )
+            c.execute(
+                f"DELETE FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                (record_id,)
+            )
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"success":True,"persisted":persisted}
 
