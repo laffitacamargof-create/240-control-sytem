@@ -1,7 +1,7 @@
 const BASE = new URL("./", self.registration.scope).pathname;
 const FALLBACK_ORIGIN = "https://laffitacamargof-create.github.io";
 const FALLBACK_BASE = "https://laffitacamargof-create.github.io/240-control-sytem/";
-const CACHE = "240-control-system-shell-paso7-v5";
+const CACHE = "240-control-system-shell-paso7-v6";
 const SHELL = [BASE, BASE + "index.html", BASE + "manifest.webmanifest", BASE + "icon.svg"];
 
 function githubPagesFallback(requestUrl) {
@@ -37,9 +37,6 @@ self.addEventListener("fetch", event => {
         caches.open(CACHE).then(cache => cache.put(BASE, response.clone()));
         return response;
       }).catch(() => {
-        // Vercel is the preferred mobile entry point. If it is unavailable,
-        // move the navigation to the mirrored GitHub Pages PWA. GitHub Pages
-        // then falls back to its locally cached shell when offline.
         if (self.location.origin !== FALLBACK_ORIGIN) {
           return Response.redirect(githubPagesFallback(request.url), 302);
         }
