@@ -1206,11 +1206,11 @@ def original_product_delete(code: int, request: Request):
 
 def _master_schema_entity(connection, master_type: str):
     mapping = {
-        "departamentos": ("departments", ("IdDpto","IdDepartamento","Id","DepartmentId"), ("Departamento","Nombre","Name")),
-        "familias": ("families", ("IdFamilia","Id","FamilyId"), ("Familia","Nombre","Name")),
-        "unidades": ("units", ("IdUM","IdUnidad","Id","UnitId"), ("UM","Unidad","Nombre","Name")),
-        "razones-gastos": ("expense_reasons", ("IdRazon","Id","ReasonId"), ("Razon","Razón","Nombre","Name")),
-        "red-cajas": (None, ("IdCaja","Id","RegisterId"), ("Nombre","Name"))
+        "departamentos": ("departments", ("IdDpto","IdDepartamento","DepartmentId","IdDepartment","Id"), ("Departamento","DepartmentName","NombreDepartamento","Nombre","Name","Description")),
+        "familias": ("families", ("IdFamilia","FamilyId","IdFamily","Id"), ("Familia","FamilyName","NombreFamilia","Nombre","Name","Description")),
+        "unidades": ("units", ("IdUM","IdUnidad","UnitId","IdUnit","Id"), ("UM","Unidad","UnitName","NombreUnidad","Nombre","Name")),
+        "razones-gastos": ("expense_reasons", ("IdRazon","ReasonId","ExpenseReasonId","Id"), ("Razon","Razón","ReasonName","Nombre","Name","Description")),
+        "red-cajas": (None, ("IdCaja","RegisterId","Id"), ("Nombre","Name"))
     }
     if master_type not in mapping:
         raise HTTPException(404, "Clasificador no encontrado.")
@@ -1218,7 +1218,9 @@ def _master_schema_entity(connection, master_type: str):
     schema = inspect_business_schema(connection)
     entity = schema["entities"].get(semantic) if semantic else None
     if entity is None:
-        aliases = {"red-cajas": ("RedCajas","RedCaja","CashRegisters")}
+        aliases = {
+            "red-cajas": ("RedCajas","RedCaja","CashRegisters"),
+        }
         for candidate in aliases.get(master_type, ()):
             table = "legacy__" + candidate
             if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
@@ -1234,8 +1236,27 @@ def _master_schema_entity(connection, master_type: str):
             if actual:
                 return actual
         return None
-    id_col, label_col = find(id_candidates), find(label_candidates)
-    if not id_col or not label_col:
+    id_col = find(id_candidates)
+    label_col = find(label_candidates)
+    # CAB variants often use DepartmentID/DepartmentName, FamilyID/FamilyName,
+    # or localized compound column names. Resolve by semantic tokens as a
+    # fallback, but never guess a data column when the schema is ambiguous.
+    normalized_columns = {re.sub(r"[^a-z0-9]", "", key.casefold()): value
+                          for key, value in columns.items()}
+    token = {"departamentos": "department", "familias": "family",
+             "unidades": "unit", "razones-gastos": "reason"}.get(master_type, "")
+    if not id_col:
+        id_matches = [value for key, value in normalized_columns.items()
+                      if "id" in key and (not token or token in key)]
+        if len(id_matches) == 1:
+            id_col = id_matches[0]
+    if not label_col:
+        label_matches = [value for key, value in normalized_columns.items()
+                         if (token and token in key and "id" not in key)
+                         or key in {"nombre", "name", "descripcion", "description"}]
+        if len(label_matches) == 1:
+            label_col = label_matches[0]
+    if not id_col or not label_col or id_col == label_col:
         return None
     return entity["table"], id_col, label_col
 
@@ -1258,8 +1279,10 @@ def original_master_list(master_type: str):
             f"SELECT * FROM {quote_identifier(table)} ORDER BY CAST({quote_identifier(id_col)} AS INTEGER)"
         ):
             item = dict(record)
-            item.setdefault(canonical[0], item.get(id_col))
-            item.setdefault(canonical[1], item.get(label_col))
+            # Always expose stable keys for the browser, regardless of the
+            # physical CAB column names discovered above.
+            item[canonical[0]] = item.get(id_col)
+            item[canonical[1]] = item.get(label_col)
             rows.append(item)
         return rows
 
