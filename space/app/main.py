@@ -23,6 +23,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
 _REQUEST_DB_PATH = ContextVar("cs240_request_db_path", default=None)
 _RESTORED_BUSINESSES = set()
+_BUSINESS_DATA_SOURCES = {}
 def active_db_path():
     return _REQUEST_DB_PATH.get() or DB_PATH
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -420,12 +421,15 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
     # replaced, or left incomplete while the server remained running.
     if _business_legacy_data_ready():
         _RESTORED_BUSINESSES.add(business_id)
+        _BUSINESS_DATA_SOURCES[business_id] = "local_business_database"
         return True
     _RESTORED_BUSINESSES.discard(business_id)
 
     from app.enterprise_extensions import restore_business_database_from_hf, archive_business_database_to_hf
     restored = restore_business_database_from_hf(business_id, db_path)
     ready = _business_legacy_data_ready()
+    if ready:
+        _BUSINESS_DATA_SOURCES[business_id] = "huggingface_database_snapshot"
 
     # A manifest can exist while its snapshot is incomplete or stale. Validate
     # the actual imported business tables before deciding restoration succeeded.
@@ -444,6 +448,9 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
                 LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
                 ready = _business_legacy_data_ready()
                 if ready:
+                    _BUSINESS_DATA_SOURCES[business_id] = (
+                        "demo_fallback" if cab_path == ACCESS_DB_PATH else "huggingface_dataset"
+                    )
                     archive_business_database_to_hf(business_id, db_path)
             except Exception as exc:
                 LEGACY_IMPORT_STATUS = {
@@ -457,6 +464,7 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
             restored = restore_database_from_supabase(session_token)
             ready = _business_legacy_data_ready()
             if ready:
+                _BUSINESS_DATA_SOURCES[business_id] = "snapshot_cache"
                 archive_business_database_to_hf(business_id, db_path)
 
     if ready:
@@ -464,6 +472,7 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
         PERSISTENCE_STATUS["restored"] = True
     else:
         _RESTORED_BUSINESSES.discard(business_id)
+        _BUSINESS_DATA_SOURCES.pop(business_id, None)
         PERSISTENCE_STATUS["restored"] = False
     return ready
 
@@ -657,7 +666,9 @@ def select_business(payload: SelectBusinessIn, request: Request):
         "business": selected["business"],
         "database_restored": bool(ready),
         "data_ready": bool(ready),
-        "data_source": "business_database" if ready else "awaiting_desktop_sync"
+        "data_source": _BUSINESS_DATA_SOURCES.get(
+            business_id, "local_business_database" if ready else "awaiting_desktop_sync"
+        )
     }
 
 @app.get("/api/auth/me")
