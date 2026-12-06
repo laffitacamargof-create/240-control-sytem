@@ -393,7 +393,7 @@ class PlatformNameIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
 
 class PlatformPasswordIn(BaseModel):
-    new_password: str = Field(min_length=10, max_length=128)
+    new_password: str = Field(min_length=11, max_length=128)
 
 class DesktopSyncTokenIn(BaseModel):
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
