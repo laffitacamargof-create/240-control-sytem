@@ -240,13 +240,36 @@ tr:hover td{background:#f1f6ff}
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
+let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=250;
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
-async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
+const CACHE_PREFIX='cs240:last-view:v2:';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function cacheKey(path){const business=sessionStorage.getItem('cs240_business_id')||'active';return CACHE_PREFIX+business+':'+path}
+function saveViewCache(path,data){try{localStorage.setItem(cacheKey(path),JSON.stringify({saved_at:new Date().toISOString(),data}))}catch(e){console.warn('No se pudo guardar la vista local',e)}}
+function readViewCache(path){try{const raw=localStorage.getItem(cacheKey(path));return raw?JSON.parse(raw):null}catch(e){return null}}
+async function api(path,options={}){
+ const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
+ let attempt=0;
+ while(true){
+  try{
+   const response=await fetch(apiUrl(path),{...options,headers});
+   if(response.ok){const data=await response.json();if(!String(options.method||'GET').toUpperCase().match(/POST|PUT|PATCH|DELETE/))saveViewCache(path,data);return data}
+   const body=await response.text();const error=new Error(body||('HTTP '+response.status));error.status=response.status;
+   if(response.status===401||response.status===403||response.status===404||response.status===409||response.status===400||response.status===422)throw error;
+   $('connection').textContent='Conexión interrumpida. Reintentando…';
+   $('moduleInfo').textContent='Esperando conexión para actualizar los datos. La última lectura local permanece disponible.';
+  }catch(error){
+   if(error.status&&[400,401,403,404,409,422].includes(error.status))throw error;
+   $('connection').textContent='Sin conexión. Reintentando automáticamente…';
+   $('moduleInfo').textContent='No se pudo actualizar ahora. Se conserva la última lectura guardada en este navegador.';
+  }
+  attempt++;await sleep(Math.min(30000,1000*Math.pow(1.7,Math.min(attempt,8))));
+ }
+}
 async function showBusinessPicker(businesses){
  $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
  const box=$('businessChoices');box.innerHTML='';
@@ -255,7 +278,7 @@ async function showBusinessPicker(businesses){
 }
 async function chooseBusiness(id){
  $('businessError').textContent='Abriendo negocio…';
- try{const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');$('businessVeil').style.display='none';await init()}
+ try{const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');sessionStorage.setItem('cs240_business_id',id);$('businessVeil').style.display='none';await init()}
  catch(e){$('businessError').textContent=e.message}
 }
 async function init(){
