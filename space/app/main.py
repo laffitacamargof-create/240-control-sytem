@@ -2355,7 +2355,9 @@ def legacy_tables():
         return [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
 
 @app.get("/api/legacy/tables/{table_name}")
-def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
+def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100,
+                      date_from: str | None = None, date_to: str | None = None,
+                      department_id: int | None = None):
     with db() as c:
         if table_name in {"Usuarios", "Config"}:
             raise HTTPException(403, "Esta tabla contiene información sensible y no se expone como consulta genérica.")
@@ -2366,11 +2368,28 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
         actual = "legacy__" + table_name
         quoted = '"' + actual.replace('"', '""') + '"'
         cols = match["columns"]
-        where = ""
+        clauses = []
         params = []
         if q:
-            where = " WHERE " + " OR ".join('CAST("' + col.replace('"','""') + '" AS TEXT) LIKE ?' for col in cols)
-            params = [f"%{q}%"] * len(cols)
+            clauses.append("(" + " OR ".join('CAST("' + col.replace('"','""') + '" AS TEXT) LIKE ?' for col in cols) + ")")
+            params.extend([f"%{q}%"] * len(cols))
+        if table_name.casefold() == "ventas":
+            normalized = {str(col).casefold(): col for col in cols}
+            date_col = normalized.get("fecha")
+            department_col = normalized.get("departamento")
+            if date_col and date_from:
+                safe_date_col = '"' + date_col.replace('"','""') + '"'
+                clauses.append("substr(CAST(" + safe_date_col + " AS TEXT),1,10)>=?")
+                params.append(str(date_from))
+            if date_col and date_to:
+                safe_date_col = '"' + date_col.replace('"','""') + '"'
+                clauses.append("substr(CAST(" + safe_date_col + " AS TEXT),1,10)<=?")
+                params.append(str(date_to))
+            if department_col and department_id not in (None, 0):
+                safe_department_col = '"' + department_col.replace('"','""') + '"'
+                clauses.append("CAST(" + safe_department_col + " AS INTEGER)=?")
+                params.append(int(department_id))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
         total = c.execute(f"SELECT COUNT(*) FROM {quoted}{where}", params).fetchone()[0]
         safe_limit = max(1, min(limit, 250))
         safe_offset = max(0, offset)
