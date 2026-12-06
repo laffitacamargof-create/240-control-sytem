@@ -676,6 +676,7 @@ function renderDocumentTable(type,rows,columns){
    if(!posted)action+=' <button class="actionbtn" onclick="checkSaleStock('+Number(id)+')">Comprobar existencia</button> <button class="actionbtn" onclick="editSale('+Number(id)+')">Modificar</button> <button class="actionbtn" onclick="deleteSale('+Number(id)+')">Eliminar</button>';
    if(consignation)action+=' <button class="actionbtn" onclick="paySale('+Number(id)+')">Pagar</button>';
    action+=' <button class="actionbtn" onclick="viewSale('+Number(id)+')">Ver</button>';
+   action+=' <button class="actionbtn" onclick="printSale('+Number(id)+')">Imprimir / PDF</button>';
   }
   return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
  }).join('');
@@ -1418,6 +1419,19 @@ async function paySale(id){
  if(!Number.isFinite(value)||value<0){$('moduleInfo').textContent='Importe de pago no válido.';return}
  try{await api('original/sales/'+id+'/pay?amount='+encodeURIComponent(value),{method:'POST'});$('moduleInfo').textContent='Pago de consignación registrado.';loadTable()}
  catch(e){$('moduleInfo').textContent='No se pudo registrar el pago: '+e.message}
+}
+async function printSale(id){
+ try{
+  const data=await api('original/sales/'+id),h=data.header||{};
+  const lines=(data.items||[]).map(x=>'<tr><td>'+esc(x.Codigo)+'</td><td>'+esc(x.Nombre)+'</td><td>'+esc(x.Cantidad)+'</td><td>'+money(x.PVenta)+'</td><td>'+money(Number(x.Cantidad||0)*Number(x.PVenta||0))+'</td></tr>').join('');
+  const extra=(data.extractions||[]).map(x=>'<tr><td>'+esc(x.Tipo)+'</td><td>'+money(x.Cantidad)+'</td><td>'+esc(x.Observaciones)+'</td></tr>').join('');
+  const gross=(data.items||[]).reduce((sum,x)=>sum+Number(x.Cantidad||0)*Number(x.PVenta||0),0);
+  const extracted=(data.extractions||[]).reduce((sum,x)=>sum+Number(x.Cantidad||0),0);
+  const w=window.open('','_blank','width=900,height=700');
+  if(!w){alert('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para esta página.');return}
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Venta '+id+'</title><style>body{font:14px Arial;padding:28px;color:#1f2937}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#eef2f7}.totals{text-align:right;font-size:15px;line-height:1.8}</style></head><body><h1>Venta No. '+id+'</h1><p>Fecha: '+esc(h.Fecha||'')+' · Departamento: '+esc(h.Departamento||'')+' · Cajero: '+esc(h.Cajero||'')+'</p><p>Cliente: '+esc(h.Cliente||'')+' · Entregado a: '+esc(h.Entregado||'')+'</p><h2>Artículos</h2><table><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead><tbody>'+lines+'</tbody></table><h2>Extracciones</h2><table><thead><tr><th>Tipo</th><th>Importe</th><th>Observaciones</th></tr></thead><tbody>'+extra+'</tbody></table><div class="totals">Importe: '+money(gross)+'<br>Extracciones: '+money(extracted)+'<br><strong>Total neto: '+money(gross-extracted)+'</strong></div><p>Observaciones: '+esc(h.Observaciones||'')+'</p></body></html>');
+  w.document.close();w.focus();w.print();
+ }catch(e){$('moduleInfo').textContent='No se pudo preparar la impresión: '+e.message}
 }
 async function viewSale(id){
  try{
