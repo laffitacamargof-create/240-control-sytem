@@ -44,32 +44,30 @@ def _read_cache():
         pass
 
 
-def _parse_rate(text: str, labels: tuple[str, ...]):
-    for label in labels:
-        match = re.search(label, text, flags=re.IGNORECASE)
-        if not match:
-            continue
-        window = text[match.end():match.end() + 260]
-        # Accept only plausible CUP exchange-rate values, not years or percentages.
-        candidates = re.findall(r"(?<![\w])([1-9]\d{2,3}(?:[.,]\d{1,2})?)(?![\w])", window)
-        for candidate in candidates:
-            try:
-                value = float(candidate.replace(",", "."))
-            except ValueError:
-                continue
-            if 100 <= value <= 10000:
-                return round(value, 2)
-    return None
+def _rate_from_currency_row(text: str, currency: str):
+    """Return the CUP quote attached to the explicit 1 USD/EUR row."""
+    pattern = (
+        rf"\b1\s*{currency}\b"
+        rf".{{0,220}}?([1-9]\d{{2,4}}(?:[.,]\d{{1,2}})?)\s*CUP\b"
+    )
+    match = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", "."))
+    return round(value, 2) if 100 <= value <= 10000 else None
 
 
 def parse_public_rates(page: str):
-    text = html.unescape(page)
+    text = html.unescape(page or "")
+    text = re.sub(r"<script\b[^>]*>.*?</script>", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"\s+", " ", text)
-    usd = _parse_rate(text, (r"US\s*\$|USD|D[oó]lar(?: estadounidense)?",))
-    eur = _parse_rate(text, (r"EUR|Euro|Euros",))
+    text = re.sub(r"[|\u00a0]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    usd = _rate_from_currency_row(text, "USD")
+    eur = _rate_from_currency_row(text, "EUR")
     if usd is None or eur is None:
-        raise ValueError("No se pudieron identificar ambas tasas en la página pública de elTOQUE.")
+        raise ValueError("No se pudieron identificar ambas tasas USD y EUR en las filas públicas de elTOQUE.")
     return usd, eur
 
 
@@ -107,7 +105,7 @@ def refresh_once():
         _state.update({
             "source": SOURCE_URL, "usd_cup": usd, "eur_cup": eur,
             "updated_at": now, "checked_at": now, "status": "ok",
-            "message": "Tasas de referencia obtenidas de la página pública de elTOQUE."
+            "message": "Tasas de referencia obtenidas de las filas públicas de elTOQUE; no requiere token API."
         })
         _save_state()
         return dict(_state)
