@@ -567,8 +567,8 @@ def create_pos_sale(c, *, doc_date: str, total_cash: float, total_transfer: floa
         raise ValueError("Los pagos no pueden ser negativos.")
     if account_house:
         total_cash=0; total_transfer=0
-    if total_cash+total_transfer>total+0.01:
-        raise ValueError("Los pagos superan el importe del vale.")
+    elif abs((total_cash+total_transfer)-total)>0.01:
+        raise ValueError("El efectivo y la transferencia deben cubrir exactamente el importe del vale.")
     sale_id=next_id(c,"POS","IdVenta")
     c.execute("INSERT INTO legacy__POS(IdVenta,Fecha,TotalEfectivo,TotalTransferencia) VALUES(?,?,?,?)",
               (sale_id,doc_date or date.today().isoformat(),total_cash,total_transfer))
@@ -583,20 +583,27 @@ def return_pos_sale(c, sale_id: int, *, doc_date: str, total_cash: float,
         raise LookupError("Vale POS no encontrado.")
     if not items:
         raise ValueError("La devolución debe contener al menos un artículo.")
-    prepared=[]
+    requested={}
     for item in items:
         code=str(item["code"]).strip(); qty=float(item["quantity"])
         if qty<=0:
             raise ValueError("La cantidad devuelta debe ser mayor que cero.")
-        detail=c.execute("SELECT Cantidad FROM legacy__POS_Detalle WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=?",(sale_id,code)).fetchone()
+        requested[code]=requested.get(code,0.0)+qty
+    prepared=[]
+    refund_total=0.0
+    for code,qty in requested.items():
+        detail=c.execute("SELECT Cantidad,PVenta FROM legacy__POS_Detalle WHERE CAST(IdVenta AS INTEGER)=? AND Codigo=?",(sale_id,code)).fetchone()
         if not detail:
             raise ValueError(f"El artículo {code} no pertenece al vale.")
         remaining=float(detail["Cantidad"] or 0)
         if qty>remaining+1e-8:
-            raise ValueError(f"La devolución de {code} supera la cantidad vendida.")
+            raise ValueError(f"La devolución de {code} supera la cantidad aún disponible.")
+        refund_total+=qty*float(detail["PVenta"] or 0)
         prepared.append((code,qty))
     if total_cash<0 or total_transfer<0:
         raise ValueError("Los importes devueltos no pueden ser negativos.")
+    if abs((total_cash+total_transfer)-refund_total)>0.01:
+        raise ValueError("Efectivo y transferencia deben coincidir exactamente con el importe de los artículos devueltos.")
     c.execute("INSERT INTO legacy__POS_Devolucion(IdVenta,Fecha,TotalEfectivo,TotalTransferencia) VALUES(?,?,?,?)",
               (sale_id,doc_date or date.today().isoformat(),total_cash,total_transfer))
     for code,qty in prepared:
