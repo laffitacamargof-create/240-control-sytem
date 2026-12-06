@@ -89,6 +89,10 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    environment:
+      # This environment must allow the active reconstruction branch to deploy.
+      name: github-pages-reconstruction
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Publish the latest reconstruction
         id: deployment
