@@ -79,7 +79,9 @@ jobs:
           python - <<'PY'
           import re
           html = open('space/static/index.html', encoding='utf-8').read()
+          panel = open('space/static/platform.html', encoding='utf-8').read()
           scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          scripts += re.findall(r'<script>(.*?)</script>', panel, re.S)
           open('/tmp/controlsystem240.js', 'w', encoding='utf-8').write('\n'.join(scripts))
           PY
           node --check /tmp/controlsystem240.js
@@ -123,6 +125,11 @@ jobs:
               page = client.get("/")
               assert page.status_code == 200, page.status_code
               assert "text/html" in page.headers.get("content-type", "")
+              panel = client.get("/platform")
+              assert panel.status_code == 200, panel.status_code
+              assert "loginForm" in panel.text and "Panel de Control" in panel.text
+              rates = client.get("/api/exchange-rates")
+              assert rates.status_code == 200, rates.text
               health = client.get("/api/health")
               assert health.status_code == 200, health.text
               data = health.json()
