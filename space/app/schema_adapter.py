@@ -67,6 +67,7 @@ FIELD_ALIASES = {
     "product_family_id": ("IdFamilia", "Familia", "FamilyId"),
     "unit_id": ("UM", "IdUM", "UnidadMedida", "UnitId"),
     "product_code": ("Codigo", "Código", "Code", "ProductCode"),
+    "reason_id": ("Razon", "IdRazon", "ReasonId", "ExpenseReasonId"),
     "quantity": ("Cantidad", "Qty", "Quantity"),
 }
 
