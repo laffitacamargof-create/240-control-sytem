@@ -23,7 +23,7 @@ def ipv_report(c):
     return [dict(row) for row in rows]
 
 
-def sales_period(c, year=None, month=None, department_id=None, product_id=None):
+def sales_period(c, year=None, month=None, department_id=None, product_id=None, date_from=None, date_to=None):
     if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
         return []
     product_join = "LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)" if _has(c,"CartasTecnicas") else ""
@@ -77,9 +77,11 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None):
           WHERE CAST(sx.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
             AND CAST(sx.IdCartaTecnica AS INTEGER)=?
         ))
+        AND (? IS NULL OR substr(CAST(v.Fecha AS TEXT),1,10)>=?)
+        AND (? IS NULL OR substr(CAST(v.Fecha AS TEXT),1,10)<=?)
       GROUP BY substr(v.Fecha,1,7),d.Departamento
       ORDER BY Periodo DESC,Departamento""",
-      params + cost_params + [department_id,department_id,product_id,product_id]).fetchall()
+      params + cost_params + [department_id,department_id,product_id,product_id,date_from,date_from,date_to,date_to]).fetchall()
     out=[]
     for r in rows:
         item=dict(r)
@@ -136,7 +138,7 @@ def sales_period_summary(c, rows, date_from=None, date_to=None, year=None, month
         "cost_available": cost_available,
         "expenses_available": expenses_available,
     }
-def purchases_period(c, year=None, month=None, department_id=None, code=None):
+def purchases_period(c, year=None, month=None, department_id=None, code=None, date_from=None, date_to=None):
     if not _has(c,"Recepciones") or not _has(c,"Recepciones_Detalle"):
         return []
     where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
@@ -147,6 +149,12 @@ def purchases_period(c, year=None, month=None, department_id=None, code=None):
     if code not in (None, 0):
         where.append("CAST(x.Codigo AS INTEGER)=?")
         params.append(int(code))
+    if date_from:
+        where.append("substr(CAST(h.Fecha AS TEXT),1,10)>=?")
+        params.append(str(date_from))
+    if date_to:
+        where.append("substr(CAST(h.Fecha AS TEXT),1,10)<=?")
+        params.append(str(date_to))
     rows=c.execute("""SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
       COUNT(DISTINCT h.IdRecepcion) AS Documentos,
       SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe,
