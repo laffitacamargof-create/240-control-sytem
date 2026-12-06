@@ -17,7 +17,7 @@ from .original_cash import cash_register_reconciliation
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
-from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier
+from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier, resolve_master_entity
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1205,60 +1205,20 @@ def original_product_delete(code: int, request: Request):
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
 
 def _master_schema_entity(connection, master_type: str):
-    mapping = {
-        "departamentos": ("departments", ("IdDpto","IdDepartamento","DepartmentId","IdDepartment","Id"), ("Departamento","DepartmentName","NombreDepartamento","Nombre","Name","Description")),
-        "familias": ("families", ("IdFamilia","FamilyId","IdFamily","Id"), ("Familia","FamilyName","NombreFamilia","Nombre","Name","Description")),
-        "unidades": ("units", ("IdUM","IdUnidad","UnitId","IdUnit","Id"), ("UM","Unidad","UnitName","NombreUnidad","Nombre","Name")),
-        "razones-gastos": ("expense_reasons", ("IdRazon","ReasonId","ExpenseReasonId","Id"), ("Razon","Razón","ReasonName","Nombre","Name","Description")),
-        "red-cajas": (None, ("IdCaja","RegisterId","Id"), ("Nombre","Name"))
-    }
-    if master_type not in mapping:
-        raise HTTPException(404, "Clasificador no encontrado.")
-    semantic, id_candidates, label_candidates = mapping[master_type]
-    schema = inspect_business_schema(connection)
-    entity = schema["entities"].get(semantic) if semantic else None
-    if entity is None:
-        aliases = {
-            "red-cajas": ("RedCajas","RedCaja","CashRegisters"),
-        }
-        for candidate in aliases.get(master_type, ()):
+    if master_type == "red-cajas":
+        from .schema_adapter import _columns
+        for candidate in ("RedCajas","RedCaja","CashRegisters"):
             table = "legacy__" + candidate
             if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
-                from .schema_adapter import _columns
-                entity = {"table": table, "columns": _columns(connection, table)}
-                break
-    if not entity:
+                columns = _columns(connection, table)
+                id_col = next((columns.get(re.sub(r"[^a-z0-9]", "", x.casefold())) for x in ("IdCaja","RegisterId","Id") if columns.get(re.sub(r"[^a-z0-9]", "", x.casefold()))), None)
+                label_col = next((columns.get(re.sub(r"[^a-z0-9]", "", x.casefold())) for x in ("Nombre","Name") if columns.get(re.sub(r"[^a-z0-9]", "", x.casefold()))), None)
+                if id_col and label_col:
+                    return table, id_col, label_col
         return None
-    columns = entity["columns"]
-    def find(candidates):
-        for candidate in candidates:
-            actual = columns.get(re.sub(r"[^a-z0-9]", "", candidate.casefold()))
-            if actual:
-                return actual
-        return None
-    id_col = find(id_candidates)
-    label_col = find(label_candidates)
-    # CAB variants often use DepartmentID/DepartmentName, FamilyID/FamilyName,
-    # or localized compound column names. Resolve by semantic tokens as a
-    # fallback, but never guess a data column when the schema is ambiguous.
-    normalized_columns = {re.sub(r"[^a-z0-9]", "", key.casefold()): value
-                          for key, value in columns.items()}
-    token = {"departamentos": "department", "familias": "family",
-             "unidades": "unit", "razones-gastos": "reason"}.get(master_type, "")
-    if not id_col:
-        id_matches = [value for key, value in normalized_columns.items()
-                      if "id" in key and (not token or token in key)]
-        if len(id_matches) == 1:
-            id_col = id_matches[0]
-    if not label_col:
-        label_matches = [value for key, value in normalized_columns.items()
-                         if (token and token in key and "id" not in key)
-                         or key in {"nombre", "name", "descripcion", "description"}]
-        if len(label_matches) == 1:
-            label_col = label_matches[0]
-    if not id_col or not label_col or id_col == label_col:
-        return None
-    return entity["table"], id_col, label_col
+    if master_type not in {"departamentos","familias","unidades","razones-gastos"}:
+        raise HTTPException(404, "Clasificador no encontrado.")
+    return resolve_master_entity(connection, master_type)
 
 @app.get("/api/original/master/{master_type}")
 def original_master_list(master_type: str):
