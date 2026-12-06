@@ -2234,22 +2234,31 @@ def _original_report_page(report_type: str, year: int | None = None,
             if date_to is not None:
                 where.append("substr(v.Fecha,1,10)<=?")
                 params.append(str(date_to))
-            where_sql = " AND ".join(where)
+            if department_id not in (None, 0):
+                where.append("CAST(v.Departamento AS INTEGER)=?")
+                params.append(int(department_id))
             joins = """
                 FROM legacy__Ventas v
                 JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
                 LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
                 LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+                LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(r.Codigo AS INTEGER)
+                LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
             """
+            where_sql = " AND ".join(where)
+            group_sql = " GROUP BY d.Departamento,f.Familia,r.Codigo,r.Nombre,p.PCosto,x.PVenta"
             total = int(connection.execute(
-                "SELECT COUNT(*) " + joins + " WHERE " + where_sql, params
+                "SELECT COUNT(*) FROM (SELECT d.Departamento,f.Familia,r.Codigo,r.Nombre,p.PCosto,x.PVenta " +
+                joins + " WHERE " + where_sql + group_sql + ")",
+                params
             ).fetchone()[0])
             rows = connection.execute(
-                """SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-                   r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
-                   CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
-                   """ + joins + " WHERE " + where_sql +
-                " ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ? OFFSET ?",
+                """SELECT d.Departamento AS Departamento,f.Familia AS Familia,
+                   r.Codigo AS Codigo,r.Nombre AS Nombre,p.PCosto AS PCosto,x.PVenta AS PVenta,
+                   SUM(CAST(x.Cantidad AS REAL)) AS Cantidad,
+                   SUM(CAST(x.Cantidad AS REAL))*CAST(x.PVenta AS REAL) AS Importe
+                   """ + joins + " WHERE " + where_sql + group_sql +
+                " ORDER BY Departamento,Familia,Codigo LIMIT ? OFFSET ?",
                 params + [safe_limit, safe_offset]
             ).fetchall()
             page = [dict(row) for row in rows]
