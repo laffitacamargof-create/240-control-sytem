@@ -259,11 +259,12 @@ async function api(path,options={}){
    const response=await fetch(apiUrl(path),{...options,headers});
    if(response.ok){const data=await response.json();if(!String(options.method||'GET').toUpperCase().match(/POST|PUT|PATCH|DELETE/))saveViewCache(path,data);return data}
    const body=await response.text();const error=new Error(body||('HTTP '+response.status));error.status=response.status;
-   if(response.status===401||response.status===403||response.status===404||response.status===409||response.status===400||response.status===422)throw error;
+   if([400,401,403,404,409,422].includes(response.status))throw error;
+   if(![502,503,504].includes(response.status))throw error;
    $('connection').textContent='Conexión interrumpida. Reintentando…';
    $('moduleInfo').textContent='Esperando conexión para actualizar los datos. La última lectura local permanece disponible.';
   }catch(error){
-   if(error.status&&[400,401,403,404,409,422].includes(error.status))throw error;
+   if(error.status&&![502,503,504].includes(error.status))throw error;
    $('connection').textContent='Sin conexión. Reintentando automáticamente…';
    $('moduleInfo').textContent='No se pudo actualizar ahora. Se conserva la última lectura guardada en este navegador.';
   }
@@ -284,7 +285,7 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';if(auth.user.selected_business_id)sessionStorage.setItem('cs240_business_id',auth.user.selected_business_id)};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,menu]=await Promise.all([api('dashboard'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
