@@ -88,6 +88,66 @@ class BusinessSchemaDiscoveryTests(unittest.TestCase):
         self.assertEqual(family[0], "legacy__Family")
         self.assertEqual(family[1:], ("FamilyID", "FamilyName"))
 
+    def test_classifier_replacement_updates_only_three_catalogs_atomically(self):
+        from space.app.original_operations import replace_classifier_catalogs
+        target = sqlite3.connect(":memory:")
+        source = sqlite3.connect(":memory:")
+        try:
+            for connection in (target, source):
+                connection.executescript("""
+                    CREATE TABLE legacy__UM(IdUM TEXT, UM TEXT);
+                    CREATE TABLE legacy__Familias(IdFamilia TEXT, Familia TEXT);
+                    CREATE TABLE legacy__Productos(Codigo TEXT, Nombre TEXT, UM TEXT, PCosto TEXT,
+                        StockMin TEXT, Activo TEXT, IdFamilia TEXT);
+                """)
+            target.executescript("""
+                INSERT INTO legacy__UM VALUES('1','Unidad antigua');
+                INSERT INTO legacy__Familias VALUES('1','Familia antigua');
+                INSERT INTO legacy__Productos VALUES('1','Producto antiguo','1','2','0','True','1');
+            """)
+            source.executescript("""
+                INSERT INTO legacy__UM VALUES('3','Kilogramo');
+                INSERT INTO legacy__Familias VALUES('8','Bebidas');
+                INSERT INTO legacy__Productos VALUES('42','Agua','3','12','2','True','8');
+            """)
+            result = replace_classifier_catalogs(target, source)
+            self.assertEqual(result["imported"], {"UM": 1, "Familias": 1, "Productos": 1})
+            self.assertEqual(target.execute("SELECT Codigo,Nombre,UM,IdFamilia FROM legacy__Productos").fetchone(),
+                             ("42", "Agua", "3", "8"))
+            self.assertEqual(target.execute("SELECT Familia FROM legacy__Familias").fetchone()[0], "Bebidas")
+        finally:
+            target.close()
+            source.close()
+
+    def test_classifier_replacement_rejects_broken_family_references_without_deleting_catalogs(self):
+        from space.app.original_operations import replace_classifier_catalogs
+        target = sqlite3.connect(":memory:")
+        source = sqlite3.connect(":memory:")
+        try:
+            for connection in (target, source):
+                connection.executescript("""
+                    CREATE TABLE legacy__UM(IdUM TEXT, UM TEXT);
+                    CREATE TABLE legacy__Familias(IdFamilia TEXT, Familia TEXT);
+                    CREATE TABLE legacy__Productos(Codigo TEXT, Nombre TEXT, UM TEXT, PCosto TEXT,
+                        StockMin TEXT, Activo TEXT, IdFamilia TEXT);
+                """)
+            target.executescript("""
+                INSERT INTO legacy__UM VALUES('1','Unidad');
+                INSERT INTO legacy__Familias VALUES('1','Existente');
+                INSERT INTO legacy__Productos VALUES('1','Conservar','1','2','0','True','1');
+            """)
+            source.executescript("""
+                INSERT INTO legacy__UM VALUES('3','Kilogramo');
+                INSERT INTO legacy__Familias VALUES('8','Bebidas');
+                INSERT INTO legacy__Productos VALUES('42','Agua','3','12','2','True','99');
+            """)
+            with self.assertRaisesRegex(ValueError, "familia inexistente"):
+                replace_classifier_catalogs(target, source)
+            self.assertEqual(target.execute("SELECT Nombre FROM legacy__Productos").fetchone()[0], "Conservar")
+        finally:
+            target.close()
+            source.close()
+
     def test_original_sales_support_extractions_consignments_and_draft_lifecycle(self):
         from space.app.original_operations import create_sale, update_sale, delete_sale
         self.db.executescript("""
