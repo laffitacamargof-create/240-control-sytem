@@ -33,5 +33,5 @@ def test_web_business_api_accepts_validated_writes(tmp_path, monkeypatch):
         })
         assert product_write.status_code == 201
         assert product_write.json()["name"] == "Producto de prueba"
-        assert sale_write.status_code == 201
-        assert sale_write.json()["total"] == 0
+        # Empty sales are rejected by the original business contract.
+        assert sale_write.status_code == 422
