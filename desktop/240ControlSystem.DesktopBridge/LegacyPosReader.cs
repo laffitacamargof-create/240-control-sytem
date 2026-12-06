@@ -54,6 +54,9 @@ internal sealed class LegacyPosReader
         var unresolved = items.Where(x => x.UnitPrice <= 0).Select(x => x.Code).ToArray();
         if (unresolved.Length > 0)
             throw new InvalidOperationException("No se encontró PVenta en CartasTecnicas para los códigos: " + string.Join(", ", unresolved.Take(25)));
+        var invalidQuantities = items.Where(x => x.Quantity <= 0).Select(x => x.Code).ToArray();
+        if (invalidQuantities.Length > 0)
+            throw new InvalidOperationException("Hay códigos con cantidad neta no positiva (ventas/devoluciones): " + string.Join(", ", invalidQuantities.Take(25)) + ". Revise los vales y devoluciones en la caja antes de importar.");
         var gross = items.Sum(x => x.Quantity * x.UnitPrice);
         if (items.Length == 0 || gross <= 0) throw new InvalidOperationException("No hay ventas positivas en las cajas seleccionadas.");
         if (cash + transfer <= 0) cash = gross;
@@ -181,7 +184,8 @@ internal sealed class LegacyPosReader
             var end = line.IndexOf(';', second + 2);
             if (end < 0) end = line.Length;
             if (!TryDecimal(line.Substring(second + 2, end - second - 2), out var quantity)) continue;
-            Add(result, code.Length > 6 ? code[^6..] : code, quantity, 0m);
+            code = code.Length > 6 ? code[^6..] : code.PadLeft(6, '0');
+            Add(result, code, quantity, 0m);
         }
         return result.Select(x => new PulledItem(x.Key, x.Value.Quantity, x.Value.UnitPrice)).ToList();
     }
