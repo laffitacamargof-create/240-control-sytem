@@ -1111,14 +1111,23 @@ if('serviceWorker' in navigator){
 let autoRestoreTimer=null,autoRestoreCheckRunning=false,lastAutoRestoreFingerprint=null;
 async function checkAutomaticRestore(){
  if(autoRestoreCheckRunning)return;
- if(!authToken&&!safeLocalGet('cs240_offline_session_active'))return;
+ // A cached offline-session flag is not an authentication credential. The
+ // server can only restore a tenant after validating the real access token.
+ if(!authToken)return;
  autoRestoreCheckRunning=true;
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
  try{
-  const headers={};if(authToken)headers['X-CS240-User-Authorization']='Bearer '+authToken;
+  const headers={'X-CS240-User-Authorization':'Bearer '+authToken};
+  // This authenticated status request passes through the tenant middleware,
+  // which validates the local database and restores that business from its
+  // own verified HF snapshot (or its authorized CAB) when data is missing.
   const response=await fetch('https://francilaffita1027-controlsystem240.hf.space/api/legacy/status',{method:'GET',headers,cache:'no-store',signal:controller.signal});
+  if(response.status===401){
+   $('connection').textContent='La sesión caducó. Inicia sesión para reanudar la recuperación automática.';
+   return;
+  }
   if(!response.ok){
-   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 30 segundos…':'No se pudo comprobar la restauración. Se reintentará…';
+   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 60 segundos…':'No se pudo comprobar la restauración. Se reintentará en 60 segundos…';
    return;
   }
   const status=await response.json();
@@ -1137,7 +1146,7 @@ async function checkAutomaticRestore(){
    void refreshCurrent();
   }
  }catch(error){
-  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 30 segundos…';
+  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 60 segundos…';
  }finally{
   clearTimeout(timeout);
   autoRestoreCheckRunning=false;
@@ -1146,7 +1155,7 @@ async function checkAutomaticRestore(){
 function startAutomaticRestore(){
  if(autoRestoreTimer)clearInterval(autoRestoreTimer);
  checkAutomaticRestore();
- autoRestoreTimer=setInterval(checkAutomaticRestore,30000);
+ autoRestoreTimer=setInterval(checkAutomaticRestore,60000);
  window.addEventListener('online',checkAutomaticRestore);
  window.addEventListener('focus',checkAutomaticRestore);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAutomaticRestore()});
