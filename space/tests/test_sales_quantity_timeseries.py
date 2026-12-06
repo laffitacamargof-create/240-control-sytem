@@ -1,0 +1,70 @@
+import sqlite3
+
+from app.original_reports import sales_quantity_timeseries
+
+
+def make_sales_db():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.executescript("""
+      CREATE TABLE legacy__Ventas(
+        IdVenta INTEGER, Fecha TEXT, Departamento INTEGER, Inventariada TEXT
+      );
+      CREATE TABLE legacy__Ventas_Detalle(
+        IdVenta INTEGER, IdCartaTecnica INTEGER, Cantidad REAL, PVenta REAL
+      );
+      CREATE TABLE legacy__CartasTecnicas(
+        IdCartaTecnica INTEGER, Codigo INTEGER, Nombre TEXT,
+        Departamento INTEGER, IdFamilia INTEGER
+      );
+      CREATE TABLE legacy__Departamentos(IdDpto INTEGER, Departamento TEXT);
+      CREATE TABLE legacy__Familias(IdFamilia INTEGER, Familia TEXT);
+      INSERT INTO legacy__Ventas VALUES
+        (1, '2026-01-05', 1, 'True'),
+        (2, '2026-02-05', 2, 'True'),
+        (3, '2026-02-10', 1, 'False');
+      INSERT INTO legacy__CartasTecnicas VALUES
+        (10, 1001, 'Cafe', 1, 5),
+        (11, 1002, 'Pan', 2, 5),
+        (12, 1003, 'Leche', 1, 6);
+      INSERT INTO legacy__Departamentos VALUES (1, 'Bebidas'), (2, 'Panaderia');
+      INSERT INTO legacy__Familias VALUES (5, 'Alimentos'), (6, 'Lacteos');
+      INSERT INTO legacy__Ventas_Detalle VALUES
+        (1, 10, 3, 10),
+        (2, 10, 2, 10),
+        (2, 11, 4, 5),
+        (3, 12, 50, 2);
+    """)
+    return connection
+
+
+def test_sales_quantity_series_by_product_and_month():
+    connection = make_sales_db()
+    rows = sales_quantity_timeseries(connection, group_by="product")
+    values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in rows}
+    assert values[("2026-01", "1001 · Cafe")] == 3
+    assert values[("2026-02", "1001 · Cafe")] == 2
+    assert values[("2026-02", "1002 · Pan")] == 4
+    assert not any("Leche" in row["Serie"] for row in rows)
+
+
+def test_sales_quantity_series_by_family_and_department():
+    connection = make_sales_db()
+    family_rows = sales_quantity_timeseries(connection, group_by="family")
+    family_values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in family_rows}
+    assert family_values[("2026-01", "Alimentos")] == 3
+    assert family_values[("2026-02", "Alimentos")] == 6
+
+    department_rows = sales_quantity_timeseries(connection, group_by="department")
+    department_values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in department_rows}
+    assert department_values[("2026-01", "Bebidas")] == 3
+    assert department_values[("2026-02", "Bebidas")] == 2
+    assert department_values[("2026-02", "Panaderia")] == 4
+
+
+def test_sales_quantity_series_respects_date_filter():
+    connection = make_sales_db()
+    rows = sales_quantity_timeseries(
+        connection, group_by="product", date_from="2026-02-01", date_to="2026-02-28"
+    )
+    assert all(row["Periodo"] == "2026-02" for row in rows)
