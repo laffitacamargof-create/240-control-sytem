@@ -1282,20 +1282,19 @@ def original_master_create(master_type: str,payload: MasterDataIn,request: Reque
                 new_id = int(c.execute("SELECT COALESCE(MAX(CAST(IdCaja AS INTEGER)),0)+1 FROM legacy__RedCajas").fetchone()[0])
                 c.execute("INSERT INTO legacy__RedCajas(IdCaja,Nombre,No,IP,Tipo,Departamento) VALUES(?,?,?,?,?,?)",
                     (new_id,payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id)))
-                persisted = None
             else:
-            if c.execute(
-                f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?)",
-                (payload.name.strip(),)
-            ).fetchone():
-                raise ValueError("Ya existe un registro con ese nombre.")
-            new_id = int(c.execute(
-                f"SELECT COALESCE(MAX(CAST({quote_identifier(id_col)} AS INTEGER)),0)+1 FROM {quote_identifier(table)}"
-            ).fetchone()[0])
-            c.execute(
-                f"INSERT INTO {quote_identifier(table)}({quote_identifier(id_col)},{quote_identifier(label_col)}) VALUES(?,?)",
-                (new_id, payload.name.strip())
-            )
+                if c.execute(
+                    f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?)",
+                    (payload.name.strip(),)
+                ).fetchone():
+                    raise ValueError("Ya existe un registro con ese nombre.")
+                new_id = int(c.execute(
+                    f"SELECT COALESCE(MAX(CAST({quote_identifier(id_col)} AS INTEGER)),0)+1 FROM {quote_identifier(table)}"
+                ).fetchone()[0])
+                c.execute(
+                    f"INSERT INTO {quote_identifier(table)}({quote_identifier(id_col)},{quote_identifier(label_col)}) VALUES(?,?)",
+                    (new_id, payload.name.strip())
+                )
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
@@ -1321,20 +1320,20 @@ def original_master_update(master_type: str,record_id: int,payload: MasterDataIn
                 c.execute("UPDATE legacy__RedCajas SET Nombre=?,No=?,IP=?,Tipo=?,Departamento=? WHERE CAST(IdCaja AS INTEGER)=?",
                     (payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id),record_id))
             else:
-            if not c.execute(
-                f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
-                (record_id,)
-            ).fetchone():
-                raise LookupError("Registro no encontrado.")
-            if c.execute(
-                f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?) AND CAST({quote_identifier(id_col)} AS INTEGER)<>?",
-                (payload.name.strip(),record_id)
-            ).fetchone():
-                raise ValueError("Ya existe otro registro con ese nombre.")
-            c.execute(
-                f"UPDATE {quote_identifier(table)} SET {quote_identifier(label_col)}=? WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
-                (payload.name.strip(),record_id)
-            )
+                if not c.execute(
+                    f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                    (record_id,)
+                ).fetchone():
+                    raise LookupError("Registro no encontrado.")
+                if c.execute(
+                    f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?) AND CAST({quote_identifier(id_col)} AS INTEGER)<>?",
+                    (payload.name.strip(),record_id)
+                ).fetchone():
+                    raise ValueError("Ya existe otro registro con ese nombre.")
+                c.execute(
+                    f"UPDATE {quote_identifier(table)} SET {quote_identifier(label_col)}=? WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                    (payload.name.strip(),record_id)
+                )
     except LookupError as exc:
         raise HTTPException(404,str(exc)) from exc
     except ValueError as exc:
