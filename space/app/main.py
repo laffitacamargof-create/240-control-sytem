@@ -405,7 +405,13 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
                 archive_business_database_to_hf(business_id, db_path)
         elif session_token:
             restore_database_from_supabase(session_token)
-    _RESTORED_BUSINESSES.add(business_id)
+    with db() as connection:
+        ready = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone() is not None
+        if ready:
+            ready = int(connection.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) > 0
+    if ready:
+        _RESTORED_BUSINESSES.add(business_id)
+    return ready
 
 
 @app.middleware("http")
@@ -625,7 +631,8 @@ def select_business(payload: SelectBusinessIn, request: Request):
                 else:
                     LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
                                             "business_id": payload.business_id}
-        _RESTORED_BUSINESSES.add(payload.business_id)
+        if data_ready:
+            _RESTORED_BUSINESSES.add(payload.business_id)
     else:
         with db() as connection:
             count = int(connection.execute(
