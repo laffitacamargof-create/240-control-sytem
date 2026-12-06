@@ -103,9 +103,9 @@ def test_original_detailed_report_returns_all_pages(monkeypatch, tmp_path):
     first = main._original_report_page("ventas-periodo-detallado", year=2026, month=1, offset=0, limit=2)
     second = main._original_report_page("ventas-periodo-detallado", year=2026, month=1, offset=2, limit=2)
     third = main._original_report_page("ventas-periodo-detallado", year=2026, month=1, offset=4, limit=2)
-    ids = [row["IdVenta"] for page in (first, second, third) for row in page["rows"]]
+    codes = [str(row["Codigo"]) for page in (first, second, third) for row in page["rows"]]
     assert first["total"] == 5
-    assert ids == ["5", "4", "3", "2", "1"]
+    assert codes == ["1", "2", "3", "4", "5"]
     assert third["has_more"] is False
 
 
