@@ -133,7 +133,7 @@ internal sealed class LegacyPosReader
         var inTransferFile = Path.Combine(_workDir, "inT.txt");
         var cmdFile = Path.Combine(_workDir, "in.cmd");
         File.Delete(inFile); File.Delete(inTransferFile); File.Delete(cmdFile);
-        using (var writer = new StreamWriter(cmdFile, false, Encoding.Default))
+        using (var writer = new StreamWriter(cmdFile, false, Encoding.GetEncoding(1252)))
         {
             for (var i = 0; i < 16; i++)
             {
