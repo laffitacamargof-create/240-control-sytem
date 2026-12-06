@@ -215,7 +215,7 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
     if code is not None:
         where.append("CAST(r.Codigo AS INTEGER)=?")
         params.append(int(code))
-    sql = f"""SELECT v.IdVenta AS Documento,v.Fecha AS Fecha,
+    sql = f"""SELECT v.IdVenta AS IdVenta,v.Fecha AS Fecha,
       d.Departamento AS Departamento,{family_expr} AS Familia,
       r.IdCartaTecnica AS IdCartaTecnica,r.Codigo AS Codigo,r.Nombre AS Nombre,
       x.Cantidad AS Cantidad,x.PVenta AS Precio,
