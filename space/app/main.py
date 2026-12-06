@@ -1736,9 +1736,9 @@ def original_report(report_type: str, year: int | None = None, month: int | None
                     product_id: int | None = None):
     with db() as c:
         if report_type=="ventas-periodo":
-            return _filter_report_date_range(sales_period(c,year,month,department_id,product_id),date_from,date_to)
+            return _filter_report_date_range(sales_period(c,year,month,department_id,product_id,date_from,date_to),date_from,date_to)
         if report_type=="compras-periodo":
-            return _filter_report_date_range(purchases_period(c,year,month,department_id,code),date_from,date_to)
+            return _filter_report_date_range(purchases_period(c,year,month,department_id,code,date_from,date_to),date_from,date_to)
         if report_type=="top-ventas":
             return top_sales(c,limit,date_from,date_to,department_id,code)
         if report_type == "ipv":
@@ -1792,6 +1792,18 @@ def original_report(report_type: str, year: int | None = None, month: int | None
             if code not in (None, 0):
                 where.append("CAST(x.Codigo AS INTEGER)=?")
                 params.append(int(code))
+            if date_from:
+                where.append("substr(CAST(h.Fecha AS TEXT),1,10)>=?")
+                params.append(str(date_from))
+            if date_to:
+                where.append("substr(CAST(h.Fecha AS TEXT),1,10)<=?")
+                params.append(str(date_to))
+            if year is not None:
+                where.append("substr(CAST(h.Fecha AS TEXT),1,4)=?")
+                params.append(str(year))
+            if month is not None:
+                where.append("CAST(substr(CAST(h.Fecha AS TEXT),6,2) AS INTEGER)=?")
+                params.append(int(month))
             rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
               COUNT(DISTINCT h.IdSalida) AS Documentos,
               SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
