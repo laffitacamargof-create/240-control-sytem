@@ -10,10 +10,10 @@ import re
 # Candidate names are structural vocabulary from the original application.
 # They are used only to recognize equivalent schema names, never as data values.
 TABLE_ALIASES = {
-    "departments": ("Departamentos", "Departamento", "Departments"),
+    "departments": ("Departamentos", "Departamento", "Departments", "Department"),
     "products": ("Productos", "Producto", "Products", "Product"),
     "units": ("UM", "UnidadesMedida", "Unidades_de_Medida", "Units"),
-    "families": ("Familias", "Familia", "Families"),
+    "families": ("Familias", "Familia", "Families", "Family"),
     "recipes": ("CartasTecnicas", "CartaTecnica", "Recipes"),
     "recipe_components": ("CartasTecnicas_Detalle", "CartaTecnica_Detalle", "RecipeComponents"),
     "recipe_associations": ("CartasTecnicas_Asociadas", "CartaTecnica_Asociada", "RecipeAssociations"),
