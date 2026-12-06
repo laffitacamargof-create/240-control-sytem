@@ -594,7 +594,7 @@ async function openModule(id){
     'cuentas-casa':['__recipe-cuentas-casa','Vista principal · Cuentas casa'],
     ajustes:['__recipe-cuentas-casa','Vista principal · Ajustes'],'mermas-ct':['__recipe-mermas-ct','Vista principal · Mermas CT'],
     elaboraciones:['__elaborations','Vista principal · Elaboraciones'],'otros-gastos':['__expenses','Vista principal · Gastos'],
-    'punto-venta':['__pos','Vista principal · Punto de venta'],backup:['__backup','Estado de respaldos'],
+    'punto-venta':['__pos','Vista principal · Punto de venta'],'cuadre-caja':['__cash-reconciliation','Cuadre de caja'],backup:['__backup','Estado de respaldos'],
     restore:['__restore','Estado de restauración'],usuarios:['__users','Vista principal · Usuarios'],
     'cartas-tecnicas':['__recipes','Vista principal · Cartas técnicas'],
     departamentos:['__master-departamentos','Vista principal · Departamentos'],familias:['__master-familias','Vista principal · Familias'],
@@ -635,6 +635,8 @@ async function openModule(id){
     currentTable='__expenses';$('moduleInfo').textContent='Registro de gastos por razón, fecha, importe y observaciones.';loadTable();
   }else if(id==='punto-venta'){
     currentTable='__pos';$('moduleInfo').textContent='Punto de venta original: emisión de vales, cuenta casa y devoluciones.';loadTable();
+  }else if(id==='cuadre-caja'){
+    currentTable='__cash-reconciliation';$('moduleInfo').textContent='Cuadre de caja basado en ventas POS y devoluciones registradas. Consulta de solo lectura; los cálculos no alteran data.CAB.';loadTable();
   }else if(id==='backup'||id==='restore'){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
   }else if(id==='usuarios'){
@@ -775,6 +777,29 @@ async function deleteUser(id){
  if(!confirm('¿Desactivar el usuario '+id+'?'))return;
  try{await api('admin/users/'+encodeURIComponent(id),{method:'DELETE'});$('moduleInfo').textContent='Usuario desactivado.';loadTable()}
  catch(e){$('moduleInfo').textContent='No se pudo desactivar: '+e.message}
+}
+function renderCashReconciliation(data,from,to){
+ const money=v=>Number(v||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const table=(title,rows,cols)=>'<div class="sectiontitle">'+title+'</div><div class="gridwrap"><table><thead><tr>'+cols.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+cols.map(x=>'<td>'+esc(r[x]??'')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">Sin registros en el período.</td></tr>')+'</tbody></table></div>';
+ const sales=data.sales_rows||[],returns=data.return_rows||[],details=data.detail_rows||[];
+ $('tableArea').innerHTML=
+  '<div class="toolbar2"><label>Desde <input id="cashDateFrom" type="date" value="'+esc(from)+'"></label><label>Hasta <input id="cashDateTo" type="date" value="'+esc(to)+'"></label><button class="btn primary" id="cashReload">Actualizar cuadre</button></div>'+
+  '<div class="cards">'+
+   '<div class="card"><label>Ventas en efectivo</label><strong>'+money(data.sales?.cash)+'</strong></div>'+
+   '<div class="card"><label>Ventas por transferencia</label><strong>'+money(data.sales?.transfer)+'</strong></div>'+
+   '<div class="card"><label>Total ventas</label><strong>'+money(data.sales?.gross)+'</strong></div>'+
+   '<div class="card"><label>Devoluciones</label><strong>'+money(data.returns?.total)+'</strong></div>'+
+   '<div class="card"><label>Neto efectivo</label><strong>'+money(data.net?.cash)+'</strong></div>'+
+   '<div class="card"><label>Neto transferencias</label><strong>'+money(data.net?.transfer)+'</strong></div>'+
+   '<div class="card"><label>Total neto</label><strong>'+money(data.net?.total)+'</strong></div>'+
+  '</div>'+
+  '<p class="muted">Vales: '+Number(data.counts?.sales||0)+' · Devoluciones: '+Number(data.counts?.returns||0)+' · Líneas de detalle: '+Number(data.counts?.detail_lines||0)+'</p>'+
+  table('Ventas POS',sales,['IdVenta','Fecha','TotalEfectivo','TotalTransferencia'])+
+  table('Devoluciones POS',returns,['IdVenta','Fecha','TotalEfectivo','TotalTransferencia'])+
+  table('Detalle de artículos vendidos',details,['IdVenta','Codigo','PVenta','Cantidad']);
+ $('moduleCount').textContent='Cuadre · '+(data.counts?.sales||0)+' vales · '+(data.counts?.returns||0)+' devoluciones';
+ $('pageLabel').textContent='Resumen de caja';
+ $('cashReload')?.addEventListener('click',()=>loadTable());
 }
 function renderPOSTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' vales';
@@ -1063,6 +1088,13 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
     });
     if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,total);return;
+  }
+  if(currentTable==='__cash-reconciliation'){
+    const from=$('cashDateFrom')?.value||'',to=$('cashDateTo')?.value||'';
+    const qs=new URLSearchParams();if(from)qs.set('date_from',from);if(to)qs.set('date_to',to);
+    const data=await api('original/cash/reconciliation'+(qs.toString()?'?'+qs.toString():''));
+    if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
+    renderCashReconciliation(data,from,to);return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=100000');
