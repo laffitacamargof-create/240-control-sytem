@@ -27,7 +27,24 @@ def _read_cache():
         data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict) and data.get("usd_cup") and data.get("eur_cup"):
             _state.update(data)
+            return
     except (OSError, ValueError, TypeError):
+        pass
+    # Hugging Face's private data dataset survives Space restarts and sleeps.
+    token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
+    if not token or not repo_id:
+        return
+    try:
+        from huggingface_hub import hf_hub_download
+        remote = hf_hub_download(
+            repo_id=repo_id, repo_type="dataset",
+            filename="exchange-rates/latest.json", token=token
+        )
+        data = json.loads(Path(remote).read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("usd_cup") and data.get("eur_cup"):
+            _state.update(data)
+    except Exception:
         pass
 
 
@@ -65,6 +82,20 @@ def _save_state():
     temp = CACHE_PATH.with_suffix(".tmp")
     temp.write_text(json.dumps(_state, ensure_ascii=False), encoding="utf-8")
     temp.replace(CACHE_PATH)
+    token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
+    if token and repo_id and _state.get("usd_cup") and _state.get("eur_cup"):
+        try:
+            from huggingface_hub import HfApi
+            HfApi(token=token).upload_file(
+                path_or_fileobj=str(CACHE_PATH),
+                path_in_repo="exchange-rates/latest.json",
+                repo_id=repo_id, repo_type="dataset",
+                commit_message="Update daily elTOQUE USD/EUR rates"
+            )
+        except Exception as exc:
+            # The local valid quote remains available if remote persistence is temporarily down.
+            _state["remote_persistence"] = "temporarily_unavailable"
 
 
 def refresh_once():
