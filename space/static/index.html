@@ -297,6 +297,7 @@ async function chooseBusiness(id){
  catch(e){$('businessError').textContent=e.message}
 }
 async function init(){
+ restoreLastRenderedView();
  try{
   const health=await api('health');
   try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';if(auth.user.selected_business_id)sessionStorage.setItem('cs240_business_id',auth.user.selected_business_id)};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
@@ -396,13 +397,14 @@ async function openModule(id){
  }catch(e){$('moduleInfo').textContent=e.message}
 }
 function renderTable(columns,rows,total){
- totalRows=total;$('moduleCount').textContent=totalRows+' registros';
+ totalRows=total;saveLastRenderedView(columns,rows,total);$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(row[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
 function renderDocumentTable(type,rows,columns){
- totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ if(rows.length)columns=Object.keys(rows[0]);
+ totalRows=rows.length;saveLastRenderedView(columns,rows,totalRows);$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
@@ -663,7 +665,12 @@ async function loadTable(){
   currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
   const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
   renderTable(d.columns,d.rows,d.total);
- }catch(e){$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>'}
+ }catch(e){
+  const path='legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize;
+  const cached=readViewCache(path);
+  if(cached?.data){const d=cached.data;renderTable(d.columns,d.rows,d.total);$('connection').textContent='Modo sin conexión · última lectura '+cached.saved_at;$('moduleInfo').textContent='Vista local de solo lectura. La actualización se reanudará al recuperar la conexión.'}
+  else $('tableArea').innerHTML='<div class="empty">No hay una copia local de esta tabla. '+esc(e.message)+'</div>'
+}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
