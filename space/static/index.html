@@ -703,7 +703,7 @@ async function editRecipe(id){
   $('editorBody').innerHTML='<div><label>Código</label><input id="eRecipeCode" value="'+esc(r.Codigo)+'" required></div>'+
    '<div><label>Nombre</label><input id="eRecipeName" value="'+esc(r.Nombre)+'" required></div>'+
    '<div><label>Departamento</label><select id="eRecipeDepartment">'+deps.map(x=>'<option value="'+x.id+'" '+(Number(x.id)===Number(r.Departamento)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'+
-   '<div><label>Familia</label><select id="eRecipeFamily">'+families.rows.map(x=>'<option value="'+x.IdFamilia+'" '+(Number(x.IdFamilia)===Number(r.Familia)?'selected':'')+'>'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+   '<div><label>Familia</label><select id="eRecipeFamily">'+families.map(x=>'<option value="'+x.IdFamilia+'" '+(Number(x.IdFamilia)===Number(r.Familia)?'selected':'')+'>'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
    '<div><label>Precio de venta</label><input id="eRecipePrice" type="number" min="0.01" step="0.01" value="'+r.PVenta+'"></div>'+
    '<div><label>Impresora (0, 1 o 2)</label><select id="eRecipePrinter"><option value="0">0 - Ninguna</option><option value="1">1 - Pizzería</option><option value="2">2 - Cocina</option></select></div>'+
    '<div><label>Salario por unidad</label><input id="eSalaryUnit" type="number" min="0" step="0.01" value="'+(r.SalarioUnidad||0)+'"></div>'+
@@ -858,8 +858,8 @@ async function editProduct(code){
   const p=all.find(x=>Number(x.code)===Number(code));if(!p)throw new Error('Producto no encontrado');
   editorType='productos-edit';editProductCode=Number(code);$('editorTitle').textContent='Modificar producto No. '+code;
   $('editorBody').innerHTML='<div class="wide"><label>Nombre del producto</label><input id="eName" required maxlength="50" value="'+esc(p.name)+'"></div>'+
-    '<div><label>Unidad de medida</label><select id="eUnit">'+um.rows.map(x=>'<option value="'+esc(x.IdUM)+'" '+(Number(x.IdUM)===Number(p.unit_id)?'selected':'')+'>'+esc(x.UM)+'</option>').join('')+'</select></div>'+
-    '<div><label>Familia</label><select id="eFamily">'+fam.rows.map(x=>'<option value="'+esc(x.IdFamilia)+'" '+(Number(x.IdFamilia)===Number(p.family_id)?'selected':'')+'>'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+    '<div><label>Unidad de medida</label><select id="eUnit">'+um.map(x=>'<option value="'+esc(x.IdUM)+'" '+(Number(x.IdUM)===Number(p.unit_id)?'selected':'')+'>'+esc(x.UM)+'</option>').join('')+'</select></div>'+
+    '<div><label>Familia</label><select id="eFamily">'+fam.map(x=>'<option value="'+esc(x.IdFamilia)+'" '+(Number(x.IdFamilia)===Number(p.family_id)?'selected':'')+'>'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
     '<div><label>Costo unitario</label><input id="eCost" type="number" min="0.0001" step="0.01" value="'+p.unit_cost+'" required></div>'+
     '<div><label>Stock mínimo</label><input id="eMin" type="number" min="0" step="0.01" value="'+p.stock_min+'" required></div>'+
     '<div class="wide"><label><input id="eActive" type="checkbox" '+(p.active?'checked':'')+' style="width:auto;min-height:0"> Producto activo</label></div>';
@@ -1083,8 +1083,8 @@ async function openEditor(){
     const [um,fam]=await Promise.all([api('original/master/unidades'),api('original/master/familias')]);
     $('editorTitle').textContent='Nuevo producto';
     body.innerHTML='<div class="wide"><label>Nombre del producto</label><input id="eName" required maxlength="50"></div>'+
-      '<div><label>Unidad de medida</label><select id="eUnit">'+um.rows.map(x=>'<option value="'+esc(x.IdUM)+'">'+esc(x.UM)+'</option>').join('')+'</select></div>'+
-      '<div><label>Familia</label><select id="eFamily">'+fam.rows.map(x=>'<option value="'+esc(x.IdFamilia)+'">'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+      '<div><label>Unidad de medida</label><select id="eUnit">'+um.map(x=>'<option value="'+esc(x.IdUM)+'">'+esc(x.UM)+'</option>').join('')+'</select></div>'+
+      '<div><label>Familia</label><select id="eFamily">'+fam.map(x=>'<option value="'+esc(x.IdFamilia)+'">'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
       '<div><label>Costo unitario</label><input id="eCost" type="number" min="0" step="0.01" value="0" required></div>'+
       '<div><label>Stock mínimo</label><input id="eMin" type="number" min="0" step="0.01" value="0" required></div>'+
       '<div class="wide"><label><input id="eActive" type="checkbox" checked style="width:auto;min-height:0"> Producto activo</label></div>';
@@ -1158,7 +1158,7 @@ async function openEditor(){
     body.innerHTML='<div><label>Código</label><input id="eRecipeCode" value="'+next+'" required></div>'+
       '<div><label>Nombre</label><input id="eRecipeName" required></div>'+
       '<div><label>Departamento</label><select id="eRecipeDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
-      '<div><label>Familia</label><select id="eRecipeFamily">'+families.rows.map(x=>'<option value="'+x.IdFamilia+'">'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
+      '<div><label>Familia</label><select id="eRecipeFamily">'+families.map(x=>'<option value="'+x.IdFamilia+'">'+esc(x.Familia)+'</option>').join('')+'</select></div>'+
       '<div><label>Precio de venta</label><input id="eRecipePrice" type="number" min="0.01" step="0.01" value="1"></div>'+
       '<div><label>Impresora</label><select id="eRecipePrinter"><option value="0">0 - Ninguna</option><option value="1">1 - Pizzería</option><option value="2">2 - Cocina</option></select></div>'+
       '<div><label>Salario por unidad</label><input id="eSalaryUnit" type="number" min="0" step="0.01" value="0"></div>'+
