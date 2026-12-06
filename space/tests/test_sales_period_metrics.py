@@ -62,3 +62,18 @@ def test_sales_period_summary_matches_legacy_profit_formula():
     assert summary["MargenComercial"] == 0.35
     assert summary["cost_available"] is True
     assert summary["expenses_available"] is True
+
+def test_sales_period_applies_exact_date_bounds_before_month_grouping():
+    connection = _sales_db()
+    connection.executescript("""
+        INSERT INTO legacy__Ventas VALUES (2, '2026-12-25', 1, 'True');
+        INSERT INTO legacy__Ventas_Detalle VALUES (2, 5, 100, 1);
+        INSERT INTO legacy__Ventas_Detalle_Codigos VALUES (2, 5, 1001, 3), (2, 5, 1002, 1);
+        INSERT INTO legacy__Ventas_Extracciones VALUES (2, 5);
+        INSERT INTO legacy__OtrosGastos VALUES ('2026-12-25', 40);
+    """)
+    rows = sales_period(connection, date_from="2026-12-20", date_to="2026-12-31")
+    assert len(rows) == 1
+    assert rows[0]["Documentos"] == 1
+    assert rows[0]["ImporteVenta"] == 100
+    assert rows[0]["Extracciones"] == 5
