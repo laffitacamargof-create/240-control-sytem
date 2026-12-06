@@ -73,7 +73,7 @@ def parse_public_rates(page: str):
     usd = _rate_from_currency_row(text, "USD")
     eur = _rate_from_currency_row(text, "EUR")
     if usd is None or eur is None:
-        raise ValueError("La página pública no contiene ambas filas válidas de USD y EUR.")
+        raise ValueError("No se pudieron identificar ambas tasas USD y EUR en las filas públicas de elTOQUE.")
     return usd, eur
 
 
