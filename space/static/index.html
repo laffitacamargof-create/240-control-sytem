@@ -475,9 +475,10 @@ async function chooseBusiness(id){
  catch(e){$('businessError').textContent=e.message}
 }
 async function init(){
+ let auth=null;
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');activeBusinessId=auth.selected_business_id||auth.user?.selected_business_id||auth.user?.business_id||'global';
+  try{auth=await api('auth/me');activeBusinessId=auth.selected_business_id||auth.user?.selected_business_id||auth.user?.business_id||'global';
   try{
    const context=await api('settings/context');
    activeChainId=context.chain_id||null;chainSettings=context.chain_config||{};businessSettings=context.business_config||{};
