@@ -1186,45 +1186,96 @@ def database_restore(request: Request):
 
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
-                    department_id: int | None = None, code: int | None = None, limit: int = 100):
+                    department_id: int | None = None, code: int | None = None,
+                    product_id: int | None = None, date_from: str | None = None,
+                    date_to: str | None = None, limit: int = 100):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     with db() as c:
-        if report_type=="ventas-periodo":
-            return sales_period(c,year,month)
-        if report_type=="compras-periodo":
-            return purchases_period(c,year,month)
-        if report_type=="top-ventas":
-            return top_sales(c,limit)
-        if report_type in {"ipv","stock-productos","existencias"}:
-            return inventory_value(c,department_id)
-        if report_type=="submayor":
+        if report_type == "ventas-periodo":
+            return sales_period(c, year, month, department_id, product_id)
+        if report_type == "compras-periodo":
+            return purchases_period(c, year, month, department_id, code)
+        if report_type == "top-ventas":
+            return top_sales(c, limit, date_from, date_to, department_id, code)
+        if report_type in {"ipv", "stock-productos", "existencias"}:
+            return inventory_value(c, department_id)
+        if report_type == "submayor":
             if code is None or department_id is None:
-                raise HTTPException(400,"El submayor requiere código de producto y departamento.")
-            return inventory_ledger(c,code,department_id)
-        if report_type=="ventas-periodo-detallado":
-            rows=c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
+                raise HTTPException(400, "El submayor requiere código de producto y departamento.")
+            return inventory_ledger(c, code, department_id)
+        if report_type == "ventas-periodo-detallado":
+            where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
+            params = []
+            if date_from:
+                where.append("substr(v.Fecha,1,10)>=?")
+                params.append(date_from[:10])
+            if date_to:
+                where.append("substr(v.Fecha,1,10)<=?")
+                params.append(date_to[:10])
+            if department_id is not None:
+                where.append("CAST(v.Departamento AS INTEGER)=?")
+                params.append(department_id)
+            if product_id is not None:
+                where.append("CAST(x.IdCartaTecnica AS INTEGER)=?")
+                params.append(product_id)
+            if code is not None:
+                where.append("CAST(r.Codigo AS INTEGER)=?")
+                params.append(code)
+            rows = c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
               r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
               CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
               FROM legacy__Ventas v
               JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
               LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
               LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-              WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,1000)),)).fetchall()
-            return [dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
-                    (month is None or int(str(x["Fecha"])[5:7] or 0)==month)]
-        if report_type=="salidas-periodo":
-            rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
+              WHERE ''' + " AND ".join(where) + '''
+              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',
+              params + [max(1, min(limit, 100000))]).fetchall()
+            selected = []
+            for row in rows:
+                item = dict(row)
+                if year is not None and str(item.get("Fecha", ""))[:4] != str(year):
+                    continue
+                if month is not None and int(str(item.get("Fecha", ""))[5:7] or 0) != month:
+                    continue
+                selected.append(item)
+            return selected
+        if report_type == "salidas-periodo":
+            where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
+            params = []
+            if date_from:
+                where.append("substr(h.Fecha,1,10)>=?")
+                params.append(date_from[:10])
+            if date_to:
+                where.append("substr(h.Fecha,1,10)<=?")
+                params.append(date_to[:10])
+            if department_id is not None:
+                where.append("CAST(h.Departamento AS INTEGER)=?")
+                params.append(department_id)
+            if code is not None:
+                where.append("CAST(x.Codigo AS INTEGER)=?")
+                params.append(code)
+            rows = c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
               COUNT(DISTINCT h.IdSalida) AS Documentos,
               SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
               SUM(CAST(x.Cantidad AS REAL)) AS Unidades
               FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
-              WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
-              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''').fetchall()
-            return [dict(x) for x in rows if (year is None or str(x["Periodo"])[:4]==str(year)) and
-                    (month is None or int(str(x["Periodo"])[5:7] or 0)==month)]
-    raise HTTPException(404,"Informe no encontrado.")
+              WHERE ''' + " AND ".join(where) + '''
+              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''', params).fetchall()
+            selected = []
+            for row in rows:
+                item = dict(row)
+                period = str(item.get("Periodo", ""))
+                if year is not None and period[:4] != str(year):
+                    continue
+                if month is not None and int(period[5:7] or 0) != month:
+                    continue
+                selected.append(item)
+            return selected
+    raise HTTPException(404, "Informe no encontrado.")
 
 @app.get("/api/original/cash/reconciliation")
 def original_cash_reconciliation(date_from: str | None = None, date_to: str | None = None):
