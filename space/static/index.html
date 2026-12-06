@@ -524,9 +524,15 @@ async function init(){
  }
 }
 const REPORT_FILTER_TYPES=['ventas-periodo','compras-periodo','salidas-periodo','top-ventas','ventas-periodo-detallado'];
+async function getAllLegacyRows(table){
+ const rows=[];let offset=0,result;
+ do{result=await api('legacy/tables/'+table+'?limit=250&offset='+offset);rows.push(...(result.rows||[]));offset+=result.limit||250}
+ while(result.has_more||offset<(result.total||0));
+ return rows;
+}
 async function setupReportFilters(moduleId){
  const panel=$('reportFilterPanel');if(!panel)return;
- const type=moduleId==='ipv'?'ipv':moduleId;
+ const type=moduleId;
  const enabled=REPORT_FILTER_TYPES.includes(type);
  panel.style.display=enabled?'flex':'none';
  if(!enabled)return;
@@ -539,12 +545,13 @@ async function setupReportFilters(moduleId){
  const dept=$('reportDepartment'),product=$('reportProduct');
  dept.innerHTML='<option value="0">( TODOS )</option>';product.innerHTML='<option value="0">( TODOS )</option>';
  try{
-  const d=await api('legacy/tables/Departamentos?limit=1000');
-  (d.rows||[]).forEach(x=>{const o=document.createElement('option');o.value=x.IdDpto;o.textContent=x.Departamento;dept.appendChild(o)});
+  const departments=await getAllLegacyRows('Departamentos');
+  departments.forEach(x=>{const o=document.createElement('option');o.value=x.IdDpto;o.textContent=x.Departamento;dept.appendChild(o)});
   if(productLabel.style.display!=='none'){
    const table=type==='ventas-periodo'?'CartasTecnicas':'Productos';
-   const p=await api('legacy/tables/'+table+'?limit=10000');
-   (p.rows||[]).forEach(x=>{const o=document.createElement('option');o.value=type==='ventas-periodo'?x.IdCartaTecnica:x.Codigo;o.textContent=x.Nombre||x.Producto;product.appendChild(o)});
+   const products=await getAllLegacyRows(table);
+   products.filter(x=>type==='ventas-periodo'?String(x.Activa??x.Activo??'true').toLowerCase()!=='false':String(x.Activo??'true').toLowerCase()!=='false')
+    .forEach(x=>{const o=document.createElement('option');o.value=type==='ventas-periodo'?x.IdCartaTecnica:x.Codigo;o.textContent=x.Nombre||x.Producto;product.appendChild(o)});
   }
  }catch(e){$('moduleInfo').textContent='No se pudieron cargar los selectores del informe: '+e.message}
 }
