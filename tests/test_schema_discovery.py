@@ -28,10 +28,12 @@ class BusinessSchemaDiscoveryTests(unittest.TestCase):
         self.db.executescript("""
             CREATE TABLE PointOfSale(SaleId TEXT, Date TEXT, CashTotal TEXT, TransferTotal TEXT);
             CREATE TABLE PointOfSaleReturns(SaleId TEXT, Date TEXT, CashTotal TEXT, TransferTotal TEXT);
-            CREATE TABLE PointOfSaleLines(SaleId TEXT, ProductCode TEXT, Quantity TEXT, UnitPrice TEXT);\n            CREATE TABLE Recipes(ProductCode TEXT, ProductName TEXT);
+            CREATE TABLE PointOfSaleLines(SaleId TEXT, ProductCode TEXT, Quantity TEXT, UnitPrice TEXT);
+            CREATE TABLE Recipes(ProductCode TEXT, ProductName TEXT);
             INSERT INTO PointOfSale VALUES('A-900','2026-12-01','120,50','30');
             INSERT INTO PointOfSaleReturns VALUES('R-7','2026-12-01','10','5');
-            INSERT INTO PointOfSaleLines VALUES('A-900','P-22','2','15.25');\n            INSERT INTO Recipes VALUES('P-22','Artículo de prueba');
+            INSERT INTO PointOfSaleLines VALUES('A-900','P-22','2','15.25');
+            INSERT INTO Recipes VALUES('P-22','Artículo de prueba');
         """)
         result = cash_register_reconciliation(self.db, "2026-12-01", "2026-12-01")
         self.assertEqual(result["counts"]["sales"], 1)
@@ -39,7 +41,11 @@ class BusinessSchemaDiscoveryTests(unittest.TestCase):
         self.assertEqual(result["sales"]["gross"], 150.5)
         self.assertEqual(result["net"]["total"], 135.5)
         self.assertEqual(result["counts"]["detail_lines"], 1)
-        self.assertEqual(result["source"]["sales_table"], "PointOfSale")\n        self.assertEqual(result["counts"]["transfer_vouchers"], 1)\n        self.assertEqual(result["voucher_rows"][0]["name"], "Artículo de prueba")\n        self.assertEqual(result["voucher_rows"][0]["amount"], 30.5)\n        self.assertEqual(result["product_totals"][0]["quantity"], 2.0)
+        self.assertEqual(result["source"]["sales_table"], "PointOfSale")
+        self.assertEqual(result["counts"]["transfer_vouchers"], 1)
+        self.assertEqual(result["voucher_rows"][0]["name"], "Artículo de prueba")
+        self.assertEqual(result["voucher_rows"][0]["amount"], 30.5)
+        self.assertEqual(result["product_totals"][0]["quantity"], 2.0)
 
     def test_playbook_reports_capabilities_from_each_database_without_seed_data(self):
         self.db.executescript("""
