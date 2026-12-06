@@ -901,7 +901,9 @@ def health():
     # dedicated demonstration-business database.
     if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and ACCESS_DB_PATH.is_file():
         demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
-        _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3")
+        demo_db_path = DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
+        demo_db_path.parent.mkdir(parents=True, exist_ok=True)
+        _REQUEST_DB_PATH.set(demo_db_path)
         init_db()
         with db() as connection:
             imported = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
