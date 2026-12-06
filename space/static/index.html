@@ -156,7 +156,7 @@ tr:hover td{background:#f1f6ff}
 
 
 /* 240 Control System selectable themes */
-.actionbtn{display:none!important}
+.actionbtn{display:inline-flex!important;align-items:center;gap:4px}
 .readonly-note{font-size:11px;color:#496176;background:#e7eef5;border:1px solid #cbd7e3;border-radius:4px;padding:5px 8px}
 :root[data-theme="dark"] .readonly-note{background:#26384d;color:#dce6f0;border-color:#40546a}
 .theme-label{font-size:11px;color:#526578;margin-left:6px}
@@ -199,7 +199,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" id="customUiButton" type="button" style="display:none">Personalizar interfaz</button>
 <label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
-<span class="readonly-note">Consulta · escritura solo desde Desktop</span>
+<span class="readonly-note">Gestión web · operaciones según permisos</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
@@ -300,7 +300,8 @@ async function openModule(id){
   const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  $('newButton').style.display='none'; // Web/mobile are read-only for business data.
+  const createModules=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','departamentos','familias','unidades','red-cajas','razones-gastos','cartas-tecnicas','usuarios','backup','restore','submayor'];
+  $('newButton').style.display=createModules.includes(id)?'inline-block':'none';
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
@@ -353,7 +354,7 @@ function renderDocumentTable(type,rows,columns){
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
   const action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
-  return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td>'+action+'</td></tr>';
+  return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\\''+type+'\\','+Number(id)+')">Ver detalle</button> '+action+'</td></tr>';
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
@@ -883,6 +884,26 @@ async function submitEditor(e){
   $('moduleInfo').textContent=(actionType==='usuarios'||actionType==='usuarios-edit'?'Usuario guardado. ':'Documento guardado. ')+'Persistencia: '+syncLabel;
   loadTable();
  }catch(err){$('moduleInfo').textContent='No se pudo guardar: '+err.message}
+}
+async function openDocumentDetail(type,id){
+ try{
+  let path;
+  if(type==='sales')path='original/sales/'+id;
+  else if(type==='receipts')path='original/receipts/'+id;
+  else if(type==='elaboraciones')path='original/elaborations/'+id;
+  else if(['cuentas-casa','mermas-ct'].includes(type))path='original/recipe-docs/'+type+'/'+id;
+  else path='original/stock-docs/'+type+'/'+id;
+  const detail=await api(path);
+  const header=detail.header||detail;
+  const items=detail.items||[];
+  const summary=Object.entries(header).map(([k,v])=>'<div><strong>'+esc(k)+'</strong><br>'+esc(v??'')+'</div>').join('');
+  const cols=Object.keys(items[0]||{Información:'Sin líneas de detalle'});
+  const rows=items.map(row=>'<tr>'+cols.map(k=>'<td>'+esc(row[k]??'')+'</td>').join('')+'</tr>').join('');
+  editorType='document-detail';$('editorTitle').textContent='Detalle · '+type+' #'+id;
+  $('editorBody').innerHTML='<div class="wide" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+summary+'</div>'+
+    '<div class="wide" style="overflow:auto"><table><thead><tr>'+cols.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  $('editorVeil').style.display='flex';
+ }catch(e){$('moduleInfo').textContent='No se pudo abrir el detalle: '+e.message}
 }
 async function postDocument(type,id){
  try{
