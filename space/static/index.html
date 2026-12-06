@@ -395,9 +395,10 @@ tr:hover td{background:#f1f6ff}
 <div class="card"><label>Unidades en existencia</label><strong id="stock">—</strong></div>
 </div>
 <div class="sectiontitle">Base de datos original</div>
-<div id="legacyStatus" class="muted">Comprobando disponibilidad de data.CAB…</div>
+<div id="legacyStatus" class="muted" role="status" aria-live="polite">Comprobando disponibilidad de data.CAB…</div>
 <div class="sectiontitle">Módulos disponibles</div>
 <div id="moduleSummary" class="muted">Cargando menú original…</div>
+<div class="muted" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px"><span id="footerDb">Base original: comprobando conexión</span><span id="footerVersion">API pendiente</span></div>
 </div></section>
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
@@ -410,7 +411,7 @@ tr:hover td{background:#f1f6ff}
 </div></section>
 <div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form></div></div>
 </main>
-<footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
+<footer class="footer"><span>Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span>API</span></footer>
 </div>
 <div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead"><img src="./icon.svg" alt="" style="width:42px;height:42px;vertical-align:middle;margin-right:10px;border-radius:10px">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
