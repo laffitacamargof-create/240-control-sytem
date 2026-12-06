@@ -311,6 +311,7 @@ async function chooseBusiness(id){
  catch(e){$('businessError').textContent=e.message}
 }
 async function init(){
+ try{const cachedMenu=JSON.parse(safeLocalGet('cs240_menu_cache')||'null');if(Array.isArray(cachedMenu)&&cachedMenu.length){modules=cachedMenu;renderMenus();}}catch(e){}
  restoreLastRenderedView();
  try{
   const health=await api('health');
@@ -324,6 +325,7 @@ async function init(){
   $('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
+  try{safeLocalSet('cs240_menu_cache',JSON.stringify(menu));}catch(e){}
   try{
    const ui=await api('business/interface');
    if(ui.mode==='custom'&&ui.config){
@@ -356,10 +358,17 @@ async function init(){
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
  }catch(e){$('connection').textContent='Error de conexión: '+e.message}
 }
+function closeAllMenus(){document.querySelectorAll('#menubar .menu[open]').forEach(menu=>{menu.open=false;});}
 function renderMenus(){
- for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
+ for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button type="button" onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
 }
-function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
+function menuAction(id){closeAllMenus();if(id==='exit'){showHome();return}openModule(id)}
+(function bindMenuDismissal(){
+ const bar=document.getElementById('menubar');if(!bar||bar.dataset.dismissBound==='1')return;bar.dataset.dismissBound='1';
+ bar.addEventListener('toggle',event=>{const opened=event.target;if(opened.matches&&opened.matches('.menu')&&opened.open){bar.querySelectorAll('.menu[open]').forEach(menu=>{if(menu!==opened)menu.open=false;});}},true);
+ document.addEventListener('click',event=>{if(!bar.contains(event.target))closeAllMenus();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAllMenus();});
+})();
 function applyReportFilters(){
  reportFilters={department_id:$('reportDepartment').value?Number($('reportDepartment').value):null,
   code:$('reportCode').value?Number($('reportCode').value):null,
