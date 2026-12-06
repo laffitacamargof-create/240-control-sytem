@@ -1,6 +1,9 @@
-"""Read-only, schema-discovered cash reconciliation for each imported business DB."""
+"""Read-only, schema-discovered cash reconciliation for OptimaVentas databases."""
 from __future__ import annotations
+
+from collections import defaultdict
 from .schema_adapter import inspect_business_schema, resolve_column, quote_identifier
+
 
 def _rows(c, entity: dict | None, date_from: str | None, date_to: str | None) -> tuple[list[dict], bool]:
     if not entity:
@@ -21,6 +24,7 @@ def _rows(c, entity: dict | None, date_from: str | None, date_to: str | None) ->
         sql += " ORDER BY CAST(" + quote_identifier(date_col) + " AS TEXT)"
     return [dict(row) for row in c.execute(sql, params)], bool(date_col or not (date_from or date_to))
 
+
 def _amount(row: dict, column: str | None) -> float:
     if not column:
         return 0.0
@@ -29,13 +33,79 @@ def _amount(row: dict, column: str | None) -> float:
     except (TypeError, ValueError):
         return 0.0
 
+
+def _related_details(c, sales: list[dict], sales_entity: dict | None, details_entity: dict | None):
+    sale_id_col = resolve_column(sales_entity, "sale_id")
+    detail_sale_id_col = resolve_column(details_entity, "sale_id")
+    if not (sales_entity and details_entity and sale_id_col and detail_sale_id_col):
+        return [], False
+    sale_ids = list(dict.fromkeys(str(row[sale_id_col]) for row in sales if row.get(sale_id_col) is not None))
+    if not sale_ids:
+        return [], True
+    placeholders = ",".join("?" for _ in sale_ids)
+    sql = ("SELECT * FROM " + quote_identifier(details_entity["table"]) + " WHERE CAST(" +
+           quote_identifier(detail_sale_id_col) + " AS TEXT) IN (" + placeholders + ")")
+    return [dict(row) for row in c.execute(sql, tuple(sale_ids))], True
+
+
+def _cash_product_breakdown(c, sales, sales_entity, details_entity, recipes_entity):
+    """Build voucher/product detail from discovered POS and recipe relations."""
+    details, relation = _related_details(c, sales, sales_entity, details_entity)
+    if not relation:
+        return [], [], details, False
+    sale_key = resolve_column(sales_entity, "sale_id")
+    detail_sale_key = resolve_column(details_entity, "sale_id")
+    code_key = resolve_column(details_entity, "product_code")
+    qty_key = resolve_column(details_entity, "quantity")
+    price_key = resolve_column(details_entity, "unit_price")
+    recipe_code = resolve_column(recipes_entity, "product_code")
+    recipe_name = resolve_column(recipes_entity, "product_name")
+    recipe_names = {}
+    if recipes_entity and recipe_code and recipe_name:
+        for row in c.execute("SELECT " + quote_identifier(recipe_code) + ", " +
+                              quote_identifier(recipe_name) + " FROM " + quote_identifier(recipes_entity["table"])):
+            recipe_names[str(row[0])] = row[1]
+    sales_by_id = {str(row.get(sale_key)): row for row in sales if sale_key and row.get(sale_key) is not None}
+    vouchers = []
+    totals = defaultdict(lambda: {"code": None, "name": None, "quantity": 0.0, "amount": 0.0})
+    for line in details:
+        sid = str(line.get(detail_sale_key)) if detail_sale_key else ""
+        header = sales_by_id.get(sid, {})
+        code = line.get(code_key) if code_key else None
+        qty = _amount(line, qty_key)
+        price = _amount(line, price_key)
+        amount = round(qty * price, 2)
+        name = recipe_names.get(str(code), "")
+        vouchers.append({
+            "sale_id": header.get(sale_key) if sale_key else sid,
+            "date": header.get(resolve_column(sales_entity, "date")) if sales_entity else None,
+            "code": code, "name": name, "quantity": qty, "unit_price": price, "amount": amount,
+        })
+        key = str(code) if code is not None else "(sin código)"
+        item = totals[key]
+        item["code"], item["name"] = code, name
+        item["quantity"] += qty
+        item["amount"] += amount
+    product_totals = sorted(
+        [{**v, "quantity": round(v["quantity"], 4), "amount": round(v["amount"], 2)}
+         for v in totals.values()],
+        key=lambda x: str(x["name"] or x["code"] or "")
+    )
+    return vouchers, product_totals, details, True
+
+
 def cash_register_reconciliation(c, date_from: str | None = None, date_to: str | None = None) -> dict:
-    """Reconcile actual discovered POS and returns tables without assuming record IDs."""
+    """Reconcile POS totals, transfer-only vouchers, voucher lines and returns.
+
+    All table/column names and record identifiers are discovered from the active
+    database. This function is read-only; cash count persistence is handled separately.
+    """
     schema = inspect_business_schema(c)
     entities = schema["entities"]
     sales_entity = entities.get("pos_sales")
     returns_entity = entities.get("pos_returns")
     details_entity = entities.get("pos_lines")
+    recipes_entity = entities.get("recipes")
     sales, sales_period_applied = _rows(c, sales_entity, date_from, date_to)
     returns, returns_period_applied = _rows(c, returns_entity, date_from, date_to)
 
@@ -43,34 +113,29 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
     transfer_col = resolve_column(sales_entity, "transfer")
     return_cash_col = resolve_column(returns_entity, "cash")
     return_transfer_col = resolve_column(returns_entity, "transfer")
-
     sales_cash = sum(_amount(row, cash_col) for row in sales)
     sales_transfer = sum(_amount(row, transfer_col) for row in sales)
     return_cash = sum(_amount(row, return_cash_col) for row in returns)
     return_transfer = sum(_amount(row, return_transfer_col) for row in returns)
 
-    detail_rows = []
-    detail_relation_available = False
-    sale_id_col = resolve_column(sales_entity, "sale_id")
-    detail_sale_id_col = resolve_column(details_entity, "sale_id")
-    if details_entity and sale_id_col and detail_sale_id_col:
-        sale_ids = {str(row.get(sale_id_col)) for row in sales if row.get(sale_id_col) is not None}
-        if sale_ids:
-            table = quote_identifier(details_entity["table"])
-            fk = quote_identifier(detail_sale_id_col)
-            # Use a parameterized IN list; the number of placeholders follows the data.
-            placeholders = ",".join("?" for _ in sale_ids)
-            detail_rows = [dict(row) for row in c.execute(
-                "SELECT * FROM " + table + " WHERE CAST(" + fk + " AS TEXT) IN (" + placeholders + ")",
-                tuple(sale_ids)
-            )]
-        detail_relation_available = True
+    voucher_rows, product_totals, detail_rows, detail_relation_available = _cash_product_breakdown(
+        c, sales, sales_entity, details_entity, recipes_entity
+    )
+    transfer_rows = [
+        {"sale_id": row.get(resolve_column(sales_entity, "sale_id")),
+         "date": row.get(resolve_column(sales_entity, "date")),
+         "cash": round(_amount(row, cash_col), 2),
+         "transfer": round(_amount(row, transfer_col), 2),
+         "total": round(_amount(row, cash_col) + _amount(row, transfer_col), 2)}
+        for row in sales if _amount(row, transfer_col) > 0
+    ]
 
     missing = []
     for label, entity, fields in (
-        ("ventas POS", sales_entity, ("cash", "transfer")),
+        ("ventas POS", sales_entity, ("cash", "transfer", "sale_id")),
         ("devoluciones POS", returns_entity, ("cash", "transfer")),
-        ("detalle POS", details_entity, ("sale_id",)),
+        ("detalle POS", details_entity, ("sale_id", "product_code", "quantity", "unit_price")),
+        ("cartas técnicas", recipes_entity, ("product_code", "product_name")),
     ):
         if entity is None:
             missing.append(label + ": tabla no identificada")
@@ -81,29 +146,31 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
 
     return {
         "period": {"from": date_from, "to": date_to},
-        "period_filter_applied": {
-            "sales": sales_period_applied, "returns": returns_period_applied
-        },
+        "period_filter_applied": {"sales": sales_period_applied, "returns": returns_period_applied},
         "source": {
             "sales_table": sales_entity["table"] if sales_entity else None,
             "returns_table": returns_entity["table"] if returns_entity else None,
             "details_table": details_entity["table"] if details_entity else None,
+            "recipes_table": recipes_entity["table"] if recipes_entity else None,
             "schema_capabilities": schema["capabilities"],
         },
-        "counts": {"sales": len(sales), "returns": len(returns), "detail_lines": len(detail_rows)},
-        "sales": {
-            "cash": round(sales_cash, 2), "transfer": round(sales_transfer, 2),
-            "gross": round(sales_cash + sales_transfer, 2)
+        "counts": {
+            "sales": len(sales), "returns": len(returns), "detail_lines": len(detail_rows),
+            "transfer_vouchers": len(transfer_rows), "voucher_lines": len(voucher_rows),
         },
-        "returns": {
-            "cash": round(return_cash, 2), "transfer": round(return_transfer, 2),
-            "total": round(return_cash + return_transfer, 2)
-        },
-        "net": {
-            "cash": round(sales_cash - return_cash, 2),
-            "transfer": round(sales_transfer - return_transfer, 2),
-            "total": round(sales_cash + sales_transfer - return_cash - return_transfer, 2)
-        },
+        "sales": {"cash": round(sales_cash, 2), "transfer": round(sales_transfer, 2),
+                  "gross": round(sales_cash + sales_transfer, 2)},
+        "returns": {"cash": round(return_cash, 2), "transfer": round(return_transfer, 2),
+                    "total": round(return_cash + return_transfer, 2)},
+        "net": {"cash": round(sales_cash - return_cash, 2),
+                "transfer": round(sales_transfer - return_transfer, 2),
+                "total": round(sales_cash + sales_transfer - return_cash - return_transfer, 2)},
         "sales_rows": sales, "return_rows": returns, "detail_rows": detail_rows,
+        "transfer_rows": transfer_rows, "voucher_rows": voucher_rows,
+        "product_totals": product_totals,
+        "inventory_reconciliation": {
+            "available": False,
+            "reason": "La existencia inicial/final requiere la consulta de existencias por departamento de la base activa; no se sustituye por una cantidad fija ni por ventas acumuladas."
+        },
         "schema_warnings": missing,
     }
