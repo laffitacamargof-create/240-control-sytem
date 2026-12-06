@@ -3,7 +3,7 @@ name: Migrate demo CAB to private Hugging Face business storage
 on:
   push:
     branches:
-      - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - ".github/workflows/migrate-demo-cab-to-dataset.yml"
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: rebuild/sistema-ventas-web-api
+          ref: rebuild/logica-empresarial-vercel-alternativa
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
