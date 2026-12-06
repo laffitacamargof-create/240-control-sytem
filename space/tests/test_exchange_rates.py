@@ -36,3 +36,34 @@ def test_parser_handles_nonbreaking_and_narrow_spaces():
     <div>1&#8239;EUR Euro | | 1020.00&#8239;CUP</div>
     """
     assert parse_public_rates(page) == (980.0, 1020.0)
+
+
+def test_empty_startup_cache_starts_one_background_fetch(monkeypatch):
+    import app.exchange_rates as rates
+
+    started = []
+
+    class FakeThread:
+        def __init__(self, target, name, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+
+        def start(self):
+            started.append((self.target, self.name, self.daemon))
+
+    monkeypatch.setattr(rates, "_state", {
+        "source": rates.SOURCE_URL, "usd_cup": None, "eur_cup": None,
+        "updated_at": None, "checked_at": None, "status": "starting",
+        "message": "Esperando la primera consulta."
+    })
+    monkeypatch.setattr(rates, "_read_cache", lambda: None)
+    monkeypatch.setattr(rates, "Thread", FakeThread)
+    monkeypatch.setattr(rates, "_initial_refresh_started", False)
+
+    rates.load_cache()
+    rates.load_cache()
+
+    assert len(started) == 1
+    assert started[0][0] is rates.refresh_once
+    assert started[0][2] is True
