@@ -42,6 +42,7 @@ def test_product_and_recipe_views_keep_every_original_column():
 
 
 def test_legacy_table_api_returns_every_column_and_every_page(tmp_path, monkeypatch):
+    main._REQUEST_DB_PATH.set(None)
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "all-columns.sqlite3")
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     main.init_db()
