@@ -1852,7 +1852,7 @@ def original_recipes(department_id: int | None = None, active_only: bool = True)
     return rows
 
 @app.get("/api/original/sales")
-def original_sales(year: int | None = None, month: int | None = None, limit: int = 100):
+def original_sales(year: int | None = None, month: int | None = None, date_from: str | None = None, date_to: str | None = None, department_id: int | None = None, limit: int = 100):
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas'").fetchone():
             return []
@@ -1867,8 +1867,12 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
         result=[]
         for row in rows:
             item=dict(row)
-            if year is not None and str(item.get("Fecha",""))[:4] != str(year): continue
-            if month is not None and int(str(item.get("Fecha",""))[5:7] or 0) != month: continue
+            sale_date=str(item.get("Fecha",""))[:10]
+            if year is not None and sale_date[:4] != str(year): continue
+            if month is not None and int(sale_date[5:7] or 0) != month: continue
+            if date_from and sale_date < date_from[:10]: continue
+            if date_to and sale_date > date_to[:10]: continue
+            if department_id is not None and str(item.get("Departamento","")) != str(department_id): continue
             item["TOTAL"]=float(item["Importe"] or 0)-float(item["Extracciones"] or 0)
             result.append(item)
         return result
