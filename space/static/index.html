@@ -343,6 +343,11 @@ tr:hover td{background:#f1f6ff}
 .settings-card .settings-scope input{width:16px;height:16px}
 .settings-note{font-size:12px;line-height:1.55;color:var(--muted,#718096);margin:3px 0 0}
 @media(max-width:650px){.settings-view{padding:14px}.settings-view-head{align-items:flex-start;flex-direction:column}.settings-back{width:100%}.settings-view-body{grid-template-columns:1fr}.settings-card{padding:16px}}
+.report-filter-panel{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:14px;border:1px solid var(--line,#dce5ef);border-radius:12px;background:var(--soft,#f8fbff)}
+.report-filter-panel label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--muted,#53657a)}
+.report-filter-panel input,.report-filter-panel select{height:38px;min-width:150px;border:1px solid var(--line,#dce4ee);border-radius:8px;padding:6px 9px;background:var(--surface,#fff);color:var(--ink,#26384d)}
+.report-filter-panel button{height:38px}
+@media(max-width:650px){.report-filter-panel label,.report-filter-panel input,.report-filter-panel select{width:100%;min-width:0}.report-filter-panel button{flex:1}}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 </head>
 <body><div class="app">
@@ -429,6 +434,14 @@ tr:hover td{background:#f1f6ff}
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en los registros"><select id="tableSelect" onchange="offset=0;currentTable=this.value;loadTable()"></select><button class="btn primary" id="searchSubmitButton" type="button">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
+<div id="reportFilterPanel" class="report-filter-panel" style="display:none">
+ <label>Desde <input id="reportDateFrom" type="date"></label>
+ <label>Hasta <input id="reportDateTo" type="date"></label>
+ <label>Departamento <select id="reportDepartment"><option value="0">( TODOS )</option></select></label>
+ <label id="reportProductLabel">Producto <select id="reportProduct"><option value="0">( TODOS )</option></select></label>
+ <button class="btn primary" id="applyReportFilters" type="button">Aplicar filtros</button>
+ <button class="btn" id="clearReportFilters" type="button">Restablecer</button>
+</div>
 <div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Desde <input id="reportChartDateFrom" type="date"></label><label>Hasta <input id="reportChartDateTo" type="date"></label><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn primary" id="downloadReportPdf" type="button">Descargar informe PDF</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button></div>
@@ -509,6 +522,50 @@ async function init(){
   console.error('CS240 init failed:',e);
  }
 }
+const REPORT_FILTER_TYPES=['ventas-periodo','compras-periodo','salidas-periodo','top-ventas','ventas-periodo-detallado'];
+async function setupReportFilters(moduleId){
+ const panel=$('reportFilterPanel');if(!panel)return;
+ const type=moduleId==='ipv'?'ipv':moduleId;
+ const enabled=REPORT_FILTER_TYPES.includes(type);
+ panel.style.display=enabled?'flex':'none';
+ if(!enabled)return;
+ const productLabel=$('reportProductLabel');
+ productLabel.style.display=['ventas-periodo','compras-periodo','salidas-periodo'].includes(type)?'grid':'none';
+ const from=$('reportDateFrom'),to=$('reportDateTo');
+ const now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1);
+ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ from.value=iso(first);to.value=iso(now);
+ const dept=$('reportDepartment'),product=$('reportProduct');
+ dept.innerHTML='<option value="0">( TODOS )</option>';product.innerHTML='<option value="0">( TODOS )</option>';
+ try{
+  const d=await api('legacy/tables/Departamentos?limit=1000');
+  (d.rows||[]).forEach(x=>{const o=document.createElement('option');o.value=x.IdDpto;o.textContent=x.Departamento;dept.appendChild(o)});
+  if(productLabel.style.display!=='none'){
+   const table=type==='ventas-periodo'?'CartasTecnicas':'Productos';
+   const p=await api('legacy/tables/'+table+'?limit=10000');
+   (p.rows||[]).forEach(x=>{const o=document.createElement('option');o.value=type==='ventas-periodo'?x.IdCartaTecnica:x.Codigo;o.textContent=x.Nombre||x.Producto;product.appendChild(o)});
+  }
+ }catch(e){$('moduleInfo').textContent='No se pudieron cargar los selectores del informe: '+e.message}
+}
+function reportFilterQuery(type){
+ const params=new URLSearchParams();
+ const from=$('reportDateFrom')?.value,to=$('reportDateTo')?.value;
+ const dept=$('reportDepartment')?.value||'0',product=$('reportProduct')?.value||'0';
+ if(from)params.set('date_from',from);if(to)params.set('date_to',to);
+ if(dept!=='0')params.set('department_id',dept);
+ if(product!=='0'){
+  if(type==='ventas-periodo')params.set('product_id',product);
+  else if(['compras-periodo','salidas-periodo'].includes(type))params.set('code',product);
+ }
+ return params.toString();
+}
+function bindReportFilterButtons(){
+ $('applyReportFilters')?.addEventListener('click',()=>{offset=0;loadTable()});
+ $('clearReportFilters')?.addEventListener('click',()=>{
+  const from=$('reportDateFrom'),to=$('reportDateTo'),dept=$('reportDepartment'),product=$('reportProduct');
+  if(from)from.value='';if(to)to.value='';if(dept)dept.value='0';if(product)product.value='0';offset=0;loadTable();
+ });
+}
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
 }
@@ -547,6 +604,7 @@ async function openModule(id){
   $('tableSelect').style.display=hasSelectableView?'':'none';
   $('tableSelect').disabled=!hasSelectableView;
   $('tableSelect').onchange=()=>{offset=0;currentTable=$('tableSelect').value;loadTable()};
+  await setupReportFilters(id);
   $('newButton').style.display='none'; // Web/mobile are read-only for business data.
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
@@ -966,6 +1024,7 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
     const type=currentTable.slice(9);
     const filtering=Boolean(q);
     let url='v1/reports/'+type+'?offset='+(filtering?0:offset)+'&limit='+(filtering?100000:pageSize);
+    const filterQuery=reportFilterQuery(type);if(filterQuery)url+='&'+filterQuery;
     if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id);
     const result=await api(url);
     let rows=result.rows||[];
@@ -1331,6 +1390,7 @@ function closeSettingsView(){
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('settingsView')?.classList.contains('is-open'))closeSettingsView()});
 function showHome(){
  tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null;applySectionTheme()}
+bindReportFilterButtons();
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
