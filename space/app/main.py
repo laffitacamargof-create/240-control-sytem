@@ -1245,10 +1245,23 @@ def original_master_list(master_type: str):
         resolved = _master_schema_entity(c, master_type)
         if not resolved:
             return []
-        table, id_col, _label_col = resolved
-        return [dict(x) for x in c.execute(
+        table, id_col, label_col = resolved
+        canonical = {
+            "departamentos": ("IdDpto", "Departamento"),
+            "familias": ("IdFamilia", "Familia"),
+            "unidades": ("IdUM", "UM"),
+            "razones-gastos": ("IdRazon", "Razon"),
+            "red-cajas": ("IdCaja", "Nombre"),
+        }[master_type]
+        rows = []
+        for record in c.execute(
             f"SELECT * FROM {quote_identifier(table)} ORDER BY CAST({quote_identifier(id_col)} AS INTEGER)"
-        )]
+        ):
+            item = dict(record)
+            item.setdefault(canonical[0], item.get(id_col))
+            item.setdefault(canonical[1], item.get(label_col))
+            rows.append(item)
+        return rows
 
 @app.post("/api/original/master/{master_type}",status_code=201)
 def original_master_create(master_type: str,payload: MasterDataIn,request: Request):
