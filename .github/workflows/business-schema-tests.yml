@@ -1,0 +1,77 @@
+name: Business schema tests
+
+on:
+  push:
+    branches:
+      - fix/restore-original-reports-settings
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  schema-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile schema adapter
+        run: python -m py_compile space/app/schema_adapter.py
+      - name: Compile cash reconciliation
+        run: python -m py_compile space/app/original_cash.py
+      - name: Compile business operations
+        run: python -m py_compile space/app/original_operations.py
+      - name: Compile desktop snapshot cache
+        run: python -m py_compile space/app/desktop_bridge_cache.py
+      - name: Compile application
+        run: python -m py_compile space/app/main.py
+      - name: Validate browser scripts and removed chart controls
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('space/static/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+          if (!scripts.length) throw new Error('No application scripts found');
+          scripts.forEach((match, index) => {
+            try { new Function(match[1]); }
+            catch (error) { throw new Error('Script ' + (index + 1) + ': ' + error.message); }
+          });
+          if (/id="reportChartTools"|id="showReportChart"|id="chartZoom"/.test(html)) {
+            throw new Error('Chart controls must remain removed from report UI');
+          }
+          for (const id of ['departamentos', 'familias']) {
+            if (!html.includes("openModule('" + id + "')")) {
+              throw new Error('Missing always-visible shortcut for ' + id);
+            }
+          }
+          if (!html.includes("api('original/master/familias')") ||
+              html.includes("api('legacy/tables/Familias?limit=200')")) {
+            throw new Error('Recipe family selector must use schema-resolved family catalog');
+          }
+          if (!html.includes("'arqueo-cup':['__cash-reconciliation'")) {
+            throw new Error('Arqueo CUP module is not connected to the cash reconciliation view');
+          }
+          if (!html.includes("original/classifier/import?confirm=true")) {
+            throw new Error('Classifier import UI is not connected to the protected importer');
+          }
+          console.log('Validated ' + scripts.length + ' browser scripts, visible master shortcuts and schema-resolved families.');
+          NODE
+      - name: Test safe classifier catalog replacement
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_classifier_replacement_updates_only_three_catalogs_atomically tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_classifier_replacement_rejects_broken_family_references_without_deleting_catalogs -v
+      - name: Test original sales draft lifecycle and extractions
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_original_sales_support_extractions_consignments_and_draft_lifecycle -v
+      - name: Test dynamic department and family catalog resolution
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_master_catalogs_resolve_compound_english_column_names -v
+      - name: Test original schema discovery
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_discovers_original_legacy_tables_and_fields -v
+      - name: Test equivalent schema and cash reconciliation
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_discovers_equivalent_physical_names_without_fixed_record_values -v
+      - name: Test original CUP and USD cash count persistence
+        run: python -m unittest tests.test_original_cash_count -v
+      - name: Test dynamic procedure playbook
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_playbook_reports_capabilities_from_each_database_without_seed_data -v
+      - name: Test missing optional tables
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_missing_optional_tables_are_reported_not_fabricated -v
+      - name: Test offline desktop POS snapshot cache
+        run: python -m unittest tests.test_desktop_bridge_cache -v

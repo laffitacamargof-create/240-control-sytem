@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re
+import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re, io, zipfile, tempfile
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -12,10 +12,12 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
+from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, ipv_report, sales_period_summary
+from .original_cash import cash_register_reconciliation, save_cash_count
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true, replace_classifier_catalogs
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
+from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier, resolve_master_entity
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -131,6 +133,13 @@ def init_db():
           token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
           admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT,
           selected_business_id TEXT);
+        CREATE TABLE IF NOT EXISTS desktop_bridge_commands(
+          id TEXT PRIMARY KEY, business_id TEXT NOT NULL, command_type TEXT NOT NULL,
+          payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+          result_json TEXT, error_text TEXT, created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL, lease_until TEXT, attempts INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS idx_desktop_bridge_queue
+          ON desktop_bridge_commands(status, lease_until, created_at);
         """)
         columns = {r[1] for r in c.execute("PRAGMA table_info(web_sessions)")}
         if "supabase_token" not in columns:
@@ -398,6 +407,16 @@ class PlatformPasswordIn(BaseModel):
 class DesktopSyncTokenIn(BaseModel):
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
+class DesktopBridgeCommandIn(BaseModel):
+    command_type: str = Field(default="pull_pos_sales", min_length=1, max_length=40)
+    department_id: int = Field(ge=0)
+    caja_ids: list[int] = Field(default_factory=list, max_length=100)
+
+class DesktopBridgeResultIn(BaseModel):
+    status: str = Field(min_length=1, max_length=20)
+    result: dict = Field(default_factory=dict)
+    error: str | None = Field(default=None, max_length=2000)
+
 class PlatformChainCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     login_username: str = Field(min_length=3, max_length=80)
@@ -449,7 +468,7 @@ async def require_original_user(request: Request, call_next):
         return await call_next(request)
 
     # Desktop sync credentials are scoped to exactly one business and cannot be used as web sessions.
-    if path == "/api/desktop/sync":
+    if path == "/api/desktop/sync" or path.startswith("/api/desktop/bridge/agent/"):
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
         try:
@@ -578,28 +597,19 @@ def select_business(payload: SelectBusinessIn, request: Request):
     _REQUEST_DB_PATH.set(db_path)
     init_db()
 
-    # The per-business CAB in the private HF dataset is the source of truth.
-    # Never seed a newly created business with the demo business' root data.CAB.
-    cab_path = _download_business_cab(payload.business_id)
     data_ready = False
     data_source = "awaiting_desktop_sync"
-    if cab_path is not None:
-        try:
-            with db() as connection:
-                import_status = import_access(cab_path, connection)
-            global LEGACY_IMPORT_STATUS
-            LEGACY_IMPORT_STATUS = import_status if isinstance(import_status, dict) else {
-                "available": True, "source": "huggingface_dataset"
-            }
-            data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
-            data_source = "huggingface_dataset" if cab_path != ACCESS_DB_PATH else "demo_fallback"
-        except Exception as exc:
-            LEGACY_IMPORT_STATUS = {"available": False, "reason": "cab_import_failed",
-                                    "business_id": payload.business_id, "detail": str(exc)[:240]}
-            raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
-    elif payload.business_id not in _RESTORED_BUSINESSES:
-        # Prefer the durable, tenant-scoped Hugging Face read-model snapshot
-        # published by desktop sync. Supabase cache is retained as a fallback.
+    if payload.business_id in _RESTORED_BUSINESSES and db_path.is_file():
+        with db() as connection:
+            count = int(connection.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+            ).fetchone()[0])
+        data_ready = count > 0
+        data_source = "local_business_database" if data_ready else "awaiting_desktop_sync"
+    else:
+        # Restore the latest tenant snapshot first. It contains the web read model,
+        # the last POS bridge result and any imported drafts, not just the raw CAB.
+        # Falling back to CAB is only for businesses without a verified DB snapshot.
         from app.enterprise_extensions import restore_business_database_from_hf
         restored = restore_business_database_from_hf(payload.business_id, db_path)
         if restored:
@@ -609,18 +619,34 @@ def select_business(payload: SelectBusinessIn, request: Request):
                 ).fetchone()[0])
             data_ready = count > 0
             data_source = "huggingface_database_snapshot" if data_ready else "awaiting_desktop_sync"
-        else:
-            restored = restore_database_from_supabase(token)
-            if restored:
-                with db() as connection:
-                    count = int(connection.execute(
-                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
-                    ).fetchone()[0])
-                data_ready = count > 0
-                data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
-            else:
-                LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
-                                        "business_id": payload.business_id}
+        if not data_ready:
+            cab_path = _download_business_cab(payload.business_id)
+            if cab_path is not None:
+                try:
+                    with db() as connection:
+                        import_status = import_access(cab_path, connection)
+                    global LEGACY_IMPORT_STATUS
+                    LEGACY_IMPORT_STATUS = import_status if isinstance(import_status, dict) else {
+                        "available": True, "source": "huggingface_dataset"
+                    }
+                    data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
+                    data_source = "huggingface_dataset" if cab_path != ACCESS_DB_PATH else "demo_fallback"
+                except Exception as exc:
+                    LEGACY_IMPORT_STATUS = {"available": False, "reason": "cab_import_failed",
+                                            "business_id": payload.business_id, "detail": str(exc)[:240]}
+                    raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
+            elif not restored:
+                restored = restore_database_from_supabase(token)
+                if restored:
+                    with db() as connection:
+                        count = int(connection.execute(
+                            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+                        ).fetchone()[0])
+                    data_ready = count > 0
+                    data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+                else:
+                    LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
+                                            "business_id": payload.business_id}
         _RESTORED_BUSINESSES.add(payload.business_id)
 
     return {"success":True,"business":selected["business"],
@@ -884,6 +910,176 @@ def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
         raise HTTPException(403, "No se pudo revocar el token.")
     return result
 
+def _bridge_business_id(request: Request) -> str:
+    value = getattr(request.state, "desktop_sync_business_id", None)
+    if not value:
+        user = getattr(request.state, "current_user", None) or {}
+        value = user.get("selected_business_id")
+    if not value:
+        raise HTTPException(409, "Seleccione un negocio antes de usar la sincronización de escritorio.")
+    return str(uuid.UUID(str(value)))
+
+
+@app.post("/api/desktop/bridge/commands", status_code=202)
+def create_desktop_bridge_command(payload: DesktopBridgeCommandIn, request: Request):
+    require_admin(request)
+    if payload.command_type != "pull_pos_sales":
+        raise HTTPException(400, "Tipo de operación de escritorio no permitido.")
+    if payload.department_id <= 0:
+        raise HTTPException(400, "Seleccione un departamento válido.")
+    if not payload.caja_ids or len(payload.caja_ids) > 100 or any(x <= 0 for x in payload.caja_ids):
+        raise HTTPException(400, "Seleccione al menos una caja válida.")
+    business_id = _bridge_business_id(request)
+    command_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc).isoformat()
+    command_payload = {"department_id": payload.department_id, "caja_ids": sorted(set(payload.caja_ids))}
+    with db() as c:
+        c.execute("""INSERT INTO desktop_bridge_commands
+          (id,business_id,command_type,payload_json,status,created_at,updated_at)
+          VALUES(?,?,?,?,'pending',?,?)""",
+          (command_id,business_id,payload.command_type,json.dumps(command_payload),now,now))
+    persisted = persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":command_id,"status":"pending","business_id":business_id,"created_at":now,
+            "persisted":persisted}
+
+
+@app.get("/api/desktop/bridge/commands/{command_id}")
+def get_desktop_bridge_command(command_id: uuid.UUID, request: Request):
+    business_id = _bridge_business_id(request)
+    with db() as c:
+        row = c.execute("SELECT * FROM desktop_bridge_commands WHERE id=? AND business_id=?",
+                        (str(command_id),business_id)).fetchone()
+    if not row:
+        raise HTTPException(404,"Operación de escritorio no encontrada.")
+    return {"id":row["id"],"status":row["status"],"created_at":row["created_at"],
+            "updated_at":row["updated_at"],"result":json.loads(row["result_json"] or "{}"),
+            "error":row["error_text"],"attempts":row["attempts"]}
+
+
+@app.get("/api/desktop/bridge/latest")
+def get_latest_desktop_bridge_snapshot(request: Request, department_id: int | None = None):
+    """Return the last completed POS read saved for this business, even offline."""
+    business_id = _bridge_business_id(request)
+    from app.desktop_bridge_cache import latest_pos_snapshot
+    try:
+        with db() as c:
+            return latest_pos_snapshot(c, business_id, department_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/desktop/bridge/agent/ping")
+def desktop_bridge_agent_ping(request: Request):
+    business_id = _bridge_business_id(request)
+    return {"ok": True, "business_id": business_id,
+            "server_time": datetime.now(timezone.utc).isoformat()}
+
+
+@app.get("/api/desktop/bridge/agent/commands")
+def lease_desktop_bridge_commands(request: Request, limit: int = 3):
+    business_id = _bridge_business_id(request)
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat()
+    lease_text = (now + timedelta(seconds=1800)).isoformat()
+    with db() as c:
+        rows = c.execute("""SELECT id,command_type,payload_json,attempts
+          FROM desktop_bridge_commands
+          WHERE business_id=? AND (status='pending' OR (status='leased' AND lease_until<?))
+          ORDER BY created_at LIMIT ?""",(business_id,now_text,max(1,min(limit,10)))).fetchall()
+        leased=[]
+        for row in rows:
+            c.execute("""UPDATE desktop_bridge_commands SET status='leased',lease_until=?,
+              attempts=attempts+1,updated_at=? WHERE id=? AND business_id=?""",
+              (lease_text,now_text,row["id"],business_id))
+            leased.append({"id":row["id"],"type":row["command_type"],
+                           "payload":json.loads(row["payload_json"]),"attempt":int(row["attempts"] or 0)+1})
+    return {"commands":leased,"server_time":now_text}
+
+
+@app.post("/api/desktop/bridge/agent/commands/{command_id}/result")
+def finish_desktop_bridge_command(command_id: uuid.UUID, payload: DesktopBridgeResultIn, request: Request):
+    business_id = _bridge_business_id(request)
+    if payload.status not in {"completed","failed"}:
+        raise HTTPException(400,"Estado de resultado no válido.")
+    encoded=json.dumps(payload.result,ensure_ascii=False,default=str)
+    if len(encoded)>2_000_000:
+        raise HTTPException(413,"El resultado excede el tamaño permitido.")
+    now=datetime.now(timezone.utc).isoformat()
+    with db() as c:
+        row=c.execute("SELECT status FROM desktop_bridge_commands WHERE id=? AND business_id=?",
+                      (str(command_id),business_id)).fetchone()
+        if not row:
+            raise HTTPException(404,"Operación de escritorio no encontrada.")
+        if row["status"] in {"completed","failed"}:
+            raise HTTPException(409,"La operación ya fue finalizada.")
+        c.execute("""UPDATE desktop_bridge_commands SET status=?,result_json=?,error_text=?,
+          lease_until=NULL,updated_at=? WHERE id=? AND business_id=?""",
+          (payload.status,encoded,payload.error,now,str(command_id),business_id))
+    # Publish a verified, tenant-scoped snapshot. The completed command itself
+    # is the durable cached read model returned by /latest, so no POS computer
+    # needs to remain online after this point.
+    snapshot = {"persisted": False, "storage": "not-attempted"}
+    if payload.status == "completed":
+        try:
+            from app.enterprise_extensions import archive_business_database_to_hf
+            snapshot = archive_business_database_to_hf(business_id, active_db_path())
+        except Exception as exc:
+            snapshot = {"persisted": False, "storage": "snapshot-error", "warning": type(exc).__name__}
+    return {"id":str(command_id),"status":payload.status,"updated_at":now,"snapshot":snapshot}
+
+
+@app.post("/api/desktop/bridge/commands/{command_id}/import")
+def import_desktop_bridge_sale(command_id: uuid.UUID, request: Request):
+    require_admin(request)
+    business_id=_bridge_business_id(request)
+    with db() as c:
+        command=c.execute("SELECT * FROM desktop_bridge_commands WHERE id=? AND business_id=?",
+                          (str(command_id),business_id)).fetchone()
+        if not command:
+            raise HTTPException(404,"Operación de escritorio no encontrada.")
+        if command["status"]!="completed":
+            raise HTTPException(409,"La caja todavía no ha devuelto una lectura completada.")
+        result=json.loads(command["result_json"] or "{}")
+        if result.get("imported_sale_id"):
+            return {"id":result["imported_sale_id"],"status":"already_imported"}
+        payload=json.loads(command["payload_json"])
+        rows=result.get("items") or []
+        if not rows:
+            raise HTTPException(409,"La lectura no contiene artículos para importar.")
+        recipes={}
+        for row in c.execute("SELECT IdCartaTecnica,Codigo,Activa FROM legacy__CartasTecnicas").fetchall():
+            recipes[str(row["Codigo"]).strip()]=row
+        items=[]
+        missing=[]
+        for row in rows:
+            recipe=recipes.get(str(row.get("code","")).strip())
+            if not recipe or not as_true(recipe["Activa"]):
+                missing.append(str(row.get("code","")))
+                continue
+            items.append({"recipe_id":int(recipe["IdCartaTecnica"]),"quantity":float(row.get("quantity",0)),
+                          "unit_price":float(row.get("unit_price",0))})
+        if missing:
+            raise HTTPException(409,"Códigos sin carta técnica activa: "+", ".join(missing[:30]))
+        if len(items)!=len(rows):
+            raise HTTPException(409,"No se pudieron relacionar todos los códigos de caja.")
+        user=getattr(request.state,"current_user",None) or {}
+        sale_id=create_sale(c,department_id=int(payload["department_id"]),doc_date=str(result.get("date") or date.today().isoformat()),
+            notes="Importada desde cajas mediante 240 Control System Desktop",total_cash=float(result.get("total_cash",0)),
+            total_transfer=float(result.get("total_transfer",0)),consignment=False,client="",delivered_to="",
+            cashier=str(result.get("cashier") or user.get("username","desktop")),items=items,extractions=[])
+        result["imported_sale_id"]=sale_id
+        now=datetime.now(timezone.utc).isoformat()
+        c.execute("UPDATE desktop_bridge_commands SET result_json=?,updated_at=? WHERE id=? AND business_id=?",
+                  (json.dumps(result,ensure_ascii=False),now,str(command_id),business_id))
+    snapshot = {"persisted": False, "storage": "not-attempted"}
+    try:
+        from app.enterprise_extensions import archive_business_database_to_hf
+        snapshot = archive_business_database_to_hf(business_id, active_db_path())
+    except Exception as exc:
+        snapshot = {"persisted": False, "storage": "snapshot-error", "warning": type(exc).__name__}
+    return {"id":sale_id,"status":"draft","source":"desktop_pos_bridge","snapshot":snapshot}
+
+
 def _general_license_valid(presented: str, configured: str) -> bool:
     return bool(presented and configured and hmac.compare_digest(presented, configured))
 
@@ -1135,6 +1331,19 @@ def module_detail(module_id: str):
     available = {t["name"] for t in legacy_tables()}
     module["available_tables"] = [t for t in module["tables"] if t in available]
     module["pending_tables"] = [t for t in module["tables"] if t not in available]
+    # Resolve the two primary nomenclators by semantic schema, so equivalent
+    # CAB variants still expose the same module even when table names differ.
+    semantic_by_module = {"departamentos":"departments","familias":"families",
+                          "unidades":"units","productos":"products"}
+    semantic = semantic_by_module.get(module_id)
+    if semantic:
+        with db() as connection:
+            entity = inspect_business_schema(connection)["entities"].get(semantic)
+            if entity:
+                physical_name = entity["table"].removeprefix("legacy__")
+                if physical_name not in module["available_tables"]:
+                    module["available_tables"].append(physical_name)
+                module["pending_tables"] = [t for t in module["pending_tables"] if t not in module["available_tables"]]
     return module
 
 @app.get("/api/original/products")
@@ -1147,6 +1356,54 @@ def original_products(q: str = "", active: bool | None = None):
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
+
+@app.post("/api/original/classifier/import")
+async def original_classifier_import(request: Request, confirm: bool = False, filename: str = "clasificador.zip"):
+    """Import the original ZIP/CAB classifier, replacing only UM, Familias and Productos."""
+    require_admin(request)
+    if not confirm:
+        raise HTTPException(400, "Confirme expresamente la sustitución del clasificador.")
+    body = await request.body()
+    if not body or len(body) > 100 * 1024 * 1024:
+        raise HTTPException(413, "El paquete está vacío o supera 100 MB.")
+    cab_bytes = body
+    if filename.casefold().endswith(".zip") or body[:2] == b"PK":
+        try:
+            with zipfile.ZipFile(io.BytesIO(body)) as archive:
+                candidates = [item for item in archive.infolist()
+                              if not item.is_dir() and item.filename.casefold().endswith(".cab")]
+                if len(candidates) != 1:
+                    raise HTTPException(400, "El ZIP debe contener exactamente un archivo CAB.")
+                if candidates[0].file_size > 100 * 1024 * 1024:
+                    raise HTTPException(413, "El archivo CAB interno supera 100 MB.")
+                cab_bytes = archive.read(candidates[0])
+        except zipfile.BadZipFile as exc:
+            raise HTTPException(400, "El paquete ZIP no es válido.") from exc
+    staging = DATA_DIR / "classifier-staging"
+    staging.mkdir(parents=True, exist_ok=True)
+    temp_path = staging / (secrets.token_hex(12) + ".CAB")
+    source = None
+    try:
+        temp_path.write_bytes(cab_bytes)
+        info = inspect_access(temp_path)
+        if not info.get("available") or not info.get("table_count"):
+            raise HTTPException(400, "El archivo no es un CAB de Access válido o el servidor no puede leerlo.")
+        source = sqlite3.connect(":memory:")
+        source.row_factory = sqlite3.Row
+        imported = import_access(temp_path, source)
+        if not imported.get("available") or not imported.get("table_count"):
+            raise HTTPException(400, "No se pudieron leer las tablas del clasificador.")
+        with db() as target:
+            result = replace_classifier_catalogs(target, source)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        if source is not None:
+            source.close()
+        temp_path.unlink(missing_ok=True)
+    persisted = persist_database(getattr(request.state, "supabase_token", None))
+    return {**result, "persisted": persisted}
+
 
 @app.post("/api/original/products", status_code=201)
 def original_product_create(payload: OriginalProductIn, request: Request):
@@ -1189,39 +1446,80 @@ def original_product_delete(code: int, request: Request):
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
 
+def _master_schema_entity(connection, master_type: str):
+    if master_type == "red-cajas":
+        from .schema_adapter import _columns
+        for candidate in ("RedCajas","RedCaja","CashRegisters"):
+            table = "legacy__" + candidate
+            if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                columns = _columns(connection, table)
+                id_col = next((columns.get(re.sub(r"[^a-z0-9]", "", x.casefold())) for x in ("IdCaja","RegisterId","Id") if columns.get(re.sub(r"[^a-z0-9]", "", x.casefold()))), None)
+                label_col = next((columns.get(re.sub(r"[^a-z0-9]", "", x.casefold())) for x in ("Nombre","Name") if columns.get(re.sub(r"[^a-z0-9]", "", x.casefold()))), None)
+                if id_col and label_col:
+                    return table, id_col, label_col
+        return None
+    if master_type not in {"departamentos","familias","unidades","razones-gastos"}:
+        raise HTTPException(404, "Clasificador no encontrado.")
+    return resolve_master_entity(connection, master_type)
+
 @app.get("/api/original/master/{master_type}")
 def original_master_list(master_type: str):
-    config={"departamentos":("Departamentos","IdDpto"),"familias":("Familias","IdFamilia"),
-            "unidades":("UM","IdUM"),"razones-gastos":("RazonGastos","IdRazon"),
-            "red-cajas":("RedCajas","IdCaja")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col=config[master_type]
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone(): return []
-        return [dict(x) for x in c.execute(f'SELECT * FROM legacy__{table} ORDER BY CAST("{id_col}" AS INTEGER)')]
+        resolved = _master_schema_entity(c, master_type)
+        if not resolved:
+            return []
+        table, id_col, label_col = resolved
+        canonical = {
+            "departamentos": ("IdDpto", "Departamento"),
+            "familias": ("IdFamilia", "Familia"),
+            "unidades": ("IdUM", "UM"),
+            "razones-gastos": ("IdRazon", "Razon"),
+            "red-cajas": ("IdCaja", "Nombre"),
+        }[master_type]
+        rows = []
+        for record in c.execute(
+            f"SELECT * FROM {quote_identifier(table)} ORDER BY CAST({quote_identifier(id_col)} AS INTEGER)"
+        ):
+            item = dict(record)
+            # Always expose stable keys for the browser, regardless of the
+            # physical CAB column names discovered above.
+            item[canonical[0]] = item.get(id_col)
+            item[canonical[1]] = item.get(label_col)
+            rows.append(item)
+        return rows
 
 @app.post("/api/original/master/{master_type}",status_code=201)
 def original_master_create(master_type: str,payload: MasterDataIn,request: Request):
     require_admin(request)
-    config={"departamentos":("Departamentos","IdDpto","Departamento"),
-            "familias":("Familias","IdFamilia","Familia"),
-            "unidades":("UM","IdUM","UM"),
-            "razones-gastos":("RazonGastos","IdRazon","Razon"),
-            "red-cajas":("RedCajas","IdCaja","Nombre")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col,label_col=config[master_type]
     try:
         with db() as c:
-            if c.execute(f'SELECT 1 FROM legacy__{table} WHERE lower("{label_col}")=lower(?)',(payload.name.strip(),)).fetchone():
-                raise ValueError("Ya existe un registro con ese nombre.")
-            new_id=int(c.execute(f'SELECT COALESCE(MAX(CAST("{id_col}" AS INTEGER)),0)+1 FROM legacy__{table}').fetchone()[0])
-            if master_type=="red-cajas":
-                if not payload.ip.strip() or payload.department_id is None: raise ValueError("La caja requiere IP y departamento.")
-                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=?",(payload.ip.strip(),)).fetchone(): raise ValueError("La IP ya está en uso.")
+            resolved = _master_schema_entity(c, master_type)
+            if not resolved:
+                raise ValueError("La tabla o sus campos principales no existen en esta base.")
+            table, id_col, label_col = resolved
+            if master_type == "red-cajas":
+                if table != "legacy__RedCajas":
+                    raise ValueError("La estructura alternativa de red de cajas requiere adaptación específica.")
+                if not payload.ip.strip() or payload.department_id is None:
+                    raise ValueError("La caja requiere IP y departamento.")
+                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=?", (payload.ip.strip(),)).fetchone():
+                    raise ValueError("La IP ya está en uso.")
+                new_id = int(c.execute("SELECT COALESCE(MAX(CAST(IdCaja AS INTEGER)),0)+1 FROM legacy__RedCajas").fetchone()[0])
                 c.execute("INSERT INTO legacy__RedCajas(IdCaja,Nombre,No,IP,Tipo,Departamento) VALUES(?,?,?,?,?,?)",
                     (new_id,payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id)))
             else:
-                c.execute(f'INSERT INTO legacy__{table}("{id_col}","{label_col}") VALUES(?,?)',(new_id,payload.name.strip()))
+                if c.execute(
+                    f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?)",
+                    (payload.name.strip(),)
+                ).fetchone():
+                    raise ValueError("Ya existe un registro con ese nombre.")
+                new_id = int(c.execute(
+                    f"SELECT COALESCE(MAX(CAST({quote_identifier(id_col)} AS INTEGER)),0)+1 FROM {quote_identifier(table)}"
+                ).fetchone()[0])
+                c.execute(
+                    f"INSERT INTO {quote_identifier(table)}({quote_identifier(id_col)},{quote_identifier(label_col)}) VALUES(?,?)",
+                    (new_id, payload.name.strip())
+                )
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
@@ -1230,57 +1528,92 @@ def original_master_create(master_type: str,payload: MasterDataIn,request: Reque
 @app.put("/api/original/master/{master_type}/{record_id}")
 def original_master_update(master_type: str,record_id: int,payload: MasterDataIn,request: Request):
     require_admin(request)
-    config={"departamentos":("Departamentos","IdDpto","Departamento"),
-            "familias":("Familias","IdFamilia","Familia"),
-            "unidades":("UM","IdUM","UM"),
-            "razones-gastos":("RazonGastos","IdRazon","Razon"),
-            "red-cajas":("RedCajas","IdCaja","Nombre")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col,label_col=config[master_type]
     try:
         with db() as c:
-            if not c.execute(f'SELECT 1 FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone():
-                raise LookupError("Registro no encontrado.")
-            if c.execute(f'SELECT 1 FROM legacy__{table} WHERE lower("{label_col}")=lower(?) AND CAST("{id_col}" AS INTEGER)<>?',(payload.name.strip(),record_id)).fetchone():
-                raise ValueError("Ya existe otro registro con ese nombre.")
-            if master_type=="red-cajas":
-                if payload.department_id is None or not payload.ip.strip(): raise ValueError("La caja requiere IP y departamento.")
-                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=? AND CAST(IdCaja AS INTEGER)<>?",(payload.ip.strip(),record_id)).fetchone(): raise ValueError("La IP ya está en uso.")
+            resolved = _master_schema_entity(c, master_type)
+            if not resolved:
+                raise LookupError("La tabla o sus campos principales no existen en esta base.")
+            table, id_col, label_col = resolved
+            if master_type == "red-cajas":
+                if table != "legacy__RedCajas":
+                    raise ValueError("La estructura alternativa de red de cajas requiere adaptación específica.")
+                if payload.department_id is None or not payload.ip.strip():
+                    raise ValueError("La caja requiere IP y departamento.")
+                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=? AND CAST(IdCaja AS INTEGER)<>?",
+                             (payload.ip.strip(),record_id)).fetchone():
+                    raise ValueError("La IP ya está en uso.")
                 c.execute("UPDATE legacy__RedCajas SET Nombre=?,No=?,IP=?,Tipo=?,Departamento=? WHERE CAST(IdCaja AS INTEGER)=?",
                     (payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id),record_id))
             else:
-                c.execute(f'UPDATE legacy__{table} SET "{label_col}"=? WHERE CAST("{id_col}" AS INTEGER)=?',(payload.name.strip(),record_id))
-    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
-    except ValueError as exc: raise HTTPException(400,str(exc)) from exc
+                if not c.execute(
+                    f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                    (record_id,)
+                ).fetchone():
+                    raise LookupError("Registro no encontrado.")
+                if c.execute(
+                    f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?) AND CAST({quote_identifier(id_col)} AS INTEGER)<>?",
+                    (payload.name.strip(),record_id)
+                ).fetchone():
+                    raise ValueError("Ya existe otro registro con ese nombre.")
+                c.execute(
+                    f"UPDATE {quote_identifier(table)} SET {quote_identifier(label_col)}=? WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                    (payload.name.strip(),record_id)
+                )
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":record_id,"persisted":persisted}
 
 @app.delete("/api/original/master/{master_type}/{record_id}")
 def original_master_delete(master_type: str,record_id: int,request: Request):
     require_admin(request)
-    config={"departamentos":("Departamentos","IdDpto"),"familias":("Familias","IdFamilia"),
-            "unidades":("UM","IdUM"),"razones-gastos":("RazonGastos","IdRazon"),
-            "red-cajas":("RedCajas","IdCaja")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col=config[master_type]
+    semantic_for_master = {
+        "departamentos": ("departments", ("department_id","origin_department_id")),
+        "familias": ("families", ("product_family_id",)),
+        "unidades": ("units", ("unit_id",)),
+        "razones-gastos": ("expense_reasons", ("reason_id",)),
+        "red-cajas": (None, ()),
+    }
+    if master_type not in semantic_for_master:
+        raise HTTPException(404,"Clasificador no encontrado.")
     try:
         with db() as c:
-            row=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,)).fetchone()
-            if not row: raise LookupError("Registro no encontrado.")
-            if master_type=="departamentos" and record_id<=2: raise ValueError("Los dos departamentos base no se pueden eliminar.")
-            refs={"departamentos":[("Productos","Departamento"),("Recepciones","Departamento"),("Ventas","Departamento"),("Salidas","Departamento"),("Transferencias","Departamento"),("Transferencias","Origen"),("Mermas","Departamento"),("RedCajas","Departamento"),("CartasTecnicas","Departamento"),("CartasTecnicas_Detalle","Departamento"),("Elaboraciones","Departamento"),("Elaboraciones_Hechas","Departamento"),("CuentasCasa","Departamento"),("MermasCT","Departamento"),("Ventas_Detalle_Codigos","Departamento"),("CuentasCasa_Detalle_Codigos","Departamento"),("MermasCT_Detalle_Codigos","Departamento")],
-                  "familias":[("Productos","IdFamilia"),("CartasTecnicas","Familia")],
-                  "unidades":[("Productos","UM")],
-                  "razones-gastos":[("OtrosGastos","Razon")],
-                  "red-cajas":[]}
-            for ref_table,ref_col in refs[master_type]:
-                if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+ref_table,)).fetchone():
-                    cols={x[1] for x in c.execute(f'PRAGMA table_info("legacy__{ref_table}")')}
-                    if ref_col in cols and c.execute(f'SELECT 1 FROM legacy__{ref_table} WHERE CAST("{ref_col}" AS INTEGER)=? LIMIT 1',(record_id,)).fetchone():
-                        raise ValueError(f"No se puede eliminar: el registro está utilizado en {ref_table}.")
-            c.execute(f'DELETE FROM legacy__{table} WHERE CAST("{id_col}" AS INTEGER)=?',(record_id,))
-    except LookupError as exc: raise HTTPException(404,str(exc)) from exc
-    except ValueError as exc: raise HTTPException(409,str(exc)) from exc
+            resolved = _master_schema_entity(c, master_type)
+            if not resolved:
+                raise LookupError("La tabla original no existe en esta base.")
+            table, id_col, _label_col = resolved
+            row = c.execute(
+                f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                (record_id,)
+            ).fetchone()
+            if not row:
+                raise LookupError("Registro no encontrado.")
+            semantic, reference_fields = semantic_for_master[master_type]
+            if semantic:
+                entities = inspect_business_schema(c)["entities"]
+                for entity_name, entity in entities.items():
+                    if entity_name == semantic:
+                        continue
+                    for field in reference_fields:
+                        column = resolve_column(entity, field)
+                        if column and c.execute(
+                            f"SELECT 1 FROM {quote_identifier(entity['table'])} WHERE CAST({quote_identifier(column)} AS INTEGER)=? LIMIT 1",
+                            (record_id,)
+                        ).fetchone():
+                            raise ValueError(
+                                "No se puede eliminar: el registro está utilizado en " +
+                                entity_name + "."
+                            )
+            c.execute(
+                f"DELETE FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
+                (record_id,)
+            )
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"success":True,"persisted":persisted}
 
@@ -1399,47 +1732,127 @@ def _filter_report_date_range(rows, date_from=None, date_to=None):
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None, limit: int = 100,
-                    date_from: str | None = None, date_to: str | None = None):
+                    date_from: str | None = None, date_to: str | None = None,
+                    product_id: int | None = None):
     with db() as c:
         if report_type=="ventas-periodo":
-            return _filter_report_date_range(sales_period(c,year,month),date_from,date_to)
+            return _filter_report_date_range(sales_period(c,year,month,department_id,product_id,date_from,date_to),date_from,date_to)
         if report_type=="compras-periodo":
-            return _filter_report_date_range(purchases_period(c,year,month),date_from,date_to)
+            return _filter_report_date_range(purchases_period(c,year,month,department_id,code,date_from,date_to),date_from,date_to)
         if report_type=="top-ventas":
-            return top_sales(c,limit,date_from,date_to)
-        if report_type in {"ipv","stock-productos","existencias"}:
+            return top_sales(c,limit,date_from,date_to,department_id,code)
+        if report_type == "ipv":
+            return ipv_report(c)
+        if report_type in {"stock-productos","existencias"}:
             return inventory_value(c,department_id)
         if report_type=="submayor":
             if code is None or department_id is None:
                 raise HTTPException(400,"El submayor requiere código de producto y departamento.")
             return inventory_ledger(c,code,department_id,date_from,date_to)
         if report_type=="ventas-periodo-detallado":
-            rows=c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-              r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
-              CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
+            where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
+            params = []
+            if department_id not in (None, 0):
+                where.append("CAST(x.Departamento AS INTEGER)=?")
+                params.append(int(department_id))
+            if date_from:
+                where.append("substr(v.Fecha,1,10)>=?")
+                params.append(str(date_from))
+            if date_to:
+                where.append("substr(v.Fecha,1,10)<=?")
+                params.append(str(date_to))
+            if year is not None:
+                where.append("substr(v.Fecha,1,4)=?")
+                params.append(str(year))
+            if month is not None:
+                where.append("CAST(substr(v.Fecha,6,2) AS INTEGER)=?")
+                params.append(int(month))
+            rows=c.execute('''SELECT d.Departamento AS Departamento,f.Familia AS Familia,
+              p.Codigo AS Codigo,p.Nombre AS Nombre,p.PCosto AS PCosto,vd.PVenta AS PVenta,
+              SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL)) AS Cantidad,
+              SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))*CAST(vd.PVenta AS REAL) AS Importe
               FROM legacy__Ventas v
-              JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-              WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
-            selected=[dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
-                    (month is None or int(str(x["Fecha"])[5:7] or 0)==month)]
-            return _filter_report_date_range(selected,date_from,date_to)
+              JOIN legacy__Ventas_Detalle vd ON CAST(vd.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+              JOIN legacy__Ventas_Detalle_Codigos x ON CAST(x.IdVenta AS INTEGER)=CAST(vd.IdVenta AS INTEGER)
+                AND CAST(x.IdCartaTecnica AS INTEGER)=CAST(vd.IdCartaTecnica AS INTEGER)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)
+              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER)
+              LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
+              WHERE '''+" AND ".join(where)+'''
+              GROUP BY d.Departamento,f.Familia,p.Codigo,p.Nombre,p.PCosto,vd.PVenta
+              ORDER BY Departamento,Familia,Codigo LIMIT ?''',
+              params+[max(1,min(limit,100000))]).fetchall()
+            return [dict(x) for x in rows]
         if report_type=="salidas-periodo":
+            where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
+            params = []
+            if department_id not in (None, 0):
+                where.append("CAST(h.Departamento AS INTEGER)=?")
+                params.append(int(department_id))
+            if code not in (None, 0):
+                where.append("CAST(x.Codigo AS INTEGER)=?")
+                params.append(int(code))
+            if date_from:
+                where.append("substr(CAST(h.Fecha AS TEXT),1,10)>=?")
+                params.append(str(date_from))
+            if date_to:
+                where.append("substr(CAST(h.Fecha AS TEXT),1,10)<=?")
+                params.append(str(date_to))
+            if year is not None:
+                where.append("substr(CAST(h.Fecha AS TEXT),1,4)=?")
+                params.append(str(year))
+            if month is not None:
+                where.append("CAST(substr(CAST(h.Fecha AS TEXT),6,2) AS INTEGER)=?")
+                params.append(int(month))
             rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
               COUNT(DISTINCT h.IdSalida) AS Documentos,
               SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
-              SUM(CAST(x.Cantidad AS REAL)) AS Unidades
+              SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS ImporteCoste,
+              SUM(CAST(x.Cantidad AS REAL)) AS Unidades,
+              SUM(CAST(x.Cantidad AS REAL)) AS SumaDeCantidad,
+              CASE WHEN SUM(CAST(x.Cantidad AS REAL))=0 THEN 0
+                   ELSE SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL))/SUM(CAST(x.Cantidad AS REAL)) END AS PromedioDePCosto
               FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
-              WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
-              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''').fetchall()
+              WHERE '''+" AND ".join(where)+'''
+              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''',params).fetchall()
             selected=[dict(x) for x in rows if (year is None or str(x["Periodo"])[:4]==str(year)) and
                     (month is None or int(str(x["Periodo"])[5:7] or 0)==month)]
             return _filter_report_date_range(selected,date_from,date_to)
     raise HTTPException(404,"Informe no encontrado.")
+
+@app.get("/api/original/cash/reconciliation")
+def original_cash_reconciliation(date_from: str | None = None, date_to: str | None = None):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
+    with db() as c:
+        return cash_register_reconciliation(c, date_from, date_to)
+
+
+
+@app.put("/api/original/cash/count")
+def original_cash_count_save(payload: dict, request: Request):
+    """Save the single legacy ArqueoCUP record (IdVenta=0) in the detected CAB table."""
+    denominations = payload.get("denominations") or {}
+    if not isinstance(denominations, dict):
+        raise HTTPException(400, "El desglose de denominaciones no es válido.")
+    try:
+        with db() as c:
+            result = save_cash_count(c, denominations, payload.get("usd_quantity", 0),
+                                     payload.get("exchange_rate", 0))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    persisted = persist_database(getattr(request.state, "supabase_token", None))
+    return {**result, "persisted": persisted}
+
+
+@app.get("/api/original/database/playbook")
+def original_database_playbook():
+    """Describe how the original business procedures map to the selected database."""
+    with db() as c:
+        return build_database_playbook(c)
+
 
 @app.get("/api/original/pos")
 def original_pos_sales(limit: int=200):
@@ -1716,7 +2129,7 @@ def original_recipes(department_id: int | None = None, active_only: bool = True)
     return rows
 
 @app.get("/api/original/sales")
-def original_sales(year: int | None = None, month: int | None = None, limit: int = 100):
+def original_sales(year: int | None = None, month: int | None = None, date_from: str | None = None, date_to: str | None = None, department_id: int | None = None, limit: int = 100):
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas'").fetchone():
             return []
@@ -1731,8 +2144,12 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
         result=[]
         for row in rows:
             item=dict(row)
-            if year is not None and str(item.get("Fecha",""))[:4] != str(year): continue
-            if month is not None and int(str(item.get("Fecha",""))[5:7] or 0) != month: continue
+            sale_date=str(item.get("Fecha",""))[:10]
+            if year is not None and sale_date[:4] != str(year): continue
+            if month is not None and int(sale_date[5:7] or 0) != month: continue
+            if date_from and sale_date < date_from[:10]: continue
+            if date_to and sale_date > date_to[:10]: continue
+            if department_id is not None and str(item.get("Departamento","")) != str(department_id): continue
             item["TOTAL"]=float(item["Importe"] or 0)-float(item["Extracciones"] or 0)
             result.append(item)
         return result
@@ -1771,6 +2188,55 @@ def original_sale_create(payload: SaleCreateOriginalIn, request: Request):
             raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":sale_id,"status":"draft","amount":round(total,2),"persisted":persisted}
+
+
+
+@app.get("/api/original/sales/{sale_id}/stock-check")
+def original_sale_stock_check(sale_id: int):
+    try:
+        with db() as c:
+            return sale_stock_check(c,sale_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+
+
+@app.put("/api/original/sales/{sale_id}")
+def original_sale_update(sale_id: int, payload: SaleCreateOriginalIn, request: Request):
+    with db() as c:
+        recipes={int(float(x["IdCartaTecnica"])):x for x in list_recipes(c)}
+        total=sum(float((item.unit_price if item.unit_price is not None else recipes.get(item.recipe_id,{}).get("PVenta",0)) or 0)*item.quantity for item in payload.items)
+        cash=payload.total_cash if payload.total_cash is not None else total
+        transfer=payload.total_transfer if payload.total_transfer is not None else max(0,total-cash)
+        if cash+transfer>total+0.01:
+            raise HTTPException(400,"Los pagos superan el importe de la venta.")
+        user=getattr(request.state,"current_user",None) or {}
+        try:
+            update_sale(c,sale_id,department_id=payload.department_id,doc_date=payload.date or "",
+                notes=payload.notes,total_cash=cash,total_transfer=transfer,
+                consignment=payload.consignment,client=payload.client,delivered_to=payload.delivered_to,
+                cashier=user.get("username","web"),items=[x.model_dump() for x in payload.items],
+                extractions=[x.model_dump() for x in payload.extractions])
+        except LookupError as exc:
+            raise HTTPException(404,str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"status":"draft","amount":round(total,2),"persisted":persisted}
+
+
+@app.delete("/api/original/sales/{sale_id}")
+def original_sale_delete(sale_id: int, request: Request):
+    try:
+        with db() as c:
+            delete_sale(c,sale_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"deleted":True,"persisted":persisted}
 
 @app.post("/api/original/sales/{sale_id}/post")
 def original_sale_post(sale_id: int, request: Request):
@@ -1858,9 +2324,14 @@ def original_stock(department: int | None = None, code: int | None = None, activ
 @app.get("/api/original/departments")
 def original_departments():
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Departamentos'").fetchone():
+        resolved = _master_schema_entity(c, "departamentos")
+        if not resolved:
             return []
-        return [dict(r) for r in c.execute('SELECT IdDpto AS id, Departamento AS name FROM legacy__Departamentos ORDER BY IdDpto')]
+        table, id_col, label_col = resolved
+        return [dict(r) for r in c.execute(
+            f"SELECT {quote_identifier(id_col)} AS id, {quote_identifier(label_col)} AS name "
+            f"FROM {quote_identifier(table)} ORDER BY CAST({quote_identifier(id_col)} AS INTEGER)"
+        )]
 
 @app.get("/api/legacy/status")
 def legacy_status():
@@ -1884,7 +2355,9 @@ def legacy_tables():
         return [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
 
 @app.get("/api/legacy/tables/{table_name}")
-def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
+def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100,
+                      date_from: str | None = None, date_to: str | None = None,
+                      department_id: int | None = None):
     with db() as c:
         if table_name in {"Usuarios", "Config"}:
             raise HTTPException(403, "Esta tabla contiene información sensible y no se expone como consulta genérica.")
@@ -1895,11 +2368,28 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
         actual = "legacy__" + table_name
         quoted = '"' + actual.replace('"', '""') + '"'
         cols = match["columns"]
-        where = ""
+        clauses = []
         params = []
         if q:
-            where = " WHERE " + " OR ".join('CAST("' + col.replace('"','""') + '" AS TEXT) LIKE ?' for col in cols)
-            params = [f"%{q}%"] * len(cols)
+            clauses.append("(" + " OR ".join('CAST("' + col.replace('"','""') + '" AS TEXT) LIKE ?' for col in cols) + ")")
+            params.extend([f"%{q}%"] * len(cols))
+        if table_name.casefold() == "ventas":
+            normalized = {str(col).casefold(): col for col in cols}
+            date_col = normalized.get("fecha")
+            department_col = normalized.get("departamento")
+            if date_col and date_from:
+                safe_date_col = '"' + date_col.replace('"','""') + '"'
+                clauses.append("substr(CAST(" + safe_date_col + " AS TEXT),1,10)>=?")
+                params.append(str(date_from))
+            if date_col and date_to:
+                safe_date_col = '"' + date_col.replace('"','""') + '"'
+                clauses.append("substr(CAST(" + safe_date_col + " AS TEXT),1,10)<=?")
+                params.append(str(date_to))
+            if department_col and department_id not in (None, 0):
+                safe_department_col = '"' + department_col.replace('"','""') + '"'
+                clauses.append("CAST(" + safe_department_col + " AS INTEGER)=?")
+                params.append(int(department_id))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
         total = c.execute(f"SELECT COUNT(*) FROM {quoted}{where}", params).fetchone()[0]
         safe_limit = max(1, min(limit, 250))
         safe_offset = max(0, offset)
@@ -2187,7 +2677,8 @@ def api_v1_catalog(request: Request):
 def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
                          code: int | None = None, offset: int = 0, limit: int = 100,
-                         date_from: str | None = None, date_to: str | None = None):
+                         date_from: str | None = None, date_to: str | None = None,
+                         product_id: int | None = None):
     safe_offset = max(0, int(offset))
     safe_limit = max(1, min(int(limit), 100000))
     if report_type == "ventas-periodo-detallado":
@@ -2206,22 +2697,32 @@ def _original_report_page(report_type: str, year: int | None = None,
             if date_to is not None:
                 where.append("substr(v.Fecha,1,10)<=?")
                 params.append(str(date_to))
-            where_sql = " AND ".join(where)
+            if department_id not in (None, 0):
+                where.append("CAST(x.Departamento AS INTEGER)=?")
+                params.append(int(department_id))
             joins = """
                 FROM legacy__Ventas v
-                JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-                LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-                LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+                JOIN legacy__Ventas_Detalle vd ON CAST(vd.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+                JOIN legacy__Ventas_Detalle_Codigos x ON CAST(x.IdVenta AS INTEGER)=CAST(vd.IdVenta AS INTEGER)
+                  AND CAST(x.IdCartaTecnica AS INTEGER)=CAST(vd.IdCartaTecnica AS INTEGER)
+                LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)
+                LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER)
+                LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
             """
+            where_sql = " AND ".join(where)
+            group_sql = " GROUP BY d.Departamento,f.Familia,p.Codigo,p.Nombre,p.PCosto,vd.PVenta"
             total = int(connection.execute(
-                "SELECT COUNT(*) " + joins + " WHERE " + where_sql, params
+                "SELECT COUNT(*) FROM (SELECT d.Departamento,f.Familia,p.Codigo,p.Nombre,p.PCosto,vd.PVenta " +
+                joins + " WHERE " + where_sql + group_sql + ")",
+                params
             ).fetchone()[0])
             rows = connection.execute(
-                """SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-                   r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
-                   CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
-                   """ + joins + " WHERE " + where_sql +
-                " ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ? OFFSET ?",
+                """SELECT d.Departamento AS Departamento,f.Familia AS Familia,
+                   p.Codigo AS Codigo,p.Nombre AS Nombre,p.PCosto AS PCosto,vd.PVenta AS PVenta,
+                   SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL)) AS Cantidad,
+                   SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))*CAST(vd.PVenta AS REAL) AS Importe
+                   """ + joins + " WHERE " + where_sql + group_sql +
+                " ORDER BY Departamento,Familia,Codigo LIMIT ? OFFSET ?",
                 params + [safe_limit, safe_offset]
             ).fetchall()
             page = [dict(row) for row in rows]
@@ -2231,24 +2732,32 @@ def _original_report_page(report_type: str, year: int | None = None,
         # its truncated length as `total`, disabling the Next button at row 100.
         result = original_report(
             report_type, year, month, department_id, code,
-            100000, date_from, date_to
+            100000, date_from, date_to, product_id
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
-    return {
+        summary = None
+        if report_type == "ventas-periodo":
+            with db() as connection:
+                summary = sales_period_summary(connection, result, date_from, date_to, year, month)
+    response = {
         "rows": page, "total": total, "offset": safe_offset,
         "limit": safe_limit, "has_more": safe_offset + len(page) < total
     }
+    if report_type == "ventas-periodo" and summary is not None:
+        response["summary"] = summary
+    return response
 
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
                   code: int | None = None, offset: int = 0, limit: int = 100,
-                  date_from: str | None = None, date_to: str | None = None):
+                  date_from: str | None = None, date_to: str | None = None,
+                  product_id: int | None = None):
     try:
         _require_ai_scope(request, _report_scope(report_type))
-        return _original_report_page(report_type, year, month, department_id, code, offset, limit, date_from, date_to)
+        return _original_report_page(report_type, year, month, department_id, code, offset, limit, date_from, date_to, product_id)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from exc
 

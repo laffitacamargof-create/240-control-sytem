@@ -1,0 +1,30 @@
+name: Windows desktop bridge build
+on:
+  push:
+    branches: [fix/restore-original-reports-settings]
+    paths:
+      - "desktop/240ControlSystem.DesktopBridge/**"
+      - ".github/workflows/desktop-bridge-build.yml"
+  pull_request:
+    paths:
+      - "desktop/240ControlSystem.DesktopBridge/**"
+      - ".github/workflows/desktop-bridge-build.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore desktop/240ControlSystem.DesktopBridge/240ControlSystem.DesktopBridge.csproj
+      - name: Build
+        run: dotnet build desktop/240ControlSystem.DesktopBridge/240ControlSystem.DesktopBridge.csproj --configuration Release --no-restore
+      - name: Publish
+        run: dotnet publish desktop/240ControlSystem.DesktopBridge/240ControlSystem.DesktopBridge.csproj --configuration Release --runtime win-x64 --self-contained false --output artifacts/240ControlSystem.DesktopBridge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 240ControlSystem-DesktopBridge-win-x64
+          path: artifacts/240ControlSystem.DesktopBridge/

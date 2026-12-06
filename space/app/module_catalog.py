@@ -1,12 +1,7 @@
 """Navigation model derived from the original OptimaVentas Form1 menu and forms."""
 MODULE_GROUPS = [
- {"name":"Archivo","items":[
-  {"id":"usuarios","name":"Usuarios","form":"Cajeros","tables":["Usuarios"]},
-  {"id":"backup","name":"Salvar base de datos","form":"Form1","tables":[]},
-  {"id":"restore","name":"Restaurar base de datos","form":"Form1","tables":[]},
-  {"id":"exit","name":"Salir","form":"Form1","tables":[]}
- ]},
  {"name":"Nomencladores","items":[
+  {"id":"usuarios","name":"Usuarios","form":"Cajeros","tables":["Usuarios"]},
   {"id":"departamentos","name":"Departamentos","form":"Departamentos","tables":["Departamentos"]},
   {"id":"red-cajas","name":"Red de cajas","form":"RedCajas","tables":["RedCajas"]},
   {"id":"familias","name":"Familias","form":"Familias","tables":["Familias"]},
@@ -41,6 +36,7 @@ MODULE_GROUPS = [
   {"id":"submayor","name":"Submayor","form":"Submayor","tables":["Submayor"]}
  ]},
  {"name":"Caja","items":[
+  {"id":"cuadre-caja","name":"Cuadre de caja","form":"CuadreCaja","tables":["POS","POS_Detalle","POS_Devolucion"]},
   {"id":"borrar-caja","name":"Borrar caja","form":"Form1","tables":[]},
   {"id":"arqueo-cup","name":"Arqueo CUP","form":"ArqueoCUP","tables":["Ventas_BilletesMonedas"]}
  ]},
