@@ -108,3 +108,111 @@ def resolve_column(entity: dict | None, semantic_field: str) -> str | None:
         if actual:
             return actual
     return None
+
+
+# Procedures express the original business workflow as dependencies and ordered
+# steps. They contain no sample rows, fixed identifiers, or default business data.
+PROCEDURES = {
+    "inventory_balance": {
+        "label": "Cálculo de existencias",
+        "requires": ("departments", "products", "units", "families"),
+        "movement_sources": (
+            ("receipts", "receipt_lines", "Entradas por recepción"),
+            ("transfers", "transfer_lines", "Transferencias entre departamentos"),
+            ("waste", "waste_lines", "Mermas"),
+            ("sales", "sale_lines", "Consumo de ventas mediante cartas técnicas"),
+            ("house_accounts", "house_account_lines", "Cuentas casa"),
+            ("exits", "exit_lines", "Salidas"),
+            ("recipes", "recipe_components", "Composición de cartas técnicas"),
+            ("elaborations", "prepared_items", "Elaboraciones"),
+        ),
+        "steps": (
+            "Descubrir departamentos, productos, unidades y familias existentes.",
+            "Identificar los documentos de movimiento y sus detalles mediante sus claves reales.",
+            "Incluir únicamente documentos confirmados/inventariados según el estado definido por la base.",
+            "Calcular entradas, salidas, transferencias, consumos y elaboraciones por producto y departamento.",
+            "Conciliar el saldo calculado con el informe de existencias antes de permitir una operación posterior.",
+        ),
+    },
+    "cash_reconciliation": {
+        "label": "Cuadre de caja",
+        "requires": ("pos_sales",),
+        "optional": ("pos_lines", "pos_returns"),
+        "steps": (
+            "Identificar las tablas de vales POS, sus detalles y las devoluciones.",
+            "Resolver los campos de fecha, efectivo, transferencia y relación con el vale.",
+            "Aplicar el período solo cuando la tabla contiene un campo de fecha reconocible.",
+            "Calcular ventas brutas, devoluciones y netos por medio de pago.",
+            "Exponer las filas fuente y advertir los campos o tablas que no pudieron identificarse.",
+        ),
+    },
+    "purchases": {
+        "label": "Compras por período",
+        "requires": ("receipts", "receipt_lines"),
+        "optional": ("departments", "products"),
+        "steps": (
+            "Localizar encabezados y detalles de recepción.",
+            "Relacionar cada detalle con su encabezado usando las claves descubiertas.",
+            "Excluir documentos no confirmados cuando la base tenga estado de inventariado.",
+            "Calcular importes y cantidades por período y departamento.",
+        ),
+    },
+    "sales": {
+        "label": "Ventas por período",
+        "requires": ("sales", "sale_lines"),
+        "optional": ("recipes", "sale_components", "departments"),
+        "steps": (
+            "Localizar ventas, líneas y cartas técnicas relacionadas.",
+            "Resolver fecha, departamento, cantidades, precios y extracciones.",
+            "Aplicar los filtros solicitados usando los campos descubiertos.",
+            "Calcular importe bruto, extracciones y total neto sin duplicar documentos.",
+        ),
+    },
+    "transfers": {
+        "label": "Transferencias",
+        "requires": ("transfers", "transfer_lines", "departments", "products"),
+        "steps": (
+            "Resolver departamento de origen y destino desde cada documento.",
+            "Relacionar los detalles con el encabezado y con los productos.",
+            "Validar existencia disponible en el origen antes de confirmar.",
+            "Registrar una salida del origen y una entrada equivalente en el destino.",
+            "Conciliar ambos lados para evitar transferencias unilaterales.",
+        ),
+    },
+}
+
+def build_database_playbook(connection) -> dict:
+    """Return a per-database procedure guide and readiness report."""
+    schema = inspect_business_schema(connection)
+    entities = schema["entities"]
+    procedures = {}
+    for key, definition in PROCEDURES.items():
+        missing = [name for name in definition.get("requires", ()) if name not in entities]
+        optional_missing = [name for name in definition.get("optional", ()) if name not in entities]
+        movement_sources = []
+        for header, detail, purpose in definition.get("movement_sources", ()):
+            present = header in entities and detail in entities
+            movement_sources.append({
+                "header": header,
+                "detail": detail,
+                "purpose": purpose,
+                "available": present,
+                "missing": [name for name in (header, detail) if name not in entities],
+            })
+        procedures[key] = {
+            "label": definition["label"],
+            "ready": not missing,
+            "missing_required": missing,
+            "missing_optional": optional_missing,
+            "movement_sources": movement_sources,
+            "steps": list(definition["steps"]),
+        }
+    return {
+        "database": {
+            "table_count": schema["table_count"],
+            "detected_entities": sorted(entities),
+            "unresolved_entities": schema["unresolved"],
+        },
+        "procedures": procedures,
+        "notice": "La guía se genera a partir del esquema detectado. No crea registros ni presupone identificadores o valores de negocio.",
+    }
