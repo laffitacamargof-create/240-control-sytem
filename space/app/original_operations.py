@@ -7,6 +7,79 @@ from .original_logic import calculate_stock
 def exists(c, table: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", ("legacy__"+table,)).fetchone() is not None
 
+def replace_classifier_catalogs(target, source) -> dict:
+    """Atomically replace the three catalogs imported by the original classifier tool."""
+    catalog = {
+        "UM": ("IdUM", "UM"),
+        "Familias": ("IdFamilia", "Familia"),
+        "Productos": ("Codigo", "Nombre", "UM", "PCosto", "StockMin", "Activo", "IdFamilia"),
+    }
+    prepared = {}
+    for name, required in catalog.items():
+        source_table = "legacy__" + name
+        target_table = "legacy__" + name
+        source_exists = source.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (source_table,)
+        ).fetchone()
+        target_exists = target.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (target_table,)
+        ).fetchone()
+        if not source_exists or not target_exists:
+            raise ValueError(f"El clasificador debe contener la tabla {name} y la base activa debe tener su tabla original.")
+        source_cols = {str(row[1]).casefold(): str(row[1]) for row in source.execute(
+            'PRAGMA table_info("' + source_table + '")'
+        )}
+        target_cols = {str(row[1]).casefold(): str(row[1]) for row in target.execute(
+            'PRAGMA table_info("' + target_table + '")'
+        )}
+        missing = [column for column in required
+                   if column.casefold() not in source_cols or column.casefold() not in target_cols]
+        if missing:
+            raise ValueError(f"La tabla {name} no contiene los campos requeridos: {', '.join(missing)}.")
+        columns = [target_cols[column.casefold()] for column in required]
+        source_columns = [source_cols[column.casefold()] for column in required]
+        rows = source.execute(
+            'SELECT ' + ','.join('"' + column.replace('"','""') + '"' for column in source_columns) +
+            ' FROM "' + source_table + '"'
+        ).fetchall()
+        if not rows:
+            raise ValueError(f"La tabla {name} del clasificador está vacía; no se reemplazó ningún catálogo.")
+        prepared[name] = (columns, [tuple(row) for row in rows])
+
+    units = {str(row[0]) for row in prepared["UM"][1]}
+    families = {str(row[0]) for row in prepared["Familias"][1]}
+    for product in prepared["Productos"][1]:
+        if str(product[2]) not in units:
+            raise ValueError(f"El producto {product[1]} referencia una unidad inexistente ({product[2]}).")
+        if str(product[6]) not in families:
+            raise ValueError(f"El producto {product[1]} referencia una familia inexistente ({product[6]}).")
+    for name, index in (("UM", 0), ("Familias", 0), ("Productos", 0)):
+        values = [str(row[index]) for row in prepared[name][1]]
+        if len(values) != len(set(values)):
+            raise ValueError(f"El clasificador contiene identificadores duplicados en {name}.")
+
+    target.execute("SAVEPOINT classifier_replace")
+    try:
+        for name in ("Productos", "Familias", "UM"):
+            target.execute('DELETE FROM "' + ("legacy__" + name) + '"')
+        counts = {}
+        for name in ("UM", "Familias", "Productos"):
+            columns, rows = prepared[name]
+            quoted = ','.join('"' + column.replace('"','""') + '"' for column in columns)
+            placeholders = ','.join('?' for _ in columns)
+            target.executemany(
+                'INSERT INTO "' + ("legacy__" + name) + '" (' + quoted + ') VALUES (' + placeholders + ')',
+                rows
+            )
+            counts[name] = len(rows)
+        target.execute("RELEASE SAVEPOINT classifier_replace")
+    except Exception:
+        target.execute("ROLLBACK TO SAVEPOINT classifier_replace")
+        target.execute("RELEASE SAVEPOINT classifier_replace")
+        raise
+    return {"imported": counts, "success": True}
+
+
 def next_id(c, table: str, column: str) -> int:
     if not exists(c, table):
         raise ValueError(f"Falta la tabla original {table}.")
