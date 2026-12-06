@@ -510,7 +510,7 @@ async def require_original_user(request: Request, call_next):
                     return JSONResponse({"detail":"No se pudo restaurar la base de demostración. Se reintentará."}, status_code=503)
     protected = (
         (path.startswith("/api/") and path not in {
-            "/api/health", "/api/auth/login", "/api/platform/login", "/api/exchange-rates"
+            "/api/health", "/api/auth/login", "/api/platform/login", "/api/exchange-rates", "/api/exchange-rates/trigger"
         })
     )
     # Web/mobile business mutations are enabled for authenticated sessions.
