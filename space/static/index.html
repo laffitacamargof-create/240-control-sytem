@@ -1061,7 +1061,7 @@ function addSaleLine(initial={}){
 }
 function updateSaleTotal(){
  const total=[...document.querySelectorAll('.sale-line')].reduce((sum,row)=>sum+Number(row.querySelector('.sale-qty').value||0)*Number(row.querySelector('.sale-price').value||0),0);
- const cash=$('eCash');if(cash&&!cash.dataset.manual)cash.value=total.toFixed(2);
+ const cash=$('eCash'),transfer=Number($('eTransfer')?.value||0);if(cash&&!cash.dataset.manual)cash.value=Math.max(0,total-transfer).toFixed(2);
  const label=$('eSalesTotal');if(label)label.textContent=money(total);
 }
 let posRecipeOptions=[];
@@ -1081,7 +1081,7 @@ function addPOSLine(initial={}){
 }
 function updatePOSTotal(){
  const total=[...document.querySelectorAll('.pos-line')].reduce((sum,row)=>sum+Number(row.querySelector('.pos-qty').value||0)*Number(row.querySelector('.pos-price').value||0),0);
- const cash=$('ePOSCash');if(cash&&!cash.dataset.manual)cash.value=total.toFixed(2);
+ const cash=$('ePOSCash'),transfer=Number($('ePOSTransfer')?.value||0);if(cash&&!cash.dataset.manual)cash.value=Math.max(0,total-transfer).toFixed(2);
  const label=$('ePOSTotal');if(label)label.textContent=money(total);
 }
 async function openEditor(){
@@ -1135,6 +1135,7 @@ async function openEditor(){
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El sistema valida existencias de todos los ingredientes de las cartas técnicas antes de descontarlas.</div></div>';
     $('addSalesLine').addEventListener('click',()=>addSaleLine());
     $('eCash').addEventListener('input',()=>{$('eCash').dataset.manual='1'});
+    $('eTransfer').addEventListener('input',updateSaleTotal);
     $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0;$('eCash').dataset.manual='';}});
     addSaleLine();
   }else if(['salidas','mermas','transferencias'].includes(editorType)){
@@ -1218,6 +1219,7 @@ async function openEditor(){
       '<div class="wide"><label><input id="ePOSAccount" type="checkbox" style="width:auto;min-height:0"> Cuenta casa (precio cero)</label></div>';
     $('addPOSLine').addEventListener('click',()=>addPOSLine());
     $('ePOSCash').addEventListener('input',()=>{$('ePOSCash').dataset.manual='1'});
+    $('ePOSTransfer').addEventListener('input',updatePOSTotal);
     $('ePOSAccount').addEventListener('change',()=>{const on=$('ePOSAccount').checked;document.querySelectorAll('.pos-line').forEach(row=>{const select=row.querySelector('.pos-code');row.querySelector('.pos-price').value=on?'0':(select.selectedOptions[0]?.dataset.price||0)});if(on){$('ePOSCash').value='0';$('ePOSTransfer').value='0';$('ePOSCash').dataset.manual='';}updatePOSTotal()});
     addPOSLine();
   }else if(editorType==='otros-gastos'){
