@@ -16,9 +16,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile modified business modules
-        run: |
-          python -m py_compile space/app/schema_adapter.py space/app/original_cash.py space/app/main.py
+      - name: Compile schema adapter
+        run: python -m py_compile space/app/schema_adapter.py
+      - name: Compile cash reconciliation
+        run: python -m py_compile space/app/original_cash.py
+      - name: Compile application
+        run: python -m py_compile space/app/main.py
       - name: Test schema discovery and cash reconciliation
-        run: |
-          python -m unittest discover -s tests -p "test_schema_discovery.py" -v
+        run: python -m unittest discover -s tests -p "test_schema_discovery.py" -v
