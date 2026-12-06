@@ -20,6 +20,8 @@ jobs:
         run: python -m py_compile space/app/schema_adapter.py
       - name: Compile cash reconciliation
         run: python -m py_compile space/app/original_cash.py
+      - name: Compile business operations
+        run: python -m py_compile space/app/original_operations.py
       - name: Compile desktop snapshot cache
         run: python -m py_compile space/app/desktop_bridge_cache.py
       - name: Compile application
@@ -50,8 +52,13 @@ jobs:
           if (!html.includes("'arqueo-cup':['__cash-reconciliation'")) {
             throw new Error('Arqueo CUP module is not connected to the cash reconciliation view');
           }
+          if (!html.includes("original/classifier/import?confirm=true")) {
+            throw new Error('Classifier import UI is not connected to the protected importer');
+          }
           console.log('Validated ' + scripts.length + ' browser scripts, visible master shortcuts and schema-resolved families.');
           NODE
+      - name: Test safe classifier catalog replacement
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_classifier_replacement_updates_only_three_catalogs_atomically tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_classifier_replacement_rejects_broken_family_references_without_deleting_catalogs -v
       - name: Test original sales draft lifecycle and extractions
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_original_sales_support_extractions_consignments_and_draft_lifecycle -v
       - name: Test dynamic department and family catalog resolution
