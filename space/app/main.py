@@ -1191,7 +1191,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
         if report_type == "top-ventas":
             return top_sales(c, limit, date_from, date_to, department_id, code)
         if report_type in {"ipv", "stock-productos", "existencias"}:
-            return inventory_value(c, department_id)
+            return inventory_value(c, department_id, code)
         if report_type == "submayor":
             if code is None or department_id is None:
                 raise HTTPException(400, "El submayor requiere código de producto y departamento.")
