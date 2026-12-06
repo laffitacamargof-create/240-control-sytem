@@ -492,7 +492,12 @@ async function init(){
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
- }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
+ }catch(e){
+  const message='Error de conexión: '+(e&&e.message?e.message:String(e));
+  const connection=$('connection');if(connection)connection.textContent=message;
+  const legacyStatus=$('legacyStatus');if(legacyStatus)legacyStatus.textContent=message;
+  console.error('CS240 init failed:',e);
+ }
 }
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
