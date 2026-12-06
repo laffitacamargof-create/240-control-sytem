@@ -252,7 +252,7 @@ function safeLocalSet(key,value){try{localStorage.setItem(key,value)}catch(e){}}
 function safeLocalRemove(key){try{localStorage.removeItem(key)}catch(e){}}
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function cacheKey(path){const business=sessionStorage.getItem('cs240_business_id')||safeLocalGet('cs240_last_business_id')||'active';return CACHE_PREFIX+business+':'+path}
-function saveViewCache(path,data){try{const value=JSON.stringify({saved_at:new Date().toISOString(),data});if(value.length<=2500000)localStorage.setItem(cacheKey(path),value)}catch(e){console.warn('No se pudo guardar la respuesta local',e)}}
+function saveViewCache(path,data){try{if(path.startsWith('auth/'))return;const value=JSON.stringify({saved_at:new Date().toISOString(),data});if(value.length<=250000)localStorage.setItem(cacheKey(path),value)}catch(e){console.warn('No se pudo guardar la respuesta local',e)}}
 function readViewCache(path){try{const raw=localStorage.getItem(cacheKey(path));return raw?JSON.parse(raw):null}catch(e){return null}}
 let restoringLocalView=false,cachedModuleId=null,cachedTableName=null,cachedViewOffset=0;
 function saveLastRenderedView(columns,rows,total){
