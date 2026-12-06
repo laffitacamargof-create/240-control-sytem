@@ -1045,7 +1045,7 @@ function addSaleLine(initial={}){
  const host=$('eSalesLines');if(!host)return;
  const row=document.createElement('div');row.className='sale-line';
  row.style.cssText='display:grid;grid-template-columns:minmax(150px,2fr) minmax(70px,.7fr) minmax(90px,1fr) auto;gap:8px;align-items:center;margin:7px 0';
- row.innerHTML='<select class="sale-recipe" style="min-width:0">'+saleRecipeOptions.map(x=>'<option value="'+x.IdCartaTecnica+'" data-price="'+Number(x.PVenta||0)+'" '+(String(x.IdCartaTecnica)===String(initial.recipe_id??saleRecipeOptions[0]?.IdCartaTecnica)?'selected':'')+'>'+esc(x.Codigo+' · '+x.Nombre)+'</option>').join('')+'</select>'+
+ row.innerHTML='<select class="sale-recipe" style="min-width:0">'+saleRecipeOptions.map(x=>'<option value="'+x.IdCartaTecnica+'" data-price="'+Number(x.PVenta||0)+'" data-salary-unit="'+Number(x.SalarioUnidad||0)+'" data-salary-percent="'+Number(x.SalarioPorciento||0)+'" '+(String(x.IdCartaTecnica)===String(initial.recipe_id??saleRecipeOptions[0]?.IdCartaTecnica)?'selected':'')+'>'+esc(x.Codigo+' · '+x.Nombre)+'</option>').join('')+'</select>'+
   '<input class="sale-qty" type="number" min="0.0001" step="0.0001" value="'+(initial.quantity??1)+'" aria-label="Cantidad">'+
   '<input class="sale-price" type="number" min="0" step="0.01" value="'+(initial.unit_price??saleRecipeOptions[0]?.PVenta??0)+'" aria-label="Precio unitario">'+
   '<button type="button" class="actionbtn" aria-label="Quitar artículo">Quitar</button>';
@@ -1068,10 +1068,17 @@ function addSaleExtraction(initial={}){
  host.appendChild(row);updateSaleTotal();
 }
 function updateSaleTotal(){
- const total=[...document.querySelectorAll('.sale-line')].reduce((sum,row)=>sum+Number(row.querySelector('.sale-qty').value||0)*Number(row.querySelector('.sale-price').value||0),0);
+ const saleRows=[...document.querySelectorAll('.sale-line')];
+ const total=saleRows.reduce((sum,row)=>sum+Number(row.querySelector('.sale-qty').value||0)*Number(row.querySelector('.sale-price').value||0),0);
+ const salary=saleRows.reduce((sum,row)=>{
+  const option=row.querySelector('.sale-recipe')?.selectedOptions[0],qty=Number(row.querySelector('.sale-qty').value||0),price=Number(row.querySelector('.sale-price').value||0);
+  const unit=Number(option?.dataset.salaryUnit||0),percent=Number(option?.dataset.salaryPercent||0);
+  return sum+(unit>0?unit*qty:(percent>0?price*qty*percent/100:0));
+ },0);
  const extractions=[...document.querySelectorAll('.sale-extraction')].reduce((sum,row)=>sum+Number(row.querySelector('.sale-extraction-amount').value||0),0);
  const cash=$('eCash'),transfer=Number($('eTransfer')?.value||0);if(cash&&!cash.dataset.manual)cash.value=Math.max(0,total-transfer).toFixed(2);
- const label=$('eSalesTotal');if(label)label.textContent=money(total);
+ const label=$('eSalesTotal');if(label)label.childNodes[0].textContent=money(total)+' · Salario total: ';
+ const salaryLabel=$('eSalesSalaryTotal');if(salaryLabel)salaryLabel.textContent=money(salary);
  const net=$('eSaleExtractionTotal');if(net)net.textContent='Extracciones: '+money(extractions)+' · Total neto: '+money(total-extractions);
 }
 let posRecipeOptions=[];
@@ -1136,7 +1143,7 @@ async function openEditor(){
     $('editorTitle').textContent='Nueva venta';
     $('editorBody').innerHTML='<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
       '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
-      '<div class="wide"><label>Artículos de la venta · Carta técnica / Cantidad / Precio</label><div id="eSalesLines"></div><button type="button" class="actionbtn" id="addSalesLine">Añadir artículo</button><div class="editorhint">La venta admite varias líneas. El importe se calcula a partir de las cantidades y precios de cada carta técnica.</div><strong id="eSalesTotal">0,00</strong></div>'+
+      '<div class="wide"><label>Artículos de la venta · Carta técnica / Cantidad / Precio</label><div id="eSalesLines"></div><button type="button" class="actionbtn" id="addSalesLine">Añadir artículo</button><div class="editorhint">La venta admite varias líneas. El importe y el salario se calculan con los datos de cada carta técnica.</div><strong id="eSalesTotal">0,00 · Salario total: <span id="eSalesSalaryTotal">0,00</span></strong></div>'+
       '<div><label>Efectivo</label><input id="eCash" type="number" min="0" step="0.01" value="0"></div>'+
       '<div><label>Transferencia</label><input id="eTransfer" type="number" min="0" step="0.01" value="0"></div>'+
       '<div class="wide"><label><input id="eConsignment" type="checkbox" style="width:auto;min-height:0"> Venta por consignación</label></div>'+
