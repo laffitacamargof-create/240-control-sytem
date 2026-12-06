@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re
+import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re, io, zipfile, tempfile
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -14,7 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_cash import cash_register_reconciliation, save_cash_count
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true, replace_classifier_catalogs
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
 from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier, resolve_master_entity
@@ -1356,6 +1356,54 @@ def original_products(q: str = "", active: bool | None = None):
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
+
+@app.post("/api/original/classifier/import")
+async def original_classifier_import(request: Request, confirm: bool = False, filename: str = "clasificador.zip"):
+    """Import the original ZIP/CAB classifier, replacing only UM, Familias and Productos."""
+    require_admin(request)
+    if not confirm:
+        raise HTTPException(400, "Confirme expresamente la sustitución del clasificador.")
+    body = await request.body()
+    if not body or len(body) > 100 * 1024 * 1024:
+        raise HTTPException(413, "El paquete está vacío o supera 100 MB.")
+    cab_bytes = body
+    if filename.casefold().endswith(".zip") or body[:2] == b"PK":
+        try:
+            with zipfile.ZipFile(io.BytesIO(body)) as archive:
+                candidates = [item for item in archive.infolist()
+                              if not item.is_dir() and item.filename.casefold().endswith(".cab")]
+                if len(candidates) != 1:
+                    raise HTTPException(400, "El ZIP debe contener exactamente un archivo CAB.")
+                if candidates[0].file_size > 100 * 1024 * 1024:
+                    raise HTTPException(413, "El archivo CAB interno supera 100 MB.")
+                cab_bytes = archive.read(candidates[0])
+        except zipfile.BadZipFile as exc:
+            raise HTTPException(400, "El paquete ZIP no es válido.") from exc
+    staging = DATA_DIR / "classifier-staging"
+    staging.mkdir(parents=True, exist_ok=True)
+    temp_path = staging / (secrets.token_hex(12) + ".CAB")
+    source = None
+    try:
+        temp_path.write_bytes(cab_bytes)
+        info = inspect_access(temp_path)
+        if not info.get("available") or not info.get("table_count"):
+            raise HTTPException(400, "El archivo no es un CAB de Access válido o el servidor no puede leerlo.")
+        source = sqlite3.connect(":memory:")
+        source.row_factory = sqlite3.Row
+        imported = import_access(temp_path, source)
+        if not imported.get("available") or not imported.get("table_count"):
+            raise HTTPException(400, "No se pudieron leer las tablas del clasificador.")
+        with db() as target:
+            result = replace_classifier_catalogs(target, source)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        if source is not None:
+            source.close()
+        temp_path.unlink(missing_ok=True)
+    persisted = persist_database(getattr(request.state, "supabase_token", None))
+    return {**result, "persisted": persisted}
+
 
 @app.post("/api/original/products", status_code=201)
 def original_product_create(payload: OriginalProductIn, request: Request):
