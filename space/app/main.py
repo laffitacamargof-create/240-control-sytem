@@ -1418,7 +1418,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
             where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
             params = []
             if department_id not in (None, 0):
-                where.append("CAST(v.Departamento AS INTEGER)=?")
+                where.append("CAST(x.Departamento AS INTEGER)=?")
                 params.append(int(department_id))
             if date_from:
                 where.append("substr(v.Fecha,1,10)>=?")
@@ -1432,17 +1432,20 @@ def original_report(report_type: str, year: int | None = None, month: int | None
             if month is not None:
                 where.append("CAST(substr(v.Fecha,6,2) AS INTEGER)=?")
                 params.append(int(month))
-            rows=c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-              f.Familia AS Familia,r.Codigo,r.Nombre,p.PCosto AS PCosto,x.PVenta,
-              x.Cantidad,CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
+            rows=c.execute('''SELECT d.Departamento AS Departamento,f.Familia AS Familia,
+              p.Codigo AS Codigo,p.Nombre AS Nombre,p.PCosto AS PCosto,vd.PVenta AS PVenta,
+              SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL)) AS Cantidad,
+              SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))*CAST(vd.PVenta AS REAL) AS Importe
               FROM legacy__Ventas v
-              JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(r.Codigo AS INTEGER)
+              JOIN legacy__Ventas_Detalle vd ON CAST(vd.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+              JOIN legacy__Ventas_Detalle_Codigos x ON CAST(x.IdVenta AS INTEGER)=CAST(vd.IdVenta AS INTEGER)
+                AND CAST(x.IdCartaTecnica AS INTEGER)=CAST(vd.IdCartaTecnica AS INTEGER)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)
+              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER)
               LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
               WHERE '''+" AND ".join(where)+'''
-              ORDER BY DepartamentoNombre,Familia,r.Codigo,v.Fecha DESC LIMIT ?''',
+              GROUP BY d.Departamento,f.Familia,p.Codigo,p.Nombre,p.PCosto,vd.PVenta
+              ORDER BY Departamento,Familia,Codigo LIMIT ?''',
               params+[max(1,min(limit,100000))]).fetchall()
             return [dict(x) for x in rows]
         if report_type=="salidas-periodo":
@@ -2235,28 +2238,29 @@ def _original_report_page(report_type: str, year: int | None = None,
                 where.append("substr(v.Fecha,1,10)<=?")
                 params.append(str(date_to))
             if department_id not in (None, 0):
-                where.append("CAST(v.Departamento AS INTEGER)=?")
+                where.append("CAST(x.Departamento AS INTEGER)=?")
                 params.append(int(department_id))
             joins = """
                 FROM legacy__Ventas v
-                JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-                LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-                LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-                LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(r.Codigo AS INTEGER)
+                JOIN legacy__Ventas_Detalle vd ON CAST(vd.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+                JOIN legacy__Ventas_Detalle_Codigos x ON CAST(x.IdVenta AS INTEGER)=CAST(vd.IdVenta AS INTEGER)
+                  AND CAST(x.IdCartaTecnica AS INTEGER)=CAST(vd.IdCartaTecnica AS INTEGER)
+                LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)
+                LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER)
                 LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
             """
             where_sql = " AND ".join(where)
-            group_sql = " GROUP BY d.Departamento,f.Familia,r.Codigo,r.Nombre,p.PCosto,x.PVenta"
+            group_sql = " GROUP BY d.Departamento,f.Familia,p.Codigo,p.Nombre,p.PCosto,vd.PVenta"
             total = int(connection.execute(
-                "SELECT COUNT(*) FROM (SELECT d.Departamento,f.Familia,r.Codigo,r.Nombre,p.PCosto,x.PVenta " +
+                "SELECT COUNT(*) FROM (SELECT d.Departamento,f.Familia,p.Codigo,p.Nombre,p.PCosto,vd.PVenta " +
                 joins + " WHERE " + where_sql + group_sql + ")",
                 params
             ).fetchone()[0])
             rows = connection.execute(
                 """SELECT d.Departamento AS Departamento,f.Familia AS Familia,
-                   r.Codigo AS Codigo,r.Nombre AS Nombre,p.PCosto AS PCosto,x.PVenta AS PVenta,
-                   SUM(CAST(x.Cantidad AS REAL)) AS Cantidad,
-                   SUM(CAST(x.Cantidad AS REAL))*CAST(x.PVenta AS REAL) AS Importe
+                   p.Codigo AS Codigo,p.Nombre AS Nombre,p.PCosto AS PCosto,vd.PVenta AS PVenta,
+                   SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL)) AS Cantidad,
+                   SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))*CAST(vd.PVenta AS REAL) AS Importe
                    """ + joins + " WHERE " + where_sql + group_sql +
                 " ORDER BY Departamento,Familia,Codigo LIMIT ? OFFSET ?",
                 params + [safe_limit, safe_offset]
