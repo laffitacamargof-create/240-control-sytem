@@ -199,7 +199,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" id="customUiButton" type="button" style="display:none">Personalizar interfaz</button>
 <label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
-<span class="readonly-note">Gestión web · operaciones según permisos</span>
+
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
@@ -214,8 +214,6 @@ tr:hover td{background:#f1f6ff}
 <div class="card"><label>Importe de ventas</label><strong id="total">—</strong></div>
 <div class="card"><label>Unidades en existencia</label><strong id="stock">—</strong></div>
 </div>
-<div class="sectiontitle">Base de datos original</div>
-<div id="legacyStatus" class="muted">Comprobando disponibilidad de data.CAB…</div>
 <div class="sectiontitle">Módulos disponibles</div>
 <div id="moduleSummary" class="muted">Cargando menú original…</div>
 </div></section>
@@ -264,7 +262,7 @@ async function init(){
  try{
   const health=await api('health');
   try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
-  const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
+  const [dash,menu]=await Promise.all([api('dashboard'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
@@ -288,11 +286,9 @@ async function init(){
    }
   }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
   renderMenus();
-  const count=legacy.table_count||0;
-  if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
-  else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
+  $('footerDb').textContent='Base de datos interna · negocio activo';
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
- }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
+ }catch(e){$('connection').textContent='Error de conexión: '+e.message}
 }
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
