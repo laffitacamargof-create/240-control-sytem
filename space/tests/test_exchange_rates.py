@@ -29,3 +29,10 @@ def test_parser_ignores_historical_years_and_reads_currency_rows():
     <div>Tasas oficiales USD 919.02 CUP y EUR 993.64 CUP</div>
     """
     assert parse_public_rates(page) == (980.0, 1020.0)
+
+def test_parser_handles_nonbreaking_and_narrow_spaces():
+    page = """
+    <div>1&nbsp;USD Dólar Estadounidense | | 980.00&nbsp;CUP</div>
+    <div>1&#8239;EUR Euro | | 1020.00&#8239;CUP</div>
+    """
+    assert parse_public_rates(page) == (980.0, 1020.0)
