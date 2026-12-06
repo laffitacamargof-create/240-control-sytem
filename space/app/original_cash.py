@@ -195,7 +195,10 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
         "sales_rows": sales, "return_rows": returns, "detail_rows": detail_rows,
         "transfer_rows": transfer_rows, "voucher_rows": voucher_rows,
         "product_totals": product_totals,
-        "cash_count": {"available": bool(cash_count_entity), "period_filter_applied": cash_count_period_applied,\n                       "denominations_detected": [x[0] for x in denomination_columns],\n                       "records": cash_count_summary,\n                       "warning": None if cash_count_entity else "La base no contiene una tabla de arqueo identificable."},
+        "cash_count": {"available": bool(cash_count_entity), "period_filter_applied": cash_count_period_applied,
+                       "denominations_detected": [x[0] for x in denomination_columns],
+                       "records": cash_count_summary,
+                       "warning": None if cash_count_entity else "La base no contiene una tabla de arqueo identificable."},
         "inventory_reconciliation": {
             "available": False,
             "reason": "La existencia inicial/final requiere la consulta de existencias por departamento de la base activa; no se sustituye por una cantidad fija ni por ventas acumuladas."
