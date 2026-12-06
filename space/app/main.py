@@ -379,40 +379,70 @@ class PlatformBusinessCreateIn(BaseModel):
     owner_password: str = Field(min_length=12, max_length=128)
 
 
+def _business_legacy_data_ready() -> bool:
+    """A tenant is ready only when its original Products table contains records."""
+    with db() as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'"
+        ).fetchone()
+        if not exists:
+            return False
+        return int(connection.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) > 0
+
+
 def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
-    """Restore the selected tenant once per process before serving its first request."""
+    """Restore the selected tenant automatically whenever its local data is absent or incomplete."""
+    global LEGACY_IMPORT_STATUS
     business_id = str(uuid.UUID(str(business_id)))
-    if business_id in _RESTORED_BUSINESSES:
-        return
     db_path = DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     _REQUEST_DB_PATH.set(db_path)
     init_db()
+
+    # Never trust only the process cache: a local file may have been removed,
+    # replaced, or left incomplete while the server remained running.
+    if _business_legacy_data_ready():
+        _RESTORED_BUSINESSES.add(business_id)
+        return True
+    _RESTORED_BUSINESSES.discard(business_id)
+
     from app.enterprise_extensions import restore_business_database_from_hf, archive_business_database_to_hf
     restored = restore_business_database_from_hf(business_id, db_path)
-    with db() as connection:
-        legacy_count = int(connection.execute(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
-        ).fetchone()[0])
-    if not restored and legacy_count <= 3:
+    ready = _business_legacy_data_ready()
+
+    # A manifest can exist while its snapshot is incomplete or stale. Validate
+    # the actual imported business tables before deciding restoration succeeded.
+    if not ready:
         cab_path = _download_business_cab(business_id)
         if cab_path is not None:
-            with db() as connection:
-                status = import_access(cab_path, connection)
-            global LEGACY_IMPORT_STATUS
-            LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
-            if LEGACY_IMPORT_STATUS.get("available", True):
-                archive_business_database_to_hf(business_id, db_path)
+            try:
+                with db() as connection:
+                    status = import_access(cab_path, connection)
+                LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
+                ready = _business_legacy_data_ready()
+                if ready:
+                    archive_business_database_to_hf(business_id, db_path)
+            except Exception as exc:
+                LEGACY_IMPORT_STATUS = {
+                    "available": False, "reason": "cab_import_failed",
+                    "business_id": business_id, "detail": str(exc)[:240]
+                }
+                raise
         elif session_token:
-            restore_database_from_supabase(session_token)
-    with db() as connection:
-        ready = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone() is not None
-        if ready:
-            ready = int(connection.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) > 0
+            # Supabase is a recovery fallback only when this business has no
+            # usable HF snapshot and no business-scoped CAB available.
+            restored = restore_database_from_supabase(session_token)
+            ready = _business_legacy_data_ready()
+            if ready:
+                archive_business_database_to_hf(business_id, db_path)
+
     if ready:
         _RESTORED_BUSINESSES.add(business_id)
+        PERSISTENCE_STATUS["restored"] = True
+    else:
+        _RESTORED_BUSINESSES.discard(business_id)
+        PERSISTENCE_STATUS["restored"] = False
     return ready
-
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
@@ -562,8 +592,8 @@ def select_business(payload: SelectBusinessIn, request: Request):
     token = getattr(request.state, "supabase_token", None)
     if not token:
         raise HTTPException(401, "Sesión no válida.")
-    # The session registry lives in the default control database, not the
-    # selected business cache. Ensure it exists before updating the session.
+    # The session registry is global control-plane data. Update it before
+    # switching the request context to the selected tenant database.
     init_db()
     try:
         selected = supabase_rpc("cs240_select_business", {"p_business_id":payload.business_id}, token)
@@ -572,81 +602,24 @@ def select_business(payload: SelectBusinessIn, request: Request):
     if not selected.get("success"):
         raise HTTPException(403, "El negocio no pertenece a esta cuenta o está inactivo.")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    with db() as c:
-        c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
-    db_path = DATA_DIR / "businesses" / payload.business_id / "controlsystem240.sqlite3"
+    with db() as connection:
+        connection.execute(
+            "UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?",
+            (payload.business_id, token_hash)
+        )
+
+    business_id = str(uuid.UUID(str(payload.business_id)))
+    db_path = DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     _REQUEST_DB_PATH.set(db_path)
-    init_db()
-
-    # Restore the business-owned SQLite snapshot first. The Access CAB is an
-    # import/migration source only; it must never overwrite newer web transactions.
-    data_ready = False
-    data_source = "awaiting_desktop_sync"
-    restored = False
-    if payload.business_id not in _RESTORED_BUSINESSES:
-        from app.enterprise_extensions import (
-            restore_business_database_from_hf, archive_business_database_to_hf
-        )
-        restored = restore_business_database_from_hf(payload.business_id, db_path)
-        if restored:
-            with db() as connection:
-                count = int(connection.execute(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
-                ).fetchone()[0])
-            data_ready = count > 0
-            data_source = "huggingface_database_snapshot" if data_ready else "awaiting_desktop_sync"
-            PERSISTENCE_STATUS["restored"] = bool(data_ready)
-        else:
-            # Import only this business' CAB. The root CAB fallback is restricted
-            # by _download_business_cab to CS240_DEMO_BUSINESS_ID.
-            cab_path = _download_business_cab(payload.business_id)
-            if cab_path is not None:
-                try:
-                    with db() as connection:
-                        import_status = import_access(cab_path, connection)
-                    global LEGACY_IMPORT_STATUS
-                    LEGACY_IMPORT_STATUS = import_status if isinstance(import_status, dict) else {
-                        "available": True, "source": "huggingface_dataset"
-                    }
-                    data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
-                    data_source = "demo_fallback" if cab_path == ACCESS_DB_PATH else "huggingface_dataset"
-                    if data_ready:
-                        snapshot_status = archive_business_database_to_hf(payload.business_id, db_path)
-                        PERSISTENCE_STATUS["saved"] = bool(snapshot_status.get("persisted"))
-                        LEGACY_IMPORT_STATUS["database_snapshot"] = snapshot_status
-                except Exception as exc:
-                    LEGACY_IMPORT_STATUS = {"available": False, "reason": "cab_import_failed",
-                                            "business_id": payload.business_id, "detail": str(exc)[:240]}
-                    raise HTTPException(503, "No se pudo importar el data.CAB de este negocio.") from exc
-            else:
-                # Retain the Supabase cache only as a recovery fallback when no
-                # business-scoped durable snapshot or authorized CAB is available.
-                restored = restore_database_from_supabase(token)
-                if restored:
-                    with db() as connection:
-                        count = int(connection.execute(
-                            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
-                        ).fetchone()[0])
-                    data_ready = count > 0
-                    data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
-                    PERSISTENCE_STATUS["restored"] = bool(data_ready)
-                else:
-                    LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
-                                            "business_id": payload.business_id}
-        if data_ready:
-            _RESTORED_BUSINESSES.add(payload.business_id)
-    else:
-        with db() as connection:
-            count = int(connection.execute(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
-            ).fetchone()[0])
-        data_ready = count > 0
-        data_source = "local_business_database" if data_ready else "awaiting_desktop_sync"
-
-    return {"success":True,"business":selected["business"],
-            "database_restored":PERSISTENCE_STATUS.get("restored",False),
-            "data_ready":data_ready,"data_source":data_source}
+    ready = ensure_business_database_loaded(business_id, token)
+    return {
+        "success": True,
+        "business": selected["business"],
+        "database_restored": bool(ready),
+        "data_ready": bool(ready),
+        "data_source": "business_database" if ready else "awaiting_business_restore"
+    }
 
 @app.get("/api/auth/me")
 def auth_me(request: Request):
