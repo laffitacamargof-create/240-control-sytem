@@ -949,6 +949,42 @@ def get_desktop_bridge_command(command_id: uuid.UUID, request: Request):
             "error":row["error_text"],"attempts":row["attempts"]}
 
 
+@app.get("/api/desktop/bridge/latest")
+def get_latest_desktop_bridge_snapshot(request: Request, department_id: int | None = None):
+    """Return the last completed POS read saved for this business.
+
+    This is a cached read model: it remains available when every POS computer
+    and the Windows bridge are offline. The timestamp is always exposed so
+    clients cannot mistake an old snapshot for live data.
+    """
+    business_id = _bridge_business_id(request)
+    with db() as c:
+        if department_id is not None:
+            row = c.execute("""SELECT id,result_json,payload_json,updated_at
+                FROM desktop_bridge_commands
+                WHERE business_id=? AND command_type='pull_pos_sales' AND status='completed'
+                  AND CAST(json_extract(payload_json,'$.department_id') AS INTEGER)=?
+                ORDER BY updated_at DESC LIMIT 1""", (business_id, department_id)).fetchone()
+        else:
+            row = c.execute("""SELECT id,result_json,payload_json,updated_at
+                FROM desktop_bridge_commands
+                WHERE business_id=? AND command_type='pull_pos_sales' AND status='completed'
+                ORDER BY updated_at DESC LIMIT 1""", (business_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Todavía no existe una lectura de cajas guardada para este negocio/departamento.")
+    result = json.loads(row["result_json"] or "{}")
+    payload = json.loads(row["payload_json"] or "{}")
+    stamp = row["updated_at"]
+    try:
+        age_seconds = max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(stamp)).total_seconds()))
+    except (TypeError, ValueError):
+        age_seconds = None
+    return {"id": row["id"], "status": "cached", "department_id": payload.get("department_id"),
+            "caja_ids": payload.get("caja_ids", []), "snapshot_at": stamp,
+            "age_seconds": age_seconds, "is_stale": age_seconds is None or age_seconds > 900,
+            "source": "last_completed_desktop_pos_read", "result": result}
+
+
 @app.get("/api/desktop/bridge/agent/commands")
 def lease_desktop_bridge_commands(request: Request, limit: int = 3):
     business_id = _bridge_business_id(request)
@@ -989,14 +1025,17 @@ def finish_desktop_bridge_command(command_id: uuid.UUID, payload: DesktopBridgeR
         c.execute("""UPDATE desktop_bridge_commands SET status=?,result_json=?,error_text=?,
           lease_until=NULL,updated_at=? WHERE id=? AND business_id=?""",
           (payload.status,encoded,payload.error,now,str(command_id),business_id))
-    # Persist the queue result to the tenant-scoped durable snapshot after the
-    # desktop token has been validated by the middleware.
-    try:
-        from app.enterprise_extensions import archive_business_database_to_hf
-        archive_business_database_to_hf(business_id, active_db_path())
-    except Exception:
-        pass
-    return {"id":str(command_id),"status":payload.status,"updated_at":now}
+    # Publish a verified, tenant-scoped snapshot. The completed command itself
+    # is the durable cached read model returned by /latest, so no POS computer
+    # needs to remain online after this point.
+    snapshot = {"persisted": False, "storage": "not-attempted"}
+    if payload.status == "completed":
+        try:
+            from app.enterprise_extensions import archive_business_database_to_hf
+            snapshot = archive_business_database_to_hf(business_id, active_db_path())
+        except Exception as exc:
+            snapshot = {"persisted": False, "storage": "snapshot-error", "warning": type(exc).__name__}
+    return {"id":str(command_id),"status":payload.status,"updated_at":now,"snapshot":snapshot}
 
 
 @app.post("/api/desktop/bridge/commands/{command_id}/import")
