@@ -273,8 +273,14 @@ async function api(path,options={}){
  const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
  let attempt=0;
  while(true){
+  let requestTimeout=null;
   try{
-   const response=await fetch(apiUrl(path),{...options,headers});
+   const method=String(options.method||'GET').toUpperCase();
+   const controller=new AbortController();
+   if(!['POST','PUT','PATCH','DELETE'].includes(method))
+    requestTimeout=setTimeout(()=>controller.abort(),25000);
+   const response=await fetch(apiUrl(path),{...options,headers,signal:controller.signal});
+   if(requestTimeout){clearTimeout(requestTimeout);requestTimeout=null}
    if(response.ok){const data=await response.json();if(!String(options.method||'GET').toUpperCase().match(/POST|PUT|PATCH|DELETE/))saveViewCache(path,data);return data}
    const body=await response.text();const error=new Error(body||('HTTP '+response.status));error.status=response.status;
    if([400,401,403,404,409,422].includes(response.status))throw error;
@@ -282,6 +288,7 @@ async function api(path,options={}){
    $('connection').textContent='Conexión interrumpida. Reintentando…';
    $('moduleInfo').textContent='Esperando conexión para actualizar los datos. La última lectura local permanece disponible.';
   }catch(error){
+   if(requestTimeout){clearTimeout(requestTimeout);requestTimeout=null}
    if(error.status&&![408,425,429,500,502,503,504,520,521,522,523,524].includes(error.status))throw error;
    $('connection').textContent='Sin conexión. Reintentando automáticamente…';
    $('moduleInfo').textContent='No se pudo actualizar ahora. Se conserva la última lectura guardada en este navegador. El reintento continuará mientras la aplicación permanezca abierta.';
