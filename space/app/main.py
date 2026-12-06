@@ -1512,12 +1512,16 @@ def original_recipe_doc_detail(doc_type: str, doc_id: int):
     if doc_type not in config: raise HTTPException(404,"Tipo de documento no encontrado.")
     table,id_col,detail_table,codes_table=config[doc_type]
     with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+            raise HTTPException(404,"La tabla original de documentos no está disponible.")
         header=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchone()
         if not header: raise HTTPException(404,"Documento no encontrado.")
-        details=[dict(x) for x in c.execute(f'''SELECT d.*,ct.Nombre AS CartaTecnicaNombre,ct.Codigo AS CartaTecnicaCodigo,ct.PVenta
-            FROM legacy__{detail_table} d LEFT JOIN legacy__CartasTecnicas ct
-            ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
-            WHERE CAST(d.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
+        details=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+detail_table,)).fetchone():
+            details=[dict(x) for x in c.execute(f'''SELECT d.*,ct.Nombre AS CartaTecnicaNombre,ct.Codigo AS CartaTecnicaCodigo,ct.PVenta
+                FROM legacy__{detail_table} d LEFT JOIN legacy__CartasTecnicas ct
+                ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
+                WHERE CAST(d.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
         codes=[]
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+codes_table,)).fetchone():
             codes=[dict(x) for x in c.execute(f'SELECT * FROM legacy__{codes_table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchall()]
@@ -1584,12 +1588,16 @@ def original_stock_doc_detail(doc_type: str, doc_id: int):
     if doc_type not in config: raise HTTPException(404,"Tipo de movimiento no encontrado.")
     table,id_col,detail_table=config[doc_type]
     with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+            raise HTTPException(404,"La tabla original de movimientos no está disponible.")
         header=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchone()
         if not header: raise HTTPException(404,"Movimiento no encontrado.")
-        details=[dict(x) for x in c.execute(f'''SELECT x.*,p.Nombre AS ProductoNombre
-            FROM legacy__{detail_table} x LEFT JOIN legacy__Productos p
-            ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
-            WHERE CAST(x.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
+        details=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+detail_table,)).fetchone():
+            details=[dict(x) for x in c.execute(f'''SELECT x.*,p.Nombre AS ProductoNombre
+                FROM legacy__{detail_table} x LEFT JOIN legacy__Productos p
+                ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+                WHERE CAST(x.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
         return {"header":dict(header),"items":details,"type":doc_type}
 
 @app.post("/api/original/stock-docs/{doc_type}",status_code=201)
