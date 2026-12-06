@@ -29,21 +29,46 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None):
     product_join = "LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)" if _has(c,"CartasTecnicas") else ""
     product_filter = " AND CAST(x.IdCartaTecnica AS INTEGER)=?" if product_id not in (None, 0) else ""
     params = [product_id] if product_filter else []
+    cost_available = _has(c, "Ventas_Detalle_Codigos") and _has(c, "Productos")
+    if cost_available:
+        cost_filter = " AND CAST(vd.IdCartaTecnica AS INTEGER)=?" if product_id not in (None, 0) else ""
+        cost_cte = """sale_costs AS (
+          SELECT x.IdVenta,
+            SUM(CAST(x.Cantidad AS REAL)*CAST(vd.Cantidad AS REAL)*CAST(p.PCosto AS REAL)) AS ImporteCoste
+          FROM legacy__Ventas_Detalle_Codigos x
+          JOIN legacy__Ventas_Detalle vd
+            ON CAST(vd.IdVenta AS INTEGER)=CAST(x.IdVenta AS INTEGER)
+           AND CAST(vd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+          LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER)
+          WHERE 1=1 """ + cost_filter + """
+          GROUP BY x.IdVenta
+        ), """
+        cost_params = [product_id] if cost_filter else []
+    else:
+        cost_cte = "sale_costs AS (SELECT NULL AS IdVenta, 0.0 AS ImporteCoste WHERE 0), "
+        cost_params = []
+    if _has(c, "Ventas_Extracciones"):
+        extraction_cte = """sale_extractions AS (
+          SELECT IdVenta,SUM(CAST(Cantidad AS REAL)) AS Extracciones
+          FROM legacy__Ventas_Extracciones GROUP BY IdVenta
+        )"""
+    else:
+        extraction_cte = "sale_extractions AS (SELECT NULL AS IdVenta, 0.0 AS Extracciones WHERE 0)"
     rows=c.execute("""WITH sale_amounts AS (
         SELECT x.IdVenta,SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe
         FROM legacy__Ventas_Detalle x """ + product_join + """
         WHERE 1=1 """ + product_filter + """ GROUP BY x.IdVenta
-      ), sale_extractions AS (
-        SELECT IdVenta,SUM(CAST(Cantidad AS REAL)) AS Extracciones
-        FROM legacy__Ventas_Extracciones GROUP BY IdVenta
-      )
+      ), """ + cost_cte + extraction_cte + """
       SELECT substr(v.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
         COUNT(DISTINCT v.IdVenta) AS Documentos,
         SUM(COALESCE(a.Importe,0)) AS Importe,
+        SUM(COALESCE(a.Importe,0)) AS ImporteVenta,
+        SUM(COALESCE(sc.ImporteCoste,0)) AS ImporteCoste,
         SUM(COALESCE(e.Extracciones,0)) AS Extracciones
       FROM legacy__Ventas v
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
       LEFT JOIN sale_amounts a ON CAST(a.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+      LEFT JOIN sale_costs sc ON CAST(sc.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       LEFT JOIN sale_extractions e ON CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
         AND (? IS NULL OR CAST(v.Departamento AS INTEGER)=?)
@@ -53,15 +78,64 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None):
             AND CAST(sx.IdCartaTecnica AS INTEGER)=?
         ))
       GROUP BY substr(v.Fecha,1,7),d.Departamento
-      ORDER BY Periodo DESC,Departamento""", params + [department_id,department_id,product_id,product_id]).fetchall()
+      ORDER BY Periodo DESC,Departamento""",
+      params + cost_params + [department_id,department_id,product_id,product_id]).fetchall()
     out=[]
     for r in rows:
-        item=dict(r); item["TOTAL"]=float(item.get("Importe") or 0)-float(item.get("Extracciones") or 0)
+        item=dict(r)
+        revenue=float(item.get("ImporteVenta") or 0)
+        extractions=float(item.get("Extracciones") or 0)
+        cost=float(item.get("ImporteCoste") or 0) if cost_available else None
+        item["TOTAL"]=round(revenue-extractions,2)
+        item["CostoDisponible"]=cost_available
+        item["GananciaAntesDeGastos"]=round(revenue-cost-extractions,2) if cost_available else None
+        item["MargenComercial"]=round(cost/revenue,4) if cost_available and revenue else None
+        if not cost_available:
+            item["ImporteCoste"]=None
         if year is not None and str(item["Periodo"])[:4]!=str(year): continue
         if month is not None and int(str(item["Periodo"])[5:7] or 0)!=int(month): continue
         out.append(item)
     return out
 
+
+def sales_period_summary(c, rows, date_from=None, date_to=None, year=None, month=None):
+    revenue=sum(float(row.get("ImporteVenta", row.get("Importe", 0)) or 0) for row in rows)
+    extractions=sum(float(row.get("Extracciones") or 0) for row in rows)
+    cost_available=bool(rows) and all(row.get("CostoDisponible") for row in rows)
+    cost=sum(float(row.get("ImporteCoste") or 0) for row in rows) if cost_available else None
+    expenses=None
+    expenses_available=False
+    if _has(c, "OtrosGastos"):
+        columns={str(row[1]).casefold() for row in c.execute("PRAGMA table_info('legacy__OtrosGastos')")}
+        if {"fecha","monto"}.issubset(columns):
+            where, params = [], []
+            if date_from:
+                where.append("substr(CAST(Fecha AS TEXT),1,10)>=?")
+                params.append(str(date_from))
+            if date_to:
+                where.append("substr(CAST(Fecha AS TEXT),1,10)<=?")
+                params.append(str(date_to))
+            if year is not None:
+                where.append("substr(CAST(Fecha AS TEXT),1,4)=?")
+                params.append(str(year))
+            if month is not None:
+                where.append("CAST(substr(CAST(Fecha AS TEXT),6,2) AS INTEGER)=?")
+                params.append(int(month))
+            sql="SELECT COALESCE(SUM(CAST(Monto AS REAL)),0) FROM legacy__OtrosGastos"
+            if where: sql += " WHERE " + " AND ".join(where)
+            expenses=float(c.execute(sql,params).fetchone()[0] or 0)
+            expenses_available=True
+    profit=round(revenue-cost-expenses-extractions,2) if cost_available and expenses_available else None
+    return {
+        "ImporteCoste": round(cost,2) if cost is not None else None,
+        "ImporteVenta": round(revenue,2),
+        "OtrosGastos": round(expenses,2) if expenses is not None else None,
+        "Extracciones": round(extractions,2),
+        "Ganancia": profit,
+        "MargenComercial": round(cost/revenue,4) if cost is not None and revenue else None,
+        "cost_available": cost_available,
+        "expenses_available": expenses_available,
+    }
 def purchases_period(c, year=None, month=None, department_id=None, code=None):
     if not _has(c,"Recepciones") or not _has(c,"Recepciones_Detalle"):
         return []
