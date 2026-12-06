@@ -316,7 +316,11 @@ async function init(){
   const health=await api('health');
   try{const auth=await api('auth/me');if(auth.user){safeLocalSet('cs240_offline_session_active','1');$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';if(auth.user.selected_business_id){sessionStorage.setItem('cs240_business_id',auth.user.selected_business_id);safeLocalSet('cs240_last_business_id',auth.user.selected_business_id)}};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,menu]=await Promise.all([api('dashboard'),api('modules')]);
-  $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
+  const restored=await api('legacy/status');
+  $('connection').textContent=restored.available&&restored.imported
+   ?'Servidor conectado · base de datos restablecida automáticamente ('+restored.table_count+' tablas)'
+   :'Servidor conectado · restauración de datos pendiente';
+  $('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
   try{
