@@ -881,7 +881,6 @@ $('searchBox')?.addEventListener('keydown',e=>{
 });
 async function loadTable(){
  if(!currentModule)return;
- setReportChartVisibility();
  const loadId=++tableLoadSequence;
  const requestedModule=currentModule.id;
  tableLoading=true;
