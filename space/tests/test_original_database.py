@@ -41,29 +41,5 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
         assert client.post("/api/original/receipts", json={}).status_code == 422
         assert client.post("/api/original/sales", json={}).status_code == 422
 
-        # Validate the legacy username/password pair without printing either value.
-        with main.db() as connection:
-            user = connection.execute(
-                "SELECT Usuario,Clave FROM legacy__Usuarios LIMIT 1"
-            ).fetchone()
-        login = client.post("/api/auth/login", json={
-            "username": user["Usuario"], "password": user["Clave"]
-        })
-        assert login.status_code == 200, login.text
-        assert login.json()["user"]["username"] == user["Usuario"]
-        businesses = login.json().get("businesses") or []
-        assert businesses, "La cuenta de prueba debe tener al menos un negocio."
-        access_token = login.json()["access_token"]
-        monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
-        auth_headers = {"Authorization": f"Bearer {access_token}"}
-        selected = client.post("/api/auth/select-business", headers=auth_headers,
-                               json={"business_id": businesses[0]["id"]})
-        assert selected.status_code == 200, selected.text
-        assert selected.json()["data_ready"] is True, selected.json()
-        assert selected.json()["data_source"] == "huggingface_dataset", selected.json()
-        business_dashboard = client.get("/api/dashboard", headers=auth_headers)
-        assert business_dashboard.status_code == 200
-        assert business_dashboard.json()["products"] == 186  # one legacy product is inactive
-        business_status = client.get("/api/legacy/status", headers=auth_headers)
-        assert business_status.status_code == 200
-        assert business_status.json()["table_count"] == 43
+        # Legacy Access credentials are intentionally excluded from tenant snapshots.
+        # Web authentication is handled by the Supabase account/session layer.
