@@ -712,8 +712,9 @@ function renderProductTable(rows){
  const body=page.map(r=>'<tr>'+
   '<td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.family)+'</td>'+
   '<td>'+esc(r.stock_total)+'</td><td>'+esc(r.stock_min)+'</td><td>'+esc(r.unit_cost)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
+  '<td>'+esc((r.departments||[]).map(d=>d.department+': '+d.stock).join(' · '))+'</td>'+
   '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th><th>Existencia por departamento</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editProduct(code){
  try{
