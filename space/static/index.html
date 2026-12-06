@@ -1059,6 +1059,34 @@ async function refreshSaleBoxes(){
   if(!filtered.length)$('ePullStatus').textContent='No hay cajas configuradas para este departamento.';
  }catch(e){$('ePullStatus').textContent='No se pudo cargar RedCajas: '+e.message;}
 }
+async function applyPulledSaleSnapshot(data, snapshotAt=null, stale=false){
+ if(Number(data.department_id||$('eDepartment').value)!==Number($('eDepartment').value))
+  throw new Error('La última lectura pertenece a otro departamento. Seleccione ese departamento para utilizarla.');
+ const rows=data.items||[];
+ const mapped=rows.map(item=>{
+  const recipe=saleRecipeOptions.find(x=>String(x.Codigo).trim()===String(item.code).trim());
+  return recipe?{recipe_id:Number(recipe.IdCartaTecnica),quantity:Number(item.quantity),unit_price:Number(item.unit_price??recipe.PVenta)}:null;
+ });
+ const missing=rows.filter((item,index)=>!mapped[index]).map(item=>item.code);
+ if(missing.length)throw new Error('No existe Carta Técnica activa para estos códigos: '+missing.join(', '));
+ if(!mapped.length)throw new Error('La lectura guardada no contiene artículos.');
+ if(document.querySelectorAll('.sale-line').length&&!confirm('Usar esta lectura reemplazará los artículos que ya están en el formulario. ¿Continuar?'))return;
+ $('eSalesLines').innerHTML='';
+ mapped.forEach(item=>addSaleLine(item));
+ if(data.date)$('eDate').value=String(data.date).slice(0,10);
+ $('eCash').value=Number(data.total_cash||0);$('eCash').dataset.manual='1';
+ $('eTransfer').value=Number(data.total_transfer||0);
+ updateSaleTotal();
+ $('ePullStatus').textContent=(snapshotAt?'Lectura guardada: '+new Date(snapshotAt).toLocaleString()+(stale?' · Puede estar desactualizada':' · última consulta registrada')+'. ':'')+mapped.length+' artículos cargados. Revise el borrador antes de guardarlo.';
+}
+async function useLatestPulledSaleSnapshot(){
+ const button=$('eUseLastPull');button.disabled=true;
+ try{
+  const snapshot=await api('desktop/bridge/latest?department_id='+encodeURIComponent($('eDepartment').value));
+  await applyPulledSaleSnapshot({...snapshot.result,department_id:snapshot.department_id},snapshot.snapshot_at,snapshot.is_stale);
+ }catch(e){$('ePullStatus').textContent=e.message;}
+ finally{button.disabled=false;}
+}
 async function pullPosSalesIntoEditor(){
  const ids=Array.from($('ePullBoxes').selectedOptions).map(x=>Number(x.value)).filter(Number.isInteger);
  if(!ids.length){$('ePullStatus').textContent='Seleccione al menos una caja.';return;}
@@ -1077,20 +1105,7 @@ async function pullPosSalesIntoEditor(){
   }
   if(!state||state.status!=='completed')throw new Error(state?.error||'El puente no completó la lectura. Compruebe que el equipo Windows esté conectado y que 240 Desktop Bridge esté iniciado.');
   const data=state.result||{};
-  const mapped=(data.items||[]).map(item=>{
-   const recipe=saleRecipeOptions.find(x=>String(x.Codigo).trim()===String(item.code).trim());
-   return recipe?{recipe_id:Number(recipe.IdCartaTecnica),quantity:Number(item.quantity),unit_price:Number(item.unit_price??recipe.PVenta)}:null;
-  });
-  const missing=(data.items||[]).filter((item,index)=>!mapped[index]).map(item=>item.code);
-  if(missing.length)throw new Error('No existe Carta Técnica activa para estos códigos: '+missing.join(', '));
-  if(!mapped.length)throw new Error('La lectura no devolvió artículos.');
-  $('eSalesLines').innerHTML='';
-  mapped.forEach(item=>addSaleLine(item));
-  if(data.date)$('eDate').value=String(data.date).slice(0,10);
-  $('eCash').value=Number(data.total_cash||0);$('eCash').dataset.manual='1';
-  $('eTransfer').value=Number(data.total_transfer||0);
-  updateSaleTotal();
-  $('ePullStatus').textContent='Lectura recibida: '+mapped.length+' artículos. Revise el borrador antes de guardarlo.';
+  await applyPulledSaleSnapshot({...data,department_id:Number($('eDepartment').value)},state.updated_at,false);
  }catch(e){$('ePullStatus').textContent=e.message;}
  finally{button.disabled=false;}
 }
@@ -1198,6 +1213,7 @@ async function openEditor(recordId=null){
     saleRecipeOptions=recipes;
     $('editorTitle').textContent='Nueva venta';
     $('editorBody').innerHTML='<div><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
+      (editorType==='ventas'?'<div class="wide"><label>Sincronización de cajas POS</label><select id="ePullBoxes" multiple size="4" style="min-height:92px"></select><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="actionbtn" id="ePullPos">Consultar cajas ahora</button><button type="button" class="actionbtn" id="eUseLastPull">Usar última lectura guardada</button></div><span id="ePullStatus" class="editorhint">La última lectura guardada puede usarse aunque las computadoras de caja estén apagadas.</span></div>':'')+
       '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
       '<div class="wide"><label>Artículos de la venta · Carta técnica / Cantidad / Precio</label><div id="eSalesLines"></div><button type="button" class="actionbtn" id="addSalesLine">Añadir artículo</button><div class="editorhint">La venta admite varias líneas. El importe y el salario se calculan con los datos de cada carta técnica.</div><strong id="eSalesTotal">0,00 · Salario total: <span id="eSalesSalaryTotal">0,00</span></strong></div>'+
       '<div><label>Efectivo</label><input id="eCash" type="number" min="0" step="0.01" value="0"></div>'+
@@ -1211,8 +1227,13 @@ async function openEditor(recordId=null){
     $('addSaleExtraction').addEventListener('click',()=>addSaleExtraction());
     if(editorType==='ventas'){
      $('ePullPos').addEventListener('click',pullPosSalesIntoEditor);
+     $('eUseLastPull').addEventListener('click',useLatestPulledSaleSnapshot);
      $('eDepartment').addEventListener('change',refreshSaleBoxes);
      await refreshSaleBoxes();
+     try{
+      const cached=await api('desktop/bridge/latest?department_id='+encodeURIComponent($('eDepartment').value));
+      $('ePullStatus').textContent='Última lectura disponible: '+new Date(cached.snapshot_at).toLocaleString()+(cached.is_stale?' · lectura antigua':'')+'. Puede utilizarla sin conectar las cajas.';
+     }catch(e){$('ePullStatus').textContent='Aún no hay lectura guardada para este departamento. La primera consulta requiere el puente Windows.'}
     }
     $('eCash').addEventListener('input',()=>{$('eCash').dataset.manual='1'});
     $('eTransfer').addEventListener('input',updateSaleTotal);
