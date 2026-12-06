@@ -12,7 +12,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, sales_detail, inventory_value, inventory_ledger
+from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger
 from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
@@ -1305,6 +1305,21 @@ def database_restore(request: Request):
           1 if user.get("admin") else 0,(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat(),token))
     return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
 
+@app.get("/api/original/reports/ventas-serie")
+def original_sales_quantity_series(group_by: str = "product", date_from: str | None = None,
+                                   date_to: str | None = None, department_id: int | None = None,
+                                   code: int | None = None, limit: int = 8):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
+    if group_by not in {"product", "family", "department"}:
+        raise HTTPException(400, "Agrupación no válida.")
+    with db() as c:
+        return sales_quantity_timeseries(
+            c, group_by=group_by, date_from=date_from, date_to=date_to,
+            department_id=department_id, code=code, limit=limit
+        )
+
+
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None,
@@ -1947,12 +1962,19 @@ def legacy_status():
             ).fetchone()
     except sqlite3.OperationalError:
         state = None
+    try:
+        stat = active_db_path().stat()
+        database_fingerprint = f"{stat.st_mtime_ns}:{stat.st_size}"
+    except OSError:
+        database_fingerprint = "missing"
     if not state:
         return {"available": False, "imported": False, "already_current": False,
-                "table_count": 0, "reason": "awaiting_desktop_sync"}
+                "table_count": 0, "reason": "awaiting_desktop_sync",
+                "database_fingerprint": database_fingerprint}
     return {"available": True, "imported": True, "already_current": True,
             "sha256": state["sha256"], "path": state["source_name"],
-            "imported_at": state["imported_at"], "table_count": int(state["table_count"])}
+            "imported_at": state["imported_at"], "table_count": int(state["table_count"]),
+            "database_fingerprint": database_fingerprint}
 
 @app.get("/api/legacy/tables")
 def legacy_tables():
