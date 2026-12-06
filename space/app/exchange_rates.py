@@ -9,6 +9,8 @@ from pathlib import Path
 import httpx
 
 SOURCE_URL = "https://eltoque.com/tasas-de-cambio-cuba"
+SOURCE_FALLBACK_URL = "https://eltoque.com/"
+SOURCE_URLS = (SOURCE_URL, SOURCE_FALLBACK_URL)
 CACHE_PATH = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data")) / "eltoque_rates.json"
 _state = {
     "source": SOURCE_URL, "usd_cup": None, "eur_cup": None,
@@ -45,10 +47,10 @@ def _read_cache():
 
 
 def _rate_from_currency_row(text: str, currency: str):
-    """Return the CUP quote attached to the explicit 1 USD/EUR row."""
+    """Return the CUP quote attached to the first explicit 1 USD/EUR market row."""
     pattern = (
         rf"\b1\s*{currency}\b"
-        rf".{{0,220}}?([1-9]\d{{2,4}}(?:[.,]\d{{1,2}})?)\s*CUP\b"
+        rf".{{0,220}}?(\d{{3,5}}(?:[.,]\d{{1,2}})?)\s*CUP\b"
     )
     match = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
     if not match:
@@ -62,12 +64,13 @@ def parse_public_rates(page: str):
     text = re.sub(r"<script\b[^>]*>.*?</script>", " ", text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"[|\u00a0]+", " ", text)
+    # Normalize regular, non-breaking and narrow spaces before matching rows.
+    text = re.sub(r"[|\s\u2007\u202f]+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     usd = _rate_from_currency_row(text, "USD")
     eur = _rate_from_currency_row(text, "EUR")
     if usd is None or eur is None:
-        raise ValueError("No se pudieron identificar ambas tasas USD y EUR en las filas públicas de elTOQUE.")
+        raise ValueError("La página pública no contiene ambas filas válidas de USD y EUR.")
     return usd, eur
 
 
@@ -94,31 +97,39 @@ def _save_state():
 
 def refresh_once():
     now = datetime.now(timezone.utc).isoformat()
-    try:
-        response = httpx.get(
-            SOURCE_URL,
-            headers={"User-Agent": "ControlSystem240 exchange-rate monitor/1.0"},
-            timeout=25.0, follow_redirects=True
-        )
-        response.raise_for_status()
-        usd, eur = parse_public_rates(response.text)
-        _state.update({
-            "source": SOURCE_URL, "usd_cup": usd, "eur_cup": eur,
-            "updated_at": now, "checked_at": now, "status": "ok",
-            "message": "Tasas de referencia obtenidas de las filas públicas de elTOQUE; no requiere token API."
-        })
-        _save_state()
-        return dict(_state)
-    except Exception as exc:
-        _state["checked_at"] = now
-        _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
-        _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
-        _state["last_error"] = str(exc)[:240]
+    errors = []
+    for source_url in SOURCE_URLS:
         try:
+            response = httpx.get(
+                source_url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (compatible; ControlSystem240/1.0; +https://eltoque.com/)",
+                    "Accept": "text/html,application/xhtml+xml",
+                    "Accept-Language": "es,en;q=0.8",
+                },
+                timeout=25.0, follow_redirects=True
+            )
+            response.raise_for_status()
+            usd, eur = parse_public_rates(response.text)
+            _state.update({
+                "source": source_url, "usd_cup": usd, "eur_cup": eur,
+                "updated_at": now, "checked_at": now, "status": "ok",
+                "message": "Tasas de referencia obtenidas de la página pública de elTOQUE; no requiere token API."
+            })
+            _state.pop("last_error", None)
             _save_state()
-        except OSError:
-            pass
-        return dict(_state)
+            return dict(_state)
+        except Exception as exc:
+            errors.append(f"{source_url}: {type(exc).__name__}: {str(exc)[:120]}")
+    _state["checked_at"] = now
+    _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
+    _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
+    _state["last_error"] = " | ".join(errors)[:240]
+    try:
+        _save_state()
+    except OSError:
+        pass
+    return dict(_state)
 
 
 def load_cache():
