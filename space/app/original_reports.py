@@ -76,7 +76,11 @@ def purchases_period(c, year=None, month=None, department_id=None, code=None):
     rows=c.execute("""SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
       COUNT(DISTINCT h.IdRecepcion) AS Documentos,
       SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe,
-      SUM(CAST(x.Cantidad AS REAL)) AS Unidades
+      SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS ImporteCoste,
+      SUM(CAST(x.Cantidad AS REAL)) AS Unidades,
+      SUM(CAST(x.Cantidad AS REAL)) AS SumaDeCantidad,
+      CASE WHEN SUM(CAST(x.Cantidad AS REAL))=0 THEN 0
+           ELSE SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL))/SUM(CAST(x.Cantidad AS REAL)) END AS PromedioDePCosto
       FROM legacy__Recepciones h
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
       LEFT JOIN legacy__Recepciones_Detalle x ON CAST(x.IdRecepcion AS INTEGER)=CAST(h.IdRecepcion AS INTEGER)
