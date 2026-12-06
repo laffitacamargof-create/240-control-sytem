@@ -1,7 +1,7 @@
 import sqlite3
 import unittest
 
-from space.app.schema_adapter import inspect_business_schema, resolve_column, build_database_playbook
+from space.app.schema_adapter import inspect_business_schema, resolve_column, build_database_playbook, resolve_master_entity
 from space.app.original_cash import cash_register_reconciliation
 
 
@@ -74,15 +74,15 @@ class BusinessSchemaDiscoveryTests(unittest.TestCase):
         self.assertTrue(result["schema_warnings"])
 
     def test_master_catalogs_resolve_compound_english_column_names(self):
-        from space.app.main import _master_schema_entity
+        from space.app.schema_adapter import resolve_master_entity
         self.db.executescript("""
             CREATE TABLE legacy__Department(DepartmentID TEXT, DepartmentName TEXT);
             CREATE TABLE legacy__Family(FamilyID TEXT, FamilyName TEXT);
             INSERT INTO legacy__Department VALUES('11','Cocina');
             INSERT INTO legacy__Family VALUES('4','Bebidas');
         """)
-        department = _master_schema_entity(self.db, "departamentos")
-        family = _master_schema_entity(self.db, "familias")
+        department = resolve_master_entity(self.db, "departamentos")
+        family = resolve_master_entity(self.db, "familias")
         self.assertEqual(department[0], "legacy__Department")
         self.assertEqual(department[1:], ("DepartmentID", "DepartmentName"))
         self.assertEqual(family[0], "legacy__Family")
