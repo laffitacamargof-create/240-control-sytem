@@ -199,10 +199,7 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
                        "denominations_detected": [x[0] for x in denomination_columns],
                        "records": cash_count_summary,
                        "warning": None if cash_count_entity else "La base no contiene una tabla de arqueo identificable."},
-        "inventory_reconciliation": {
-            "available": False,
-            "reason": "La existencia inicial/final requiere la consulta de existencias por departamento de la base activa; no se sustituye por una cantidad fija ni por ventas acumuladas."
-        },
+        "inventory_reconciliation": _cash_inventory_reconciliation(c, schema, detail_rows),
         "schema_warnings": missing,
     }
 
@@ -271,3 +268,55 @@ def save_cash_count(c, denominations: dict, usd_quantity: float, exchange_rate: 
     return {"saved": True, "record": 0, "cup_total": round(cup_total, 2),
             "usd_quantity": round(usd, 2), "exchange_rate": round(rate, 4),
             "usd_equivalent": round(usd * rate, 2)}
+
+def _cash_inventory_reconciliation(c, schema, pos_details):
+    """Reproduce CuadreCaja_Inventario: department 2 stock less all positive POS quantities."""
+    from .original_logic import calculate_stock
+    entities = schema["entities"]
+    detail_entity = entities.get("pos_lines")
+    recipe_entity = entities.get("recipes")
+    if not detail_entity:
+        return {"available": False, "reason": "No se identificó el detalle POS necesario para calcular lo vendido."}
+    code_col = resolve_column(detail_entity, "product_code")
+    qty_col = resolve_column(detail_entity, "quantity")
+    if not code_col or not qty_col:
+        return {"available": False, "reason": "Faltan Código o Cantidad en el detalle POS."}
+    try:
+        stock_rows = calculate_stock(c, department=2)
+    except Exception as exc:
+        return {"available": False, "reason": "No se pudo calcular la existencia original del departamento 2: " + str(exc)}
+    if not stock_rows:
+        return {"available": False, "reason": "La consulta original de existencias no devolvió filas para el departamento 2."}
+    recipe_code = resolve_column(recipe_entity, "product_code")
+    recipe_name = resolve_column(recipe_entity, "product_name")
+    names = {}
+    if recipe_entity and recipe_code and recipe_name:
+        for row in c.execute("SELECT " + quote_identifier(recipe_code) + ", " +
+                             quote_identifier(recipe_name) + " FROM " + quote_identifier(recipe_entity["table"])):
+            names[str(row[0])] = row[1]
+    sold = defaultdict(float)
+    for row in c.execute("SELECT " + quote_identifier(code_col) + ", " +
+                         quote_identifier(qty_col) + " FROM " + quote_identifier(detail_entity["table"])):
+        try:
+            qty = float(str(row[1] or 0).replace(",", "."))
+        except (TypeError, ValueError):
+            qty = 0.0
+        if qty > 0 and row[0] is not None:
+            sold[str(row[0])] += qty
+    result = []
+    for item in stock_rows:
+        code = str(item["code"])
+        quantity_sold = sold.get(code, 0.0)
+        opening = float(item["stock"] or 0)
+        final = opening - quantity_sold
+        if abs(opening) + quantity_sold <= 0:
+            continue
+        result.append({
+            "department_id": item["department_id"], "department": item["department"],
+            "code": item["code"], "name": item["name"] or names.get(code),
+            "opening": round(opening, 4), "sold": round(quantity_sold, 4),
+            "final": round(final, 4), "visible": abs(opening) + quantity_sold > 0,
+        })
+    return {"available": True, "department_id": 2, "department": stock_rows[0]["department"],
+            "rows": result, "count": len(result),
+            "source_rule": "Existencia original del departamento 2 menos cantidades positivas de POS_Detalle, sin filtro de fecha."}
