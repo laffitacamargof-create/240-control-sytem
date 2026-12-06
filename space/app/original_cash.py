@@ -274,13 +274,16 @@ def _cash_inventory_reconciliation(c, schema, pos_details):
     from .original_logic import calculate_stock
     entities = schema["entities"]
     detail_entity = entities.get("pos_lines")
+    sales_entity = entities.get("pos_sales")
     recipe_entity = entities.get("recipes")
-    if not detail_entity:
-        return {"available": False, "reason": "No se identificó el detalle POS necesario para calcular lo vendido."}
+    if not (detail_entity and sales_entity):
+        return {"available": False, "reason": "El inventario original exige POS y POS_Detalle relacionados por IdVenta."}
     code_col = resolve_column(detail_entity, "product_code")
     qty_col = resolve_column(detail_entity, "quantity")
-    if not code_col or not qty_col:
-        return {"available": False, "reason": "Faltan Código o Cantidad en el detalle POS."}
+    detail_sale_id = resolve_column(detail_entity, "sale_id")
+    sales_sale_id = resolve_column(sales_entity, "sale_id")
+    if not (code_col and qty_col and detail_sale_id and sales_sale_id):
+        return {"available": False, "reason": "Faltan Código, Cantidad o la relación IdVenta entre POS y POS_Detalle."}
     try:
         stock_rows = calculate_stock(c, department=2)
     except Exception as exc:
@@ -295,17 +298,29 @@ def _cash_inventory_reconciliation(c, schema, pos_details):
                              quote_identifier(recipe_name) + " FROM " + quote_identifier(recipe_entity["table"])):
             names[str(row[0])] = row[1]
     sold = defaultdict(float)
-    for row in c.execute("SELECT " + quote_identifier(code_col) + ", " +
-                         quote_identifier(qty_col) + " FROM " + quote_identifier(detail_entity["table"])):
+    detail_table, sales_table = quote_identifier(detail_entity["table"]), quote_identifier(sales_entity["table"])
+    sql = ("SELECT d." + quote_identifier(code_col) + ", d." + quote_identifier(qty_col) +
+           " FROM " + detail_table + " d INNER JOIN " + sales_table + " h ON CAST(d." +
+           quote_identifier(detail_sale_id) + " AS TEXT)=CAST(h." + quote_identifier(sales_sale_id) + " AS TEXT)")
+    def product_key(value):
+        raw = str(value).strip()
+        try:
+            number = float(raw.replace(",", "."))
+            return str(int(number)) if number.is_integer() else raw
+        except (TypeError, ValueError):
+            return raw
+    for row in c.execute(sql):
         try:
             qty = float(str(row[1] or 0).replace(",", "."))
         except (TypeError, ValueError):
             qty = 0.0
         if qty > 0 and row[0] is not None:
-            sold[str(row[0])] += qty
+            sold[product_key(row[0])] += qty
     result = []
     for item in stock_rows:
-        code = str(item["code"])
+        if not item.get("active"):
+            continue
+        code = product_key(item["code"])
         quantity_sold = sold.get(code, 0.0)
         opening = float(item["stock"] or 0)
         final = opening - quantity_sold
