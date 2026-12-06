@@ -5,7 +5,7 @@ namespace ControlSystem240.DesktopBridge;
 
 internal sealed class BridgeForm : Form
 {
-    private readonly TextBox _server = new() { Width = 440, Text = "https://240-control-sytem.hf.space" };
+    private readonly TextBox _server = new() { Width = 440, Text = "" };
     private readonly TextBox _token = new() { Width = 440, UseSystemPasswordChar = true };
     private readonly TextBox _cab = new() { Width = 360 };
     private readonly Button _browse = new() { Text = "Buscar data.CAB" };
@@ -134,11 +134,11 @@ internal sealed class BridgeForm : Form
         _status.Text = "Detenido";
     }
 
-    private async Task RunLoopAsync(Uri server, CancellationToken cancellationToken)
+    private async Task RunLoopAsync(Uri server, string token, string cabPath, CancellationToken cancellationToken)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
-        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _token.Text.Trim());
-        var reader = new LegacyPosReader(_cab.Text.Trim());
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var reader = new LegacyPosReader(cabPath);
         while (!cancellationToken.IsCancellationRequested)
         {
             try
@@ -185,14 +185,18 @@ internal sealed class BridgeForm : Form
 
     private static async Task PostResultAsync(HttpClient http, Uri server, string id, object body, CancellationToken ct)
     {
-        using var response = await http.PostAsJsonAsync(new Uri(server, $"/api/desktop/bridge/agent/commands/{id}/result"), body, ct);
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        };
+        using var response = await http.PostAsJsonAsync(new Uri(server, $"/api/desktop/bridge/agent/commands/{id}/result"), body, jsonOptions, ct);
         response.EnsureSuccessStatusCode();
     }
 
     private void SetStatus(string value)
     {
         if (IsDisposed || !IsHandleCreated) return;
-        BeginInvoke(() => _status.Text = value);
+        BeginInvoke(new Action(() => _status.Text = value));
     }
 
     private sealed record BridgeSettings(string Server, string CabPath, string ProtectedToken);
