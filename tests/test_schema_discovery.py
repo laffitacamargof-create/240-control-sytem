@@ -1,7 +1,7 @@
 import sqlite3
 import unittest
 
-from space.app.schema_adapter import inspect_business_schema, resolve_column
+from space.app.schema_adapter import inspect_business_schema, resolve_column, build_database_playbook
 from space.app.original_cash import cash_register_reconciliation
 
 
@@ -40,6 +40,25 @@ class BusinessSchemaDiscoveryTests(unittest.TestCase):
         self.assertEqual(result["net"]["total"], 135.5)
         self.assertEqual(result["counts"]["detail_lines"], 1)
         self.assertEqual(result["source"]["sales_table"], "PointOfSale")
+
+    def test_playbook_reports_capabilities_from_each_database_without_seed_data(self):
+        self.db.executescript("""
+            CREATE TABLE legacy__Departamentos(IdDpto TEXT, Departamento TEXT);
+            CREATE TABLE legacy__Productos(Codigo TEXT, Nombre TEXT, UM TEXT, PCosto TEXT, StockMin TEXT, Activo TEXT, IdFamilia TEXT);
+            CREATE TABLE legacy__UM(IdUM TEXT, UM TEXT);
+            CREATE TABLE legacy__Familias(IdFamilia TEXT, Familia TEXT);
+            CREATE TABLE legacy__Recepciones(IdRecepcion TEXT, Fecha TEXT, Inventariada TEXT, Departamento TEXT);
+            CREATE TABLE legacy__Recepciones_Detalle(IdRecepcion TEXT, Codigo TEXT, Cantidad TEXT);
+            CREATE TABLE legacy__Transferencias(IdTransferencia TEXT, Origen TEXT, Departamento TEXT, Fecha TEXT, Inventariada TEXT);
+            CREATE TABLE legacy__Transferencias_Detalle(IdTransferencia TEXT, Codigo TEXT, Cantidad TEXT);
+        """)
+        guide = build_database_playbook(self.db)
+        self.assertTrue(guide["procedures"]["inventory_balance"]["ready"])
+        self.assertTrue(guide["procedures"]["transfers"]["ready"])
+        self.assertEqual(guide["database"]["table_count"], 8)
+        self.assertIn("recipe_waste", guide["database"]["unresolved_entities"])
+        self.assertTrue(any(x["header"] == "transfers" and x["available"]
+                            for x in guide["procedures"]["inventory_balance"]["movement_sources"]))
 
     def test_missing_optional_tables_are_reported_not_fabricated(self):
         self.db.execute("CREATE TABLE legacy__POS(IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT)")
