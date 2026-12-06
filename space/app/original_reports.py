@@ -5,12 +5,16 @@ from .original_logic import calculate_stock
 def _has(c, name: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+name,)).fetchone() is not None
 
-def sales_period(c, year=None, month=None):
+def sales_period(c, year=None, month=None, department_id=None, product_id=None):
     if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
         return []
-    rows=c.execute('''WITH sale_amounts AS (
-        SELECT IdVenta,SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)) AS Importe
-        FROM legacy__Ventas_Detalle GROUP BY IdVenta
+    product_join = "LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)" if _has(c,"CartasTecnicas") else ""
+    product_filter = " AND CAST(x.IdCartaTecnica AS INTEGER)=?" if product_id not in (None, 0) else ""
+    params = [product_id] if product_filter else []
+    rows=c.execute("""WITH sale_amounts AS (
+        SELECT x.IdVenta,SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe
+        FROM legacy__Ventas_Detalle x """ + product_join + """
+        WHERE 1=1 """ + product_filter + """ GROUP BY x.IdVenta
       ), sale_extractions AS (
         SELECT IdVenta,SUM(CAST(Cantidad AS REAL)) AS Extracciones
         FROM legacy__Ventas_Extracciones GROUP BY IdVenta
@@ -24,8 +28,14 @@ def sales_period(c, year=None, month=None):
       LEFT JOIN sale_amounts a ON CAST(a.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       LEFT JOIN sale_extractions e ON CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
+        AND (? IS NULL OR CAST(v.Departamento AS INTEGER)=?)
+        AND (? IS NULL OR EXISTS (
+          SELECT 1 FROM legacy__Ventas_Detalle sx
+          WHERE CAST(sx.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+            AND CAST(sx.IdCartaTecnica AS INTEGER)=?
+        ))
       GROUP BY substr(v.Fecha,1,7),d.Departamento
-      ORDER BY Periodo DESC,Departamento''').fetchall()
+      ORDER BY Periodo DESC,Departamento""", params + [department_id,department_id,product_id,product_id]).fetchall()
     out=[]
     for r in rows:
         item=dict(r); item["TOTAL"]=float(item.get("Importe") or 0)-float(item.get("Extracciones") or 0)
@@ -34,25 +44,33 @@ def sales_period(c, year=None, month=None):
         out.append(item)
     return out
 
-def purchases_period(c, year=None, month=None):
+def purchases_period(c, year=None, month=None, department_id=None, code=None):
     if not _has(c,"Recepciones") or not _has(c,"Recepciones_Detalle"):
         return []
-    rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
+    where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
+    params = []
+    if department_id not in (None, 0):
+        where.append("CAST(h.Departamento AS INTEGER)=?")
+        params.append(int(department_id))
+    if code not in (None, 0):
+        where.append("CAST(x.Codigo AS INTEGER)=?")
+        params.append(int(code))
+    rows=c.execute("""SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
       COUNT(DISTINCT h.IdRecepcion) AS Documentos,
       SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe,
       SUM(CAST(x.Cantidad AS REAL)) AS Unidades
       FROM legacy__Recepciones h
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
       LEFT JOIN legacy__Recepciones_Detalle x ON CAST(x.IdRecepcion AS INTEGER)=CAST(h.IdRecepcion AS INTEGER)
-      WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
-      GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC,Departamento''').fetchall()
+      WHERE """+" AND ".join(where)+""" GROUP BY substr(h.Fecha,1,7),d.Departamento
+      ORDER BY Periodo DESC,Departamento""",params).fetchall()
     return [dict(r) for r in rows if (year is None or str(r["Periodo"])[:4]==str(year)) and
             (month is None or int(str(r["Periodo"])[5:7] or 0)==int(month))]
 
-def top_sales(c, limit=20):
+def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, code=None):
     if not _has(c,"Ventas_Detalle") or not _has(c,"CartasTecnicas"):
         return []
-    rows=c.execute('''SELECT r.Codigo,r.Nombre,
+    rows=c.execute("""SELECT r.Codigo,r.Nombre,
       SUM(CAST(d.Cantidad AS REAL)) AS Cantidad,
       SUM(CAST(d.PVenta AS REAL)*CAST(d.Cantidad AS REAL)) AS Importe,
       COUNT(DISTINCT d.IdVenta) AS Ventas
@@ -60,7 +78,12 @@ def top_sales(c, limit=20):
       JOIN legacy__Ventas v ON CAST(v.IdVenta AS INTEGER)=CAST(d.IdVenta AS INTEGER)
       JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-      GROUP BY r.Codigo,r.Nombre ORDER BY Importe DESC LIMIT ?''',(max(1,min(limit,100)),)).fetchall()
+        AND (? IS NULL OR substr(v.Fecha,1,10)>=?)
+        AND (? IS NULL OR substr(v.Fecha,1,10)<=?)
+        AND (? IS NULL OR CAST(v.Departamento AS INTEGER)=?)
+        AND (? IS NULL OR CAST(r.Codigo AS INTEGER)=?)
+      GROUP BY r.Codigo,r.Nombre ORDER BY Cantidad DESC,Importe DESC,r.Nombre COLLATE NOCASE LIMIT ?""",
+      (date_from,date_from,date_to,date_to,department_id,department_id,code,code,max(1,min(limit,100000)))).fetchall()
     return [dict(r) for r in rows]
 
 def inventory_value(c, department_id=None):
