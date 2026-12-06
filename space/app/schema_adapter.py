@@ -122,6 +122,45 @@ def inspect_business_schema(connection) -> dict:
         "table_count": len(physical),
     }
 
+def resolve_master_entity(connection, master_type: str) -> tuple[str, str, str] | None:
+    """Resolve a master catalog table and its identifier/name columns from the real CAB schema."""
+    mapping = {
+        "departamentos": ("departments", ("IdDpto","IdDepartamento","DepartmentId","IdDepartment","Id"), ("Departamento","DepartmentName","NombreDepartamento","Nombre","Name","Description")),
+        "familias": ("families", ("IdFamilia","FamilyId","IdFamily","Id"), ("Familia","FamilyName","NombreFamilia","Nombre","Name","Description")),
+        "unidades": ("units", ("IdUM","IdUnidad","UnitId","IdUnit","Id"), ("UM","Unidad","UnitName","NombreUnidad","Nombre","Name")),
+        "razones-gastos": ("expense_reasons", ("IdRazon","ReasonId","ExpenseReasonId","Id"), ("Razon","Razón","ReasonName","Nombre","Name","Description")),
+    }
+    if master_type not in mapping:
+        return None
+    semantic, id_candidates, label_candidates = mapping[master_type]
+    entity = inspect_business_schema(connection)["entities"].get(semantic)
+    if not entity:
+        return None
+    columns = entity["columns"]
+    def find(candidates):
+        for candidate in candidates:
+            actual = columns.get(_normal(candidate))
+            if actual:
+                return actual
+        return None
+    id_col, label_col = find(id_candidates), find(label_candidates)
+    token = {"departamentos":"department","familias":"family","unidades":"unit","razones-gastos":"reason"}[master_type]
+    normalized_columns = {_normal(key): value for key, value in columns.items()}
+    if not id_col:
+        matches = [value for key, value in normalized_columns.items() if "id" in key and token in key]
+        if len(matches) == 1:
+            id_col = matches[0]
+    if not label_col:
+        matches = [value for key, value in normalized_columns.items()
+                   if (token in key and "id" not in key)
+                   or key in {"nombre","name","descripcion","description"}]
+        if len(matches) == 1:
+            label_col = matches[0]
+    if not id_col or not label_col or id_col == label_col:
+        return None
+    return entity["table"], id_col, label_col
+
+
 def resolve_column(entity: dict | None, semantic_field: str) -> str | None:
     """Resolve a semantic field to a real column name; return None if absent."""
     if not entity:
