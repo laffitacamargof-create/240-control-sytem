@@ -14,7 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_cash import cash_register_reconciliation
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
 from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier, resolve_master_entity
@@ -1911,6 +1911,18 @@ def original_sale_create(payload: SaleCreateOriginalIn, request: Request):
             raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":sale_id,"status":"draft","amount":round(total,2),"persisted":persisted}
+
+
+
+@app.get("/api/original/sales/{sale_id}/stock-check")
+def original_sale_stock_check(sale_id: int):
+    try:
+        with db() as c:
+            return sale_stock_check(c,sale_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
 
 
 @app.put("/api/original/sales/{sale_id}")
