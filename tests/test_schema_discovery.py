@@ -88,6 +88,60 @@ class BusinessSchemaDiscoveryTests(unittest.TestCase):
         self.assertEqual(family[0], "legacy__Family")
         self.assertEqual(family[1:], ("FamilyID", "FamilyName"))
 
+    def test_original_sales_support_extractions_consignments_and_draft_lifecycle(self):
+        from space.app.original_operations import create_sale, update_sale, delete_sale
+        self.db.executescript("""
+            CREATE TABLE legacy__Departamentos(IdDpto TEXT, Departamento TEXT);
+            CREATE TABLE legacy__CartasTecnicas(
+                IdCartaTecnica TEXT, Codigo TEXT, Nombre TEXT, PVenta TEXT,
+                SalarioUnidad TEXT, SalarioPorciento TEXT, Activa TEXT
+            );
+            CREATE TABLE legacy__Ventas(
+                IdVenta TEXT, Departamento TEXT, Fecha TEXT, Inventariada TEXT,
+                Observaciones TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT,
+                Consignacion TEXT, Pagado TEXT, Cliente TEXT, Entregado TEXT, Cajero TEXT
+            );
+            CREATE TABLE legacy__Ventas_Detalle(
+                IdVenta TEXT, IdCartaTecnica TEXT, PVenta TEXT, Cantidad TEXT, Salario TEXT
+            );
+            CREATE TABLE legacy__Ventas_Extracciones(
+                IdVenta TEXT, Fecha TEXT, Tipo TEXT, Cantidad TEXT, Observaciones TEXT
+            );
+            INSERT INTO legacy__Departamentos VALUES('1','Cocina');
+            INSERT INTO legacy__CartasTecnicas VALUES('7','R-7','Plato',20,'2','5','True');
+        """)
+        sale_id = create_sale(
+            self.db, department_id=1, doc_date="2026-12-06", notes="",
+            total_cash=15, total_transfer=5, consignment=False,
+            client="", delivered_to="", cashier="cajero",
+            items=[{"recipe_id":7,"quantity":2,"unit_price":20}],
+            extractions=[{"type":"Caja","amount":3,"notes":"Compra menor"}],
+        )
+        detail = self.db.execute(
+            "SELECT PVenta,Cantidad,Salario FROM legacy__Ventas_Detalle WHERE IdVenta=?",
+            (str(sale_id),)
+        ).fetchone()
+        extraction = self.db.execute(
+            "SELECT Tipo,Cantidad,Observaciones FROM legacy__Ventas_Extracciones WHERE IdVenta=?",
+            (str(sale_id),)
+        ).fetchone()
+        self.assertEqual(float(detail["Salario"]), 4.0)
+        self.assertEqual(extraction["Tipo"], "Caja")
+        self.assertEqual(float(extraction["Cantidad"]), 3.0)
+        update_sale(
+            self.db, sale_id, department_id=1, doc_date="2026-12-07", notes="Modificada",
+            total_cash=10, total_transfer=10, consignment=True,
+            client="Cliente", delivered_to="Receptor", cashier="cajero",
+            items=[{"recipe_id":7,"quantity":1,"unit_price":25}],
+            extractions=[{"type":"Ajuste","amount":2,"notes":""}],
+        )
+        header = self.db.execute("SELECT * FROM legacy__Ventas WHERE IdVenta=?",(str(sale_id),)).fetchone()
+        self.assertEqual(header["Cliente"], "Cliente")
+        self.assertEqual(header["Fecha"], "2026-12-07")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM legacy__Ventas_Detalle WHERE IdVenta=?",(str(sale_id),)).fetchone()[0],1)
+        delete_sale(self.db, sale_id)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM legacy__Ventas WHERE IdVenta=?",(str(sale_id),)).fetchone()[0],0)
+
 
 if __name__ == "__main__":
     unittest.main()
