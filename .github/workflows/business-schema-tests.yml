@@ -22,5 +22,11 @@ jobs:
         run: python -m py_compile space/app/original_cash.py
       - name: Compile application
         run: python -m py_compile space/app/main.py
-      - name: Test schema discovery and cash reconciliation
-        run: python -m unittest discover -s tests -p "test_schema_discovery.py" -v
+      - name: Test original schema discovery
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_discovers_original_legacy_tables_and_fields -v
+      - name: Test equivalent schema and cash reconciliation
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_discovers_equivalent_physical_names_without_fixed_record_values -v
+      - name: Test dynamic procedure playbook
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_playbook_reports_capabilities_from_each_database_without_seed_data -v
+      - name: Test missing optional tables
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_missing_optional_tables_are_reported_not_fabricated -v
