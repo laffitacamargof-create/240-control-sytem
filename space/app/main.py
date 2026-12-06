@@ -1273,7 +1273,17 @@ def original_master_create(master_type: str,payload: MasterDataIn,request: Reque
                 raise ValueError("La tabla o sus campos principales no existen en esta base.")
             table, id_col, label_col = resolved
             if master_type == "red-cajas":
-                raise ValueError("La estructura de esta red de cajas requiere adaptación específica.")
+                if table != "legacy__RedCajas":
+                    raise ValueError("La estructura alternativa de red de cajas requiere adaptación específica.")
+                if not payload.ip.strip() or payload.department_id is None:
+                    raise ValueError("La caja requiere IP y departamento.")
+                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=?", (payload.ip.strip(),)).fetchone():
+                    raise ValueError("La IP ya está en uso.")
+                new_id = int(c.execute("SELECT COALESCE(MAX(CAST(IdCaja AS INTEGER)),0)+1 FROM legacy__RedCajas").fetchone()[0])
+                c.execute("INSERT INTO legacy__RedCajas(IdCaja,Nombre,No,IP,Tipo,Departamento) VALUES(?,?,?,?,?,?)",
+                    (new_id,payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id)))
+                persisted = None
+            else:
             if c.execute(
                 f"SELECT 1 FROM {quote_identifier(table)} WHERE lower(CAST({quote_identifier(label_col)} AS TEXT))=lower(?)",
                 (payload.name.strip(),)
@@ -1301,7 +1311,16 @@ def original_master_update(master_type: str,record_id: int,payload: MasterDataIn
                 raise LookupError("La tabla o sus campos principales no existen en esta base.")
             table, id_col, label_col = resolved
             if master_type == "red-cajas":
-                raise ValueError("La estructura de esta red de cajas requiere adaptación específica.")
+                if table != "legacy__RedCajas":
+                    raise ValueError("La estructura alternativa de red de cajas requiere adaptación específica.")
+                if payload.department_id is None or not payload.ip.strip():
+                    raise ValueError("La caja requiere IP y departamento.")
+                if c.execute("SELECT 1 FROM legacy__RedCajas WHERE IP=? AND CAST(IdCaja AS INTEGER)<>?",
+                             (payload.ip.strip(),record_id)).fetchone():
+                    raise ValueError("La IP ya está en uso.")
+                c.execute("UPDATE legacy__RedCajas SET Nombre=?,No=?,IP=?,Tipo=?,Departamento=? WHERE CAST(IdCaja AS INTEGER)=?",
+                    (payload.name.strip(),payload.number,payload.ip.strip(),payload.kind,str(payload.department_id),record_id))
+            else:
             if not c.execute(
                 f"SELECT 1 FROM {quote_identifier(table)} WHERE CAST({quote_identifier(id_col)} AS INTEGER)=?",
                 (record_id,)
