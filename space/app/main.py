@@ -17,7 +17,7 @@ from .original_cash import cash_register_reconciliation
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
-from .schema_adapter import build_database_playbook
+from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1137,6 +1137,19 @@ def module_detail(module_id: str):
     available = {t["name"] for t in legacy_tables()}
     module["available_tables"] = [t for t in module["tables"] if t in available]
     module["pending_tables"] = [t for t in module["tables"] if t not in available]
+    # Resolve the two primary nomenclators by semantic schema, so equivalent
+    # CAB variants still expose the same module even when table names differ.
+    semantic_by_module = {"departamentos":"departments","familias":"families",
+                          "unidades":"units","productos":"products"}
+    semantic = semantic_by_module.get(module_id)
+    if semantic:
+        with db() as connection:
+            entity = inspect_business_schema(connection)["entities"].get(semantic)
+            if entity:
+                physical_name = entity["table"].removeprefix("legacy__")
+                if physical_name not in module["available_tables"]:
+                    module["available_tables"].append(physical_name)
+                module["pending_tables"] = [t for t in module["pending_tables"] if t not in module["available_tables"]]
     return module
 
 @app.get("/api/original/products")
@@ -1191,16 +1204,51 @@ def original_product_delete(code: int, request: Request):
     persist_database(getattr(request.state, "supabase_token", None))
     return {"success":True,"persisted":PERSISTENCE_STATUS.get("saved",False)}
 
+def _master_schema_entity(connection, master_type: str):
+    mapping = {
+        "departamentos": ("departments", ("IdDpto","IdDepartamento","Id","DepartmentId"), ("Departamento","Nombre","Name")),
+        "familias": ("families", ("IdFamilia","Id","FamilyId"), ("Familia","Nombre","Name")),
+        "unidades": ("units", ("IdUM","IdUnidad","Id","UnitId"), ("UM","Unidad","Nombre","Name")),
+        "razones-gastos": ("expense_reasons", ("IdRazon","Id","ReasonId"), ("Razon","Razón","Nombre","Name")),
+        "red-cajas": (None, ("IdCaja","Id","RegisterId"), ("Nombre","Name"))
+    }
+    if master_type not in mapping:
+        raise HTTPException(404, "Clasificador no encontrado.")
+    semantic, id_candidates, label_candidates = mapping[master_type]
+    schema = inspect_business_schema(connection)
+    entity = schema["entities"].get(semantic) if semantic else None
+    if entity is None:
+        aliases = {"red-cajas": ("RedCajas","RedCaja","CashRegisters")}
+        for candidate in aliases.get(master_type, ()):
+            table = "legacy__" + candidate
+            if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                from .schema_adapter import _columns
+                entity = {"table": table, "columns": _columns(connection, table)}
+                break
+    if not entity:
+        return None
+    columns = entity["columns"]
+    def find(candidates):
+        for candidate in candidates:
+            actual = columns.get(re.sub(r"[^a-z0-9]", "", candidate.casefold()))
+            if actual:
+                return actual
+        return None
+    id_col, label_col = find(id_candidates), find(label_candidates)
+    if not id_col or not label_col:
+        return None
+    return entity["table"], id_col, label_col
+
 @app.get("/api/original/master/{master_type}")
 def original_master_list(master_type: str):
-    config={"departamentos":("Departamentos","IdDpto"),"familias":("Familias","IdFamilia"),
-            "unidades":("UM","IdUM"),"razones-gastos":("RazonGastos","IdRazon"),
-            "red-cajas":("RedCajas","IdCaja")}
-    if master_type not in config: raise HTTPException(404,"Clasificador no encontrado.")
-    table,id_col=config[master_type]
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone(): return []
-        return [dict(x) for x in c.execute(f'SELECT * FROM legacy__{table} ORDER BY CAST("{id_col}" AS INTEGER)')]
+        resolved = _master_schema_entity(c, master_type)
+        if not resolved:
+            return []
+        table, id_col, _label_col = resolved
+        return [dict(x) for x in c.execute(
+            f"SELECT * FROM {quote_identifier(table)} ORDER BY CAST({quote_identifier(id_col)} AS INTEGER)"
+        )]
 
 @app.post("/api/original/master/{master_type}",status_code=201)
 def original_master_create(master_type: str,payload: MasterDataIn,request: Request):
@@ -1905,9 +1953,14 @@ def original_stock(department: int | None = None, code: int | None = None, activ
 @app.get("/api/original/departments")
 def original_departments():
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Departamentos'").fetchone():
+        resolved = _master_schema_entity(c, "departamentos")
+        if not resolved:
             return []
-        return [dict(r) for r in c.execute('SELECT IdDpto AS id, Departamento AS name FROM legacy__Departamentos ORDER BY IdDpto')]
+        table, id_col, label_col = resolved
+        return [dict(r) for r in c.execute(
+            f"SELECT {quote_identifier(id_col)} AS id, {quote_identifier(label_col)} AS name "
+            f"FROM {quote_identifier(table)} ORDER BY CAST({quote_identifier(id_col)} AS INTEGER)"
+        )]
 
 @app.get("/api/legacy/status")
 def legacy_status():
