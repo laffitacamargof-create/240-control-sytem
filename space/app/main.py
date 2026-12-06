@@ -536,9 +536,8 @@ async def require_original_user(request: Request, call_next):
                 if request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
                     try:
                         tenant_ready = ensure_business_database_loaded(str(user["selected_business_id"]), user["supabase_token"])
-                        demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
-                        if str(user["selected_business_id"]) == demo_id and not tenant_ready:
-                            return JSONResponse({"detail":"Los datos del negocio de demostración aún no están disponibles. Se reintentará automáticamente."}, status_code=503)
+                        if not tenant_ready:
+                            return JSONResponse({"detail":"Los datos de este negocio aún no están restaurados. La aplicación seguirá intentando recuperarlos automáticamente."}, status_code=503)
                     except Exception:
                         return JSONResponse({"detail":"No se pudo restaurar automáticamente la base de datos de este negocio. Se reintentará al recuperar el servicio."}, status_code=503)
             elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
