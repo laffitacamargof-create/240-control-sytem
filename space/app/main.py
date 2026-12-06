@@ -42,7 +42,7 @@ def _download_business_cab(business_id: str):
 
     repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
     token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
-    demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "").strip()
+    demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0").strip()
     if not repo_id or not token:
         return ACCESS_DB_PATH if business_id == demo_id and ACCESS_DB_PATH.is_file() else None
 
@@ -198,25 +198,14 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
 
 @app.on_event("startup")
 def startup():
-    """Initialize the currently configured SQLite file and import the Access source.
+    """Initialize only the platform control database.
 
-    Do not use a process-wide one-shot flag here: tests, worker reconfiguration and
-    recovery can point DB_PATH at a different SQLite file in the same process.
-    init_db() is idempotent, and import_access() uses the source fingerprint stored
-    in each SQLite database to avoid re-importing unchanged Access data.
+    The original Access CAB is tenant data, not trunk/platform data. It is
+    imported lazily into the designated demonstration business when that
+    business is first selected; other chains and businesses never inherit it.
     """
-    global LEGACY_IMPORT_STATUS
     init_db()
-    try:
-        with db() as connection:
-            LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, connection)
-    except Exception as exc:
-        LEGACY_IMPORT_STATUS = {
-            "available": ACCESS_DB_PATH.is_file(),
-            "path": str(ACCESS_DB_PATH),
-            "imported": False,
-            "error": str(exc),
-        }
+
 
 class OriginalProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
