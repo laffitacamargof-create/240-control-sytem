@@ -117,7 +117,7 @@ internal sealed class LegacyPosReader
         var transfer = Sum(connection, "SELECT Sum(TotalTransferencia) FROM POS");
         cash -= Sum(connection, "SELECT Sum(TotalEfectivo) FROM POS_Devolucion2");
         transfer -= Sum(connection, "SELECT Sum(TotalTransferencia) FROM POS_Devolucion2");
-        var cashier = TryScalar(connection, "SELECT TOP 1 Cajero FROM Config");
+        var cashier = Convert.ToString(TryScalar(connection, "SELECT TOP 1 Cajero FROM Config")) ?? "";
         return new CajaResult(caja.Number, "Access POS", cash, transfer, cashier, items.Select(x => new PulledItem(x.Key, x.Value.Quantity, x.Value.UnitPrice)).ToArray());
     }
 
