@@ -1,5 +1,6 @@
 import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess, hmac
 from pathlib import Path
+from threading import Lock
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -24,6 +25,8 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "controlsystem240.sqlite3"
 _REQUEST_DB_PATH = ContextVar("cs240_request_db_path", default=None)
 _RESTORED_BUSINESSES = set()
+_BUSINESS_RESTORE_LOCKS = {}
+_BUSINESS_RESTORE_LOCKS_GUARD = Lock()
 _BUSINESS_DATA_SOURCES = {}
 def active_db_path():
     return _REQUEST_DB_PATH.get() or DB_PATH
@@ -410,7 +413,7 @@ def _business_legacy_data_ready() -> bool:
         return actual_tables >= expected_public_tables
 
 
-def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
+def _ensure_business_database_loaded_unlocked(business_id: str, session_token: str | None = None):
     """Restore the selected tenant automatically whenever its local data is absent or incomplete."""
     global LEGACY_IMPORT_STATUS
     business_id = str(uuid.UUID(str(business_id)))
@@ -488,6 +491,16 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
             }
         PERSISTENCE_STATUS["restored"] = False
     return ready
+
+
+def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
+    """Serialize recovery attempts so startup and the 30-second watcher cannot race."""
+    normalized_id = str(uuid.UUID(str(business_id)))
+    with _BUSINESS_RESTORE_LOCKS_GUARD:
+        restore_lock = _BUSINESS_RESTORE_LOCKS.setdefault(normalized_id, Lock())
+    with restore_lock:
+        return _ensure_business_database_loaded_unlocked(normalized_id, session_token)
+
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
