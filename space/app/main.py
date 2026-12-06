@@ -17,6 +17,7 @@ from .original_cash import cash_register_reconciliation
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
+from .schema_adapter import build_database_playbook
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1478,6 +1479,13 @@ def original_cash_reconciliation(date_from: str | None = None, date_to: str | No
         raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     with db() as c:
         return cash_register_reconciliation(c, date_from, date_to)
+
+
+@app.get("/api/original/database/playbook")
+def original_database_playbook():
+    """Describe how the original business procedures map to the selected database."""
+    with db() as c:
+        return build_database_playbook(c)
 
 
 @app.get("/api/original/pos")
