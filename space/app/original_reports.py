@@ -176,7 +176,7 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
     joins = """FROM legacy__Ventas v
       JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-      LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(""" + dept_expr + """) AS TEXT)"""
+      LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(""" + dept_expr + """ AS TEXT)"""
     family_expr = "NULL"
     if family_id and _has(c, "Familias"):
         joins += f' LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{_quoted(family_id)} AS TEXT)'
