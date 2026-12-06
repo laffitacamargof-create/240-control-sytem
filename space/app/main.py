@@ -14,7 +14,7 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
 from .original_cash import cash_register_reconciliation
-from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
+from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
 from .schema_adapter import build_database_playbook, inspect_business_schema, quote_identifier, resolve_master_entity
@@ -1907,6 +1907,43 @@ def original_sale_create(payload: SaleCreateOriginalIn, request: Request):
             raise HTTPException(400,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":sale_id,"status":"draft","amount":round(total,2),"persisted":persisted}
+
+
+@app.put("/api/original/sales/{sale_id}")
+def original_sale_update(sale_id: int, payload: SaleCreateOriginalIn, request: Request):
+    with db() as c:
+        recipes={int(float(x["IdCartaTecnica"])):x for x in list_recipes(c)}
+        total=sum(float((item.unit_price if item.unit_price is not None else recipes.get(item.recipe_id,{}).get("PVenta",0)) or 0)*item.quantity for item in payload.items)
+        cash=payload.total_cash if payload.total_cash is not None else total
+        transfer=payload.total_transfer if payload.total_transfer is not None else max(0,total-cash)
+        if cash+transfer>total+0.01:
+            raise HTTPException(400,"Los pagos superan el importe de la venta.")
+        user=getattr(request.state,"current_user",None) or {}
+        try:
+            update_sale(c,sale_id,department_id=payload.department_id,doc_date=payload.date or "",
+                notes=payload.notes,total_cash=cash,total_transfer=transfer,
+                consignment=payload.consignment,client=payload.client,delivered_to=payload.delivered_to,
+                cashier=user.get("username","web"),items=[x.model_dump() for x in payload.items],
+                extractions=[x.model_dump() for x in payload.extractions])
+        except LookupError as exc:
+            raise HTTPException(404,str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"status":"draft","amount":round(total,2),"persisted":persisted}
+
+
+@app.delete("/api/original/sales/{sale_id}")
+def original_sale_delete(sale_id: int, request: Request):
+    try:
+        with db() as c:
+            delete_sale(c,sale_id)
+    except LookupError as exc:
+        raise HTTPException(404,str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    persisted=persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":sale_id,"deleted":True,"persisted":persisted}
 
 @app.post("/api/original/sales/{sale_id}/post")
 def original_sale_post(sale_id: int, request: Request):
