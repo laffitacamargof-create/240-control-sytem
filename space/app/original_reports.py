@@ -5,6 +5,24 @@ from .original_logic import calculate_stock
 def _has(c, name: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+name,)).fetchone() is not None
 
+def ipv_report(c):
+    """Reproduce the original IPV catalog columns and active technical-card selection."""
+    if not _has(c, "Familias") or not _has(c, "CartasTecnicas"):
+        return []
+    rows = c.execute("""
+      SELECT printf('%02d', CAST(f.IdFamilia AS INTEGER)) || ' - ' || f.Familia AS Familia,
+        r.Codigo AS Codigo, r.Nombre AS Nombre,
+        '' AS Inicio, '' AS Entrada, '' AS Salida, '' AS Total, '' AS Final,
+        '' AS Venta, r.PVenta AS Precio, '' AS Importe
+      FROM legacy__Familias f
+      INNER JOIN legacy__CartasTecnicas r
+        ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
+      WHERE lower(CAST(COALESCE(r.Activa, '') AS TEXT)) IN ('true','1','-1','yes')
+      ORDER BY CAST(r.Codigo AS INTEGER), r.Codigo
+    """).fetchall()
+    return [dict(row) for row in rows]
+
+
 def sales_period(c, year=None, month=None, department_id=None, product_id=None):
     if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
         return []
