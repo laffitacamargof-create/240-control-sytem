@@ -81,10 +81,12 @@ jobs:
           html = open('space/static/index.html', encoding='utf-8').read()
           panel = open('space/static/platform.html', encoding='utf-8').read()
           scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
-          scripts += re.findall(r'<script>(.*?)</script>', panel, re.S)
+          panel_scripts = re.findall(r'<script>(.*?)</script>', panel, re.S)
           open('/tmp/controlsystem240.js', 'w', encoding='utf-8').write('\n'.join(scripts))
+          open('/tmp/controlsystem240-panel.js', 'w', encoding='utf-8').write('\n'.join(panel_scripts))
           PY
           node --check /tmp/controlsystem240.js
+          node --check /tmp/controlsystem240-panel.js
 
       - name: Validate Android PWA assets
         run: |
