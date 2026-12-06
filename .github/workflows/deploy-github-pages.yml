@@ -23,12 +23,20 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - name: Checkout this reconstruction branch
         uses: actions/checkout@v4
         with:
           ref: rebuild/logica-empresarial-vercel-alternativa
           fetch-depth: 1
+      - name: Configure and enable GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Build the current static interface
         env:
           BUILD_SHA: ${{ github.sha }}
