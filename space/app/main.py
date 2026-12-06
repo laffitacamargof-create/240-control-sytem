@@ -958,38 +958,14 @@ def get_desktop_bridge_command(command_id: uuid.UUID, request: Request):
 
 @app.get("/api/desktop/bridge/latest")
 def get_latest_desktop_bridge_snapshot(request: Request, department_id: int | None = None):
-    """Return the last completed POS read saved for this business.
-
-    This is a cached read model: it remains available when every POS computer
-    and the Windows bridge are offline. The timestamp is always exposed so
-    clients cannot mistake an old snapshot for live data.
-    """
+    """Return the last completed POS read saved for this business, even offline."""
     business_id = _bridge_business_id(request)
-    with db() as c:
-        if department_id is not None:
-            row = c.execute("""SELECT id,result_json,payload_json,updated_at
-                FROM desktop_bridge_commands
-                WHERE business_id=? AND command_type='pull_pos_sales' AND status='completed'
-                  AND CAST(json_extract(payload_json,'$.department_id') AS INTEGER)=?
-                ORDER BY updated_at DESC LIMIT 1""", (business_id, department_id)).fetchone()
-        else:
-            row = c.execute("""SELECT id,result_json,payload_json,updated_at
-                FROM desktop_bridge_commands
-                WHERE business_id=? AND command_type='pull_pos_sales' AND status='completed'
-                ORDER BY updated_at DESC LIMIT 1""", (business_id,)).fetchone()
-    if not row:
-        raise HTTPException(404, "Todavía no existe una lectura de cajas guardada para este negocio/departamento.")
-    result = json.loads(row["result_json"] or "{}")
-    payload = json.loads(row["payload_json"] or "{}")
-    stamp = row["updated_at"]
+    from app.desktop_bridge_cache import latest_pos_snapshot
     try:
-        age_seconds = max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(stamp)).total_seconds()))
-    except (TypeError, ValueError):
-        age_seconds = None
-    return {"id": row["id"], "status": "cached", "department_id": payload.get("department_id"),
-            "caja_ids": payload.get("caja_ids", []), "snapshot_at": stamp,
-            "age_seconds": age_seconds, "is_stale": age_seconds is None or age_seconds > 900,
-            "source": "last_completed_desktop_pos_read", "result": result}
+        with db() as c:
+            return latest_pos_snapshot(c, business_id, department_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/desktop/bridge/agent/commands")
