@@ -5,12 +5,15 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock, Thread
 
 import httpx
 
 SOURCE_URL = "https://eltoque.com/tasas-de-cambio-cuba"
 SOURCE_FALLBACK_URL = "https://eltoque.com/"
 SOURCE_URLS = (SOURCE_URL, SOURCE_FALLBACK_URL)
+_initial_refresh_guard = Lock()
+_initial_refresh_started = False
 CACHE_PATH = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data")) / "eltoque_rates.json"
 _state = {
     "source": SOURCE_URL, "usd_cup": None, "eur_cup": None,
@@ -133,7 +136,17 @@ def refresh_once():
 
 
 def load_cache():
+    """Load the durable quote and fetch once on startup if no valid cache exists."""
+    global _initial_refresh_started
     _read_cache()
+    if _state.get("usd_cup") and _state.get("eur_cup"):
+        return
+    with _initial_refresh_guard:
+        if _initial_refresh_started:
+            return
+        _initial_refresh_started = True
+        # Do not hold up the web server startup while elTOQUE is responding.
+        Thread(target=refresh_once, name="cs240-eltoque-initial-fetch", daemon=True).start()
 
 
 def get_rates():
