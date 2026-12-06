@@ -327,9 +327,10 @@ async function init(){
  try{
   const health=await api('health');
   try{const auth=await api('auth/me');if(auth.user){safeLocalSet('cs240_offline_session_active','1');$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';if(auth.user.selected_business_id){sessionStorage.setItem('cs240_business_id',auth.user.selected_business_id);safeLocalSet('cs240_last_business_id',auth.user.selected_business_id)}};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  // Ensure the selected business database is available before loading dashboard data.
+  const restored=await ensureDatabaseReady();
   const [dash,menu]=await Promise.all([api('dashboard'),api('modules')]);
-  const restored=await api('legacy/status');
-  lastAutoRestoreFingerprint=restored.available&&restored.imported?(restored.database_fingerprint||restored.sha256||restored.imported_at||'ready'):'missing';
+  lastAutoRestoreFingerprint=restored.database_fingerprint||restored.sha256||restored.imported_at||'ready';
   $('connection').textContent=restored.available&&restored.imported
    ?'Servidor conectado · base de datos restablecida automáticamente ('+restored.table_count+' tablas)'
    :'Servidor conectado · restauración de datos pendiente';
@@ -368,6 +369,23 @@ async function init(){
   $('footerDb').textContent='Base de datos interna · negocio activo';
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
  }catch(e){$('connection').textContent='Error de conexión: '+e.message}
+}
+async function ensureDatabaseReady(){
+ let status=await api('legacy/status');
+ if(status.available&&status.imported)return status;
+ $('connection').textContent='Base de datos pendiente. Recuperándola automáticamente…';
+ $('moduleInfo').textContent='Preparando los datos del negocio antes de abrir el módulo…';
+ // Only attempt remote restore when the selected business has no imported DB.
+ try{await api('admin/database/restore',{method:'POST'});}
+ catch(restoreError){
+  status=await api('legacy/status');
+  if(!(status.available&&status.imported))throw new Error('No se pudo recuperar automáticamente la base de datos de este negocio. '+restoreError.message);
+ }
+ status=await api('legacy/status');
+ if(!status.available||!status.imported)throw new Error('La base de datos todavía no está disponible. El sistema seguirá reintentando automáticamente.');
+ lastAutoRestoreFingerprint=status.database_fingerprint||status.sha256||status.imported_at||'ready';
+ $('connection').textContent='Servidor conectado · base de datos disponible ('+status.table_count+' tablas)';
+ return status;
 }
 function closeAllMenus(){document.querySelectorAll('#menubar .menu[open]').forEach(menu=>{menu.open=false;});}
 function renderMenus(){
@@ -440,6 +458,7 @@ function applyReportFilters(){
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
  try{
+  await ensureDatabaseReady();
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('reportFilterBar').style.display='none';$('salesChartControls').style.display='none';$('salesChartPanel').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
@@ -728,7 +747,7 @@ async function loadTable(){
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);if(['ventas-periodo','top-ventas'].includes(type))loadSalesChart();return;
+    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);if(['ventas-periodo','top-ventas'].includes(type))await loadSalesChart();return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=100000');
