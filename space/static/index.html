@@ -324,27 +324,50 @@ tr:hover td{background:#f1f6ff}
 .currency-panel input,.currency-panel select{min-height:36px;min-width:110px;max-width:100%;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--input,#fff);color:var(--ink,#172536)}
 .currency-panel strong{display:block;font-size:22px;margin:12px 0;color:var(--accent,#173b5b)}
 .currency-panel p{font-size:11px;line-height:1.45;margin-bottom:0}
+.settings-open{margin-left:8px;display:none;border-radius:9px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;padding:8px 14px;font-weight:700;cursor:pointer}
+.settings-view{display:none;position:fixed;inset:0;z-index:120;background:var(--surface,#fff);color:var(--ink,#172536);overflow:auto;padding:clamp(16px,3vw,34px)}
+.settings-view.is-open{display:block}
+.settings-view-head{display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:1100px;margin:0 auto 26px;padding-bottom:20px;border-bottom:1px solid var(--line,#e4eaf1)}
+.settings-view-head h1{margin:5px 0;font-size:clamp(24px,4vw,34px);color:var(--ink,#172536)}
+.settings-view-head p,.settings-view-kicker{margin:0;color:var(--muted,#718096);font-size:12px}
+.settings-view-kicker{font-weight:800;letter-spacing:.12em}
+.settings-back{height:42px;white-space:nowrap}
+.settings-view-body{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.settings-card{border:1px solid var(--line,#e4eaf1);border-radius:14px;background:var(--surface,#fff);padding:20px;display:flex;flex-direction:column;align-items:stretch;gap:12px;box-shadow:var(--shadow,0 8px 24px #10243b0a)}
+.settings-card h2{font-size:14px;margin:0 0 4px;color:var(--ink,#172536)}
+.settings-card>label{font-size:12px;font-weight:700;color:var(--muted,#718096)}
+.settings-card select{width:100%;min-height:40px;border:1px solid var(--line,#cbd5e1);border-radius:8px;padding:8px;background:var(--surface,#fff);color:var(--ink,#172536)}
+.settings-card button{min-height:42px;border:1px solid var(--line,#dce4ee);border-radius:9px;padding:9px 12px;background:var(--soft,#f7f9fc);color:var(--ink,#26384d);font-weight:650;text-align:left;cursor:pointer}
+.settings-card button:hover{background:#edf4ff;border-color:#b9cef0}
+.settings-card .settings-scope{display:flex;align-items:center;gap:8px}
+.settings-card .settings-scope input{width:16px;height:16px}
+.settings-note{font-size:12px;line-height:1.55;color:var(--muted,#718096);margin:3px 0 0}
+@media(max-width:650px){.settings-view{padding:14px}.settings-view-head{align-items:flex-start;flex-direction:column}.settings-back{width:100%}.settings-view-body{grid-template-columns:1fr}.settings-card{padding:16px}}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button><details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
- <div class="settings-caption">PERSONALIZACIÓN</div>
- <label for="themeSelect">Tema de interfaz</label>
- <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
- <label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
- <label for="settingsScope">Guardar configuración en</label>
- <select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
- <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
- <div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
- <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.1/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
- <a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.0/app-debug.apk" target="_blank" rel="noopener">Descargar APK Android (beta)</a>
- <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
- <div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
- <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
- <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
- <p class="settings-note">La sincronización de data.CAB se realiza desde el equipo Windows vinculado. La interfaz web permite consultar y administrar el negocio.</p>
-</div></details></header>
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button><button class="logout settings-open" id="settingsOpenButton" type="button" onclick="openSettingsView()">Ajustes</button></header>
+<section class="settings-view" id="settingsView" aria-label="Ajustes" aria-hidden="true">
+ <div class="settings-view-head"><div><div class="settings-view-kicker">240 CONTROL SYSTEM</div><h1>Ajustes</h1><p>Configuración del negocio, conexiones y administración</p></div><button class="btn settings-back" type="button" onclick="closeSettingsView()">← Volver a la aplicación</button></div>
+ <div class="settings-view-body">
+  <section class="settings-card"><h2>Personalización</h2>
+   <label for="themeSelect">Tema de interfaz</label>
+   <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
+   <label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
+   <label for="settingsScope">Guardar configuración en</label><select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena</option></select>
+   <button type="button" id="resetBusinessSettings">Restablecer configuración del negocio</button>
+  </section>
+  <section class="settings-card"><h2>Dispositivos y conexiones</h2>
+   <button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio / Sincronizador</button>
+   <button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
+   <p class="settings-note">La sincronización de data.CAB se realiza desde el equipo Windows vinculado. La aplicación web comparte la lógica, las cuentas y los datos del negocio.</p>
+  </section>
+  <section class="settings-card"><h2>Cuenta y administración</h2>
+   <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
+   <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
+  </section>
+ </div>
+</section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -447,7 +470,7 @@ async function init(){
    const resetButton=$('resetBusinessSettings');if(resetButton)resetButton.disabled=!canManageBusiness;
    const scope=$('settingsScope');if(scope){const chainOption=[...scope.options].find(o=>o.value==='chain');if(chainOption)chainOption.disabled=!canManageChain;if(!canManageChain)scope.value='business'}
   }catch(e){try{businessSettings=JSON.parse(localStorage.getItem('cs240_settings_business_'+String(activeBusinessId))||'{}')}catch(_e){}}
-  applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';$('settingsOpenButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
@@ -710,11 +733,12 @@ function renderProductTable(rows){
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
  const body=page.map(r=>'<tr>'+
-  '<td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.family)+'</td>'+
-  '<td>'+esc(r.stock_total)+'</td><td>'+esc(r.stock_min)+'</td><td>'+esc(r.unit_cost)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
+  '<td>'+esc(String(r.family_id??'').padStart(2,'0')+' - '+(r.family||''))+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td>'+
+  '<td>'+esc(r.unit_cost)+'</td><td>'+esc(r.stock_min)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
+  '<td>'+esc(r.stock_total)+'</td>'+
   '<td>'+esc((r.departments||[]).map(d=>d.department+': '+d.stock).join(' · '))+'</td>'+
   '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th><th>Existencia por departamento</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr><th>Familia</th><th>Código</th><th>Descripción</th><th>UM</th><th>PCosto</th><th>StockMin</th><th>Activo</th><th>Existencia total</th><th>Existencia por departamento</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editProduct(code){
  try{
@@ -1290,12 +1314,21 @@ async function postDocument(type,id){
 }
 function pageBy(n){if(tableLoading)return;const pages=Math.max(1,Math.ceil(totalRows/pageSize));const next=Math.min(Math.max(0,offset+Math.sign(Number(n)||0)*pageSize),(pages-1)*pageSize);if(next===offset)return;offset=next;loadTable();}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
-function toggleSettingsMenu(){
- const menu=$('settingsMenu');
- if(!menu)return;
- menu.open=!menu.open;
- if(menu.open){menu.scrollIntoView({behavior:'smooth',block:'nearest'});const first=menu.querySelector('#themeSelect');if(first)setTimeout(()=>first.focus(),80)}
+function openSettingsView(){
+ const view=$('settingsView');if(!view)return;
+ view.classList.add('is-open');view.setAttribute('aria-hidden','false');
+ document.body.style.overflow='hidden';
+ $('settingsOpenButton')?.setAttribute('aria-expanded','true');
+ $('themeSelect')?.focus();
 }
+function closeSettingsView(){
+ const view=$('settingsView');if(!view)return;
+ view.classList.remove('is-open');view.setAttribute('aria-hidden','true');
+ document.body.style.overflow='';
+ $('settingsOpenButton')?.setAttribute('aria-expanded','false');
+ $('settingsOpenButton')?.focus();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('settingsView')?.classList.contains('is-open'))closeSettingsView()});
 function showHome(){
  tableLoadSequence++;tableLoading=false;syncPaginationControls();$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null;applySectionTheme()}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
