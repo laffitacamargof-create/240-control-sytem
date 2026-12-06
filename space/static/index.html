@@ -673,7 +673,7 @@ function renderDocumentTable(type,rows,columns){
   let action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
   if(type==='sales'){
    const consignation=['true','1','-1','yes'].includes(String(r.Consignacion).toLowerCase());
-   if(!posted)action+=' <button class="actionbtn" onclick="editSale('+Number(id)+')">Modificar</button> <button class="actionbtn" onclick="deleteSale('+Number(id)+')">Eliminar</button>';
+   if(!posted)action+=' <button class="actionbtn" onclick="checkSaleStock('+Number(id)+')">Comprobar existencia</button> <button class="actionbtn" onclick="editSale('+Number(id)+')">Modificar</button> <button class="actionbtn" onclick="deleteSale('+Number(id)+')">Eliminar</button>';
    if(consignation)action+=' <button class="actionbtn" onclick="paySale('+Number(id)+')">Pagar</button>';
    action+=' <button class="actionbtn" onclick="viewSale('+Number(id)+')">Ver</button>';
   }
@@ -1393,6 +1393,14 @@ async function submitEditor(e){
   $('moduleInfo').textContent=(actionType==='usuarios'||actionType==='usuarios-edit'?'Usuario guardado. ':'Documento guardado. ')+'Persistencia: '+syncLabel;
   loadTable();
  }catch(err){$('moduleInfo').textContent='No se pudo guardar: '+err.message}
+}
+async function checkSaleStock(id){
+ try{
+  const result=await api('original/sales/'+id+'/stock-check');
+  if(result.can_post){alert('La venta '+id+' tiene existencia suficiente en todos los departamentos.');return}
+  const detail=result.shortages.map(x=>x.department+' · '+x.code+' '+x.product+': requiere '+Number(x.required).toFixed(4)+', disponible '+Number(x.available).toFixed(4)+', faltante '+Number(x.shortage).toFixed(4)).join('\\n');
+  alert('No se puede inventariar la venta '+id+'.\\nProductos con existencia insuficiente:\\n'+detail);
+ }catch(e){$('moduleInfo').textContent='No se pudo comprobar la existencia: '+e.message}
 }
 async function editSale(id){await openEditor(id)}
 async function deleteSale(id){
