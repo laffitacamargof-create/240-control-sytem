@@ -505,7 +505,7 @@ async function init(){
   console.error('CS240 init failed:',e);
  }
 }
-const REPORT_FILTER_TYPES=['ventas-periodo','compras-periodo','salidas-periodo','top-ventas','ventas-periodo-detallado'];
+const REPORT_FILTER_TYPES=['ventas','ventas-periodo','compras-periodo','salidas-periodo','top-ventas','ventas-periodo-detallado'];
 async function getAllLegacyRows(table){
  const rows=[];let offset=0,result;
  do{result=await api('legacy/tables/'+table+'?limit=250&offset='+offset);rows.push(...(result.rows||[]));offset+=result.limit||250}
@@ -912,11 +912,12 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
     renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
-    let rows=await api('original/sales?limit=100000');
+    const filters=reportFilterQuery('ventas');
+    let rows=await api('original/sales?limit=100000'+(filters?'&'+filters:''));
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
 
-    renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
+    renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Consignacion','Pagado','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
     let rows=await api('original/receipts?limit=100000');
@@ -1157,7 +1158,7 @@ async function openEditor(recordId=null){
       '<div><label>Cliente</label><input id="eClient"></div><div><label>Entregado a</label><input id="eDelivered"></div>'+
       '<div class="wide"><label>Extracciones · Tipo / Importe / Observaciones</label><div id="eSaleExtractions"></div><button type="button" class="actionbtn" id="addSaleExtraction">Añadir extracción</button><div class="editorhint">Las extracciones se descuentan del total neto de la venta, como en el formulario original.</div><strong id="eSaleExtractionTotal">Extracciones: 0,00 · Total neto: 0,00</strong></div>'+
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
-      '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El sistema valida existencias de todos los ingredientes de las cartas técnicas antes de descontarlas.</div></div>';
+      '<div class="wide"><label><input id="ePostNow" type="checkbox" style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El borrador se conserva sin afectar existencias hasta confirmar Inventariar, como en el formulario original.</div></div>';
     $('addSalesLine').addEventListener('click',()=>addSaleLine());
     $('addSaleExtraction').addEventListener('click',()=>addSaleExtraction());
     $('eCash').addEventListener('input',()=>{$('eCash').dataset.manual='1'});
