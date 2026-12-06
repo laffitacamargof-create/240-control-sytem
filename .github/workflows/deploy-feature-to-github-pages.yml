@@ -1,12 +1,14 @@
 name: Publish Control System 240 feature interface to GitHub Pages
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/deploy-feature-to-github-pages.yml"
   workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Deploy 240 Control System to Hugging Face
+    types:
+      - completed
+    branches:
+      - fix/restore-original-reports-settings
 
 permissions:
   contents: read
@@ -17,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout feature implementation without merging it into main
