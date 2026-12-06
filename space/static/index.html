@@ -1149,6 +1149,7 @@ async function checkAutomaticRestore(){
    void refreshCurrent();
   }
  }catch(error){
+  if(lastAutoRestoreFingerprint===null)lastAutoRestoreFingerprint='missing';
   $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 30 segundos…';
  }finally{
   clearTimeout(timeout);
