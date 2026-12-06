@@ -354,7 +354,7 @@ function renderDocumentTable(type,rows,columns){
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
   const action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
-  return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\\''+type+'\\','+Number(id)+')">Ver detalle</button> '+action+'</td></tr>';
+  return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\''+type+'\','+Number(id)+')">Ver detalle</button> '+action+'</td></tr>';
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
