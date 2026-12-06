@@ -1334,7 +1334,7 @@ async function openEditor(recordId=null){
       '<div class="wide"><label>Observaciones</label><textarea id="eNotes" rows="2"></textarea></div>'+
       '<div class="wide"><label><input id="ePostNow" type="checkbox" checked style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">Se validan y descuentan los ingredientes de la carta técnica.</div></div>';
   }else if(editorType==='cartas-tecnicas'){
-    const [recipes,products,deps,families]=await Promise.all([api('original/recipes'),api('original/products?active=true'),api('original/departments'),api('legacy/tables/Familias?limit=200')]);
+    const [recipes,products,deps,families]=await Promise.all([api('original/recipes'),api('original/products?active=true'),api('original/departments'),api('original/master/familias')]);
     recipeCatalog={products,departments:deps};editRecipeId=null;$('editorTitle').textContent='Nueva carta técnica';
     const next=String(Math.max(0,...recipes.map(x=>Number(x.Codigo)||0))+1).padStart(6,'0');
     body.innerHTML='<div><label>Código</label><input id="eRecipeCode" value="'+next+'" required></div>'+
