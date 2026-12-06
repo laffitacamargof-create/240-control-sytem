@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -111,11 +112,13 @@ internal sealed class BridgeForm : Form
             using var response = await test.GetAsync(new Uri(server, "/api/desktop/bridge/agent/commands?limit=1"));
             if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"El servidor rechazó el token ({(int)response.StatusCode}).");
             SaveSettings();
+            var token = _token.Text.Trim();
+            var cabPath = _cab.Text.Trim();
             _worker = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
             _start.Enabled = false;
             _stop.Enabled = true;
             _status.Text = "Conectado. Esperando solicitudes…";
-            _ = Task.Run(() => RunLoopAsync(server, _worker.Token));
+            _ = Task.Run(() => RunLoopAsync(server, token, cabPath, _worker.Token));
         }
         catch (Exception ex)
         {
