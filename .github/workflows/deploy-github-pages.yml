@@ -1,49 +1,76 @@
-name: Deploy Control System 240 interface to GitHub Pages
+name: Deploy Paso 7 reconstruction to GitHub Pages
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "space/static/**"
-      - "index.html"
+      - "space/app/**"
+      - "tests/**"
       - ".github/workflows/deploy-github-pages.yml"
 
 permissions:
   contents: read
 
+# Only the newest commit is allowed to publish. A newer push cancels an older
+# build/deploy so the public Pages site cannot roll back to a previous commit.
 concurrency:
-  group: cs240-github-pages
+  group: cs240-paso7-github-pages
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout deployment branch
+      - name: Checkout this reconstruction branch
         uses: actions/checkout@v4
-      - name: Build static interface only
+        with:
+          ref: rebuild/logica-empresarial-vercel-alternativa
+          fetch-depth: 1
+      - name: Build the current static interface
+        env:
+          BUILD_SHA: ${{ github.sha }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_ATTEMPT: ${{ github.run_attempt }}
         run: |
           rm -rf _site
           mkdir -p _site
           cp -R space/static/. _site/
-          test -s _site/index.html
+          touch _site/.nojekyll
           python - <<'PY'
+          import json, os
           from pathlib import Path
-          forbidden = [p for p in Path('_site').rglob('*') if p.is_file() and p.suffix.lower() in {'.cab', '.mdb', '.env'}]
+          metadata = {
+              "project": "Control System 240",
+              "track": "Paso 7 — Reconstrucción",
+              "branch": "rebuild/logica-empresarial-vercel-alternativa",
+              "commit": os.environ["BUILD_SHA"],
+              "build": os.environ["BUILD_NUMBER"],
+              "attempt": os.environ["BUILD_ATTEMPT"],
+          }
+          Path("_site/build.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+          html = Path("_site/index.html")
+          source = html.read_text(encoding="utf-8")
+          marker = '<span class="build">Gestión comercial · Edición web</span>'
+          replacement = '<span class="build">Paso 7 · Reconstrucción · Build ' + metadata["build"] + ' · ' + metadata["commit"][:7] + '</span>'
+          if marker not in source:
+              raise SystemExit("No se encontró el marcador de versión en la interfaz.")
+          html.write_text(source.replace(marker, replacement, 1), encoding="utf-8")
+          forbidden = [str(p) for p in Path("_site").rglob("*") if p.is_file() and p.suffix.lower() in {".cab", ".mdb", ".env", ".sqlite", ".db"}]
           if forbidden:
-              raise SystemExit(f'Private files found in Pages artifact: {forbidden}')
+              raise SystemExit("Archivos privados detectados en Pages: " + ", ".join(forbidden))
           PY
           python - <<'PY'
           import re
           from pathlib import Path
-          html = Path('_site/index.html').read_text(encoding='utf-8')
-          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
-          Path('/tmp/cs240-pages.js').write_text('\n'.join(scripts), encoding='utf-8')
+          html = Path("_site/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          Path("/tmp/cs240-pages.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/cs240-pages.js
-      - name: Upload GitHub Pages artifact
+      - name: Upload the latest Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -58,8 +85,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Publish the latest reconstruction
         id: deployment
         uses: actions/deploy-pages@v4
-
-# Trigger deployment verification after confirming Pages configuration.
