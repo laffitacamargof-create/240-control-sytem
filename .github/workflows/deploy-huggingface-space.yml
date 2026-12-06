@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - fix/restore-original-reports-settings
     paths:
       - "space/**"
       - "desktop_sync/**"
