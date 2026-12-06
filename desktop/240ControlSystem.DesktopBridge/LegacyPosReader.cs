@@ -47,8 +47,13 @@ internal sealed class LegacyPosReader
                     totals[item.Code] = current with { Quantity = current.Quantity + item.Quantity };
             }
         }
+        var recipePrices = ReadRecipePrices();
         var items = totals.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(x => new PulledItem(x.Key, decimal.Round(x.Value.Quantity, 4), x.Value.UnitPrice)).ToArray();
+            .Select(x => new PulledItem(x.Key, decimal.Round(x.Value.Quantity, 4),
+                x.Value.UnitPrice > 0 ? x.Value.UnitPrice : recipePrices.GetValueOrDefault(x.Key))).ToArray();
+        var unresolved = items.Where(x => x.UnitPrice <= 0).Select(x => x.Code).ToArray();
+        if (unresolved.Length > 0)
+            throw new InvalidOperationException("No se encontró PVenta en CartasTecnicas para los códigos: " + string.Join(", ", unresolved.Take(25)));
         var gross = items.Sum(x => x.Quantity * x.UnitPrice);
         if (items.Length == 0 || gross <= 0) throw new InvalidOperationException("No hay ventas positivas en las cajas seleccionadas.");
         if (cash + transfer <= 0) cash = gross;
@@ -56,6 +61,21 @@ internal sealed class LegacyPosReader
         if (cash + transfer < gross - 0.01m) transfer += gross - cash - transfer;
         return new PullResult(DateTime.Today.ToString("yyyy-MM-dd"), cash, transfer, sources.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Cashier))?.Cashier ?? "",
             items, sources);
+    }
+
+    private Dictionary<string, decimal> ReadRecipePrices()
+    {
+        using var connection = OpenAccess(_dataCab);
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Codigo, PVenta FROM CartasTecnicas WHERE Activa=True";
+        using var reader = command.ExecuteReader();
+        var prices = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read())
+        {
+            var code = Convert.ToString(reader["Codigo"])?.Trim() ?? "";
+            if (code.Length > 0) prices[code] = ToDecimal(reader["PVenta"]);
+        }
+        return prices;
     }
 
     private List<Caja> ReadCajas(int departmentId, int[] ids)
@@ -224,8 +244,8 @@ internal sealed class LegacyPosReader
 
     private sealed record Caja(int Id, string Number, string Ip, string Type, int Department);
     private sealed record ItemAccumulator(decimal Quantity, decimal UnitPrice);
-    private sealed record PulledItem(string Code, decimal Quantity, decimal UnitPrice);
-    private sealed record CajaResult(string Caja, string Type, decimal Cash, decimal Transfer, string Cashier, IReadOnlyList<PulledItem> Items);
+    internal sealed record PulledItem(string Code, decimal Quantity, decimal UnitPrice);
+    internal sealed record CajaResult(string Caja, string Type, decimal Cash, decimal Transfer, string Cashier, IReadOnlyList<PulledItem> Items);
     internal sealed record PullResult(string Date, decimal TotalCash, decimal TotalTransfer, string Cashier,
         IReadOnlyList<PulledItem> Items, IReadOnlyList<CajaResult> Sources);
 }
