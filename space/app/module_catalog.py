@@ -3,7 +3,6 @@ MODULE_GROUPS = [
  {"name":"Archivo","items":[
   {"id":"usuarios","name":"Usuarios","form":"Cajeros","tables":["Usuarios"]},
   {"id":"backup","name":"Salvar base de datos","form":"Form1","tables":[]},
-  {"id":"restore","name":"Restaurar base de datos","form":"Form1","tables":[]},
   {"id":"exit","name":"Salir","form":"Form1","tables":[]}
  ]},
  {"name":"Nomencladores","items":[
