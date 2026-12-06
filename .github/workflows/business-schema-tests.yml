@@ -1,0 +1,24 @@
+name: Business schema tests
+
+on:
+  push:
+    branches:
+      - fix/restore-original-reports-settings
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  schema-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile modified business modules
+        run: |
+          python -m py_compile space/app/schema_adapter.py space/app/original_cash.py space/app/main.py
+      - name: Test schema discovery and cash reconciliation
+        run: |
+          python -m unittest discover -s tests -p "test_schema_discovery.py" -v
