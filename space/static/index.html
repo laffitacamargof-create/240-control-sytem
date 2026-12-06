@@ -208,6 +208,7 @@ tr:hover td{background:#f1f6ff}
 <div class="panelhead"><h1>Resumen general</h1><span class="badge">240 Control System</span></div>
 <div class="panelbody">
 <div class="welcome">Sistema de gestión comercial</div><div class="muted">Panel principal del programa. Seleccione una opción del menú para abrir un módulo.</div>
+<div class="cards" id="exchangeRates"><div class="card"><label>USD · elTOQUE</label><strong id="rateUSD">—</strong><small class="muted" id="rateStatus">Consultando tasas…</small></div><div class="card"><label>EUR · elTOQUE</label><strong id="rateEUR">—</strong><small class="muted" id="rateUpdated">Referencia CUP</small></div></div>
 <div class="cards">
 <div class="card"><label>Productos activos</label><strong id="products">—</strong></div>
 <div class="card"><label>Ventas registradas</label><strong id="sales">—</strong></div>
@@ -1514,4 +1515,20 @@ startAutomaticRestore();
 })();
 </script>
 
+<script>
+(function(){
+ const usd=document.getElementById('rateUSD'),eur=document.getElementById('rateEUR'),status=document.getElementById('rateStatus'),updated=document.getElementById('rateUpdated');
+ if(!usd||!eur)return;
+ const fmt=v=>Number(v).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' CUP';
+ async function refresh(){
+  try{
+   const r=await fetch('/api/exchange-rates',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+   const d=await r.json();
+   if(d.usd_cup&&d.eur_cup){usd.textContent=fmt(d.usd_cup);eur.textContent=fmt(d.eur_cup);status.textContent=d.status==='ok'?'Fuente elTOQUE · actualizado':'Último valor guardado · pendiente de actualización';updated.textContent='Consulta: '+(d.updated_at?new Date(d.updated_at).toLocaleString():'sin datos');}
+   else{status.textContent='Tasas todavía no disponibles';updated.textContent='Se seguirá intentando automáticamente';}
+  }catch(e){status.textContent='Sin conexión; se conserva el último dato visible';}
+ }
+ refresh();setInterval(refresh,60000);window.addEventListener('online',refresh);
+})();
+</script>
 </body></html>
