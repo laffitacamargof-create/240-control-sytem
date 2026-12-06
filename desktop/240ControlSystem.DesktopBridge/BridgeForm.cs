@@ -109,7 +109,7 @@ internal sealed class BridgeForm : Form
         {
             using var test = new HttpClient();
             test.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _token.Text.Trim());
-            using var response = await test.GetAsync(new Uri(server, "/api/desktop/bridge/agent/commands?limit=1"));
+            using var response = await test.GetAsync(new Uri(server, "/api/desktop/bridge/agent/ping"));
             if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"El servidor rechazó el token ({(int)response.StatusCode}).");
             SaveSettings();
             var token = _token.Text.Trim();
