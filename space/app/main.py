@@ -422,6 +422,7 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
     if _business_legacy_data_ready():
         _RESTORED_BUSINESSES.add(business_id)
         _BUSINESS_DATA_SOURCES[business_id] = "local_business_database"
+        PERSISTENCE_STATUS["restored"] = True
         return True
     _RESTORED_BUSINESSES.discard(business_id)
 
