@@ -421,8 +421,10 @@ function renderSalesChart(rows,group){
  svg+='</svg>';$('salesChart').innerHTML=svg;
  $('salesChartLegend').innerHTML=names.map((name,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(name)+'</span>').join('');
 }
-function saveSalesReportPdf(){
+async function saveSalesReportPdf(){
  if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none'){alert('Abre primero el informe de ventas.');return}
+ // Ensure the selected grouping and date range are fully rendered before printing.
+ await loadSalesChart();
  window.print();
 }
 $('salesChartGroup')?.addEventListener('change',loadSalesChart);
@@ -1603,13 +1605,29 @@ startAutomaticRestore();
  const usd=document.getElementById('rateUSD'),eur=document.getElementById('rateEUR'),status=document.getElementById('rateStatus'),updated=document.getElementById('rateUpdated');
  if(!usd||!eur)return;
  const fmt=v=>Number(v).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' CUP';
+ const endpoints=[apiUrl('exchange-rates'),'https://francilaffita1027-controlsystem240.hf.space/api/exchange-rates'];
  async function refresh(){
-  try{
-   const r=await fetch('/api/exchange-rates',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
-   const d=await r.json();
-   if(d.usd_cup&&d.eur_cup){usd.textContent=fmt(d.usd_cup);eur.textContent=fmt(d.eur_cup);status.textContent=d.status==='ok'?'Fuente elTOQUE · actualizado':'Último valor guardado · pendiente de actualización';updated.textContent='Consulta: '+(d.updated_at?new Date(d.updated_at).toLocaleString():'sin datos');}
-   else{status.textContent='Tasas todavía no disponibles';updated.textContent='Se seguirá intentando automáticamente';}
-  }catch(e){status.textContent='Sin conexión; se conserva el último dato visible';}
+  let lastError='La fuente automática no respondió.';
+  for(const endpoint of endpoints){
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+   try{
+    const r=await fetch(endpoint,{cache:'no-store',signal:controller.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    const usdRate=Number(d.usd_cup),eurRate=Number(d.eur_cup);
+    if(!(usdRate>=100&&usdRate<=10000&&eurRate>=100&&eurRate<=10000)){
+     lastError=d.message||'La respuesta no contiene valores USD y EUR válidos.';
+     continue;
+    }
+    usd.textContent=fmt(usdRate);eur.textContent=fmt(eurRate);
+    status.textContent=d.status==='ok'?'Fuente pública elTOQUE · actualizado':'Últimos valores válidos guardados · actualización pendiente';
+    updated.textContent='Última actualización: '+(d.updated_at?new Date(d.updated_at).toLocaleString():'fecha no disponible');
+    return;
+   }catch(e){lastError=e.name==='AbortError'?'Tiempo de espera agotado':e.message}
+   finally{clearTimeout(timeout)}
+  }
+  status.textContent='Automática no disponible: '+lastError+' Se conserva el último valor válido.';
+  updated.textContent='El sistema volverá a comprobarlo automáticamente. No se requiere ELTOQUE_API_TOKEN para la lectura pública del servidor.';
  }
  refresh();setInterval(refresh,60000);window.addEventListener('online',refresh);
 })();
