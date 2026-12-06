@@ -38,6 +38,8 @@ jobs:
           }
           console.log('Validated ' + scripts.length + ' browser scripts; report chart controls absent.');
           NODE
+      - name: Test dynamic department and family catalog resolution
+        run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_master_catalogs_resolve_compound_english_column_names -v
       - name: Test original schema discovery
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_discovers_original_legacy_tables_and_fields -v
       - name: Test equivalent schema and cash reconciliation
