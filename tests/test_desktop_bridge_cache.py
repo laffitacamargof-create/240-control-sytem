@@ -54,3 +54,7 @@ class DesktopBridgeSnapshotTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Keep the cash-count persistence regression tests in the schema CI test suite.
+from tests.test_original_cash_count import OriginalCashCountTests
