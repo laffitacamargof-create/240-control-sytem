@@ -52,8 +52,8 @@ def _parse_rate(text: str, labels: tuple[str, ...]):
 def parse_public_rates(page: str):
     text = html.unescape(page)
     text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"\\s+", " ", text)
-    usd = _parse_rate(text, (r"US\\s*\\$|USD|D[oó]lar(?: estadounidense)?",))
+    text = re.sub(r"\s+", " ", text)
+    usd = _parse_rate(text, (r"US\s*\$|USD|D[oó]lar(?: estadounidense)?",))
     eur = _parse_rate(text, (r"EUR|Euro|Euros",))
     if usd is None or eur is None:
         raise ValueError("No se pudieron identificar ambas tasas en la página pública de elTOQUE.")
