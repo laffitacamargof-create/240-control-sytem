@@ -43,12 +43,11 @@ def test_mcp_table_query_paginates_without_truncating(monkeypatch, tmp_path):
     assert third["has_more"] is False
 
 
-def test_web_cannot_mutate_original_business_data(monkeypatch):
+def test_original_write_endpoints_validate_payloads(monkeypatch):
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         response = client.post("/api/original/products", json={})
-        assert response.status_code == 405
-        assert "solo lectura" in response.json()["detail"].lower()
+        assert response.status_code == 422
 
 
 def test_mcp_ai_token_is_business_scoped_and_requires_tool_scope(monkeypatch, tmp_path):
