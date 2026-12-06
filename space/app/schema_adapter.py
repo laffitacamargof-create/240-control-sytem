@@ -25,6 +25,7 @@ TABLE_ALIASES = {
     "pos_sales": ("POS", "PuntoVenta", "PointOfSale"),
     "pos_lines": ("POS_Detalle", "PuntoVenta_Detalle", "PointOfSaleLines"),
     "pos_returns": ("POS_Devolucion", "POS_Devoluciones", "PuntoVenta_Devolucion", "PointOfSaleReturns"),
+    "cash_count": ("Ventas_BilletesMonedas", "ArqueoCaja", "CashCount"),
     "transfers": ("Transferencias", "Transferencia", "Transfers"),
     "transfer_lines": ("Transferencias_Detalle", "Transferencia_Detalle", "TransferLines"),
     "waste": ("Mermas", "Merma", "Waste"),
@@ -41,7 +42,7 @@ TABLE_ALIASES = {
     "prepared_items": ("Elaboraciones_Hechas", "Elaboracion_Hecha", "PreparedItems"),
     "prepared_item_lines": ("Elaboraciones_Hechas_Detalle", "Elaboracion_Hecha_Detalle", "PreparedItemLines"),
     "expenses": ("OtrosGastos", "Gastos", "Expenses"),
-    "expense_reasons": ("RazonesGastos", "Razones_de_Gastos", "ExpenseReasons"),
+    "expense_reasons": ("RazonGastos", "RazonesGastos", "Razones_de_Gastos", "ExpenseReasons"),
 }
 FIELD_ALIASES = {
     "date": ("Fecha", "fecha", "Date", "CreatedAt"),
@@ -214,6 +215,17 @@ PROCEDURES = {
             "Validar artículos y cantidades antes de registrar el vale.",
             "Calcular el importe a partir de las líneas y contrastarlo con efectivo y transferencias.",
             "Vincular devoluciones al vale original y no permitir devolver cantidades superiores a las vendidas.",
+        ),
+    },
+    "cash_count": {
+        "label": "Arqueo de caja",
+        "requires": ("cash_count",),
+        "steps": (
+            "Identificar el registro de arqueo y los campos de denominación, moneda y cantidad que realmente contiene la base.",
+            "Separar el conteo CUP y USD sin asumir que todas las instalaciones tienen las mismas denominaciones configuradas.",
+            "Aplicar la tasa de cambio capturada para calcular el equivalente y compararlo con el efectivo esperado.",
+            "Mostrar diferencia y desglose antes de guardar el arqueo.",
+            "Guardar el resultado en la estructura detectada y conservar el registro para auditoría.",
         ),
     },
     "returns": {
