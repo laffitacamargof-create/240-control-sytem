@@ -1484,21 +1484,52 @@ def original_elaboration_post(elaboration_id: int,request: Request):
     return {"id":elaboration_id,"status":"inventariada","persisted":persisted}
 
 @app.get("/api/original/recipe-docs/{doc_type}")
-def original_recipe_docs(doc_type: str, limit: int = 100):
+def original_recipe_docs(doc_type: str, limit: int = 100, year: int | None = None, month: int | None = None, department_id: int | None = None):
     config={"cuentas-casa":("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle"),
             "mermas-ct":("MermasCT","IdMermaCT","MermasCT_Detalle")}
     if doc_type not in config:
         raise HTTPException(404,"Tipo de documento no encontrado.")
     table,id_col,detail_table=config[doc_type]
+    clauses=[]; params=[]
+    if year is not None: clauses.append("substr(h.Fecha,1,4)=?"); params.append(f"{year:04d}")
+    if month is not None:
+        if month<1 or month>12: raise HTTPException(400,"El mes debe estar entre 1 y 12.")
+        clauses.append("substr(h.Fecha,6,2)=?"); params.append(f"{month:02d}")
+    if department_id is not None: clauses.append("CAST(h.Departamento AS INTEGER)=?"); params.append(department_id)
+    where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
             return []
         rows=c.execute(f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
           (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas
           FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
-          ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
-          ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,500)),)).fetchall()
-        return [dict(x) for x in rows]
+          ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT){where}
+          ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(*params,max(1,min(limit,500)))).fetchall()
+        result=[]
+        for row in rows:
+            item=dict(row)
+            item["Importe"]=float(c.execute(f'''SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0)
+                FROM legacy__{detail_table} WHERE CAST({id_col} AS INTEGER)=?''',(item[id_col],)).fetchone()[0] or 0) if doc_type=="cuentas-casa" else None
+            result.append(item)
+        return result
+
+@app.get("/api/original/recipe-docs/{doc_type}/{doc_id}")
+def original_recipe_doc_detail(doc_type: str, doc_id: int):
+    config={"cuentas-casa":("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","CuentasCasa_Detalle_Codigos"),
+            "mermas-ct":("MermasCT","IdMermaCT","MermasCT_Detalle","MermasCT_Detalle_Codigos")}
+    if doc_type not in config: raise HTTPException(404,"Tipo de documento no encontrado.")
+    table,id_col,detail_table,codes_table=config[doc_type]
+    with db() as c:
+        header=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchone()
+        if not header: raise HTTPException(404,"Documento no encontrado.")
+        details=[dict(x) for x in c.execute(f'''SELECT d.*,ct.Nombre AS CartaTecnicaNombre,ct.Codigo AS CartaTecnicaCodigo,ct.PVenta
+            FROM legacy__{detail_table} d LEFT JOIN legacy__CartasTecnicas ct
+            ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
+            WHERE CAST(d.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
+        codes=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+codes_table,)).fetchone():
+            codes=[dict(x) for x in c.execute(f'SELECT * FROM legacy__{codes_table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchall()]
+        return {"header":dict(header),"items":details,"inventory_lines":codes,"type":doc_type}
 
 @app.post("/api/original/recipe-docs/{doc_type}",status_code=201)
 def original_recipe_doc_create(doc_type: str,payload: RecipeDocCreateIn,request: Request):
@@ -1524,28 +1555,50 @@ def original_recipe_doc_post(doc_type: str,doc_id: int,request: Request):
     return {"id":doc_id,"status":"inventariada","persisted":persisted}
 
 @app.get("/api/original/stock-docs/{doc_type}")
-def original_stock_docs(doc_type: str, limit: int = 100):
+def original_stock_docs(doc_type: str, limit: int = 100, year: int | None = None, month: int | None = None, department_id: int | None = None):
     config={"salidas":("Salidas","IdSalida"),"mermas":("Mermas","IdMerma"),"transferencias":("Transferencias","IdTransferencia")}
-    if doc_type not in config:
-        raise HTTPException(404,"Tipo de movimiento no encontrado.")
+    if doc_type not in config: raise HTTPException(404,"Tipo de movimiento no encontrado.")
     table,id_col=config[doc_type]
+    clauses=[]; params=[]
+    if year is not None: clauses.append("substr(h.Fecha,1,4)=?"); params.append(f"{year:04d}")
+    if month is not None:
+        if month<1 or month>12: raise HTTPException(400,"El mes debe estar entre 1 y 12.")
+        clauses.append("substr(h.Fecha,6,2)=?"); params.append(f"{month:02d}")
+    if department_id is not None:
+        col="h.Departamento" if doc_type!="transferencias" else "h.Departamento"
+        clauses.append(f"CAST({col} AS INTEGER)=?"); params.append(department_id)
+    where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? ",("legacy__"+table,)).fetchone():
-            return []
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? ",("legacy__"+table,)).fetchone(): return []
         if doc_type=="transferencias":
-            sql='''SELECT h.*,o.Departamento AS OrigenNombre,d.Departamento AS DestinoNombre,
+            sql=f'''SELECT h.*,o.Departamento AS OrigenNombre,d.Departamento AS DestinoNombre,
               (SELECT COUNT(*) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS Lineas
               FROM legacy__Transferencias h
               LEFT JOIN legacy__Departamentos o ON CAST(o.IdDpto AS TEXT)=CAST(h.Origen AS TEXT)
-              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT){where}
               ORDER BY CAST(h.IdTransferencia AS INTEGER) DESC LIMIT ?'''
         else:
             sql=f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
               (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas
               FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
-              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT){where}
               ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''
-        return [dict(x) for x in c.execute(sql,(max(1,min(limit,500)),))]
+        return [dict(x) for x in c.execute(sql,(*params,max(1,min(limit,500))))]
+
+@app.get("/api/original/stock-docs/{doc_type}/{doc_id}")
+def original_stock_doc_detail(doc_type: str, doc_id: int):
+    config={"salidas":("Salidas","IdSalida","Salidas_Detalle"),"mermas":("Mermas","IdMerma","Mermas_Detalle"),
+            "transferencias":("Transferencias","IdTransferencia","Transferencias_Detalle")}
+    if doc_type not in config: raise HTTPException(404,"Tipo de movimiento no encontrado.")
+    table,id_col,detail_table=config[doc_type]
+    with db() as c:
+        header=c.execute(f'SELECT * FROM legacy__{table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchone()
+        if not header: raise HTTPException(404,"Movimiento no encontrado.")
+        details=[dict(x) for x in c.execute(f'''SELECT x.*,p.Nombre AS ProductoNombre
+            FROM legacy__{detail_table} x LEFT JOIN legacy__Productos p
+            ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+            WHERE CAST(x.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
+        return {"header":dict(header),"items":details,"type":doc_type}
 
 @app.post("/api/original/stock-docs/{doc_type}",status_code=201)
 def original_stock_doc_create(doc_type: str, payload: StockDocCreateIn, request: Request):
