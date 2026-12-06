@@ -1081,7 +1081,13 @@ def import_desktop_bridge_sale(command_id: uuid.UUID, request: Request):
         now=datetime.now(timezone.utc).isoformat()
         c.execute("UPDATE desktop_bridge_commands SET result_json=?,updated_at=? WHERE id=? AND business_id=?",
                   (json.dumps(result,ensure_ascii=False),now,str(command_id),business_id))
-    return {"id":sale_id,"status":"draft","source":"desktop_pos_bridge"}
+    snapshot = {"persisted": False, "storage": "not-attempted"}
+    try:
+        from app.enterprise_extensions import archive_business_database_to_hf
+        snapshot = archive_business_database_to_hf(business_id, active_db_path())
+    except Exception as exc:
+        snapshot = {"persisted": False, "storage": "snapshot-error", "warning": type(exc).__name__}
+    return {"id":sale_id,"status":"draft","source":"desktop_pos_bridge","snapshot":snapshot}
 
 
 def _general_license_valid(presented: str, configured: str) -> bool:
