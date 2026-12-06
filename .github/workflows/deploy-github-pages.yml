@@ -89,10 +89,6 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    environment:
-      # The existing github-pages environment rejects this active branch before runner startup.
-      name: github-pages-reconstruction
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Publish the latest reconstruction
         id: deployment
