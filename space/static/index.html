@@ -806,6 +806,11 @@ function renderCashReconciliation(data,from,to){
  };
  const sales=data.sales_rows||[],returns=data.return_rows||[],details=data.detail_rows||[];
  const warnings=data.schema_warnings||[];
+ const inventory=data.inventory_reconciliation||{};
+ const cashCountRows=(data.cash_count?.records||[]).map(r=>({
+  Registro:r.record,CUP_contado:r.cup_total,USD:r.usd_quantity,Tasa:r.exchange_rate,
+  Equivalente_USD:r.usd_equivalent,Total_contado:r.counted_total
+ }));
  $('tableArea').innerHTML=
   '<div class="toolbar2"><label>Desde <input id="cashDateFrom" type="date" value="'+esc(from)+'"></label><label>Hasta <input id="cashDateTo" type="date" value="'+esc(to)+'"></label><button class="btn primary" id="cashReload">Actualizar cuadre</button></div>'+
   '<div class="cards">'+
@@ -821,7 +826,9 @@ function renderCashReconciliation(data,from,to){
   '</div>'+
   '<p class="muted">Vales: '+Number(data.counts?.sales||0)+' · Devoluciones: '+Number(data.counts?.returns||0)+' · Líneas de detalle: '+Number(data.counts?.detail_lines||0)+'</p>'+
   (warnings.length?'<div class="notice"><strong>Advertencias de estructura de esta base de datos</strong><ul>'+warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
-  table('Ventas POS',sales)+table('Vales con transferencia',data.transfer_rows||[])+table('Detalle agrupado por vale',data.voucher_rows||[])+table('Devoluciones POS',returns)+table('Detalle de artículos vendidos',details)+table('Consumo vendido por artículo',data.product_totals||[]);
+  table('Ventas POS',sales)+table('Vales con transferencia',data.transfer_rows||[])+table('Detalle agrupado por vale',data.voucher_rows||[])+table('Devoluciones POS',returns)+table('Detalle de artículos vendidos',details)+table('Consumo vendido por artículo',data.product_totals||[])+
+  (inventory.available?'<p class="muted">Conciliación de inventario del departamento '+esc(inventory.department_id??'')+' · existencia inicial menos cantidades positivas de POS</p>'+table('Inventario del cuadre',inventory.rows||[]):'<div class="notice">Inventario del cuadre no disponible: '+esc(inventory.reason||'No se pudo identificar la estructura necesaria.')+'</div>')+
+  table('Arqueo registrado',cashCountRows);
 
  const countCols=data.cash_count?.denominations_detected||[];
  const savedCount=data.cash_count?.records?.[0]||{};
