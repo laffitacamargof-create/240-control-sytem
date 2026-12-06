@@ -636,9 +636,10 @@ def trigger_daily_exchange_rates(request: Request):
         return {"triggered": False, "local_time": cuba_now.isoformat(), "message": "Fuera de la ventana diaria de las 06:00 de Cuba."}
     result = refresh_exchange_rates()
     return {
-        "triggered": bool(result.get("usd_cup") and result.get("eur_cup")),
+        "triggered": result.get("status") == "ok",
         "usd_cup": result.get("usd_cup"), "eur_cup": result.get("eur_cup"),
-        "updated_at": result.get("updated_at"), "status": result.get("status")
+        "updated_at": result.get("updated_at"), "status": result.get("status"),
+        "message": result.get("message")
     }
 
 
