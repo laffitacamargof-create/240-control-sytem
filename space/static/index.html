@@ -795,7 +795,9 @@ function renderCashReconciliation(data,from,to){
   '<div class="cards">'+
    '<div class="card"><label>Ventas en efectivo</label><strong>'+money(data.sales?.cash)+'</strong></div>'+
    '<div class="card"><label>Ventas por transferencia</label><strong>'+money(data.sales?.transfer)+'</strong></div>'+
-   '<div class="card"><label>Total ventas</label><strong>'+money(data.sales?.gross)+'</strong></div>'+
+   '<div class="card"><label>Venta total por artículos</label><strong>'+money(data.sales?.original_detail_gross??data.sales?.gross)+'</strong></div>'+
+   '<div class="card"><label>Total cobrado por medios de pago</label><strong>'+money(data.sales?.payment_gross??data.sales?.gross)+'</strong></div>'+
+   '<div class="card"><label>Diferencia artículos / cobros</label><strong>'+money(data.sales?.detail_payment_difference||0)+'</strong></div>'+
    '<div class="card"><label>Devoluciones</label><strong>'+money(data.returns?.total)+'</strong></div>'+
    '<div class="card"><label>Neto efectivo</label><strong>'+money(data.net?.cash)+'</strong></div>'+
    '<div class="card"><label>Neto transferencias</label><strong>'+money(data.net?.transfer)+'</strong></div>'+
