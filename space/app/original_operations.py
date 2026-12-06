@@ -138,6 +138,11 @@ def create_sale(c, *, department_id: int, doc_date: str, notes: str,
         raise ValueError("La venta debe contener al menos una carta técnica.")
     if consignment and (not client.strip() or not delivered_to.strip()):
         raise ValueError("Las ventas por consignación requieren Cliente y Entregado.")
+    if extractions and not exists(c,"Ventas_Extracciones"):
+        raise ValueError("La base no contiene la tabla original de extracciones.")
+    for extraction in (extractions or []):
+        if float(extraction.get("amount",0)) < 0:
+            raise ValueError("Las extracciones no pueden ser negativas.")
     prepared=[]
     for item in items:
         recipe=c.execute("SELECT * FROM legacy__CartasTecnicas WHERE CAST(IdCartaTecnica AS INTEGER)=?",(int(item["recipe_id"]),)).fetchone()
@@ -167,8 +172,6 @@ def create_sale(c, *, department_id: int, doc_date: str, notes: str,
       VALUES(?,?,?,?,?)''',[(sale_id,x["recipe_id"],x["price"],x["quantity"],x["salary"]) for x in prepared])
     for item in (extractions or []):
         amount=float(item.get("amount",0))
-        if amount<0:
-            raise ValueError("Las extracciones no pueden ser negativas.")
         c.execute('''INSERT INTO legacy__Ventas_Extracciones(IdVenta,Fecha,Tipo,Cantidad,Observaciones)
           VALUES(?,?,?,?,?)''',(sale_id,doc_date or date.today().isoformat(),item.get("type",""),amount,item.get("notes","")))
     return sale_id
