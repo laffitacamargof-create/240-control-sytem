@@ -343,6 +343,7 @@ tr:hover td{background:#f1f6ff}
 .settings-card .settings-scope input{width:16px;height:16px}
 .settings-note{font-size:12px;line-height:1.55;color:var(--muted,#718096);margin:3px 0 0}
 @media(max-width:650px){.settings-view{padding:14px}.settings-view-head{align-items:flex-start;flex-direction:column}.settings-back{width:100%}.settings-view-body{grid-template-columns:1fr}.settings-card{padding:16px}}
+.product-family-group th{position:static;background:#e8eef6;color:#24435e;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:9px 11px;border-top:1px solid #d5deea}
 .report-filter-panel{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:14px;border:1px solid var(--line,#dce5ef);border-radius:12px;background:var(--soft,#f8fbff)}
 .report-filter-panel label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--muted,#53657a)}
 .report-filter-panel input,.report-filter-panel select{height:38px;min-width:150px;border:1px solid var(--line,#dce4ee);border-radius:8px;padding:6px 9px;background:var(--surface,#fff);color:var(--ink,#26384d)}
@@ -790,12 +791,14 @@ function renderProductTable(rows){
  $('pageLabel').textContent=paginationLabel();
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
- const body=page.map(r=>'<tr>'+
-  '<td>'+esc(String(r.family_id??'').padStart(2,'0')+' - '+(r.family||''))+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td>'+
+ const grouped=new Map();
+ page.forEach(r=>{const family=String(r.family_id??'').padStart(2,'0')+' - '+(r.family||'Sin familia');if(!grouped.has(family))grouped.set(family,[]);grouped.get(family).push(r)});
+ const body=[...grouped.entries()].map(([family,items])=>'<tr class="product-family-group"><th colspan="10">'+esc(family)+'</th></tr>'+items.map(r=>'<tr>'+
+  '<td>'+esc(family)+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td>'+
   '<td>'+esc(r.unit_cost)+'</td><td>'+esc(r.stock_min)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
   '<td>'+esc(r.stock_total)+'</td>'+
   '<td>'+esc((r.departments||[]).map(d=>d.department+': '+d.stock).join(' · '))+'</td>'+
-  '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('');
+  '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('')).join('');
  $('tableArea').innerHTML='<table><thead><tr><th>Familia</th><th>Código</th><th>Descripción</th><th>UM</th><th>PCosto</th><th>StockMin</th><th>Activo</th><th>Existencia total</th><th>Existencia por departamento</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editProduct(code){
