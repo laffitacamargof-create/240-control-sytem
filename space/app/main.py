@@ -2120,7 +2120,8 @@ def api_v1_catalog(request: Request):
 @app.get("/api/v1/reports/{report_type}")
 def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
-                         code: int | None = None, offset: int = 0, limit: int = 100):
+                         code: int | None = None, offset: int = 0, limit: int = 100,
+                         date_from: str | None = None, date_to: str | None = None):
     safe_offset = max(0, int(offset))
     safe_limit = max(1, min(int(limit), 1000))
     if report_type == "ventas-periodo-detallado":
@@ -2128,14 +2129,15 @@ def _original_report_page(report_type: str, year: int | None = None,
             all_rows = sales_detail(
                 connection, year=year, month=month,
                 department_id=department_id, code=code,
+                date_from=date_from, date_to=date_to,
                 limit=100000, offset=0
             )
             total = len(all_rows)
             page = all_rows[safe_offset:safe_offset + safe_limit]
     else:
         result = original_report(
-            report_type, year, month, department_id, code,
-            safe_offset + safe_limit
+            report_type, year=year, month=month, department_id=department_id,
+            code=code, date_from=date_from, date_to=date_to, limit=100000
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
@@ -2148,10 +2150,14 @@ def _original_report_page(report_type: str, year: int | None = None,
 
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
-                  code: int | None = None, offset: int = 0, limit: int = 100):
+                  code: int | None = None, offset: int = 0, limit: int = 100,
+                  date_from: str | None = None, date_to: str | None = None):
     try:
         _require_ai_scope(request, _report_scope(report_type))
-        return _original_report_page(report_type, year, month, department_id, code, offset, limit)
+        return _original_report_page(
+            report_type, year, month, department_id, code, offset, limit,
+            date_from=date_from, date_to=date_to
+        )
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from exc
 
