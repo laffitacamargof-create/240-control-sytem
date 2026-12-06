@@ -780,8 +780,13 @@ async function deleteUser(id){
 }
 function renderCashReconciliation(data,from,to){
  const money=v=>Number(v||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
- const table=(title,rows,cols)=>'<div class="sectiontitle">'+title+'</div><div class="gridwrap"><table><thead><tr>'+cols.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+cols.map(x=>'<td>'+esc(r[x]??'')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">Sin registros en el período.</td></tr>')+'</tbody></table></div>';
+ const table=(title,rows)=>{
+  const cols=[...new Set(rows.flatMap(r=>Object.keys(r||{})))];
+  if(!cols.length)return '<div class="sectiontitle">'+title+'</div><div class="empty">No hay tabla o campos compatibles detectados.</div>';
+  return '<div class="sectiontitle">'+title+'</div><div class="gridwrap"><table><thead><tr>'+cols.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+cols.map(x=>'<td>'+esc(r[x]??'')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">Sin registros en el período.</td></tr>')+'</tbody></table></div>';
+ };
  const sales=data.sales_rows||[],returns=data.return_rows||[],details=data.detail_rows||[];
+ const warnings=data.schema_warnings||[];
  $('tableArea').innerHTML=
   '<div class="toolbar2"><label>Desde <input id="cashDateFrom" type="date" value="'+esc(from)+'"></label><label>Hasta <input id="cashDateTo" type="date" value="'+esc(to)+'"></label><button class="btn primary" id="cashReload">Actualizar cuadre</button></div>'+
   '<div class="cards">'+
@@ -794,9 +799,8 @@ function renderCashReconciliation(data,from,to){
    '<div class="card"><label>Total neto</label><strong>'+money(data.net?.total)+'</strong></div>'+
   '</div>'+
   '<p class="muted">Vales: '+Number(data.counts?.sales||0)+' · Devoluciones: '+Number(data.counts?.returns||0)+' · Líneas de detalle: '+Number(data.counts?.detail_lines||0)+'</p>'+
-  table('Ventas POS',sales,['IdVenta','Fecha','TotalEfectivo','TotalTransferencia'])+
-  table('Devoluciones POS',returns,['IdVenta','Fecha','TotalEfectivo','TotalTransferencia'])+
-  table('Detalle de artículos vendidos',details,['IdVenta','Codigo','PVenta','Cantidad']);
+  (warnings.length?'<div class="notice"><strong>Advertencias de estructura de esta base de datos</strong><ul>'+warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
+  table('Ventas POS',sales)+table('Devoluciones POS',returns)+table('Detalle de artículos vendidos',details);
  $('moduleCount').textContent='Cuadre · '+(data.counts?.sales||0)+' vales · '+(data.counts?.returns||0)+' devoluciones';
  $('pageLabel').textContent='Resumen de caja';
  $('cashReload')?.addEventListener('click',()=>loadTable());
