@@ -1036,7 +1036,24 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
       return x;
     });
     if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,total);return;
+    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,total);
+    if(type==='ventas-periodo'&&result.summary){
+      const z=result.summary,show=v=>v===null||v===undefined?'No disponible':money(v);
+      const margin=z.MargenComercial===null||z.MargenComercial===undefined?'No disponible':Number(z.MargenComercial).toFixed(2);
+      const missing=[];
+      if(!z.cost_available)missing.push('Costo de ventas no calculable: falta el detalle de consumo o el costo de productos en esta base.');
+      if(!z.expenses_available)missing.push('Otros gastos no disponibles: falta la tabla o los campos originales Fecha/Monto.');
+      const summaryHtml='<div class="cards">'+
+       '<div class="card"><label>Importe coste</label><strong>'+show(z.ImporteCoste)+'</strong></div>'+
+       '<div class="card"><label>Importe venta</label><strong>'+show(z.ImporteVenta)+'</strong></div>'+
+       '<div class="card"><label>Otros gastos</label><strong>'+show(z.OtrosGastos)+'</strong></div>'+
+       '<div class="card"><label>Extracciones</label><strong>'+show(z.Extracciones)+'</strong></div>'+
+       '<div class="card"><label>Ganancia</label><strong>'+show(z.Ganancia)+'</strong></div>'+
+       '<div class="card"><label>Margen comercial</label><strong>'+margin+'</strong></div></div>'+
+       (missing.length?'<div class="notice">'+missing.map(esc).join('<br>')+'</div>':'');
+      $('tableArea').insertAdjacentHTML('afterbegin',summaryHtml);
+    }
+    return;
   }
   if(currentTable==='__cash-reconciliation'){
     const from=$('cashDateFrom')?.value||'',to=$('cashDateTo')?.value||'';
