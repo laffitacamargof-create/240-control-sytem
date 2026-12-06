@@ -804,6 +804,30 @@ function renderCashReconciliation(data,from,to){
   '<p class="muted">Vales: '+Number(data.counts?.sales||0)+' · Devoluciones: '+Number(data.counts?.returns||0)+' · Líneas de detalle: '+Number(data.counts?.detail_lines||0)+'</p>'+
   (warnings.length?'<div class="notice"><strong>Advertencias de estructura de esta base de datos</strong><ul>'+warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+
   table('Ventas POS',sales)+table('Vales con transferencia',data.transfer_rows||[])+table('Detalle agrupado por vale',data.voucher_rows||[])+table('Devoluciones POS',returns)+table('Detalle de artículos vendidos',details)+table('Consumo vendido por artículo',data.product_totals||[]);
+
+ const countCols=data.cash_count?.denominations_detected||[];
+ const savedCount=data.cash_count?.records?.[0]||{};
+ const savedDenoms=savedCount.denominations||{};
+ const denomLabels=countCols.map(col=>({col,label:col.replace(/^B/i,'').replace(/CUP$/i,'')}));
+ const countForm='<section class="panel" style="margin-top:18px;padding:16px"><h3>Arqueo de caja · CUP / USD</h3>'+
+  '<p class="muted">Efectivo esperado en CUP (neto del período): '+money(data.net?.cash)+'</p>'+
+  (denomLabels.length?'<div class="formgrid">'+denomLabels.map(d=>'<label>Billetes/monedas '+esc(d.label)+' CUP<input type="number" min="0" step="1" id="cashDenom_'+esc(d.col)+'" value="'+Number(savedDenoms[d.col]||0)+'"></label>').join('')+
+  '<label>Cantidad USD<input id="cashUsdQuantity" type="number" min="0" step="0.01" value="'+Number(savedCount.usd_quantity||0)+'"></label>'+
+  '<label>Tasa USD/CUP<input id="cashExchangeRate" type="number" min="0" step="0.0001" value="'+Number(savedCount.exchange_rate||0)+'"></label></div>'+
+  '<p id="cashCountResult" class="muted">El total CUP, equivalente USD y diferencia se calcularán al guardar.</p>'+
+  '<button class="btn primary" id="cashCountSave">Guardar arqueo</button>':'<div class="notice">No se detectaron columnas de denominaciones CUP en la tabla de arqueo. No se habilita el guardado para evitar escribir en campos incorrectos.</div>')+
+  '</section>';
+ $('tableArea').innerHTML+=countForm;
+ $('cashCountSave')?.addEventListener('click',async()=>{
+  const denominations={};denomLabels.forEach(d=>{denominations[d.col]=Number($('cashDenom_'+d.col)?.value||0)});
+  const payload={denominations,usd_quantity:Number($('cashUsdQuantity')?.value||0),exchange_rate:Number($('cashExchangeRate')?.value||0)};
+  if(Object.values(denominations).some(v=>!Number.isInteger(v)||v<0)||payload.usd_quantity<0||payload.exchange_rate<0){$('cashCountResult').textContent='Revise las cantidades: deben ser números no negativos y las denominaciones enteros.';return}
+  const button=$('cashCountSave');button.disabled=true;button.textContent='Guardando…';
+  try{const result=await api('original/cash/count',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   $('cashCountResult').textContent='Arqueo guardado. CUP: '+money(result.cup_total)+' · USD equivalente: '+money(result.usd_equivalent)+' · Persistencia remota: '+(result.persisted?'confirmada':'no confirmada');
+   await loadTable();
+  }catch(e){$('cashCountResult').textContent='No se pudo guardar el arqueo: '+e.message;button.disabled=false;button.textContent='Guardar arqueo'}
+ });
  if(data.inventory_reconciliation?.available===false){$('tableArea').innerHTML+='<div class="notice"><strong>Inventario de caja</strong><p>'+esc(data.inventory_reconciliation.reason||'No disponible para este esquema.')+'</p></div>';}
  $('moduleCount').textContent='Cuadre · '+(data.counts?.sales||0)+' vales · '+(data.counts?.returns||0)+' devoluciones';
  $('pageLabel').textContent='Resumen de caja';
