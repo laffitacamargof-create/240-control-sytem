@@ -1070,7 +1070,7 @@ async function applyPulledSaleSnapshot(data, snapshotAt=null, stale=false){
  const missing=rows.filter((item,index)=>!mapped[index]).map(item=>item.code);
  if(missing.length)throw new Error('No existe Carta Técnica activa para estos códigos: '+missing.join(', '));
  if(!mapped.length)throw new Error('La lectura guardada no contiene artículos.');
- if(document.querySelectorAll('.sale-line').length&&!confirm('Usar esta lectura reemplazará los artículos que ya están en el formulario. ¿Continuar?'))return;
+ if(document.querySelectorAll('.sale-line').length&&!confirm('Usar esta lectura reemplazará los artículos que ya están en el formulario. ¿Continuar?'))return false;
  $('eSalesLines').innerHTML='';
  mapped.forEach(item=>addSaleLine(item));
  if(data.date)$('eDate').value=String(data.date).slice(0,10);
@@ -1078,6 +1078,7 @@ async function applyPulledSaleSnapshot(data, snapshotAt=null, stale=false){
  $('eTransfer').value=Number(data.total_transfer||0);
  updateSaleTotal();
  $('ePullStatus').textContent=(snapshotAt?'Lectura guardada: '+new Date(snapshotAt).toLocaleString()+(stale?' · Puede estar desactualizada':' · última consulta registrada')+'. ':'')+mapped.length+' artículos cargados. Revise el borrador antes de guardarlo.';
+ return true;
 }
 async function useLatestPulledSaleSnapshot(){
  const button=$('eUseLastPull');button.disabled=true;
@@ -1106,7 +1107,13 @@ async function pullPosSalesIntoEditor(){
   if(!state||state.status!=='completed')throw new Error(state?.error||'El puente no completó la lectura. Compruebe que el equipo Windows esté conectado y que 240 Desktop Bridge esté iniciado.');
   const data=state.result||{};
   await applyPulledSaleSnapshot({...data,department_id:Number($('eDepartment').value)},state.updated_at,false);
- }catch(e){$('ePullStatus').textContent=e.message;}
+ }catch(e){
+  try{
+   const cached=await api('desktop/bridge/latest?department_id='+encodeURIComponent($('eDepartment').value));
+   const used=await applyPulledSaleSnapshot({...cached.result,department_id:cached.department_id},cached.snapshot_at,cached.is_stale);
+   if(used)$('ePullStatus').textContent='El puente no respondió. Se utilizó la última lectura guardada ('+new Date(cached.snapshot_at).toLocaleString()+'). '+(cached.is_stale?'Está marcada como antigua. ':'')+'Error de conexión: '+e.message;
+  }catch(cacheError){$('ePullStatus').textContent='No se pudo consultar el puente ni recuperar una lectura guardada. Puente: '+e.message+' · Caché: '+cacheError.message;}
+ }
  finally{button.disabled=false;}
 }
 function addSaleLine(initial={}){
