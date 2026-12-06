@@ -12,7 +12,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
+from .original_reports import sales_period, purchases_period, top_sales, sales_detail, inventory_value, inventory_ledger
 from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
@@ -1197,42 +1197,11 @@ def original_report(report_type: str, year: int | None = None, month: int | None
                 raise HTTPException(400, "El submayor requiere código de producto y departamento.")
             return inventory_ledger(c, code, department_id)
         if report_type == "ventas-periodo-detallado":
-            where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
-            params = []
-            if date_from:
-                where.append("substr(v.Fecha,1,10)>=?")
-                params.append(date_from[:10])
-            if date_to:
-                where.append("substr(v.Fecha,1,10)<=?")
-                params.append(date_to[:10])
-            if department_id is not None:
-                where.append("CAST(v.Departamento AS INTEGER)=?")
-                params.append(department_id)
-            if product_id is not None:
-                where.append("CAST(x.IdCartaTecnica AS INTEGER)=?")
-                params.append(product_id)
-            if code is not None:
-                where.append("CAST(r.Codigo AS INTEGER)=?")
-                params.append(code)
-            rows = c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-              r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
-              CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
-              FROM legacy__Ventas v
-              JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-              WHERE ''' + " AND ".join(where) + '''
-              ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',
-              params + [max(1, min(limit, 100000))]).fetchall()
-            selected = []
-            for row in rows:
-                item = dict(row)
-                if year is not None and str(item.get("Fecha", ""))[:4] != str(year):
-                    continue
-                if month is not None and int(str(item.get("Fecha", ""))[5:7] or 0) != month:
-                    continue
-                selected.append(item)
-            return selected
+            return sales_detail(
+                c, year=year, month=month, department_id=department_id,
+                product_id=product_id, code=code, date_from=date_from,
+                date_to=date_to, limit=limit
+            )
         if report_type == "salidas-periodo":
             where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
             params = []
@@ -2156,33 +2125,13 @@ def _original_report_page(report_type: str, year: int | None = None,
     safe_limit = max(1, min(int(limit), 1000))
     if report_type == "ventas-periodo-detallado":
         with db() as connection:
-            where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')"]
-            params = []
-            if year is not None:
-                where.append("substr(v.Fecha,1,4)=?")
-                params.append(str(year))
-            if month is not None:
-                where.append("CAST(substr(v.Fecha,6,2) AS INTEGER)=?")
-                params.append(int(month))
-            where_sql = " AND ".join(where)
-            joins = """
-                FROM legacy__Ventas v
-                JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-                LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
-                LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-            """
-            total = int(connection.execute(
-                "SELECT COUNT(*) " + joins + " WHERE " + where_sql, params
-            ).fetchone()[0])
-            rows = connection.execute(
-                """SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
-                   r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
-                   CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe
-                   """ + joins + " WHERE " + where_sql +
-                " ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ? OFFSET ?",
-                params + [safe_limit, safe_offset]
-            ).fetchall()
-            page = [dict(row) for row in rows]
+            all_rows = sales_detail(
+                connection, year=year, month=month,
+                department_id=department_id, code=code,
+                limit=100000, offset=0
+            )
+            total = len(all_rows)
+            page = all_rows[safe_offset:safe_offset + safe_limit]
     else:
         result = original_report(
             report_type, year, month, department_id, code,
