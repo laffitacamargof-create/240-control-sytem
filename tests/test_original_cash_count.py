@@ -42,6 +42,13 @@ class OriginalCashCountTests(unittest.TestCase):
                 save_cash_count(self.connection, {"B100CUP": value}, 0, 0)
         self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM Ventas_BilletesMonedas").fetchone()[0], 0)
 
+    def test_rejects_non_finite_usd_quantity_and_exchange_rate(self):
+        for usd, rate in ((float("nan"), 250), (float("inf"), 250), (10, float("nan")), (10, float("inf"))):
+            with self.subTest(usd=usd, rate=rate):
+                with self.assertRaisesRegex(ValueError, "finitos"):
+                    save_cash_count(self.connection, {"B100CUP": 1}, usd, rate)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM Ventas_BilletesMonedas").fetchone()[0], 0)
+
     def test_refuses_schema_without_original_record_key(self):
         self.connection.execute("DROP TABLE Ventas_BilletesMonedas")
         self.connection.execute("CREATE TABLE CashCount (B100CUP INTEGER, USDCantidad REAL, TC REAL)")
