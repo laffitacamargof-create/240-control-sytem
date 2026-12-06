@@ -38,7 +38,19 @@ jobs:
           if (/id="reportChartTools"|id="showReportChart"|id="chartZoom"/.test(html)) {
             throw new Error('Chart controls must remain removed from report UI');
           }
-          console.log('Validated ' + scripts.length + ' browser scripts; report chart controls absent.');
+          for (const id of ['departamentos', 'familias']) {
+            if (!html.includes("openModule('" + id + "')")) {
+              throw new Error('Missing always-visible shortcut for ' + id);
+            }
+          }
+          if (!html.includes("api('original/master/familias')") ||
+              html.includes("api('legacy/tables/Familias?limit=200')")) {
+            throw new Error('Recipe family selector must use schema-resolved family catalog');
+          }
+          if (!html.includes("'arqueo-cup':['__cash-reconciliation'")) {
+            throw new Error('Arqueo CUP module is not connected to the cash reconciliation view');
+          }
+          console.log('Validated ' + scripts.length + ' browser scripts, visible master shortcuts and schema-resolved families.');
           NODE
       - name: Test original sales draft lifecycle and extractions
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_original_sales_support_extractions_consignments_and_draft_lifecycle -v
