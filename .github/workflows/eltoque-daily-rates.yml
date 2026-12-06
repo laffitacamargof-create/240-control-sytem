@@ -54,6 +54,8 @@ jobs:
                       print(json.dumps(data, ensure_ascii=False))
                       if data.get("triggered"):
                           print("Daily USD/EUR rates updated from elTOQUE.")
+                      elif data.get("status") in ("stale", "unavailable"):
+                          print("elTOQUE did not return both valid rates; the last valid values remain saved:", data.get("message"))
                       else:
                           print("No update: this UTC run is outside Cuba's 06:00 window.")
                       break
