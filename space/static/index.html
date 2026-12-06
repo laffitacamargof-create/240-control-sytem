@@ -1394,7 +1394,6 @@ async function submitEditor(e){
   loadTable();
  }catch(err){$('moduleInfo').textContent='No se pudo guardar: '+err.message}
 }
-async 
 async function editSale(id){await openEditor(id)}
 async function deleteSale(id){
  if(!confirm('¿Eliminar esta venta? Solo se permite antes de inventariarla.'))return;
@@ -1417,7 +1416,7 @@ async function viewSale(id){
   alert('Venta No. '+id+'\\nFecha: '+(h.Fecha||'')+'\\nDepartamento: '+(h.Departamento||'')+'\\n\\nARTÍCULOS\\n'+lines+'\\n\\nEXTRACCIONES\\n'+extra+'\\n\\nObservaciones: '+(h.Observaciones||''));
  }catch(e){$('moduleInfo').textContent='No se pudo consultar la venta: '+e.message}
 }
-function postDocument(type,id){
+async function postDocument(type,id){
  try{
   const path=(type==='sales'||type==='receipts'||type==='elaboraciones')?'original/'+(type==='elaboraciones'?'elaborations':type)+'/'+id+'/post':(['cuentas-casa','mermas-ct'].includes(type)?'original/recipe-docs/'+type+'/'+id+'/post':'original/stock-docs/'+type+'/'+id+'/post');
   await api(path,{method:'POST'});$('moduleInfo').textContent='Documento '+id+' inventariado correctamente.';loadTable()
