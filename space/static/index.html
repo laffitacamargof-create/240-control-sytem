@@ -1025,7 +1025,7 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
     const total=filtering?rows.length:(result.total??rows.length);
     const mapped=rows.slice(filtering?offset:0,filtering?offset+pageSize:undefined).map(r=>{
       const x={...r};
-      if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
+      if(type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
     if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
