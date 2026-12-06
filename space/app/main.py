@@ -397,16 +397,8 @@ async def require_original_user(request: Request, call_next):
             "/api/health", "/api/auth/login", "/api/platform/login"
         })
     )
-    # Browser and mobile clients are read-only for original business data.
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and (
-        request.url.path.startswith("/api/original/")
-        or request.url.path in {"/api/products", "/api/sales"}
-    ):
-        return JSONResponse(
-            {"detail": "La web y la aplicación móvil son de solo lectura. Use 240 Control System Desktop para modificar data.CAB."},
-            status_code=405,
-            headers={"Allow": "GET"}
-        )
+    # Web/mobile business mutations are enabled for authenticated sessions.
+    # Administrative master-data changes remain protected by require_admin.
     path = request.url.path
     header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
     bearer = header[7:].strip() if header.lower().startswith("bearer ") else ""
