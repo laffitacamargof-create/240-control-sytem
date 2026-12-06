@@ -466,6 +466,11 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
             if ready:
                 _BUSINESS_DATA_SOURCES[business_id] = "snapshot_cache"
                 archive_business_database_to_hf(business_id, db_path)
+        else:
+            LEGACY_IMPORT_STATUS = {
+                "available": False, "reason": "awaiting_desktop_sync",
+                "business_id": business_id
+            }
 
     if ready:
         _RESTORED_BUSINESSES.add(business_id)
@@ -1363,6 +1368,10 @@ def original_database_playbook():
 @app.get("/api/original/pos")
 def original_pos_sales(limit: int=200):
     with db() as c:
+        if not c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__POS'"
+        ).fetchone():
+            return []
         return list_pos_sales(c,limit)
 
 @app.get("/api/original/pos/{sale_id}")
