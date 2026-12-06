@@ -1,6 +1,7 @@
 """Navigation model derived from the original OptimaVentas Form1 menu and forms."""
 MODULE_GROUPS = [
  {"name":"Nomencladores","items":[
+  {"id":"usuarios","name":"Usuarios","form":"Cajeros","tables":["Usuarios"]},
   {"id":"departamentos","name":"Departamentos","form":"Departamentos","tables":["Departamentos"]},
   {"id":"red-cajas","name":"Red de cajas","form":"RedCajas","tables":["RedCajas"]},
   {"id":"familias","name":"Familias","form":"Familias","tables":["Familias"]},
