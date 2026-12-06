@@ -444,7 +444,7 @@ tr:hover td{background:#f1f6ff}
  <button class="btn primary" id="applyReportFilters" type="button">Aplicar filtros</button>
  <button class="btn" id="clearReportFilters" type="button">Restablecer</button>
 </div>
-<div id="reportChartTools" class="report-chart-tools" style="display:none"><div class="report-chart-heading"><strong>Visualización del reporte</strong><span class="muted">Elige qué datos y qué tipo de gráfica quieres consultar.</span></div><div class="toolbar2"><label>Desde <input id="reportChartDateFrom" type="date"></label><label>Hasta <input id="reportChartDateTo" type="date"></label><label>Gráfica <select id="reportChartType"><option value="bar">Barras</option><option value="line">Líneas</option><option value="pie">Circular</option><option value="doughnut">Anillo</option><option value="area">Área</option></select></label><label>Etiquetas <select id="reportChartLabel"></select></label><label>Valores <select id="reportChartValue"></select></label><button class="btn primary" id="showReportChart" type="button">Mostrar gráfica</button><button class="btn primary" id="downloadReportPdf" type="button">Descargar informe PDF</button><button class="btn" id="hideReportChart" type="button">Ocultar</button></div><div id="reportChartPanel" class="report-chart-panel" style="display:none"><div class="report-chart-viewtools"><button class="btn" id="chartZoomOut" type="button" title="Reducir zoom">−</button><input id="chartZoom" type="range" min="60" max="220" step="10" value="100" aria-label="Zoom de la gráfica"><button class="btn" id="chartZoomIn" type="button" title="Ampliar zoom">+</button><span id="chartZoomLabel">100%</span><button class="btn" id="chartFullscreen" type="button">Pantalla completa</button></div><div id="reportChartViewport"><div id="reportChartCanvas" role="img" aria-label="Gráfica del reporte"></div></div></div></div>
+</div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pagePrevButton" type="button" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="pageNextButton" type="button" onclick="pageBy(1)">Siguiente</button></div>
 </div></section>
@@ -486,7 +486,7 @@ async function init(){
    const scope=$('settingsScope');if(scope){const chainOption=[...scope.options].find(o=>o.value==='chain');if(chainOption)chainOption.disabled=!canManageChain;if(!canManageChain)scope.value='business'}
   }catch(e){try{businessSettings=JSON.parse(localStorage.getItem('cs240_settings_business_'+String(activeBusinessId))||'{}')}catch(_e){}}
   applySectionTheme();if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';$('settingsOpenButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
-  const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
+  window.cs240CanEdit=!!(auth.user&&auth.user.admin);const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
@@ -614,7 +614,7 @@ async function openModule(id){
   $('tableSelect').disabled=!hasSelectableView;
   $('tableSelect').onchange=()=>{offset=0;currentTable=$('tableSelect').value;loadTable()};
   await setupReportFilters(id);
-  $('newButton').style.display='none'; // Web/mobile are read-only for business data.
+  window.cs240CanEdit=!!window.cs240CanEdit;$('newButton').style.display=(window.cs240CanEdit&&(['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','usuarios','cartas-tecnicas','departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)))?'':'none';
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
@@ -643,7 +643,7 @@ async function openModule(id){
   }else if(id==='cartas-tecnicas'){
     currentTable='__recipes';$('moduleInfo').textContent='Cartas técnicas, ingredientes por departamento, precio, salario e impresión.';loadTable();
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
-    currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
+    currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Tabla esperada: '+(m.tables||[]).join(', ')+'. '+(opts.length?'Tabla detectada en data.CAB.':'No se detectó la tabla física esperada en esta base. Revisa la sincronización del data.CAB.');loadTable();
   }else if(reportIds.includes(id)){
     currentTable='__report-'+id;$('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';loadTable();
   }else if(opts.length){
@@ -722,12 +722,12 @@ function renderMasterTable(type,rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=paginationLabel();
  const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM','razones-gastos':'IdRazon','red-cajas':'IdCaja'}[type];
- const page=rows.slice(offset,offset+pageSize);
- if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay registros.</div>';return}
+ const page=rows.slice(offset,offset+pageSize),canEdit=!!window.cs240CanEdit;
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">'+(rows.length?'No hay registros en esta página.':'El nomenclador está vacío o la tabla original no está disponible en esta base de datos.')+'</div>';return}
  const cols=Object.keys(page[0]);
  const body=page.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+
-  '<td><button class="actionbtn" onclick="editMaster(\''+type+'\','+Number(r[idField])+')">Editar</button> <button class="actionbtn" onclick="deleteMaster(\''+type+'\','+Number(r[idField])+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+  (canEdit?'<td><button class="actionbtn" onclick="editMaster(\''+type+'\','+Number(r[idField])+')">Editar</button> <button class="actionbtn" onclick="deleteMaster(\''+type+'\','+Number(r[idField])+')">Eliminar</button></td>':'')+'</tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+(canEdit?'<th>Acciones</th>':'')+'</tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editMaster(type,id){
  try{
@@ -869,129 +869,6 @@ async function deleteProduct(code){
  try{await api('original/products/'+code,{method:'DELETE'});$('moduleInfo').textContent='Producto eliminado.';loadTable()}
  catch(e){$('moduleInfo').textContent='No se pudo eliminar: '+e.message}
 }
-let reportChartInstance=null;
-let reportChartRows=[];
-function isReportModule(){return !!(currentTable&&(currentTable.startsWith('__report-')||currentTable==='__stock'))}
-function setReportChartVisibility(){
- const tools=$('reportChartTools');if(!tools)return;
- tools.style.display=isReportModule()?'block':'none';
- if(!isReportModule())$('reportChartPanel').style.display='none';
-}
-function numericChartValue(v){if(typeof v==='number')return Number.isFinite(v);if(typeof v==='string'&&v.trim()!=='' )return Number.isFinite(Number(v.replace(/,/g,'')));return false}
-function configureReportChartFields(rows){
- const label=$('reportChartLabel'),value=$('reportChartValue');
- if(!label||!value)return;
- const cols=Object.keys(rows[0]||{});
- const numeric=cols.filter(k=>rows.some(r=>numericChartValue(r[k])));
- const categorical=cols.filter(k=>!numeric.includes(k));
- label.innerHTML=categorical.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('')||cols.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
- value.innerHTML=numeric.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('');
- if(!numeric.length){$('moduleInfo').textContent='Este reporte no contiene campos numéricos para graficar.';return false}
- const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
- try{const p=JSON.parse(localStorage.getItem(prefsKey)||'{}');if(p.label&&[...label.options].some(o=>o.value===p.label))label.value=p.label;if(p.value&&[...value.options].some(o=>o.value===p.value))value.value=p.value;if(p.type&&[...$('reportChartType').options].some(o=>o.value===p.type))$('reportChartType').value=p.type;}catch(e){}
- return true;
-}
-function reportDateQuery(){
- const from=$('reportChartDateFrom')?.value||'';
- const to=$('reportChartDateTo')?.value||'';
- if(from&&to&&from>to)throw new Error('La fecha inicial no puede ser posterior a la fecha final.');
- return (from?'&date_from='+encodeURIComponent(from):'')+(to?'&date_to='+encodeURIComponent(to):'');
-}
-function setReportChartZoom(value){const z=Math.max(60,Math.min(220,Number(value)||100));const input=$('chartZoom');if(input)input.value=String(z);const label=$('chartZoomLabel');if(label)label.textContent=z+'%';const canvas=$('reportChartCanvas');if(canvas){canvas.style.zoom=(z/100).toString();canvas.style.width=(10000/z)+'%';}}
-function toggleReportChartFullscreen(force){const panel=$('reportChartPanel');if(!panel)return;const on=force===undefined?!panel.classList.contains('chart-fullscreen'):!!force;panel.classList.toggle('chart-fullscreen',on);document.body.classList.toggle('chart-fullscreen-open',on);const b=$('chartFullscreen');if(b)b.textContent=on?'Salir de pantalla completa':'Pantalla completa';}
-function renderSelectedReportChart(){
- if(!reportChartRows.length)return;
- const labelKey=$('reportChartLabel').value,valueKey=$('reportChartValue').value,type=$('reportChartType').value;
- if(!labelKey||!valueKey)return;
- const source=reportChartRows;
- const labels=source.map(r=>String(r[labelKey]??'Sin dato'));
- const values=source.map(r=>Number(String(r[valueKey]??0).replace(/,/g,''))||0);
- const max=Math.max(1,...values),sum=values.reduce((a,b)=>a+b,0);
- const colors=['#2563eb','#0d9488','#e59b32','#8b5cf6','#dc5a62','#0891b2','#65a30d','#d946ef','#64748b','#f97316'];
- const safe=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- let svg='';
- if(type==='pie'||type==='doughnut'){
-  if(sum<=0){$('reportChartCanvas').innerHTML='<p class="muted">No hay valores numéricos positivos para construir esta gráfica.</p>';$('reportChartPanel').style.display='block';return}
-  const cx=450,cy=185,r=135,inner=type==='doughnut'?76:0;let angle=-Math.PI/2;
-  const paths=values.map((v,i)=>{
-   const next=angle+(sum>0?v/sum:0)*Math.PI*2;
-   const x1=cx+r*Math.cos(angle),y1=cy+r*Math.sin(angle),x2=cx+r*Math.cos(next),y2=cy+r*Math.sin(next),large=next-angle>Math.PI?1:0;
-   let d;
-   if(inner){d='M '+(cx+inner*Math.cos(angle))+' '+(cy+inner*Math.sin(angle))+' L '+x1+' '+y1+' A '+r+' '+r+' 0 '+large+' 1 '+x2+' '+y2+' L '+(cx+inner*Math.cos(next))+' '+(cy+inner*Math.sin(next))+' A '+inner+' '+inner+' 0 '+large+' 0 '+(cx+inner*Math.cos(angle))+' '+(cy+inner*Math.sin(angle))+' Z'}
-   else{d='M '+cx+' '+cy+' L '+x1+' '+y1+' A '+r+' '+r+' 0 '+large+' 1 '+x2+' '+y2+' Z'}
-   angle=next;return '<path d="'+d+'" fill="'+colors[i%colors.length]+'" stroke="white" stroke-width="2"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></path>';
-  }).join('');
-  const legend=labels.map((l,i)=>'<g transform="translate(20 '+(25+i*17)+')"><rect width="10" height="10" rx="2" fill="'+colors[i%colors.length]+'"/><text x="16" y="9" font-size="11" fill="currentColor">'+safe(l.slice(0,38))+' · '+values[i].toLocaleString('es-ES')+'</text></g>').join('');
-  svg='<svg viewBox="0 0 900 '+Math.max(380,labels.length*18+35)+'" role="img" aria-label="Gráfica circular"><g>'+paths+'</g><g>'+legend+'</g></svg>';
- }else{
-  const left=66,top=24,w=810,h=236,step=w/Math.max(1,values.length);
-  const grid=[0,.25,.5,.75,1].map(k=>{const y=top+h-k*h;return '<line x1="'+left+'" y1="'+y+'" x2="'+(left+w)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/><text x="'+(left-10)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="currentColor">'+Math.round(max*k).toLocaleString('es-ES')+'</text>'}).join('');
-  const points=values.map((v,i)=>({x:left+step*(i+.5),y:top+h-(v/max)*h}));
-  const poly=points.map(p=>p.x+','+p.y).join(' ');
-  const line='<polyline points="'+poly+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>'+points.map((p,i)=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#2563eb"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></circle>').join('');
-  const area='<polygon points="'+left+','+(top+h)+' '+poly+' '+(left+w)+','+(top+h)+'" fill="#2563eb" opacity=".22"/><polyline points="'+poly+'" fill="none" stroke="#2563eb" stroke-width="3"/>';
-  const bars=points.map((p,i)=>'<rect x="'+(p.x-step*.32)+'" y="'+p.y+'" width="'+Math.max(2,step*.64)+'" height="'+(top+h-p.y)+'" rx="4" fill="'+colors[i%colors.length]+'"><title>'+safe(labels[i])+': '+values[i].toLocaleString('es-ES')+'</title></rect>').join('');
-  const marks=type==='line'?line:type==='area'?area:bars;
-  const ticks=labels.map((l,i)=>'<text transform="translate('+points[i].x+' '+(top+h+14)+') rotate(35)" text-anchor="start" font-size="11" fill="currentColor">'+safe(l.slice(0,24))+'</text>').join('');
-  svg='<svg viewBox="0 0 900 350" role="img" aria-label="Gráfica '+(type==='line'?'de líneas':'de barras')+'">'+grid+marks+ticks+'</svg>';
- }
- $('reportChartCanvas').innerHTML=svg;
- $('reportChartPanel').style.display='block';
- $('reportChartCanvas').style.width='100%';
- $('reportChartCanvas').style.minHeight='220px';
- $('reportChartCanvas').style.color='var(--ink,#334155)';
- const prefsKey='cs240_report_chart_'+(currentModule?.id||'report');
- try{localStorage.setItem(prefsKey,JSON.stringify({label:labelKey,value:valueKey,type}))}catch(e){}
- $('moduleInfo').textContent='Gráfica construida con los '+source.length+' registros completos del intervalo seleccionado.';
-}
-async function showReportChart(){
- if(!isReportModule())return;
- try{
-  $('showReportChart').disabled=true;$('showReportChart').textContent='Preparando…';
-  const isStock=currentTable==='__stock';
-  const type=isStock?'stock':currentTable.slice(9);
-  const result=isStock?await api('original/stock?active_only=true'):await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):'')+reportDateQuery());
-  reportChartRows=Array.isArray(result)?result:(result.rows||[]);
-  if(!reportChartRows.length){$('moduleInfo').textContent='Este reporte no tiene datos para graficar.';$('reportChartPanel').style.display='none';return}
-  if(configureReportChartFields(reportChartRows)){renderSelectedReportChart()}
- }catch(e){$('moduleInfo').textContent='No se pudo generar la gráfica: '+e.message}
- finally{$('showReportChart').disabled=false;$('showReportChart').textContent='Mostrar gráfica'}
-}
-$('showReportChart').addEventListener('click',showReportChart);
-$('hideReportChart').addEventListener('click',()=>{$('reportChartPanel').style.display='none'});
-
-async function downloadReportPdf(){
- if(!isReportModule()){alert('Abre primero un informe.');return}
- const button=$('downloadReportPdf');if(button){button.disabled=true;button.textContent='Preparando PDF…'}
- let popup=null;
- try{
-  popup=window.open('','_blank');
-  if(!popup)throw new Error('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio.');
-  const isStock=currentTable==='__stock';
-  const type=isStock?'stock':currentTable.slice(9);
-  const result=isStock?await api('original/stock?active_only=true'):await api('original/reports/'+type+'?limit=100000'+(type==='submayor'&&reportFilters.code&&reportFilters.department_id?'&code='+encodeURIComponent(reportFilters.code)+'&department_id='+encodeURIComponent(reportFilters.department_id):'')+reportDateQuery());
-  const rows=Array.isArray(result)?result:(result.rows||[]);
-  if(!rows.length)throw new Error('El informe no contiene registros para exportar.');
-  if(configureReportChartFields(rows))renderSelectedReportChart();
-  const cols=Object.keys(rows[0]||{});
-  const escapeHtml=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const title=String(currentModule?.name||currentModule?.title||'Informe 240 Control System');
-  const svg=$('reportChartPanel')?.style.display!=='none'?($('reportChartCanvas')?.innerHTML||''):'';
-  const body=rows.map(row=>'<tr>'+cols.map(col=>'<td>'+escapeHtml(row[col])+'</td>').join('')+'</tr>').join('');
-  const table='<table><thead><tr>'+cols.map(col=>'<th>'+escapeHtml(col)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
-  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px Arial,sans-serif;color:#172536}h1{font-size:18px;margin:0 0 6px}p{color:#526273}.chart{margin:16px 0;max-width:100%;overflow:hidden}.chart svg{max-width:100%;height:auto}table{border-collapse:collapse;width:100%;font-size:8px}th,td{border:1px solid #b8c4d0;padding:4px;text-align:left;overflow-wrap:anywhere}th{background:#e8eef4}tr{break-inside:avoid}</style></head><body><h1>'+escapeHtml(title)+'</h1><p>240 Control System · Generado: '+escapeHtml(new Date().toLocaleString('es-ES'))+' · Registros: '+rows.length+'</p>'+(svg?'<section class="chart">'+svg+'</section>':'')+table+'</body></html>';
-  popup.document.open();popup.document.write(html);popup.document.close();popup.focus();setTimeout(()=>{if(!popup.closed)popup.print()},350);
- }catch(e){if(popup&&!popup.closed)popup.close();alert('No se pudo preparar el PDF: '+e.message)}
- finally{if(button){button.disabled=false;button.textContent='Descargar informe PDF'}}
-}
-$('downloadReportPdf')?.addEventListener('click',downloadReportPdf);
-
-$('reportChartType').addEventListener('change',renderSelectedReportChart);
-$('reportChartLabel').addEventListener('change',renderSelectedReportChart);
-$('reportChartValue').addEventListener('change',renderSelectedReportChart);
-$('reportChartDateFrom').addEventListener('change',showReportChart);
-$('reportChartDateTo').addEventListener('change',showReportChart);
-
 const searchSubmit=$('searchSubmitButton');
 if(searchSubmit)searchSubmit.addEventListener('click',()=>{
  offset=0;
@@ -1170,7 +1047,18 @@ async function openEditor(){
  try{
   editorType=currentModule?.id;
   const body=$('editorBody');
-  if(editorType==='productos'){
+  if(['departamentos','familias','unidades','razones-gastos','red-cajas'].includes(editorType)){
+    $('editorTitle').textContent='Nuevo registro · '+currentModule.name;
+    if(editorType==='red-cajas'){
+      const deps=await api('original/departments');
+      body.innerHTML='<div class="wide"><label>Nombre</label><input id="eName" required></div>'+
+       '<div><label>Número</label><input id="eNumber"></div><div><label>Tipo</label><input id="eKind"></div>'+
+       '<div class="wide"><label>IP</label><input id="eIP" required></div>'+
+       '<div class="wide"><label>Departamento</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>';
+    }else{
+      body.innerHTML='<div class="wide"><label>Nombre</label><input id="eName" required maxlength="100" autocomplete="off"></div>';
+    }
+  }else if(editorType==='productos'){
     const [um,fam]=await Promise.all([api('legacy/tables/UM?limit=100'),api('legacy/tables/Familias?limit=100')]);
     $('editorTitle').textContent='Nuevo producto';
     body.innerHTML='<div class="wide"><label>Nombre del producto</label><input id="eName" required maxlength="50"></div>'+
