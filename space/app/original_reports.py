@@ -101,7 +101,7 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None):
 def sales_period_summary(c, rows, date_from=None, date_to=None, year=None, month=None):
     revenue=sum(float(row.get("ImporteVenta", row.get("Importe", 0)) or 0) for row in rows)
     extractions=sum(float(row.get("Extracciones") or 0) for row in rows)
-    cost_available=bool(rows) and all(row.get("CostoDisponible") for row in rows)
+    cost_available=_has(c, "Ventas_Detalle_Codigos") and _has(c, "Productos")
     cost=sum(float(row.get("ImporteCoste") or 0) for row in rows) if cost_available else None
     expenses=None
     expenses_available=False
