@@ -828,6 +828,9 @@ function renderCashReconciliation(data,from,to){
    await loadTable();
   }catch(e){$('cashCountResult').textContent='No se pudo guardar el arqueo: '+e.message;button.disabled=false;button.textContent='Guardar arqueo'}
  });
+ if(data.inventory_reconciliation?.available===true){
+  $('tableArea').innerHTML+=table('Inventario de caja · departamento '+esc(data.inventory_reconciliation.department_id),data.inventory_reconciliation.rows||[]);
+ }
  if(data.inventory_reconciliation?.available===false){$('tableArea').innerHTML+='<div class="notice"><strong>Inventario de caja</strong><p>'+esc(data.inventory_reconciliation.reason||'No disponible para este esquema.')+'</p></div>';}
  $('moduleCount').textContent='Cuadre · '+(data.counts?.sales||0)+' vales · '+(data.counts?.returns||0)+' devoluciones';
  $('pageLabel').textContent='Resumen de caja';
