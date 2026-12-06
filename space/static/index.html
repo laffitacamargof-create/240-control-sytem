@@ -223,6 +223,14 @@ tr:hover td{background:#f1f6ff}
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div id="reportFilterBar" class="toolbar2" style="display:none">
+<label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
+<label>Código <input id="reportCode" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
+<label>Desde <input id="reportFrom" type="date" style="min-width:145px"></label>
+<label>Hasta <input id="reportTo" type="date" style="min-width:145px"></label>
+<button class="btn primary" onclick="applyReportFilters()">Aplicar filtros</button>
+<button class="btn" onclick="clearReportFilters()">Limpiar</button>
+</div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
@@ -290,9 +298,17 @@ function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
 }
 function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
+function applyReportFilters(){
+ reportFilters={department_id:$('reportDepartment').value?Number($('reportDepartment').value):null,
+  code:$('reportCode').value?Number($('reportCode').value):null,
+  date_from:$('reportFrom').value||null,date_to:$('reportTo').value||null};
+ if(reportFilters.date_from&&reportFilters.date_to&&reportFilters.date_from>reportFilters.date_to){$('moduleInfo').textContent='La fecha inicial no puede ser posterior a la fecha final.';return}
+ offset=0;loadTable();
+}
+function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('reportFilterBar').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
@@ -330,7 +346,12 @@ async function openModule(id){
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
     currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
   }else if(reportIds.includes(id)){
-    currentTable='__report-'+id;$('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';loadTable();
+    currentTable='__report-'+id;$('reportFilterBar').style.display='flex';
+    $('reportDepartment').value=reportFilters.department_id||'';
+    $('reportCode').value=reportFilters.code||'';
+    $('reportFrom').value=reportFilters.date_from||'';
+    $('reportTo').value=reportFilters.date_to||'';
+    $('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access. Los filtros se aplican sobre el conjunto completo de datos.';loadTable();
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
   }else{
@@ -560,7 +581,10 @@ async function loadTable(){
   if(currentTable.startsWith('__report-')){
     const type=currentTable.slice(9);
     let url='v1/reports/'+type+'?offset='+offset+'&limit='+pageSize;
-    if(type==='submayor'&&reportFilters.code&&reportFilters.department_id)url+='&code='+reportFilters.code+'&department_id='+reportFilters.department_id;
+    if(reportFilters.code)url+='&code='+encodeURIComponent(reportFilters.code);
+    if(reportFilters.department_id)url+='&department_id='+encodeURIComponent(reportFilters.department_id);
+    if(reportFilters.date_from)url+='&date_from='+encodeURIComponent(reportFilters.date_from);
+    if(reportFilters.date_to)url+='&date_to='+encodeURIComponent(reportFilters.date_to);
     const result=await api(url);
     const rows=result.rows||[];
     const mapped=rows.map(r=>{
