@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import re
 from .schema_adapter import inspect_business_schema, resolve_column, quote_identifier
 
 
@@ -108,6 +109,8 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
     recipes_entity = entities.get("recipes")
     sales, sales_period_applied = _rows(c, sales_entity, date_from, date_to)
     returns, returns_period_applied = _rows(c, returns_entity, date_from, date_to)
+    cash_count_entity = entities.get("cash_count")
+    cash_count_rows, cash_count_period_applied = _rows(c, cash_count_entity, date_from, date_to)
 
     cash_col = resolve_column(sales_entity, "cash")
     transfer_col = resolve_column(sales_entity, "transfer")
@@ -121,6 +124,29 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
     voucher_rows, product_totals, detail_rows, detail_relation_available = _cash_product_breakdown(
         c, sales, sales_entity, details_entity, recipes_entity
     )
+    cash_count_columns = list((cash_count_entity or {}).get("columns", {}).values())
+    denomination_columns = []
+    for column in cash_count_columns:
+        match = re.fullmatch(r"B(\d+)CUP", column, flags=re.IGNORECASE)
+        if match:
+            denomination_columns.append((column, int(match.group(1))))
+    usd_quantity_col = next((x for x in cash_count_columns if x.casefold() in {"usdcantidad", "usdquantity"}), None)
+    exchange_rate_col = next((x for x in cash_count_columns if x.casefold() in {"tc", "tipocambio", "exchangerate"}), None)
+    cash_count_summary = []
+    for row in cash_count_rows:
+        cup_total = sum(_amount(row, column) * denomination for column, denomination in denomination_columns)
+        usd_quantity = _amount(row, usd_quantity_col)
+        exchange_rate = _amount(row, exchange_rate_col)
+        cash_count_summary.append({
+            "record": row.get(resolve_column(cash_count_entity, "sale_id")),
+            "cup_total": round(cup_total, 2),
+            "usd_quantity": round(usd_quantity, 2),
+            "exchange_rate": round(exchange_rate, 4),
+            "usd_equivalent": round(usd_quantity * exchange_rate, 2),
+            "counted_total": round(cup_total + usd_quantity * exchange_rate, 2),
+            "denominations": {column: row.get(column) for column, _ in denomination_columns},
+            "source": row,
+        })
     transfer_rows = [
         {"sale_id": row.get(resolve_column(sales_entity, "sale_id")),
          "date": row.get(resolve_column(sales_entity, "date")),
@@ -157,6 +183,7 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
         "counts": {
             "sales": len(sales), "returns": len(returns), "detail_lines": len(detail_rows),
             "transfer_vouchers": len(transfer_rows), "voucher_lines": len(voucher_rows),
+            "cash_count_records": len(cash_count_rows),
         },
         "sales": {"cash": round(sales_cash, 2), "transfer": round(sales_transfer, 2),
                   "gross": round(sales_cash + sales_transfer, 2)},
@@ -168,6 +195,7 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
         "sales_rows": sales, "return_rows": returns, "detail_rows": detail_rows,
         "transfer_rows": transfer_rows, "voucher_rows": voucher_rows,
         "product_totals": product_totals,
+        "cash_count": {"available": bool(cash_count_entity), "period_filter_applied": cash_count_period_applied,\n                       "denominations_detected": [x[0] for x in denomination_columns],\n                       "records": cash_count_summary,\n                       "warning": None if cash_count_entity else "La base no contiene una tabla de arqueo identificable."},
         "inventory_reconciliation": {
             "available": False,
             "reason": "La existencia inicial/final requiere la consulta de existencias por departamento de la base activa; no se sustituye por una cantidad fija ni por ventas acumuladas."
