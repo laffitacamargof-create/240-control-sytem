@@ -1185,9 +1185,9 @@ def original_report(report_type: str, year: int | None = None, month: int | None
         raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     with db() as c:
         if report_type == "ventas-periodo":
-            return sales_period(c, year, month, department_id, product_id)
+            return sales_period(c, year, month, department_id, product_id, date_from, date_to)
         if report_type == "compras-periodo":
-            return purchases_period(c, year, month, department_id, code)
+            return purchases_period(c, year, month, department_id, code, date_from, date_to)
         if report_type == "top-ventas":
             return top_sales(c, limit, date_from, date_to, department_id, code)
         if report_type in {"ipv", "stock-productos", "existencias"}:
@@ -1195,7 +1195,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
         if report_type == "submayor":
             if code is None or department_id is None:
                 raise HTTPException(400, "El submayor requiere código de producto y departamento.")
-            return inventory_ledger(c, code, department_id)
+            return inventory_ledger(c, code, department_id, date_from, date_to)
         if report_type == "ventas-periodo-detallado":
             return sales_detail(
                 c, year=year, month=month, department_id=department_id,
