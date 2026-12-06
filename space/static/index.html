@@ -180,7 +180,17 @@ tr:hover td{background:#f1f6ff}
 :root[data-theme="dark"] .loginhead,:root[data-theme="dark"] .editorhead{background:#0b1725}
 
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
-</head>
+<style>
+@media print{
+ body{background:#fff!important;color:#111!important}
+ .titlebar,.menubar,.footer,.toolbar2,.panelhead,.editorveil,.loginveil,.user,.logout,.pwaInstall{display:none!important}
+ #homePanel{display:none!important}#modulePanel{display:block!important;border:0!important;box-shadow:none!important}
+ #salesChartPanel{display:block!important;break-inside:avoid;page-break-inside:avoid;border:1px solid #bbb!important}
+ #modulePanel .panelbody{padding:0!important}.gridwrap{max-height:none!important;overflow:visible!important;border:0!important}
+ table{font-size:9px!important;white-space:normal!important}th,td{padding:4px!important}
+ #salesChart svg{max-height:420px!important}
+}
+</style></head>
 <body><div class="app">
 <header class="titlebar"><span class="brand">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><a href="/platform" style="color:#e4edf5;text-decoration:none;border:1px solid #7992a7;padding:5px 9px;font-size:11px">Panel de Control</a><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
 <nav class="menubar" id="menubar">
@@ -228,9 +238,9 @@ tr:hover td{background:#f1f6ff}
 <label>Desde <input id="reportFrom" type="date" style="min-width:145px"></label>
 <label>Hasta <input id="reportTo" type="date" style="min-width:145px"></label>
 <button class="btn primary" onclick="applyReportFilters()">Aplicar filtros</button>
-<button class="btn" onclick="clearReportFilters()">Limpiar</button>
+<button class="btn" onclick="clearReportFilters()">Limpiar</button><span id="salesChartControls" style="display:none;align-items:center;gap:8px;flex-wrap:wrap"><label>Gráfica <select id="salesChartGroup"><option value="product">Por producto</option><option value="family">Por familia</option><option value="department">Por departamento</option></select></label><button class="btn" id="salesChartRefresh" type="button">Actualizar gráfica</button><button class="btn primary" id="salesPdfButton" type="button">Guardar PDF</button></span>
 </div>
-<div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
+<div id="moduleInfo" class="muted" style="margin-bottom:10px"></div><section id="salesChartPanel" style="display:none;border:1px solid #d5dde6;border-radius:8px;background:#fff;padding:14px;margin:12px 0"><h2 id="salesChartTitle" style="font-size:15px;margin:0 0 4px">Cantidad vendida por período</h2><p id="salesChartSubtitle" class="muted" style="margin:0 0 10px"></p><div id="salesChart" role="img" aria-label="Gráfica de cantidades vendidas por período"></div><div id="salesChartLegend" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px"></div></section>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
 </div></section>
@@ -370,6 +380,54 @@ function menuAction(id){closeAllMenus();if(id==='exit'){showHome();return}openMo
  document.addEventListener('click',event=>{if(!bar.contains(event.target))closeAllMenus();});
  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAllMenus();});
 })();
+const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b'];
+function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadSalesChart(){
+ if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none')return;
+ const group=$('salesChartGroup')?.value||'product';
+ const params=new URLSearchParams({group_by:group,limit:'8'});
+ if(reportFilters.date_from)params.set('date_from',reportFilters.date_from);
+ if(reportFilters.date_to)params.set('date_to',reportFilters.date_to);
+ if(reportFilters.department_id)params.set('department_id',String(reportFilters.department_id));
+ if(reportFilters.code)params.set('code',String(reportFilters.code));
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+ $('salesChart').textContent='Calculando cantidades vendidas…';
+ try{
+  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+  const response=await fetch(apiUrl('original/reports/ventas-serie?'+params.toString()),{headers,cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const rows=await response.json();
+  renderSalesChart(Array.isArray(rows)?rows:[],group);
+ }catch(error){$('salesChart').textContent='No se pudo cargar la gráfica: '+error.message;$('salesChartLegend').textContent=''}
+ finally{clearTimeout(timeout)}
+}
+function renderSalesChart(rows,group){
+ const title=group==='family'?'Cantidad vendida por familia':group==='department'?'Cantidad vendida por departamento':'Cantidad vendida por producto';
+ $('salesChartTitle').textContent=title;
+ $('salesChartSubtitle').textContent='Unidades vendidas por mes · ventas inventariadas'+(reportFilters.date_from?' · Desde '+reportFilters.date_from:'')+(reportFilters.date_to?' · Hasta '+reportFilters.date_to:'');
+ if(!rows.length){$('salesChart').innerHTML='<p class="muted">No hay ventas en el período seleccionado.</p>';$('salesChartLegend').textContent='';return}
+ const periods=[...new Set(rows.map(r=>String(r.Periodo)))].sort();
+ const names=[...new Set(rows.map(r=>String(r.Serie)))],values={};
+ names.forEach(name=>values[name]={});
+ rows.forEach(row=>values[String(row.Serie)][String(row.Periodo)]=Number(row.Cantidad)||0);
+ const max=Math.max(1,...rows.map(r=>Number(r.Cantidad)||0));
+ const width=920,height=360,left=66,right=24,top=24,bottom=54,plotW=width-left-right,plotH=height-top-bottom;
+ const x=i=>periods.length<2?left+plotW/2:left+i*plotW/(periods.length-1);
+ const y=v=>top+plotH-(v/max)*plotH;
+ let svg='<svg viewBox="0 0 '+width+' '+height+'" width="100%" role="img" aria-label="'+chartEscape(title)+'" xmlns="http://www.w3.org/2000/svg">';
+ for(let tick=0;tick<=4;tick++){const value=max*tick/4,yy=y(value);svg+='<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="#e5eaf1"/><text x="'+(left-10)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="#64748b">'+(Math.round(value*100)/100)+'</text>'}
+ periods.forEach((period,i)=>{if(periods.length<=12||i%Math.ceil(periods.length/12)===0||i===periods.length-1)svg+='<text x="'+x(i)+'" y="'+(height-20)+'" text-anchor="middle" font-size="11" fill="#64748b">'+chartEscape(period)+'</text>'});
+ names.forEach((name,index)=>{const color=salesChartPalette[index%salesChartPalette.length],points=periods.map((period,i)=>x(i)+','+y(values[name][period]||0)).join(' ');svg+='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';periods.forEach((period,i)=>{svg+='<circle cx="'+x(i)+'" cy="'+y(values[name][period]||0)+'" r="3.5" fill="'+color+'"/>'})});
+ svg+='</svg>';$('salesChart').innerHTML=svg;
+ $('salesChartLegend').innerHTML=names.map((name,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(name)+'</span>').join('');
+}
+function saveSalesReportPdf(){
+ if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none'){alert('Abre primero el informe de ventas.');return}
+ window.print();
+}
+$('salesChartGroup')?.addEventListener('change',loadSalesChart);
+$('salesChartRefresh')?.addEventListener('click',loadSalesChart);
+$('salesPdfButton')?.addEventListener('click',saveSalesReportPdf);
 function applyReportFilters(){
  reportFilters={department_id:$('reportDepartment').value?Number($('reportDepartment').value):null,
   code:$('reportCode').value?Number($('reportCode').value):null,
@@ -380,7 +438,7 @@ function applyReportFilters(){
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('reportFilterBar').style.display='none';
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('reportFilterBar').style.display='none';$('salesChartControls').style.display='none';$('salesChartPanel').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
@@ -418,7 +476,7 @@ async function openModule(id){
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
     currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
   }else if(reportIds.includes(id)){
-    currentTable='__report-'+id;$('reportFilterBar').style.display='flex';
+    currentTable='__report-'+id;$('reportFilterBar').style.display='flex';const salesChartEnabled=['ventas-periodo','top-ventas'].includes(id);$('salesChartControls').style.display=salesChartEnabled?'inline-flex':'none';$('salesChartPanel').style.display=salesChartEnabled?'block':'none';
     $('reportDepartment').value=reportFilters.department_id||'';
     $('reportCode').value=reportFilters.code||'';
     $('reportFrom').value=reportFilters.date_from||'';
@@ -668,7 +726,7 @@ async function loadTable(){
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
       return x;
     });
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
+    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);if(['ventas-periodo','top-ventas'].includes(type))loadSalesChart();return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=100000');
@@ -1053,28 +1111,44 @@ if('serviceWorker' in navigator){
 let autoRestoreTimer=null,autoRestoreCheckRunning=false,lastAutoRestoreFingerprint=null;
 async function checkAutomaticRestore(){
  if(autoRestoreCheckRunning)return;
- if(!authToken&&safeLocalGet('cs240_offline_session_active')!=='1')return;
+ if(!authToken&&!safeLocalGet('cs240_offline_session_active'))return;
  autoRestoreCheckRunning=true;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
-  const status=await api('legacy/status');
-  const fingerprint=status.available&&status.imported?(status.sha256||status.imported_at||'ready'):'missing';
-  const changed=lastAutoRestoreFingerprint!==null&&fingerprint!==lastAutoRestoreFingerprint;
-  lastAutoRestoreFingerprint=fingerprint;
+  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+  const response=await fetch(apiUrl('legacy/status'),{method:'GET',headers,cache:'no-store',signal:controller.signal});
+  if(!response.ok){
+   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 30 segundos…':'No se pudo comprobar la restauración. Se reintentará…';
+   return;
+  }
+  const status=await response.json();
   if(!status.available||!status.imported){
-   $('connection').textContent='Restauración automática pendiente. Reintentando…';
-   if(currentModule)await refreshCurrent();else await init();
-  }else if(changed){
-   $('connection').textContent='Cambio de datos detectado. Actualizando…';
-   await refreshCurrent();
+   $('connection').textContent='Base de datos no restablecida. Recuperación automática en curso…';
+   $('moduleInfo').textContent='El sistema volverá a intentar recuperar los datos sin intervención manual.';
+   lastAutoRestoreFingerprint='missing';
+   return;
+  }
+  const fingerprint=status.database_fingerprint||status.sha256||status.imported_at||'ready';
+  const changed=lastAutoRestoreFingerprint!==null&&lastAutoRestoreFingerprint!==fingerprint;
+  lastAutoRestoreFingerprint=fingerprint;
+  $('connection').textContent='Servidor conectado · base de datos restablecida ('+status.table_count+' tablas)';
+  if(changed){
+   $('moduleInfo').textContent='Se detectaron cambios en la base de datos. Actualizando la vista…';
+   void refreshCurrent();
   }
  }catch(error){
-  $('connection').textContent='No se pudo comprobar el estado. Se reintentará automáticamente…';
- }finally{autoRestoreCheckRunning=false}
+  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 30 segundos…';
+ }finally{
+  clearTimeout(timeout);
+  autoRestoreCheckRunning=false;
+ }
 }
 function startAutomaticRestore(){
  if(autoRestoreTimer)clearInterval(autoRestoreTimer);
+ checkAutomaticRestore();
  autoRestoreTimer=setInterval(checkAutomaticRestore,30000);
  window.addEventListener('online',checkAutomaticRestore);
+ window.addEventListener('focus',checkAutomaticRestore);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAutomaticRestore()});
 }
 init();
