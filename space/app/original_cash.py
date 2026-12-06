@@ -124,6 +124,8 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
     voucher_rows, product_totals, detail_rows, detail_relation_available = _cash_product_breakdown(
         c, sales, sales_entity, details_entity, recipes_entity
     )
+    original_detail_gross = round(sum(float(row.get("amount") or 0) for row in voucher_rows), 2)
+    payment_gross = round(sales_cash + sales_transfer, 2)
     cash_count_columns = list((cash_count_entity or {}).get("columns", {}).values())
     denomination_columns = []
     for column in cash_count_columns:
@@ -186,7 +188,9 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
             "cash_count_records": len(cash_count_rows),
         },
         "sales": {"cash": round(sales_cash, 2), "transfer": round(sales_transfer, 2),
-                  "gross": round(sales_cash + sales_transfer, 2)},
+                  "gross": payment_gross, "original_detail_gross": original_detail_gross,
+                  "payment_gross": payment_gross,
+                  "detail_payment_difference": round(original_detail_gross - payment_gross, 2)},
         "returns": {"cash": round(return_cash, 2), "transfer": round(return_transfer, 2),
                     "total": round(return_cash + return_transfer, 2)},
         "net": {"cash": round(sales_cash - return_cash, 2),
