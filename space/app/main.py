@@ -379,6 +379,35 @@ class PlatformBusinessCreateIn(BaseModel):
     owner_password: str = Field(min_length=12, max_length=128)
 
 
+def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
+    """Restore the selected tenant once per process before serving its first request."""
+    business_id = str(uuid.UUID(str(business_id)))
+    if business_id in _RESTORED_BUSINESSES:
+        return
+    db_path = DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    _REQUEST_DB_PATH.set(db_path)
+    init_db()
+    from app.enterprise_extensions import restore_business_database_from_hf, archive_business_database_to_hf
+    restored = restore_business_database_from_hf(business_id, db_path)
+    with db() as connection:
+        legacy_count = int(connection.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+        ).fetchone()[0])
+    if not restored and legacy_count <= 3:
+        cab_path = _download_business_cab(business_id)
+        if cab_path is not None:
+            with db() as connection:
+                status = import_access(cab_path, connection)
+            global LEGACY_IMPORT_STATUS
+            LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
+            if LEGACY_IMPORT_STATUS.get("available", True):
+                archive_business_database_to_hf(business_id, db_path)
+        elif session_token:
+            restore_database_from_supabase(session_token)
+    _RESTORED_BUSINESSES.add(business_id)
+
+
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     protected = (
@@ -468,6 +497,11 @@ async def require_original_user(request: Request, call_next):
             request.state.supabase_token = user["supabase_token"]
             if user["selected_business_id"]:
                 _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
+                if request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
+                    try:
+                        ensure_business_database_loaded(str(user["selected_business_id"]), user["supabase_token"])
+                    except Exception:
+                        return JSONResponse({"detail":"No se pudo restaurar automáticamente la base de datos de este negocio. Se reintentará al recuperar el servicio."}, status_code=503)
             elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
                 return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
@@ -852,14 +886,29 @@ class SaleIn(BaseModel):
 
 @app.get("/api/health")
 def health():
+    # The platform health probe must not inspect or initialize the trunk with tenant data.
+    # In isolated smoke-test/dev mode only, validate the configured CAB inside the
+    # dedicated demonstration-business database.
+    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and ACCESS_DB_PATH.is_file():
+        demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
+        _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3")
+        init_db()
+        with db() as connection:
+            imported = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
+        if not imported:
+            with db() as connection:
+                status = import_access(ACCESS_DB_PATH, connection)
+            global LEGACY_IMPORT_STATUS
+            LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
     with db() as c:
         tables=int(c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'").fetchone()[0])
         has_products=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
         products=int(c.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) if has_products else 0
     ready=tables>0 and products>0
-    return {"ok":ready,"status":"ok" if ready else "degraded","service":"240 Control System",
+    # Service health is independent of whether a tenant has completed its first data sync.
+    return {"ok":True,"status":"ok","service":"240 Control System",
             "version":app.version,"database":"sqlite","source":ACCESS_DB_PATH.name if ACCESS_DB_PATH.exists() else None,
-            "tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
+            "data_ready":ready,"tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
 
 @app.get("/api/products")
 def list_products(q: str = ""):
