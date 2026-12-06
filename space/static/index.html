@@ -251,6 +251,20 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function cacheKey(path){const business=sessionStorage.getItem('cs240_business_id')||'active';return CACHE_PREFIX+business+':'+path}
 function saveViewCache(path,data){try{localStorage.setItem(cacheKey(path),JSON.stringify({saved_at:new Date().toISOString(),data}))}catch(e){console.warn('No se pudo guardar la vista local',e)}}
 function readViewCache(path){try{const raw=localStorage.getItem(cacheKey(path));return raw?JSON.parse(raw):null}catch(e){return null}}
+function saveLastRenderedView(columns,rows,total){
+ try{localStorage.setItem(cacheKey('__last_rendered_view__'),JSON.stringify({saved_at:new Date().toISOString(),columns,rows,total,module:currentModule?.name||'',table:currentTable,offset}))}catch(e){console.warn('No se pudo guardar la última vista',e)}
+}
+function restoreLastRenderedView(){
+ try{
+  const cached=readViewCache('__last_rendered_view__');if(!cached)return;
+  const v=cached;currentTable=v.table||null;offset=Number(v.offset)||0;
+  $('homePanel').style.display='none';$('modulePanel').style.display='block';
+  $('moduleTitle').textContent=v.module||'Última vista guardada';
+  renderTable(v.columns||[],v.rows||[],Number(v.total)||0);
+  $('connection').textContent='Sin conexión · vista local guardada '+cached.saved_at;
+  $('moduleInfo').textContent='Mostrando la última lectura disponible en este navegador. Al recuperar la conexión se podrán actualizar los datos.';
+ }catch(e){console.warn('No se pudo recuperar la última vista local',e)}
+}
 async function api(path,options={}){
  const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
  let attempt=0;
