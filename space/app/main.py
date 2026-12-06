@@ -931,7 +931,9 @@ def create_desktop_bridge_command(payload: DesktopBridgeCommandIn, request: Requ
           (id,business_id,command_type,payload_json,status,created_at,updated_at)
           VALUES(?,?,?,?,'pending',?,?)""",
           (command_id,business_id,payload.command_type,json.dumps(command_payload),now,now))
-    return {"id":command_id,"status":"pending","business_id":business_id,"created_at":now}
+    persisted = persist_database(getattr(request.state,"supabase_token",None))
+    return {"id":command_id,"status":"pending","business_id":business_id,"created_at":now,
+            "persisted":persisted}
 
 
 @app.get("/api/desktop/bridge/commands/{command_id}")
@@ -952,7 +954,7 @@ def lease_desktop_bridge_commands(request: Request, limit: int = 3):
     business_id = _bridge_business_id(request)
     now = datetime.now(timezone.utc)
     now_text = now.isoformat()
-    lease_text = (now + timedelta(seconds=90)).isoformat()
+    lease_text = (now + timedelta(seconds=1800)).isoformat()
     with db() as c:
         rows = c.execute("""SELECT id,command_type,payload_json,attempts
           FROM desktop_bridge_commands
@@ -987,6 +989,13 @@ def finish_desktop_bridge_command(command_id: uuid.UUID, payload: DesktopBridgeR
         c.execute("""UPDATE desktop_bridge_commands SET status=?,result_json=?,error_text=?,
           lease_until=NULL,updated_at=? WHERE id=? AND business_id=?""",
           (payload.status,encoded,payload.error,now,str(command_id),business_id))
+    # Persist the queue result to the tenant-scoped durable snapshot after the
+    # desktop token has been validated by the middleware.
+    try:
+        from app.enterprise_extensions import archive_business_database_to_hf
+        archive_business_database_to_hf(business_id, active_db_path())
+    except Exception:
+        pass
     return {"id":str(command_id),"status":payload.status,"updated_at":now}
 
 
