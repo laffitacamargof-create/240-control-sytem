@@ -1199,7 +1199,7 @@ async function openEditor(){
       '<div class="wide"><label><input id="ePOSAccount" type="checkbox" style="width:auto;min-height:0"> Cuenta casa (precio cero)</label></div>';
     $('addPOSLine').addEventListener('click',()=>addPOSLine());
     $('ePOSCash').addEventListener('input',()=>{$('ePOSCash').dataset.manual='1'});
-    $('ePOSAccount').addEventListener('change',()=>{const on=$('ePOSAccount').checked;document.querySelectorAll('.pos-price').forEach(x=>x.value=on?'0':(document.querySelector('.pos-code')?.selectedOptions[0]?.dataset.price||0));if(on){$('ePOSCash').value='0';$('ePOSTransfer').value='0';$('ePOSCash').dataset.manual='';}updatePOSTotal()});
+    $('ePOSAccount').addEventListener('change',()=>{const on=$('ePOSAccount').checked;document.querySelectorAll('.pos-line').forEach(row=>{const select=row.querySelector('.pos-code');row.querySelector('.pos-price').value=on?'0':(select.selectedOptions[0]?.dataset.price||0)});if(on){$('ePOSCash').value='0';$('ePOSTransfer').value='0';$('ePOSCash').dataset.manual='';}updatePOSTotal()});
     addPOSLine();
   }else if(editorType==='otros-gastos'){
     const reasons=await api('original/expense-reasons');
