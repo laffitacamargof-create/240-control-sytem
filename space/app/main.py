@@ -478,6 +478,11 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
     else:
         _RESTORED_BUSINESSES.discard(business_id)
         _BUSINESS_DATA_SOURCES.pop(business_id, None)
+        if LEGACY_IMPORT_STATUS.get("reason") != "cab_import_failed":
+            LEGACY_IMPORT_STATUS = {
+                "available": False, "reason": "awaiting_desktop_sync",
+                "business_id": business_id
+            }
         PERSISTENCE_STATUS["restored"] = False
     return ready
 
@@ -1385,6 +1390,12 @@ def original_pos_detail(sale_id: int):
 def original_pos_create(payload: POSCreateIn,request: Request):
     try:
         with db() as c:
+            required = ("legacy__POS", "legacy__POS_Detalle", "legacy__CartasTecnicas")
+            missing = [name for name in required if not c.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
+            ).fetchone()]
+            if missing:
+                raise HTTPException(400, "Las tablas originales de punto de venta no están cargadas.")
             sale_id=create_pos_sale(c,doc_date=payload.date or "",total_cash=payload.total_cash,
                 total_transfer=payload.total_transfer,account_house=payload.account_house,
                 items=[x.model_dump() for x in payload.items])
@@ -1397,6 +1408,12 @@ def original_pos_create(payload: POSCreateIn,request: Request):
 def original_pos_return(sale_id: int,payload: POSReturnIn,request: Request):
     try:
         with db() as c:
+            required = ("legacy__POS", "legacy__POS_Detalle", "legacy__POS_Devolucion")
+            missing = [name for name in required if not c.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
+            ).fetchone()]
+            if missing:
+                raise HTTPException(400, "Las tablas originales de devoluciones POS no están cargadas.")
             return_pos_sale(c,sale_id,doc_date=payload.date or "",total_cash=payload.total_cash,
                 total_transfer=payload.total_transfer,items=[x.model_dump() for x in payload.items])
     except LookupError as exc:
