@@ -169,7 +169,7 @@ internal sealed class LegacyPosReader
     private static List<PulledItem> ParseOptimaItems(string path)
     {
         var result = new Dictionary<string, ItemAccumulator>(StringComparer.OrdinalIgnoreCase);
-        using var reader = new StreamReader(path, Encoding.Default, true);
+        using var reader = new StreamReader(path, Encoding.GetEncoding(1252), true);
         _ = reader.ReadLine();
         while (!reader.EndOfStream)
         {
@@ -192,7 +192,7 @@ internal sealed class LegacyPosReader
 
     private static decimal ParseOptimaCash(string path)
     {
-        var lines = File.ReadAllLines(path, Encoding.Default);
+        var lines = File.ReadAllLines(path, Encoding.GetEncoding(1252));
         var line = lines.Skip(1).FirstOrDefault(x => x.Contains("efectivo", StringComparison.OrdinalIgnoreCase));
         if (line is null) return 0m;
         var index = line.IndexOf("efectivo", StringComparison.OrdinalIgnoreCase) + 10;
