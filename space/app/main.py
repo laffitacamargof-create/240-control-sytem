@@ -968,6 +968,13 @@ def get_latest_desktop_bridge_snapshot(request: Request, department_id: int | No
         raise HTTPException(404, str(exc)) from exc
 
 
+@app.get("/api/desktop/bridge/agent/ping")
+def desktop_bridge_agent_ping(request: Request):
+    business_id = _bridge_business_id(request)
+    return {"ok": True, "business_id": business_id,
+            "server_time": datetime.now(timezone.utc).isoformat()}
+
+
 @app.get("/api/desktop/bridge/agent/commands")
 def lease_desktop_bridge_commands(request: Request, limit: int = 3):
     business_id = _bridge_business_id(request)
