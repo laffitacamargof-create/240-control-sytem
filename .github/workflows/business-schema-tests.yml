@@ -22,6 +22,22 @@ jobs:
         run: python -m py_compile space/app/original_cash.py
       - name: Compile application
         run: python -m py_compile space/app/main.py
+      - name: Validate browser scripts and removed chart controls
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('space/static/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (!scripts.length) throw new Error('No application scripts found');
+          scripts.forEach((match, index) => {
+            try { new Function(match[1]); }
+            catch (error) { throw new Error('Script ' + (index + 1) + ': ' + error.message); }
+          });
+          if (/id="reportChartTools"|id="showReportChart"|id="chartZoom"/.test(html)) {
+            throw new Error('Chart controls must remain removed from report UI');
+          }
+          console.log('Validated ' + scripts.length + ' browser scripts; report chart controls absent.');
+          NODE
       - name: Test original schema discovery
         run: python -m unittest tests.test_schema_discovery.BusinessSchemaDiscoveryTests.test_discovers_original_legacy_tables_and_fields -v
       - name: Test equivalent schema and cash reconciliation
