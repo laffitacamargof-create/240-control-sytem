@@ -1912,8 +1912,8 @@ setInterval(()=>{
     const name=prompt('Nuevo nombre:',b.dataset.name);if(!name||!name.trim())return;
     await call((kind==='chain'?'chains/':'businesses/')+id,{method:'PATCH',body:JSON.stringify({name:name.trim()})});
    }else if(action==='reset'){
-    const p=prompt('Nueva contraseña para la cadena (mínimo 10 caracteres):');if(p===null)return;
-    if(p.length<10)throw new Error('La contraseña debe tener al menos 10 caracteres.');
+    const p=prompt('Nueva contraseña para la cadena (mínimo 11 caracteres):');if(p===null)return;
+    if(p.length<11)throw new Error('La contraseña debe tener al menos 11 caracteres.');
     await call('chains/'+id+'/password',{method:'POST',body:JSON.stringify({new_password:p})});
    }else if(action==='disable'){
     if(!confirm('¿Desactivar '+b.dataset.name+'? La operación revocará el acceso y no borrará físicamente sus datos.'))return;
