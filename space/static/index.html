@@ -159,6 +159,7 @@ tr:hover td{background:#f1f6ff}
 
 .settings-scope{display:flex;align-items:center;gap:8px;font-size:12px!important;font-weight:600;margin:4px 2px}.settings-scope input{width:16px;height:16px}
 .settings-download{display:block;width:100%;text-decoration:none;text-align:left;padding:10px 11px;border:1px solid #d7e5f7;border-radius:9px;background:#eef5ff;color:#245fc5;font-size:12px;font-weight:700}.settings-download:hover{background:#e2edff}
+.titlebar .settings-menu{position:relative;margin-left:0;flex:0 0 auto}.titlebar .settings-menu>summary{color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:8px 13px;font-weight:700}.titlebar .settings-menu[open]>summary,.titlebar .settings-menu>summary:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff}.titlebar .settings-menu .settings-dropdown{top:42px;left:auto;right:0;color:#26384d}
 .settings-dropdown{min-width:260px;padding:13px;display:grid;gap:8px}
 .settings-dropdown .settings-caption{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71839a;margin:8px 2px 1px}
 .settings-dropdown label{font-size:12px;font-weight:700;color:#334155}
@@ -326,15 +327,7 @@ tr:hover td{background:#f1f6ff}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 </head>
 <body><div class="app">
-<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
-<nav class="menubar" id="menubar">
-<details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
-<details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
-<details class="menu"><summary>Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
-<details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
-<details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
-<details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
-<details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
+<header class="titlebar"><span class="brand"><img class="brand-mark" src="./icon.svg" alt="" aria-hidden="true">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button><details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
  <div class="settings-caption">PERSONALIZACIÓN</div>
  <label for="themeSelect">Tema de interfaz</label>
  <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
@@ -351,7 +344,14 @@ tr:hover td{background:#f1f6ff}
  <button type="button" class="tool" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
  <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
  <p class="settings-note">La sincronización de data.CAB se realiza desde el equipo Windows vinculado. La interfaz web permite consultar y administrar el negocio.</p>
-</div></details>
+</div></details></header>
+<nav class="menubar" id="menubar">
+<details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
+<details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
+<details class="menu"><summary>Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
+<details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
+<details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
+<details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
 </nav>
 <div class="toolbar">
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
@@ -359,7 +359,6 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool settings-quick" type="button" onclick="toggleSettingsMenu()">⚙ Ajustes</button>
 <span class="readonly-note">Consulta · escritura solo desde Desktop</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
@@ -1451,7 +1450,7 @@ setInterval(()=>{
 },60000);
 </script>
 <style>
-#cs240PlatformLauncher{position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}
+#cs240PlatformLauncher{display:none!important;position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}
 #cs240PlatformConsole{display:none;position:fixed;inset:0;z-index:100;background:#0b1d30aa;backdrop-filter:blur(4px);padding:16px;overflow:auto}
 #cs240PlatformConsole .pc-shell{max-width:1040px;margin:4vh auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px #0005;overflow:hidden;color:#172536}
 #cs240PlatformConsole .pc-head{background:#10243b;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1622,7 +1621,7 @@ setInterval(()=>{
 
 
 <style>
-#cs240DesktopLink{position:fixed;left:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#fff;color:#173b5b;font-weight:700;box-shadow:0 8px 26px #10243b22;cursor:pointer}
+#cs240DesktopLink{display:none!important;position:fixed;left:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#fff;color:#173b5b;font-weight:700;box-shadow:0 8px 26px #10243b22;cursor:pointer}
 #cs240DesktopBox{display:none;position:fixed;left:14px;bottom:72px;z-index:95;width:min(440px,calc(100vw - 28px));background:white;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 18px 50px #10243b33;padding:16px;color:#172536}
 #cs240DesktopBox input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin:7px 0}
 #cs240DesktopBox button{border:1px solid #cbd5e1;border-radius:8px;padding:8px 11px;cursor:pointer;background:#f8fafc}
@@ -1782,7 +1781,7 @@ setInterval(()=>{
 
 
 <style>
-#cs240AiConnectLink{position:fixed;right:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#173b5b;color:#fff;font-weight:700;box-shadow:0 8px 26px #10243b33;cursor:pointer}
+#cs240AiConnectLink{display:none!important;position:fixed;right:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#173b5b;color:#fff;font-weight:700;box-shadow:0 8px 26px #10243b33;cursor:pointer}
 #cs240AiConnectBox{display:none;position:fixed;inset:0;z-index:120;background:#0e263dcc;align-items:center;justify-content:center;padding:14px}
 #cs240AiConnectBox .ai-shell{background:#fff;width:min(760px,100%);max-height:92vh;overflow:auto;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 18px 50px #10243b44;color:#172536}
 #cs240AiConnectBox .ai-head{position:sticky;top:0;background:#173b5b;color:white;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;z-index:1}
