@@ -492,7 +492,12 @@ async function init(){
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
- }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
+ }catch(e){
+  const message='Error de conexión: '+(e&&e.message?e.message:String(e));
+  const connection=$('connection');if(connection)connection.textContent=message;
+  const legacyStatus=$('legacyStatus');if(legacyStatus)legacyStatus.textContent=message;
+  console.error('CS240 init failed:',e);
+ }
 }
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
@@ -527,8 +532,10 @@ async function openModule(id){
   };
   const specialView=specialViews[id]||(m.virtual_view==='stock'?['__stock','Vista principal · Existencias']:null);
   $('tableSelect').innerHTML=(specialView?'<option value="'+specialView[0]+'">'+specialView[1]+'</option>':'')+opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
-  $('tableSelect').style.display=opts.length?'':'none';
-  $('tableSelect').disabled=!opts.length;
+  // Keep the original/virtual view selector available even when the API has no physical table list.
+  const hasSelectableView=!!specialView||opts.length>0;
+  $('tableSelect').style.display=hasSelectableView?'':'none';
+  $('tableSelect').disabled=!hasSelectableView;
   $('tableSelect').onchange=()=>{offset=0;currentTable=$('tableSelect').value;loadTable()};
   $('newButton').style.display='none'; // Web/mobile are read-only for business data.
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
