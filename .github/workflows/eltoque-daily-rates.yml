@@ -1,0 +1,72 @@
+name: Daily elTOQUE exchange-rate check (Cuba 06:00)
+
+on:
+  schedule:
+    # Cuba is UTC-4 during daylight time and UTC-5 during standard time.
+    # The endpoint checks America/Havana and performs work only at local 06:xx.
+    - cron: "0 10,11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cs240-eltoque-daily
+  cancel-in-progress: false
+
+jobs:
+  update-rates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake Hugging Face Space and trigger daily rate check
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SPACE_URL: https://francilaffita1027-controlsystem240.hf.space
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.error
+          import urllib.request
+
+          token = os.environ.get("HF_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("HF_TOKEN repository secret is not configured.")
+          base = os.environ["SPACE_URL"].rstrip("/")
+          headers = {
+              "Authorization": "Bearer " + token,
+              "X-CS240-Scheduler-Token": token,
+              "Content-Type": "application/json",
+              "User-Agent": "ControlSystem240-daily-elTOQUE-check/1.0",
+          }
+          # A sleeping private Space may need several minutes to boot.
+          last_error = "Space did not respond"
+          for attempt in range(24):
+              try:
+                  req = urllib.request.Request(
+                      base + "/api/exchange-rates/trigger",
+                      data=b"{}",
+                      headers=headers,
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      data = json.loads(response.read().decode("utf-8"))
+                      print(json.dumps(data, ensure_ascii=False))
+                      if data.get("triggered"):
+                          print("Daily USD/EUR rates updated from elTOQUE.")
+                      else:
+                          print("No update performed: scheduled UTC run is outside Cuba's 06:00 window.")
+                      break
+              except urllib.error.HTTPError as exc:
+                  body = exc.read().decode("utf-8", "replace")[:300]
+                  last_error = f"HTTP {exc.code}: {body}"
+                  if exc.code in (401, 403):
+                      raise SystemExit("HF_TOKEN cannot access the private Space: " + last_error)
+              except Exception as exc:
+                  last_error = type(exc).__name__ + ": " + str(exc)[:240]
+              print(f"Attempt {attempt + 1}/24: {last_error}")
+              time.sleep(15)
+          else:
+              raise SystemExit("Daily elTOQUE trigger failed after retries: " + last_error)
+          PY
