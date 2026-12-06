@@ -49,7 +49,7 @@ def purchases_period(c, year=None, month=None):
     return [dict(r) for r in rows if (year is None or str(r["Periodo"])[:4]==str(year)) and
             (month is None or int(str(r["Periodo"])[5:7] or 0)==int(month))]
 
-def top_sales(c, limit=20):
+def top_sales(c, limit=20, date_from=None, date_to=None):
     if not _has(c,"Ventas_Detalle") or not _has(c,"CartasTecnicas"):
         return []
     rows=c.execute('''SELECT r.Codigo,r.Nombre,
@@ -60,7 +60,9 @@ def top_sales(c, limit=20):
       JOIN legacy__Ventas v ON CAST(v.IdVenta AS INTEGER)=CAST(d.IdVenta AS INTEGER)
       JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
-      GROUP BY r.Codigo,r.Nombre ORDER BY Importe DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
+        AND (? IS NULL OR substr(v.Fecha,1,10)>=?)
+        AND (? IS NULL OR substr(v.Fecha,1,10)<=?)
+      GROUP BY r.Codigo,r.Nombre ORDER BY Cantidad DESC,Importe DESC,r.Nombre COLLATE NOCASE LIMIT ?''',(date_from,date_from,date_to,date_to,max(1,min(limit,100000)))).fetchall()
     return [dict(r) for r in rows]
 
 def inventory_value(c, department_id=None):

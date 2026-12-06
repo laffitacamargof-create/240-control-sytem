@@ -1364,22 +1364,44 @@ def database_restore(request: Request):
           1 if user.get("admin") else 0,(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat(),token))
     return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
 
+def _filter_report_date_range(rows, date_from=None, date_to=None):
+    if not date_from and not date_to:
+        return rows
+    filtered = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        raw = row.get("Fecha") or row.get("date") or row.get("Periodo") or row.get("fecha")
+        if raw is None:
+            # Keep non-dated snapshots; a date interval cannot be applied to them.
+            filtered.append(row)
+            continue
+        stamp = str(raw)[:10]
+        if date_from and stamp < str(date_from):
+            continue
+        if date_to and stamp > str(date_to):
+            continue
+        filtered.append(row)
+    return filtered
+
+
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
-                    department_id: int | None = None, code: int | None = None, limit: int = 100):
+                    department_id: int | None = None, code: int | None = None, limit: int = 100,
+                    date_from: str | None = None, date_to: str | None = None):
     with db() as c:
         if report_type=="ventas-periodo":
-            return sales_period(c,year,month)
+            return _filter_report_date_range(sales_period(c,year,month),date_from,date_to)
         if report_type=="compras-periodo":
-            return purchases_period(c,year,month)
+            return _filter_report_date_range(purchases_period(c,year,month),date_from,date_to)
         if report_type=="top-ventas":
-            return top_sales(c,limit)
+            return top_sales(c,limit,date_from,date_to)
         if report_type in {"ipv","stock-productos","existencias"}:
             return inventory_value(c,department_id)
         if report_type=="submayor":
             if code is None or department_id is None:
                 raise HTTPException(400,"El submayor requiere código de producto y departamento.")
-            return inventory_ledger(c,code,department_id)
+            return inventory_ledger(c,code,department_id,date_from,date_to)
         if report_type=="ventas-periodo-detallado":
             rows=c.execute('''SELECT v.IdVenta,v.Fecha,d.Departamento AS DepartamentoNombre,
               r.Codigo,r.Nombre,x.Cantidad,x.PVenta,
@@ -1390,8 +1412,9 @@ def original_report(report_type: str, year: int | None = None, month: int | None
               LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
               WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
               ORDER BY v.Fecha DESC,CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
-            return [dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
+            selected=[dict(x) for x in rows if (year is None or str(x["Fecha"])[:4]==str(year)) and
                     (month is None or int(str(x["Fecha"])[5:7] or 0)==month)]
+            return _filter_report_date_range(selected,date_from,date_to)
         if report_type=="salidas-periodo":
             rows=c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
               COUNT(DISTINCT h.IdSalida) AS Documentos,
@@ -1402,8 +1425,9 @@ def original_report(report_type: str, year: int | None = None, month: int | None
               LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
               WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
               GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''').fetchall()
-            return [dict(x) for x in rows if (year is None or str(x["Periodo"])[:4]==str(year)) and
+            selected=[dict(x) for x in rows if (year is None or str(x["Periodo"])[:4]==str(year)) and
                     (month is None or int(str(x["Periodo"])[5:7] or 0)==month)]
+            return _filter_report_date_range(selected,date_from,date_to)
     raise HTTPException(404,"Informe no encontrado.")
 
 @app.get("/api/original/pos")
@@ -2151,7 +2175,8 @@ def api_v1_catalog(request: Request):
 @app.get("/api/v1/reports/{report_type}")
 def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
-                         code: int | None = None, offset: int = 0, limit: int = 100):
+                         code: int | None = None, offset: int = 0, limit: int = 100,
+                         date_from: str | None = None, date_to: str | None = None):
     safe_offset = max(0, int(offset))
     safe_limit = max(1, min(int(limit), 100000))
     if report_type == "ventas-periodo-detallado":
@@ -2164,6 +2189,12 @@ def _original_report_page(report_type: str, year: int | None = None,
             if month is not None:
                 where.append("CAST(substr(v.Fecha,6,2) AS INTEGER)=?")
                 params.append(int(month))
+            if date_from is not None:
+                where.append("substr(v.Fecha,1,10)>=?")
+                params.append(str(date_from))
+            if date_to is not None:
+                where.append("substr(v.Fecha,1,10)<=?")
+                params.append(str(date_to))
             where_sql = " AND ".join(where)
             joins = """
                 FROM legacy__Ventas v
@@ -2189,7 +2220,7 @@ def _original_report_page(report_type: str, year: int | None = None,
         # its truncated length as `total`, disabling the Next button at row 100.
         result = original_report(
             report_type, year, month, department_id, code,
-            100000
+            100000, date_from, date_to
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
@@ -2202,10 +2233,11 @@ def _original_report_page(report_type: str, year: int | None = None,
 
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
-                  code: int | None = None, offset: int = 0, limit: int = 100):
+                  code: int | None = None, offset: int = 0, limit: int = 100,
+                  date_from: str | None = None, date_to: str | None = None):
     try:
         _require_ai_scope(request, _report_scope(report_type))
-        return _original_report_page(report_type, year, month, department_id, code, offset, limit)
+        return _original_report_page(report_type, year, month, department_id, code, offset, limit, date_from, date_to)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from exc
 
