@@ -254,13 +254,13 @@ function readViewCache(path){try{const raw=localStorage.getItem(cacheKey(path));
 let restoringLocalView=false,cachedModuleId=null,cachedTableName=null,cachedViewOffset=0;
 function saveLastRenderedView(columns,rows,total){
  if(restoringLocalView)return;
- try{const value=JSON.stringify({saved_at:new Date().toISOString(),columns,rows,total,module:currentModule?.name||'',moduleId:currentModule?.id||null,table:currentTable,offset});if(value.length<=4000000)localStorage.setItem(cacheKey('__last_rendered_view__'),value)}catch(e){console.warn('No se pudo guardar la última vista',e)}
+ try{const value=JSON.stringify({saved_at:new Date().toISOString(),columns,rows,total,module:currentModule?.name||'',moduleId:currentModule?.id||null,table:currentTable,offset,reportFilters});if(value.length<=4000000)localStorage.setItem(cacheKey('__last_rendered_view__'),value)}catch(e){console.warn('No se pudo guardar la última vista',e)}
 }
 function restoreLastRenderedView(){
  if(!authToken&&localStorage.getItem('cs240_offline_session_active')!=='1')return;
  try{
   const cached=readViewCache('__last_rendered_view__');if(!cached)return;
-  const v=cached;currentTable=v.table||null;cachedModuleId=v.moduleId||null;cachedTableName=v.table||null;cachedViewOffset=Number(v.offset)||0;offset=cachedViewOffset;
+  const v=cached;currentTable=v.table||null;reportFilters=v.reportFilters||{};cachedModuleId=v.moduleId||null;cachedTableName=v.table||null;cachedViewOffset=Number(v.offset)||0;offset=cachedViewOffset;
   $('homePanel').style.display='none';$('modulePanel').style.display='block';
   $('moduleTitle').textContent=v.module||'Última vista guardada';
   restoringLocalView=true;
