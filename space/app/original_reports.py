@@ -29,8 +29,13 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None):
       LEFT JOIN sale_extractions e ON CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
         AND (? IS NULL OR CAST(v.Departamento AS INTEGER)=?)
+        AND (? IS NULL OR EXISTS (
+          SELECT 1 FROM legacy__Ventas_Detalle sx
+          WHERE CAST(sx.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+            AND CAST(sx.IdCartaTecnica AS INTEGER)=?
+        ))
       GROUP BY substr(v.Fecha,1,7),d.Departamento
-      ORDER BY Periodo DESC,Departamento""", params + [department_id,department_id]).fetchall()
+      ORDER BY Periodo DESC,Departamento""", params + [department_id,department_id,product_id,product_id]).fetchall()
     out=[]
     for r in rows:
         item=dict(r); item["TOTAL"]=float(item.get("Importe") or 0)-float(item.get("Extracciones") or 0)
