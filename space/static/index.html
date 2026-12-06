@@ -505,7 +505,8 @@ async function init(){
     const order=Array.isArray(config.layout)?new Map(config.layout.filter(x=>x&&typeof x.id==='string').map((x,i)=>[x.id,Number.isFinite(Number(x.position))?Number(x.position):i])):new Map();
     if(enabled.length||order.size){
      modules=menu.map(group=>{
-      let items=group.items.filter(item=>!enabled.length||enabled.includes(item.id));
+      const mandatoryModules=new Set(['departamentos','familias','unidades','productos','cartas-tecnicas']);
+      let items=group.items.filter(item=>mandatoryModules.has(item.id)||!enabled.length||enabled.includes(item.id));
       if(order.size)items=items.slice().sort((a,b)=>(order.has(a.id)?order.get(a.id):1e9)-(order.has(b.id)?order.get(b.id):1e9));
       return {...group,items};
      }).filter(group=>group.items.length);
