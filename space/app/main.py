@@ -13,6 +13,7 @@ from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
 from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger
+from .original_cash import cash_register_reconciliation
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
@@ -1470,6 +1471,14 @@ def original_report(report_type: str, year: int | None = None, month: int | None
                     (month is None or int(str(x["Periodo"])[5:7] or 0)==month)]
             return _filter_report_date_range(selected,date_from,date_to)
     raise HTTPException(404,"Informe no encontrado.")
+
+@app.get("/api/original/cash/reconciliation")
+def original_cash_reconciliation(date_from: str | None = None, date_to: str | None = None):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
+    with db() as c:
+        return cash_register_reconciliation(c, date_from, date_to)
+
 
 @app.get("/api/original/pos")
 def original_pos_sales(limit: int=200):
