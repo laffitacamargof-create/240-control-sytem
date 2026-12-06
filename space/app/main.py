@@ -133,6 +133,13 @@ def init_db():
           token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL,
           admin INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, supabase_token TEXT,
           selected_business_id TEXT);
+        CREATE TABLE IF NOT EXISTS desktop_bridge_commands(
+          id TEXT PRIMARY KEY, business_id TEXT NOT NULL, command_type TEXT NOT NULL,
+          payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+          result_json TEXT, error_text TEXT, created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL, lease_until TEXT, attempts INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS idx_desktop_bridge_queue
+          ON desktop_bridge_commands(status, lease_until, created_at);
         """)
         columns = {r[1] for r in c.execute("PRAGMA table_info(web_sessions)")}
         if "supabase_token" not in columns:
@@ -400,6 +407,16 @@ class PlatformPasswordIn(BaseModel):
 class DesktopSyncTokenIn(BaseModel):
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
+class DesktopBridgeCommandIn(BaseModel):
+    command_type: str = Field(default="pull_pos_sales", min_length=1, max_length=40)
+    department_id: int = Field(ge=0)
+    caja_ids: list[int] = Field(default_factory=list, max_length=100)
+
+class DesktopBridgeResultIn(BaseModel):
+    status: str = Field(min_length=1, max_length=20)
+    result: dict = Field(default_factory=dict)
+    error: str | None = Field(default=None, max_length=2000)
+
 class PlatformChainCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     login_username: str = Field(min_length=3, max_length=80)
@@ -451,7 +468,7 @@ async def require_original_user(request: Request, call_next):
         return await call_next(request)
 
     # Desktop sync credentials are scoped to exactly one business and cannot be used as web sessions.
-    if path == "/api/desktop/sync":
+    if path == "/api/desktop/sync" or path.startswith("/api/desktop/bridge/agent/"):
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
         try:
@@ -885,6 +902,139 @@ def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
     if result.get("error"):
         raise HTTPException(403, "No se pudo revocar el token.")
     return result
+
+def _bridge_business_id(request: Request) -> str:
+    value = getattr(request.state, "desktop_sync_business_id", None)
+    if not value:
+        user = getattr(request.state, "current_user", None) or {}
+        value = user.get("selected_business_id")
+    if not value:
+        raise HTTPException(409, "Seleccione un negocio antes de usar la sincronización de escritorio.")
+    return str(uuid.UUID(str(value)))
+
+
+@app.post("/api/desktop/bridge/commands", status_code=202)
+def create_desktop_bridge_command(payload: DesktopBridgeCommandIn, request: Request):
+    require_admin(request)
+    if payload.command_type != "pull_pos_sales":
+        raise HTTPException(400, "Tipo de operación de escritorio no permitido.")
+    if payload.department_id <= 0:
+        raise HTTPException(400, "Seleccione un departamento válido.")
+    if not payload.caja_ids or len(payload.caja_ids) > 100 or any(x <= 0 for x in payload.caja_ids):
+        raise HTTPException(400, "Seleccione al menos una caja válida.")
+    business_id = _bridge_business_id(request)
+    command_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc).isoformat()
+    command_payload = {"department_id": payload.department_id, "caja_ids": sorted(set(payload.caja_ids))}
+    with db() as c:
+        c.execute("""INSERT INTO desktop_bridge_commands
+          (id,business_id,command_type,payload_json,status,created_at,updated_at)
+          VALUES(?,?,?,?,'pending',?,?)""",
+          (command_id,business_id,payload.command_type,json.dumps(command_payload),now,now))
+    return {"id":command_id,"status":"pending","business_id":business_id,"created_at":now}
+
+
+@app.get("/api/desktop/bridge/commands/{command_id}")
+def get_desktop_bridge_command(command_id: uuid.UUID, request: Request):
+    business_id = _bridge_business_id(request)
+    with db() as c:
+        row = c.execute("SELECT * FROM desktop_bridge_commands WHERE id=? AND business_id=?",
+                        (str(command_id),business_id)).fetchone()
+    if not row:
+        raise HTTPException(404,"Operación de escritorio no encontrada.")
+    return {"id":row["id"],"status":row["status"],"created_at":row["created_at"],
+            "updated_at":row["updated_at"],"result":json.loads(row["result_json"] or "{}"),
+            "error":row["error_text"],"attempts":row["attempts"]}
+
+
+@app.get("/api/desktop/bridge/agent/commands")
+def lease_desktop_bridge_commands(request: Request, limit: int = 3):
+    business_id = _bridge_business_id(request)
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat()
+    lease_text = (now + timedelta(seconds=90)).isoformat()
+    with db() as c:
+        rows = c.execute("""SELECT id,command_type,payload_json,attempts
+          FROM desktop_bridge_commands
+          WHERE business_id=? AND (status='pending' OR (status='leased' AND lease_until<?))
+          ORDER BY created_at LIMIT ?""",(business_id,now_text,max(1,min(limit,10)))).fetchall()
+        leased=[]
+        for row in rows:
+            c.execute("""UPDATE desktop_bridge_commands SET status='leased',lease_until=?,
+              attempts=attempts+1,updated_at=? WHERE id=? AND business_id=?""",
+              (lease_text,now_text,row["id"],business_id))
+            leased.append({"id":row["id"],"type":row["command_type"],
+                           "payload":json.loads(row["payload_json"]),"attempt":int(row["attempts"] or 0)+1})
+    return {"commands":leased,"server_time":now_text}
+
+
+@app.post("/api/desktop/bridge/agent/commands/{command_id}/result")
+def finish_desktop_bridge_command(command_id: uuid.UUID, payload: DesktopBridgeResultIn, request: Request):
+    business_id = _bridge_business_id(request)
+    if payload.status not in {"completed","failed"}:
+        raise HTTPException(400,"Estado de resultado no válido.")
+    encoded=json.dumps(payload.result,ensure_ascii=False,default=str)
+    if len(encoded)>2_000_000:
+        raise HTTPException(413,"El resultado excede el tamaño permitido.")
+    now=datetime.now(timezone.utc).isoformat()
+    with db() as c:
+        row=c.execute("SELECT status FROM desktop_bridge_commands WHERE id=? AND business_id=?",
+                      (str(command_id),business_id)).fetchone()
+        if not row:
+            raise HTTPException(404,"Operación de escritorio no encontrada.")
+        if row["status"] in {"completed","failed"}:
+            raise HTTPException(409,"La operación ya fue finalizada.")
+        c.execute("""UPDATE desktop_bridge_commands SET status=?,result_json=?,error_text=?,
+          lease_until=NULL,updated_at=? WHERE id=? AND business_id=?""",
+          (payload.status,encoded,payload.error,now,str(command_id),business_id))
+    return {"id":str(command_id),"status":payload.status,"updated_at":now}
+
+
+@app.post("/api/desktop/bridge/commands/{command_id}/import")
+def import_desktop_bridge_sale(command_id: uuid.UUID, request: Request):
+    require_admin(request)
+    business_id=_bridge_business_id(request)
+    with db() as c:
+        command=c.execute("SELECT * FROM desktop_bridge_commands WHERE id=? AND business_id=?",
+                          (str(command_id),business_id)).fetchone()
+        if not command:
+            raise HTTPException(404,"Operación de escritorio no encontrada.")
+        if command["status"]!="completed":
+            raise HTTPException(409,"La caja todavía no ha devuelto una lectura completada.")
+        result=json.loads(command["result_json"] or "{}")
+        if result.get("imported_sale_id"):
+            return {"id":result["imported_sale_id"],"status":"already_imported"}
+        payload=json.loads(command["payload_json"])
+        rows=result.get("items") or []
+        if not rows:
+            raise HTTPException(409,"La lectura no contiene artículos para importar.")
+        recipes={}
+        for row in c.execute("SELECT IdCartaTecnica,Codigo,Activa FROM legacy__CartasTecnicas").fetchall():
+            recipes[str(row["Codigo"]).strip()]=row
+        items=[]
+        missing=[]
+        for row in rows:
+            recipe=recipes.get(str(row.get("code","")).strip())
+            if not recipe or not as_true(recipe["Activa"]):
+                missing.append(str(row.get("code","")))
+                continue
+            items.append({"recipe_id":int(recipe["IdCartaTecnica"]),"quantity":float(row.get("quantity",0)),
+                          "unit_price":float(row.get("unit_price",0))})
+        if missing:
+            raise HTTPException(409,"Códigos sin carta técnica activa: "+", ".join(missing[:30]))
+        if len(items)!=len(rows):
+            raise HTTPException(409,"No se pudieron relacionar todos los códigos de caja.")
+        user=getattr(request.state,"current_user",None) or {}
+        sale_id=create_sale(c,department_id=int(payload["department_id"]),doc_date=str(result.get("date") or date.today().isoformat()),
+            notes="Importada desde cajas mediante 240 Control System Desktop",total_cash=float(result.get("total_cash",0)),
+            total_transfer=float(result.get("total_transfer",0)),consignment=False,client="",delivered_to="",
+            cashier=str(result.get("cashier") or user.get("username","desktop")),items=items,extractions=[])
+        result["imported_sale_id"]=sale_id
+        now=datetime.now(timezone.utc).isoformat()
+        c.execute("UPDATE desktop_bridge_commands SET result_json=?,updated_at=? WHERE id=? AND business_id=?",
+                  (json.dumps(result,ensure_ascii=False),now,str(command_id),business_id))
+    return {"id":sale_id,"status":"draft","source":"desktop_pos_bridge"}
+
 
 def _general_license_valid(presented: str, configured: str) -> bool:
     return bool(presented and configured and hmac.compare_digest(presented, configured))
