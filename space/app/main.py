@@ -435,7 +435,11 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
             try:
                 with db() as connection:
                     # Force a complete re-import if a snapshot was only partially restored.
-                    connection.execute("DELETE FROM _legacy_import_state WHERE id=1")
+                    state_exists = connection.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='_legacy_import_state'"
+                    ).fetchone()
+                    if state_exists:
+                        connection.execute("DELETE FROM _legacy_import_state WHERE id=1")
                     status = import_access(cab_path, connection)
                 LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
                 ready = _business_legacy_data_ready()
