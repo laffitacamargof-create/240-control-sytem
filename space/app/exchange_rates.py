@@ -1,10 +1,8 @@
-"""Background monitor for public elTOQUE USD/EUR reference rates."""
+"""Daily elTOQUE USD/EUR reference-rate fetch and durable cache."""
 import html
 import json
 import os
 import re
-import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,8 +10,6 @@ import httpx
 
 SOURCE_URL = "https://eltoque.com/tasas-de-cambio-cuba"
 CACHE_PATH = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data")) / "eltoque_rates.json"
-_lock = threading.Lock()
-_started = False
 _state = {
     "source": SOURCE_URL, "usd_cup": None, "eur_cup": None,
     "updated_at": None, "checked_at": None, "status": "starting",
@@ -108,25 +104,23 @@ def refresh_once():
         )
         response.raise_for_status()
         usd, eur = parse_public_rates(response.text)
-        with _lock:
-            _state.update({
-                "source": SOURCE_URL, "usd_cup": usd, "eur_cup": eur,
-                "updated_at": now, "checked_at": now, "status": "ok",
-                "message": "Tasas de referencia obtenidas de la página pública de elTOQUE."
-            })
-            _save_state()
+        _state.update({
+            "source": SOURCE_URL, "usd_cup": usd, "eur_cup": eur,
+            "updated_at": now, "checked_at": now, "status": "ok",
+            "message": "Tasas de referencia obtenidas de la página pública de elTOQUE."
+        })
+        _save_state()
         return dict(_state)
     except Exception as exc:
-        with _lock:
-            _state["checked_at"] = now
-            _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
-            _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
-            _state["last_error"] = str(exc)[:240]
-            try:
-                _save_state()
-            except OSError:
-                pass
-            return dict(_state)
+        _state["checked_at"] = now
+        _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
+        _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
+        _state["last_error"] = str(exc)[:240]
+        try:
+            _save_state()
+        except OSError:
+            pass
+        return dict(_state)
 
 
 def load_cache():
@@ -134,23 +128,4 @@ def load_cache():
 
 
 def get_rates():
-    with _lock:
-        return dict(_state)
-
-
-def _run():
-    _read_cache()
-    interval = max(300, int(os.getenv("ELTOQUE_POLL_SECONDS", "600")))
-    while True:
-        refresh_once()
-        time.sleep(interval)
-
-
-def start_monitor():
-    global _started
-    with _lock:
-        if _started:
-            return
-        _started = True
-    thread = threading.Thread(target=_run, name="eltoque-rate-monitor", daemon=True)
-    thread.start()
+    return dict(_state)
