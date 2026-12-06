@@ -167,12 +167,15 @@ internal sealed class BridgeForm : Form
                         var ids = payload.GetProperty("caja_ids").EnumerateArray().Select(x => x.GetInt32()).ToArray();
                         SetStatus($"Leyendo {ids.Length} caja(s)…");
                         var result = await Task.Run(() => reader.PullSales(departmentId, ids, cancellationToken), cancellationToken);
-                        await PostResultAsync(http, server, id, new { status = "completed", result, error = (string?)null }, cancellationToken);
-                        SetStatus($"Lectura completada: {result.Items.Count} artículo(s).");
+                        var snapshotSaved = await PostResultAsync(http, server, id,
+                            new { status = "completed", result, error = (string?)null }, cancellationToken);
+                        SetStatus(snapshotSaved
+                            ? $"Lectura completada y guardada: {result.Items.Count} artículo(s)."
+                            : "Lectura completada, pero el servidor no confirmó el respaldo remoto. Revise el almacenamiento privado.");
                     }
                     catch (Exception ex)
                     {
-                        await PostResultAsync(http, server, id, new { status = "failed", result = new { }, error = ex.Message }, cancellationToken);
+                        _ = await PostResultAsync(http, server, id, new { status = "failed", result = new { }, error = ex.Message }, cancellationToken);
                         SetStatus("Una lectura terminó con error.");
                     }
                 }
@@ -186,7 +189,7 @@ internal sealed class BridgeForm : Form
         }
     }
 
-    private static async Task PostResultAsync(HttpClient http, Uri server, string id, object body, CancellationToken ct)
+    private static async Task<bool> PostResultAsync(HttpClient http, Uri server, string id, object body, CancellationToken ct)
     {
         var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
         {
@@ -194,6 +197,10 @@ internal sealed class BridgeForm : Form
         };
         using var response = await http.PostAsJsonAsync(new Uri(server, $"/api/desktop/bridge/agent/commands/{id}/result"), body, jsonOptions, ct);
         response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return document.RootElement.TryGetProperty("snapshot", out var snapshot)
+            && snapshot.TryGetProperty("persisted", out var persisted)
+            && persisted.ValueKind == JsonValueKind.True;
     }
 
     private void SetStatus(string value)
