@@ -1371,7 +1371,18 @@ def _filter_report_date_range(rows, date_from=None, date_to=None):
     for row in rows:
         if not isinstance(row, dict):
             continue
-        raw = row.get("Fecha") or row.get("date") or row.get("Periodo") or row.get("fecha")
+        period = row.get("Periodo")
+        if period is not None and len(str(period)) == 7 and str(period)[4] == "-":
+            # Monthly aggregates represent the whole month, not its first day.
+            month_start = datetime.strptime(str(period) + "-01", "%Y-%m-%d").date()
+            month_end = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            if date_from and month_end.isoformat() < str(date_from):
+                continue
+            if date_to and month_start.isoformat() > str(date_to):
+                continue
+            filtered.append(row)
+            continue
+        raw = row.get("Fecha") or row.get("date") or row.get("fecha")
         if raw is None:
             # Keep non-dated snapshots; a date interval cannot be applied to them.
             filtered.append(row)
