@@ -317,6 +317,7 @@ async function init(){
   try{const auth=await api('auth/me');if(auth.user){safeLocalSet('cs240_offline_session_active','1');$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block';if(auth.user.selected_business_id){sessionStorage.setItem('cs240_business_id',auth.user.selected_business_id);safeLocalSet('cs240_last_business_id',auth.user.selected_business_id)}};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,menu]=await Promise.all([api('dashboard'),api('modules')]);
   const restored=await api('legacy/status');
+  lastAutoRestoreFingerprint=restored.available&&restored.imported?(restored.sha256||restored.imported_at||'ready'):'missing';
   $('connection').textContent=restored.available&&restored.imported
    ?'Servidor conectado · base de datos restablecida automáticamente ('+restored.table_count+' tablas)'
    :'Servidor conectado · restauración de datos pendiente';
@@ -1039,7 +1040,35 @@ if('serviceWorker' in navigator){
  window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{}));
 }
 
+let autoRestoreTimer=null,autoRestoreCheckRunning=false,lastAutoRestoreFingerprint=null;
+async function checkAutomaticRestore(){
+ if(autoRestoreCheckRunning)return;
+ if(!authToken&&safeLocalGet('cs240_offline_session_active')!=='1')return;
+ autoRestoreCheckRunning=true;
+ try{
+  const status=await api('legacy/status');
+  const fingerprint=status.available&&status.imported?(status.sha256||status.imported_at||'ready'):'missing';
+  const changed=lastAutoRestoreFingerprint!==null&&fingerprint!==lastAutoRestoreFingerprint;
+  lastAutoRestoreFingerprint=fingerprint;
+  if(!status.available||!status.imported){
+   $('connection').textContent='Restauración automática pendiente. Reintentando…';
+   if(currentModule)await refreshCurrent();else await init();
+  }else if(changed){
+   $('connection').textContent='Cambio de datos detectado. Actualizando…';
+   await refreshCurrent();
+  }
+ }catch(error){
+  $('connection').textContent='No se pudo comprobar el estado. Se reintentará automáticamente…';
+ }finally{autoRestoreCheckRunning=false}
+}
+function startAutomaticRestore(){
+ if(autoRestoreTimer)clearInterval(autoRestoreTimer);
+ autoRestoreTimer=setInterval(checkAutomaticRestore,30000);
+ window.addEventListener('online',checkAutomaticRestore);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAutomaticRestore()});
+}
 init();
+startAutomaticRestore();
 </script>
 <style>
 #cs240PlatformLauncher{position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}
