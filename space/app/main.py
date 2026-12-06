@@ -12,7 +12,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, ipv_report
+from .original_reports import sales_period, purchases_period, top_sales, inventory_value, inventory_ledger, ipv_report, sales_period_summary
 from .original_cash import cash_register_reconciliation, save_cash_count
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true, replace_classifier_catalogs
 from .platform_audit import write_platform_audit, list_platform_audit
@@ -2707,10 +2707,17 @@ def _original_report_page(report_type: str, year: int | None = None,
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
-    return {
+        summary = None
+        if report_type == "ventas-periodo":
+            with db() as connection:
+                summary = sales_period_summary(connection, result, date_from, date_to, year, month)
+    response = {
         "rows": page, "total": total, "offset": safe_offset,
         "limit": safe_limit, "has_more": safe_offset + len(page) < total
     }
+    if report_type == "ventas-periodo" and summary is not None:
+        response["summary"] = summary
+    return response
 
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
