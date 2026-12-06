@@ -578,7 +578,7 @@ def select_business(payload: SelectBusinessIn, request: Request):
                         "available": True, "source": "huggingface_dataset"
                     }
                     data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
-                    data_source = "demo_initial_import" if cab_path == ACCESS_DB_PATH else "business_cab_initial_import"
+                    data_source = "demo_fallback" if cab_path == ACCESS_DB_PATH else "huggingface_dataset"
                     if data_ready:
                         snapshot_status = archive_business_database_to_hf(payload.business_id, db_path)
                         PERSISTENCE_STATUS["saved"] = bool(snapshot_status.get("persisted"))
