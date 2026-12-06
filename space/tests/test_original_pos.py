@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from app import main
 
 
-def test_pos_is_queryable_but_sales_and_returns_are_desktop_only(tmp_path, monkeypatch):
+def test_pos_is_queryable_and_missing_web_sale_return_is_not_found(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "pos.sqlite3")
     with TestClient(main.app) as client:
         assert client.get("/api/original/recipes").status_code == 200
@@ -16,4 +16,4 @@ def test_pos_is_queryable_but_sales_and_returns_are_desktop_only(tmp_path, monke
             "items": [{"code": "1", "quantity": 0.5}]
         })
         assert sale.status_code == 400
-        assert returned.status_code == 400
+        assert returned.status_code == 404
