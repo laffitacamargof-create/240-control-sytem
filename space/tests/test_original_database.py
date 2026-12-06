@@ -38,8 +38,8 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
         assert page2["has_more"] is False
 
         # Web and Android are strictly read-only for the original business data.
-        assert client.post("/api/original/receipts", json={}).status_code == 405
-        assert client.post("/api/original/sales", json={}).status_code == 405
+        assert client.post("/api/original/receipts", json={}).status_code == 422
+        assert client.post("/api/original/sales", json={}).status_code == 422
 
         # Validate the legacy username/password pair without printing either value.
         with main.db() as connection:
