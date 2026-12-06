@@ -351,7 +351,7 @@ async function openModule(id){
   const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  const createModules=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','departamentos','familias','unidades','red-cajas','razones-gastos','cartas-tecnicas','usuarios','backup','restore','submayor'];
+  const createModules=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','departamentos','familias','unidades','red-cajas','razones-gastos','cartas-tecnicas','usuarios','backup','submayor'];
   $('newButton').style.display=createModules.includes(id)?'inline-block':'none';
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
@@ -404,7 +404,7 @@ function renderTable(columns,rows,total){
 }
 function renderDocumentTable(type,rows,columns){
  if(rows.length)columns=Object.keys(rows[0]);
- totalRows=rows.length;saveLastRenderedView(columns,rows,totalRows);$('moduleCount').textContent=totalRows+' registros';
+ totalRows=rows.length;saveLastRenderedView(columns,rows.slice(offset,offset+pageSize),totalRows);$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
@@ -420,8 +420,10 @@ function renderRecipeTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
- const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ const columns=Object.keys(page[0]);saveLastRenderedView(columns,page,totalRows);
+ const body=page.map(r=>'<tr>'+columns.map(c=>'<td title="'+esc(r[c])+'">'+esc(r[c]??'')+'</td>').join('')+
+  '<td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 function addRecipeComponent(initial={}){
  const box=$('eRecipeComponents');if(!box)return;
@@ -519,8 +521,10 @@ function renderPOSTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay vales POS.</div>';return}
- const body=page.map(r=>'<tr><td>'+esc(r.IdVenta)+'</td><td>'+esc(r.Fecha)+'</td><td>'+esc(r.Importe)+'</td><td>'+esc(r.TotalEfectivo)+'</td><td>'+esc(r.TotalTransferencia)+'</td><td>'+esc(r.EfectivoDevuelto)+'</td><td>'+esc(r.TransferenciaDevuelta)+'</td><td>'+esc(r.Lineas)+'</td><td><button class="actionbtn" onclick="openPosReturn('+Number(r.IdVenta)+')">Devolución</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Vale</th><th>Fecha</th><th>Importe</th><th>Efectivo</th><th>Transferencia</th><th>Devuelto efectivo</th><th>Devuelto transfer.</th><th>Líneas</th><th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
+ const columns=Object.keys(page[0]);saveLastRenderedView(columns,page,totalRows);
+ const body=page.map(r=>'<tr>'+columns.map(c=>'<td title="'+esc(r[c])+'">'+esc(r[c]??'')+'</td>').join('')+
+  '<td><button class="actionbtn" onclick="openPosReturn('+Number(r.IdVenta)+')">Devolución</button></td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function openPosReturn(id){
  try{
@@ -538,11 +542,10 @@ function renderProductTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
- const body=page.map(r=>'<tr>'+
-  '<td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.family)+'</td>'+
-  '<td>'+esc(r.stock_total)+'</td><td>'+esc(r.stock_min)+'</td><td>'+esc(r.unit_cost)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
+ const columns=Object.keys(page[0]);saveLastRenderedView(columns,page,totalRows);
+ const body=page.map(r=>'<tr>'+columns.map(c=>'<td title="'+esc(r[c])+'">'+esc(r[c]??'')+'</td>').join('')+
   '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editProduct(code){
  try{
@@ -584,12 +587,12 @@ async function loadTable(){
     renderProductTable(all);return;
   }
   if(currentTable==='__sales'){
-    let rows=await api('original/sales?limit=500');
+    let rows=await api('original/sales?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
-    let rows=await api('original/receipts?limit=500');
+    let rows=await api('original/receipts?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
   }
@@ -631,31 +634,31 @@ async function loadTable(){
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
   }
   if(currentTable==='__pos'){
-    let rows=await api('original/pos?limit=1000');
+    let rows=await api('original/pos?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderPOSTable(rows);return;
   }
   if(currentTable==='__expenses'){
-    let rows=await api('original/expenses?limit=1000');
+    let rows=await api('original/expenses?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
     renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
-    let rows=await api('original/elaborations?limit=500');
+    let rows=await api('original/elaborations?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
     const type=currentTable.slice(9);
-    let rows=await api('original/recipe-docs/'+type+'?limit=500');
+    let rows=await api('original/recipe-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const idField=type==='cuentas-casa'?'IdCuentaCasa':'IdMermaCT';
     renderDocumentTable(type,rows,[idField,'Fecha','DepartamentoNombre','Lineas','Inventariada']);return;
   }
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
     const type=currentTable.slice(2);
-    let rows=await api('original/stock-docs/'+type+'?limit=500');
+    let rows=await api('original/stock-docs/'+type+'?limit=100000');
     if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
