@@ -114,9 +114,8 @@ def post_receipt(c, receipt_id: int) -> None:
 def list_recipes(c, department_id: int | None = None) -> list[dict]:
     if not exists(c,"CartasTecnicas"):
         return []
-    sql='''SELECT r.IdCartaTecnica,r.Codigo,r.Departamento,d.Departamento AS DepartamentoNombre,
-      r.Familia,f.Familia AS FamiliaNombre,r.Nombre,r.PVenta,r.SalarioUnidad,r.SalarioPorciento,
-      r.Cocina,r.Activa
+    sql='''SELECT r.*,d.Departamento AS DepartamentoNombre,
+      f.Familia AS FamiliaNombre
       FROM legacy__CartasTecnicas r
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
       LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
