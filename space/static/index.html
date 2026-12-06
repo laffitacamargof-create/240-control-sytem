@@ -1105,7 +1105,12 @@ renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset
     renderDocumentTable(type,rows,cols);return;
   }
   currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
-  const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
+  let legacyUrl='legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize;
+  if(currentModule.id==='ventas'){
+    const filters=reportFilterQuery('ventas');
+    if(filters)legacyUrl+='&'+filters;
+  }
+  const d=await api(legacyUrl);
   if(loadId!==tableLoadSequence||currentModule?.id!==requestedModule)return;
 
   renderTable(d.columns,d.rows,d.total);
