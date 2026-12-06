@@ -1,0 +1,53 @@
+import sqlite3
+import unittest
+
+from space.app.schema_adapter import inspect_business_schema, resolve_column
+from space.app.original_cash import cash_register_reconciliation
+
+
+class BusinessSchemaDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.row_factory = sqlite3.Row
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_discovers_original_legacy_tables_and_fields(self):
+        self.db.executescript("""
+            CREATE TABLE legacy__POS(IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
+            CREATE TABLE legacy__POS_Devolucion(IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT, TotalTransferencia TEXT);
+            CREATE TABLE legacy__POS_Detalle(IdVenta TEXT, Codigo TEXT, Cantidad TEXT);
+        """)
+        schema = inspect_business_schema(self.db)
+        self.assertEqual(schema["entities"]["pos_sales"]["table"], "legacy__POS")
+        self.assertEqual(resolve_column(schema["entities"]["pos_sales"], "cash"), "TotalEfectivo")
+        self.assertTrue(schema["capabilities"]["point_of_sale"])
+
+    def test_discovers_equivalent_physical_names_without_fixed_record_values(self):
+        self.db.executescript("""
+            CREATE TABLE PointOfSale(SaleId TEXT, Date TEXT, CashTotal TEXT, TransferTotal TEXT);
+            CREATE TABLE PointOfSaleReturns(SaleId TEXT, Date TEXT, CashTotal TEXT, TransferTotal TEXT);
+            CREATE TABLE PointOfSaleLines(SaleId TEXT, ProductCode TEXT, Quantity TEXT);
+            INSERT INTO PointOfSale VALUES('A-900','2026-12-01','120,50','30');
+            INSERT INTO PointOfSaleReturns VALUES('R-7','2026-12-01','10','5');
+            INSERT INTO PointOfSaleLines VALUES('A-900','P-22','2');
+        """)
+        result = cash_register_reconciliation(self.db, "2026-12-01", "2026-12-01")
+        self.assertEqual(result["counts"]["sales"], 1)
+        self.assertEqual(result["counts"]["returns"], 1)
+        self.assertEqual(result["sales"]["gross"], 150.5)
+        self.assertEqual(result["net"]["total"], 135.5)
+        self.assertEqual(result["counts"]["detail_lines"], 1)
+        self.assertEqual(result["source"]["sales_table"], "PointOfSale")
+
+    def test_missing_optional_tables_are_reported_not_fabricated(self):
+        self.db.execute("CREATE TABLE legacy__POS(IdVenta TEXT, Fecha TEXT, TotalEfectivo TEXT)")
+        result = cash_register_reconciliation(self.db)
+        self.assertEqual(result["counts"]["sales"], 0)
+        self.assertIsNone(result["source"]["returns_table"])
+        self.assertTrue(result["schema_warnings"])
+
+
+if __name__ == "__main__":
+    unittest.main()
