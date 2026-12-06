@@ -129,6 +129,10 @@ def refresh_once():
             return dict(_state)
 
 
+def load_cache():
+    _read_cache()
+
+
 def get_rates():
     with _lock:
         return dict(_state)
