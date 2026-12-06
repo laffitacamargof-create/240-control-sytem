@@ -597,28 +597,19 @@ def select_business(payload: SelectBusinessIn, request: Request):
     _REQUEST_DB_PATH.set(db_path)
     init_db()
 
-    # The per-business CAB in the private HF dataset is the source of truth.
-    # Never seed a newly created business with the demo business' root data.CAB.
-    cab_path = _download_business_cab(payload.business_id)
     data_ready = False
     data_source = "awaiting_desktop_sync"
-    if cab_path is not None:
-        try:
-            with db() as connection:
-                import_status = import_access(cab_path, connection)
-            global LEGACY_IMPORT_STATUS
-            LEGACY_IMPORT_STATUS = import_status if isinstance(import_status, dict) else {
-                "available": True, "source": "huggingface_dataset"
-            }
-            data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
-            data_source = "huggingface_dataset" if cab_path != ACCESS_DB_PATH else "demo_fallback"
-        except Exception as exc:
-            LEGACY_IMPORT_STATUS = {"available": False, "reason": "cab_import_failed",
-                                    "business_id": payload.business_id, "detail": str(exc)[:240]}
-            raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
-    elif payload.business_id not in _RESTORED_BUSINESSES:
-        # Prefer the durable, tenant-scoped Hugging Face read-model snapshot
-        # published by desktop sync. Supabase cache is retained as a fallback.
+    if payload.business_id in _RESTORED_BUSINESSES and db_path.is_file():
+        with db() as connection:
+            count = int(connection.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+            ).fetchone()[0])
+        data_ready = count > 0
+        data_source = "local_business_database" if data_ready else "awaiting_desktop_sync"
+    else:
+        # Restore the latest tenant snapshot first. It contains the web read model,
+        # the last POS bridge result and any imported drafts, not just the raw CAB.
+        # Falling back to CAB is only for businesses without a verified DB snapshot.
         from app.enterprise_extensions import restore_business_database_from_hf
         restored = restore_business_database_from_hf(payload.business_id, db_path)
         if restored:
@@ -628,18 +619,34 @@ def select_business(payload: SelectBusinessIn, request: Request):
                 ).fetchone()[0])
             data_ready = count > 0
             data_source = "huggingface_database_snapshot" if data_ready else "awaiting_desktop_sync"
-        else:
-            restored = restore_database_from_supabase(token)
-            if restored:
-                with db() as connection:
-                    count = int(connection.execute(
-                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
-                    ).fetchone()[0])
-                data_ready = count > 0
-                data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
-            else:
-                LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
-                                        "business_id": payload.business_id}
+        if not data_ready:
+            cab_path = _download_business_cab(payload.business_id)
+            if cab_path is not None:
+                try:
+                    with db() as connection:
+                        import_status = import_access(cab_path, connection)
+                    global LEGACY_IMPORT_STATUS
+                    LEGACY_IMPORT_STATUS = import_status if isinstance(import_status, dict) else {
+                        "available": True, "source": "huggingface_dataset"
+                    }
+                    data_ready = bool(LEGACY_IMPORT_STATUS.get("available", True))
+                    data_source = "huggingface_dataset" if cab_path != ACCESS_DB_PATH else "demo_fallback"
+                except Exception as exc:
+                    LEGACY_IMPORT_STATUS = {"available": False, "reason": "cab_import_failed",
+                                            "business_id": payload.business_id, "detail": str(exc)[:240]}
+                    raise HTTPException(503, "No se pudo importar el data.CAB privado de este negocio.") from exc
+            elif not restored:
+                restored = restore_database_from_supabase(token)
+                if restored:
+                    with db() as connection:
+                        count = int(connection.execute(
+                            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+                        ).fetchone()[0])
+                    data_ready = count > 0
+                    data_source = "snapshot_cache" if data_ready else "awaiting_desktop_sync"
+                else:
+                    LEGACY_IMPORT_STATUS = {"available": False, "reason": "awaiting_desktop_sync",
+                                            "business_id": payload.business_id}
         _RESTORED_BUSINESSES.add(payload.business_id)
 
     return {"success":True,"business":selected["business"],
