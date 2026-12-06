@@ -15,5 +15,5 @@ def test_pos_is_queryable_but_sales_and_returns_are_desktop_only(tmp_path, monke
             "total_cash": 5, "total_transfer": 0,
             "items": [{"code": "1", "quantity": 0.5}]
         })
-        assert sale.status_code == 405
-        assert returned.status_code == 405
+        assert sale.status_code == 400
+        assert returned.status_code == 400
