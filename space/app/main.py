@@ -380,14 +380,29 @@ class PlatformBusinessCreateIn(BaseModel):
 
 
 def _business_legacy_data_ready() -> bool:
-    """A tenant is ready only when its original Products table contains records."""
+    """A tenant is ready only when the complete recorded Access import is present."""
     with db() as connection:
-        exists = connection.execute(
+        product_table = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'"
         ).fetchone()
-        if not exists:
+        if not product_table or int(connection.execute(
+            "SELECT COUNT(*) FROM legacy__Productos"
+        ).fetchone()[0]) <= 0:
             return False
-        return int(connection.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) > 0
+        state_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='_legacy_import_state'"
+        ).fetchone()
+        if not state_table:
+            return False
+        state = connection.execute(
+            "SELECT table_count FROM _legacy_import_state WHERE id=1"
+        ).fetchone()
+        if not state or int(state["table_count"] or 0) <= 0:
+            return False
+        actual_tables = int(connection.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+        ).fetchone()[0])
+        return actual_tables >= int(state["table_count"])
 
 
 def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
