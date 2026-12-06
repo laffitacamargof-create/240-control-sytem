@@ -232,7 +232,7 @@ def save_cash_count(c, denominations: dict, usd_quantity: float, exchange_rate: 
 
     denomination_columns = {
         key: actual for key, actual in normalized.items()
-        if re.fullmatch(r"b\\d+cup", key)
+        if re.fullmatch(r"b\d+cup", key)
     }
     if not denomination_columns:
         raise ValueError("La tabla no contiene columnas CUP de arqueo reconocibles.")
@@ -270,7 +270,7 @@ def save_cash_count(c, denominations: dict, usd_quantity: float, exchange_rate: 
         placeholders = ", ".join("?" for _ in insert_values)
         c.execute("INSERT INTO " + table + " (" + names + ") VALUES (" + placeholders + ")",
                   tuple(insert_values.values()))
-    cup_total = sum(int(re.search(r"(\\d+)", key).group(1)) * value
+    cup_total = sum(int(re.search(r"(\d+)", key).group(1)) * value
                     for key, value in ((k, values[v]) for k, v in denomination_columns.items()))
     return {"saved": True, "record": 0, "cup_total": round(cup_total, 2),
             "usd_quantity": round(usd, 2), "exchange_rate": round(rate, 4),
