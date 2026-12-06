@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "space/**"
       - "desktop_sync/**"
@@ -12,6 +13,7 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "space/**"
       - "desktop_sync/**"
