@@ -1049,6 +1049,51 @@ async function restoreDatabase(){
  }catch(e){$('moduleInfo').textContent='Falló la restauración: '+e.message}
 }
 let saleRecipeOptions=[];
+async function refreshSaleBoxes(){
+ const select=$('ePullBoxes');if(!select)return;
+ try{
+  const rows=await api('original/master/red-cajas');
+  const department=Number($('eDepartment').value);
+  const filtered=rows.filter(x=>Number(x.Departamento??x.IdDpto??0)===department);
+  select.innerHTML=filtered.map(x=>'<option value="'+Number(x.IdCaja)+'" selected>'+esc((x.No?x.No+' · ':'')+(x.Nombre||x.IP||('Caja '+x.IdCaja)))+'</option>').join('');
+  if(!filtered.length)$('ePullStatus').textContent='No hay cajas configuradas para este departamento.';
+ }catch(e){$('ePullStatus').textContent='No se pudo cargar RedCajas: '+e.message;}
+}
+async function pullPosSalesIntoEditor(){
+ const ids=Array.from($('ePullBoxes').selectedOptions).map(x=>Number(x.value)).filter(Number.isInteger);
+ if(!ids.length){$('ePullStatus').textContent='Seleccione al menos una caja.';return;}
+ if(document.querySelectorAll('.sale-line').length&&!confirm('Halar la venta reemplazará los artículos que ya están en el formulario. ¿Continuar?'))return;
+ const button=$('ePullPos');button.disabled=true;$('ePullStatus').textContent='Solicitando lectura al puente Windows…';
+ try{
+  const command=await api('desktop/bridge/commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   command_type:'pull_pos_sales',department_id:Number($('eDepartment').value),caja_ids:ids
+  })});
+  let state=null;
+  for(let attempt=0;attempt<180;attempt++){
+   await new Promise(resolve=>setTimeout(resolve,1500));
+   state=await api('desktop/bridge/commands/'+encodeURIComponent(command.id));
+   if(state.status==='completed'||state.status==='failed')break;
+   $('ePullStatus').textContent='Leyendo cajas… '+(attempt+1)+' / 180';
+  }
+  if(!state||state.status!=='completed')throw new Error(state?.error||'El puente no completó la lectura. Compruebe que el equipo Windows esté conectado y que 240 Desktop Bridge esté iniciado.');
+  const data=state.result||{};
+  const mapped=(data.items||[]).map(item=>{
+   const recipe=saleRecipeOptions.find(x=>String(x.Codigo).trim()===String(item.code).trim());
+   return recipe?{recipe_id:Number(recipe.IdCartaTecnica),quantity:Number(item.quantity),unit_price:Number(item.unit_price??recipe.PVenta)}:null;
+  });
+  const missing=(data.items||[]).filter((item,index)=>!mapped[index]).map(item=>item.code);
+  if(missing.length)throw new Error('No existe Carta Técnica activa para estos códigos: '+missing.join(', '));
+  if(!mapped.length)throw new Error('La lectura no devolvió artículos.');
+  $('eSalesLines').innerHTML='';
+  mapped.forEach(item=>addSaleLine(item));
+  if(data.date)$('eDate').value=String(data.date).slice(0,10);
+  $('eCash').value=Number(data.total_cash||0);$('eCash').dataset.manual='1';
+  $('eTransfer').value=Number(data.total_transfer||0);
+  updateSaleTotal();
+  $('ePullStatus').textContent='Lectura recibida: '+mapped.length+' artículos. Revise el borrador antes de guardarlo.';
+ }catch(e){$('ePullStatus').textContent=e.message;}
+ finally{button.disabled=false;}
+}
 function addSaleLine(initial={}){
  const host=$('eSalesLines');if(!host)return;
  const row=document.createElement('div');row.className='sale-line';
@@ -1139,6 +1184,7 @@ async function openEditor(recordId=null){
     const [deps,products]=await Promise.all([api('original/departments'),api('original/products?active=true')]);
     $('editorTitle').textContent='Nueva recepción';
     body.innerHTML='<div><label>Departamento receptor</label><select id="eDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+
+      (editorType==='ventas'?'<div class="wide"><label>Cajas POS disponibles</label><select id="ePullBoxes" multiple size="4" style="min-height:92px"></select><button type="button" class="actionbtn" id="ePullPos">Halar venta desde cajas</button><span id="ePullStatus" class="editorhint">Requiere 240 Desktop Bridge conectado al equipo Windows de las cajas.</span></div>':'')+
       '<div><label>Fecha</label><input id="eDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
       '<div class="wide"><label>Proveedor</label><input id="eSupplier" maxlength="100"></div>'+
       '<div class="wide"><label>Producto</label><select id="eProduct">'+products.map(x=>'<option value="'+x.code+'" data-cost="'+x.unit_cost+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
@@ -1163,6 +1209,11 @@ async function openEditor(recordId=null){
       '<div class="wide"><label><input id="ePostNow" type="checkbox" style="width:auto;min-height:0"> Inventariar al guardar</label><div class="editorhint">El borrador se conserva sin afectar existencias hasta confirmar Inventariar, como en el formulario original.</div></div>';
     $('addSalesLine').addEventListener('click',()=>addSaleLine());
     $('addSaleExtraction').addEventListener('click',()=>addSaleExtraction());
+    if(editorType==='ventas'){
+     $('ePullPos').addEventListener('click',pullPosSalesIntoEditor);
+     $('eDepartment').addEventListener('change',refreshSaleBoxes);
+     await refreshSaleBoxes();
+    }
     $('eCash').addEventListener('input',()=>{$('eCash').dataset.manual='1'});
     $('eTransfer').addEventListener('input',updateSaleTotal);
     $('eConsignment').addEventListener('change',()=>{if($('eConsignment').checked){$('eCash').value=0;$('eTransfer').value=0;$('eCash').dataset.manual='';}else updateSaleTotal()});
