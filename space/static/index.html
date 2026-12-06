@@ -1813,6 +1813,12 @@ setInterval(()=>{
    </div>
    <div id="cs240PcApp" hidden>
     <div class="pc-actions"><button id="cs240PcAudit">Historial global</button><button id="cs240PcCreateChain">Crear cadena</button><button id="cs240PcCreateBusiness">Crear negocio</button><button id="cs240PcChangePass">Cambiar contraseña admin</button><button id="cs240PcLogout">Cerrar sesión admin</button></div>
+    <div id="cs240PcPasswordEditor" class="pc-login" hidden>
+     <input id="cs240PcNewPass" type="password" autocomplete="new-password" placeholder="Nueva contraseña (mínimo 11 caracteres)">
+     <input id="cs240PcConfirmPass" type="password" autocomplete="new-password" placeholder="Confirmar contraseña">
+     <button id="cs240PcSavePass" class="primary" type="button">Guardar contraseña</button>
+     <button id="cs240PcCancelPass" type="button">Cancelar</button>
+    </div>
     <p class="pc-muted">Los cambios de nombre y las desactivaciones se aplican al registro de plataforma. Desactivar no elimina físicamente la base de datos.</p>
     <h3>Cadenas</h3><div id="cs240PcChains"></div>
     <h3>Negocios</h3><div id="cs240PcBusinesses"></div><h3>Auditoría global</h3><div id="cs240PcAuditOutput" class="pc-muted">Consulta el historial de acciones administrativas.</div>
@@ -1922,11 +1928,27 @@ setInterval(()=>{
   }catch(e){msg(e.message)}
  });
  $('cs240PcLogout').addEventListener('click',()=>logout());
- $('cs240PcChangePass').addEventListener('click',async()=>{
-  const p=prompt('Nueva contraseña administrativa (mínimo 11 caracteres):');
-  if(p===null)return;if(p.length<11){msg('La contraseña debe tener al menos 11 caracteres.');return}
-  try{await call('password',{method:'POST',body:JSON.stringify({new_password:p})});msg('Contraseña administrativa actualizada.');}
-  catch(e){msg(e.message)}
+ $('cs240PcChangePass').addEventListener('click',()=>{
+  const editor=$('cs240PcPasswordEditor');
+  editor.hidden=false;
+  $('cs240PcNewPass').value='';$('cs240PcConfirmPass').value='';
+  $('cs240PcNewPass').focus();
+ });
+ $('cs240PcCancelPass').addEventListener('click',()=>{
+  $('cs240PcNewPass').value='';$('cs240PcConfirmPass').value='';
+  $('cs240PcPasswordEditor').hidden=true;
+ });
+ $('cs240PcSavePass').addEventListener('click',async()=>{
+  const p=$('cs240PcNewPass').value,confirmPass=$('cs240PcConfirmPass').value;
+  if(p.length<11){msg('La contraseña debe tener al menos 11 caracteres.');return}
+  if(p!==confirmPass){msg('Las contraseñas no coinciden.');return}
+  const button=$('cs240PcSavePass');button.disabled=true;button.textContent='Guardando…';
+  try{
+   await call('password',{method:'POST',body:JSON.stringify({new_password:p})});
+   $('cs240PcNewPass').value='';$('cs240PcConfirmPass').value='';
+   $('cs240PcPasswordEditor').hidden=true;msg('Contraseña administrativa actualizada.');
+  }catch(e){msg(e.message)}
+  finally{button.disabled=false;button.textContent='Guardar contraseña'}
  });
  root.addEventListener('click',async e=>{
   const b=e.target.closest('[data-pc-action]');if(!b)return;
