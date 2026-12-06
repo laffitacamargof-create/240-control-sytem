@@ -205,3 +205,69 @@ def cash_register_reconciliation(c, date_from: str | None = None, date_to: str |
         },
         "schema_warnings": missing,
     }
+
+def save_cash_count(c, denominations: dict, usd_quantity: float, exchange_rate: float) -> dict:
+    """Persist the original ArqueoCUP denomination count using the detected CAB schema.
+
+    The legacy application stores its single current reconciliation under IdVenta=0.
+    Never create a substitute table or guess a different key when the CAB schema differs.
+    """
+    schema = inspect_business_schema(c)
+    entity = schema["entities"].get("cash_count")
+    if not entity:
+        raise ValueError("Esta base no contiene una tabla de arqueo identificable.")
+    columns = entity.get("columns") or {}
+    normalized = {re.sub(r"[^a-z0-9]", "", str(k).casefold()): v for k, v in columns.items()}
+    id_col = normalized.get("idventa") or normalized.get("id")
+    if not id_col:
+        raise ValueError("La tabla de arqueo no contiene una clave IdVenta/Id reconocible; no se guardó ningún dato.")
+
+    values = {}
+    for denomination, raw in (denominations or {}).items():
+        try:
+            value = int(raw or 0)
+        except (TypeError, ValueError):
+            raise ValueError("Las cantidades de billetes y monedas deben ser enteros no negativos.")
+        if value < 0:
+            raise ValueError("Las cantidades de billetes y monedas no pueden ser negativas.")
+        key = re.sub(r"[^a-z0-9]", "", str(denomination).casefold())
+        actual = normalized.get(key)
+        if actual:
+            values[actual] = value
+    usd_col = normalized.get("usdcantidad") or normalized.get("usdquantity")
+    rate_col = normalized.get("tc") or normalized.get("tipocambio") or normalized.get("exchangerate")
+    if usd_col:
+        values[usd_col] = float(usd_quantity or 0)
+    if rate_col:
+        values[rate_col] = float(exchange_rate or 0)
+    if not values:
+        raise ValueError("No se encontraron columnas compatibles para guardar el arqueo.")
+    try:
+        usd = float(usd_quantity or 0)
+        rate = float(exchange_rate or 0)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("La cantidad USD y la tasa deben ser numéricas.") from exc
+    if usd < 0 or rate < 0:
+        raise ValueError("La cantidad USD y la tasa no pueden ser negativas.")
+
+    table = quote_identifier(entity["table"])
+    key = quote_identifier(id_col)
+    exists = c.execute("SELECT 1 FROM " + table + " WHERE CAST(" + key + " AS TEXT)=?", ("0",)).fetchone()
+    if exists:
+        assignments = ", ".join(quote_identifier(k) + "=?" for k in values)
+        c.execute("UPDATE " + table + " SET " + assignments + " WHERE CAST(" + key + " AS TEXT)=?",
+                  tuple(values.values()) + ("0",))
+    else:
+        insert_values = {id_col: 0, **values}
+        names = ", ".join(quote_identifier(k) for k in insert_values)
+        placeholders = ", ".join("?" for _ in insert_values)
+        c.execute("INSERT INTO " + table + " (" + names + ") VALUES (" + placeholders + ")",
+                  tuple(insert_values.values()))
+    cup_total = 0
+    for name, count in (denominations or {}).items():
+        match = re.search(r"(\d+)", str(name))
+        if match:
+            cup_total += int(match.group(1)) * int(count or 0)
+    return {"saved": True, "record": 0, "cup_total": round(cup_total, 2),
+            "usd_quantity": round(usd, 2), "exchange_rate": round(rate, 4),
+            "usd_equivalent": round(usd * rate, 2)}
