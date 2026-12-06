@@ -670,7 +670,7 @@ function renderDocumentTable(type,rows,columns){
  const body=rows.slice(offset,offset+pageSize).map(r=>{
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
-  let action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\\''+type+'\\','+Number(id)+')">Inventariar</button>';
+  let action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
   if(type==='sales'){
    const consignation=['true','1','-1','yes'].includes(String(r.Consignacion).toLowerCase());
    if(!posted)action+=' <button class="actionbtn" onclick="editSale('+Number(id)+')">Modificar</button> <button class="actionbtn" onclick="deleteSale('+Number(id)+')">Eliminar</button>';
