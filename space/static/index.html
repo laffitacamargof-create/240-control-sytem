@@ -1042,6 +1042,26 @@ async function restoreDatabase(){
   $('moduleInfo').textContent='Base de datos restaurada. SHA-256: '+r.sha256;loadTable();
  }catch(e){$('moduleInfo').textContent='Falló la restauración: '+e.message}
 }
+let posRecipeOptions=[];
+function addPOSLine(initial={}){
+ const host=$('ePOSLines');if(!host)return;
+ const row=document.createElement('div');row.className='pos-line';
+ row.style.cssText='display:grid;grid-template-columns:minmax(150px,2fr) minmax(70px,.7fr) minmax(90px,1fr) auto;gap:8px;align-items:center;margin:7px 0';
+ row.innerHTML='<select class="pos-code" style="min-width:0">'+posRecipeOptions.map(x=>'<option value="'+esc(x.Codigo)+'" data-price="'+Number(x.PVenta||0)+'" '+(String(x.Codigo)===String(initial.code??posRecipeOptions[0]?.Codigo)?'selected':'')+'>'+esc(x.Codigo+' · '+x.Nombre)+'</option>').join('')+'</select>'+
+  '<input class="pos-qty" type="number" min="0.0001" step="0.0001" value="'+(initial.quantity??1)+'" aria-label="Cantidad">'+
+  '<input class="pos-price" type="number" min="0" step="0.01" value="'+(initial.unit_price??posRecipeOptions[0]?.PVenta??0)+'" aria-label="Precio unitario">'+
+  '<button type="button" class="actionbtn" aria-label="Quitar artículo">Quitar</button>';
+ const code=row.querySelector('.pos-code'),price=row.querySelector('.pos-price');
+ code.addEventListener('change',()=>{price.value=code.selectedOptions[0]?.dataset.price||0;updatePOSTotal()});
+ row.querySelectorAll('input').forEach(x=>x.addEventListener('input',updatePOSTotal));
+ row.querySelector('button').addEventListener('click',()=>{if(host.children.length>1)row.remove();updatePOSTotal()});
+ host.appendChild(row);updatePOSTotal();
+}
+function updatePOSTotal(){
+ const total=[...document.querySelectorAll('.pos-line')].reduce((sum,row)=>sum+Number(row.querySelector('.pos-qty').value||0)*Number(row.querySelector('.pos-price').value||0),0);
+ const cash=$('ePOSCash');if(cash&&!cash.dataset.manual)cash.value=total.toFixed(2);
+ const label=$('ePOSTotal');if(label)label.textContent=money(total);
+}
 async function openEditor(){
  try{
   editorType=currentModule?.id;
@@ -1169,18 +1189,16 @@ async function openEditor(){
     body.innerHTML='<div class="wide"><label>Producto</label><select id="eReportCode">'+products.map(x=>'<option value="'+x.code+'">'+esc(x.code+' · '+x.name)+'</option>').join('')+'</select></div>'+
       '<div class="wide"><label>Departamento</label><select id="eReportDepartment">'+deps.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>';
   }else if(editorType==='punto-venta'){
-    const recipes=await api('original/recipes');
+    posRecipeOptions=await api('original/recipes');
     $('editorTitle').textContent='Nuevo vale POS';
-    body.innerHTML='<div class="wide"><label>Artículo</label><select id="ePOSRecipe">'+recipes.map(x=>'<option value="'+esc(x.Codigo)+'" data-price="'+x.PVenta+'">'+esc(x.Codigo+' · '+x.Nombre)+'</option>').join('')+'</select></div>'+
-      '<div><label>Cantidad</label><input id="ePOSQuantity" type="number" min="0.0001" step="0.0001" value="1"></div>'+
-      '<div><label>Precio unitario</label><input id="ePOSPrice" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
-      '<div><label>Efectivo neto</label><input id="ePOSCash" type="number" min="0" step="0.01" value="'+(recipes[0]?.PVenta||0)+'"></div>'+
+    body.innerHTML='<div class="wide"><label>Artículos del vale · Código / Cantidad / Precio</label><div id="ePOSLines"></div><button type="button" class="actionbtn" id="addPOSLine">Añadir artículo</button><div class="editorhint">El vale admite varias líneas, como la caja original. El importe se calcula por cantidad y precio.</div><strong id="ePOSTotal">0,00</strong></div>'+
+      '<div><label>Efectivo neto</label><input id="ePOSCash" type="number" min="0" step="0.01" value="0"></div>'+
       '<div><label>Transferencia</label><input id="ePOSTransfer" type="number" min="0" step="0.01" value="0"></div>'+
       '<div class="wide"><label><input id="ePOSAccount" type="checkbox" style="width:auto;min-height:0"> Cuenta casa (precio cero)</label></div>';
-    $('ePOSRecipe').addEventListener('change',()=>{const p=Number($('ePOSRecipe').selectedOptions[0]?.dataset.price||0);$('ePOSPrice').value=p;$('ePOSCash').value=p*Number($('ePOSQuantity').value||1)});
-    $('ePOSQuantity').addEventListener('input',()=>{$('ePOSCash').value=Number($('ePOSPrice').value||0)*Number($('ePOSQuantity').value||0)});
-    $('ePOSPrice').addEventListener('input',()=>{$('ePOSCash').value=Number($('ePOSPrice').value||0)*Number($('ePOSQuantity').value||0)});
-    $('ePOSAccount').addEventListener('change',()=>{if($('ePOSAccount').checked){$('ePOSPrice').value=0;$('ePOSCash').value=0;$('ePOSTransfer').value=0}else{$('ePOSPrice').value=$('ePOSRecipe').selectedOptions[0]?.dataset.price||0}});
+    $('addPOSLine').addEventListener('click',()=>addPOSLine());
+    $('ePOSCash').addEventListener('input',()=>{$('ePOSCash').dataset.manual='1'});
+    $('ePOSAccount').addEventListener('change',()=>{const on=$('ePOSAccount').checked;document.querySelectorAll('.pos-price').forEach(x=>x.value=on?'0':(document.querySelector('.pos-code')?.selectedOptions[0]?.dataset.price||0));if(on){$('ePOSCash').value='0';$('ePOSTransfer').value='0';$('ePOSCash').dataset.manual='';}updatePOSTotal()});
+    addPOSLine();
   }else if(editorType==='otros-gastos'){
     const reasons=await api('original/expense-reasons');
     $('editorTitle').textContent='Nuevo gasto';
@@ -1272,7 +1290,7 @@ async function submitEditor(e){
       total_cash:accountHouse?0:Number($('ePOSCash').value||0),
       total_transfer:accountHouse?0:Number($('ePOSTransfer').value||0),
       account_house:accountHouse,
-      items:[{code:$('ePOSRecipe').value,quantity:Number($('ePOSQuantity').value),unit_price:Number($('ePOSPrice').value||0)}]
+      items:[...document.querySelectorAll('.pos-line')].map(row=>({code:row.querySelector('.pos-code').value,quantity:Number(row.querySelector('.pos-qty').value),unit_price:accountHouse?0:Number(row.querySelector('.pos-price').value||0)}))
     })});
   }else if(editorType==='otros-gastos'){
     result=await api('original/expenses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
