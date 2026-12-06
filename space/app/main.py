@@ -2440,6 +2440,11 @@ async def mcp_endpoint(request: Request):
     }, status_code=404)
 
 
+@app.get("/platform")
+def platform_panel():
+    return HTMLResponse((STATIC_DIR / "platform.html").read_text(encoding="utf-8"))
+
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 @app.get("/")
