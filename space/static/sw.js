@@ -6,7 +6,7 @@ const SHELL = [BASE, BASE + "index.html", BASE + "manifest.webmanifest", BASE + 
 
 function pagesUrl(requestUrl) {
   const requested = new URL(requestUrl);
-  const relativePath = requested.pathname.replace(/^\\/+/, "") + requested.search;
+  const relativePath = requested.pathname.replace(/^\/+/, "") + requested.search;
   return new URL(relativePath, PAGES_BASE).href;
 }
 
