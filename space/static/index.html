@@ -578,9 +578,25 @@ function bindReportFilterButtons(){
  });
 }
 function renderMenus(){
- for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
+ for(const el of document.querySelectorAll('.dropdown')){
+  const group=modules.find(g=>String(g.name||'').trim().toLowerCase()===String(el.dataset.group||'').trim().toLowerCase());
+  el.replaceChildren();
+  if(!group||!Array.isArray(group.items))continue;
+  for(const item of group.items){
+   if(!item||!item.id)continue;
+   const button=document.createElement('button');
+   button.type='button';button.textContent=item.name||item.id;
+   button.addEventListener('click',()=>menuAction(item.id));
+   el.appendChild(button);
+  }
+ }
 }
-function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
+function menuAction(id){
+ document.querySelectorAll('.menu').forEach(m=>m.open=false);
+ if(id==='exit'){showHome();return}
+ if(typeof id!=='string'||!id.trim()){console.warn('Opción de menú sin identificador');return}
+ openModule(id);
+}
 async function openModule(id){
  try{
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;applySectionTheme();
