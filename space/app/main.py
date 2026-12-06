@@ -17,6 +17,7 @@ from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
+from .exchange_rates import get_rates as get_exchange_rates, start_monitor as start_exchange_rate_monitor
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -206,6 +207,7 @@ def startup():
     business is first selected; other chains and businesses never inherit it.
     """
     init_db()
+    start_exchange_rate_monitor()
 
 
 class OriginalProductIn(BaseModel):
@@ -509,7 +511,7 @@ async def require_original_user(request: Request, call_next):
                     return JSONResponse({"detail":"No se pudo restaurar la base de demostración. Se reintentará."}, status_code=503)
     protected = (
         (path.startswith("/api/") and path not in {
-            "/api/health", "/api/auth/login", "/api/platform/login"
+            "/api/health", "/api/auth/login", "/api/platform/login", "/api/exchange-rates"
         })
     )
     # Web/mobile business mutations are enabled for authenticated sessions.
@@ -603,6 +605,11 @@ async def require_original_user(request: Request, call_next):
             elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
                 return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
+
+@app.get("/api/exchange-rates")
+def exchange_rates_status():
+    return get_exchange_rates()
+
 
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
