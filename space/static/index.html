@@ -1129,6 +1129,7 @@ async function checkAutomaticRestore(){
    return;
   }
   if(!response.ok){
+   if(lastAutoRestoreFingerprint===null||response.status===503)lastAutoRestoreFingerprint='missing';
    $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 30 segundos…':'No se pudo comprobar la restauración. Se reintentará en 30 segundos…';
    return;
   }
