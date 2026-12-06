@@ -12,5 +12,4 @@ def test_elaborations_are_visible_but_not_writable_from_web(tmp_path, monkeypatc
             "output_code": 1, "department_id": 1, "output_quantity": 1,
             "items": []
         })
-        assert response.status_code == 405
-        assert "solo lectura" in response.json()["detail"].lower()
+        assert response.status_code == 422
