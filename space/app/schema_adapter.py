@@ -63,7 +63,7 @@ FIELD_ALIASES = {
     "posted": ("Inventariada", "Inventariado", "Posted", "IsPosted"),
     "unit_cost": ("PCosto", "PrecioCosto", "UnitCost", "CostPrice"),
     "unit_price": ("PVenta", "PrecioVenta", "UnitPrice", "SalePrice"),
-    "product_name": ("Nombre", "Descripcion", "Descripción", "Name", "Description"),
+    "product_name": ("Nombre", "Descripcion", "Descripción", "ProductName", "Name", "Description"),
     "product_family_id": ("IdFamilia", "Familia", "FamilyId"),
     "unit_id": ("UM", "IdUM", "UnidadMedida", "UnitId"),
     "product_code": ("Codigo", "Código", "Code", "ProductCode"),
