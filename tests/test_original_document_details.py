@@ -4,6 +4,7 @@ from app import main
 
 def test_document_detail_routes_handle_missing_legacy_tables_safely(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "document-details.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         assert client.get("/api/original/recipe-docs/cuentas-casa").status_code == 200
         assert client.get("/api/original/recipe-docs/mermas-ct").status_code == 200
