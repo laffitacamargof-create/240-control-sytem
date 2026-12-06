@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess
+import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess, hmac
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -17,7 +17,7 @@ from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
-from .exchange_rates import get_rates as get_exchange_rates, start_monitor as start_exchange_rate_monitor
+from .exchange_rates import get_rates as get_exchange_rates, refresh_once as refresh_exchange_rates
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -207,7 +207,6 @@ def startup():
     business is first selected; other chains and businesses never inherit it.
     """
     init_db()
-    start_exchange_rate_monitor()
 
 
 class OriginalProductIn(BaseModel):
@@ -609,6 +608,24 @@ async def require_original_user(request: Request, call_next):
 @app.get("/api/exchange-rates")
 def exchange_rates_status():
     return get_exchange_rates()
+
+
+@app.post("/api/exchange-rates/trigger")
+def trigger_daily_exchange_rates(request: Request):
+    expected = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    supplied = request.headers.get("x-cs240-scheduler-token", "").strip()
+    if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+        raise HTTPException(401, "Autorización del programador requerida.")
+    from zoneinfo import ZoneInfo
+    cuba_now = datetime.now(ZoneInfo("America/Havana"))
+    if cuba_now.hour != 6:
+        return {"triggered": False, "local_time": cuba_now.isoformat(), "message": "Fuera de la ventana diaria de las 06:00 de Cuba."}
+    result = refresh_exchange_rates()
+    return {
+        "triggered": bool(result.get("usd_cup") and result.get("eur_cup")),
+        "usd_cup": result.get("usd_cup"), "eur_cup": result.get("eur_cup"),
+        "updated_at": result.get("updated_at"), "status": result.get("status")
+    }
 
 
 @app.post("/api/auth/login")
