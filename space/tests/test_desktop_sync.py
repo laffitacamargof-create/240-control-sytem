@@ -214,7 +214,7 @@ def test_business_write_route_matrix_is_closed(monkeypatch, tmp_path):
         ("POST", "/api/original/master/departments"),
         ("PUT", "/api/original/master/departments/1"),
         ("DELETE", "/api/original/master/departments/1"),
-        ("POST", "/api/original/cash/count"),
+        ("PUT", "/api/original/cash/count"),
         ("POST", "/api/original/pos"), ("POST", "/api/original/pos/1/return"),
         ("POST", "/api/original/recipes"), ("PUT", "/api/original/recipes/1"),
         ("DELETE", "/api/original/recipes/1"),
