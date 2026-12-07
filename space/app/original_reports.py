@@ -1,5 +1,6 @@
 """Operational reports rebuilt from the original Access tables."""
 from __future__ import annotations
+from datetime import date, datetime
 from .original_logic import calculate_stock
 
 def _has(c, name: str) -> bool:
@@ -170,13 +171,47 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     rows = c.execute(sql, params + [max(1, min(int(limit), 100000))]).fetchall()
     return [dict(row) for row in rows]
 
+def _normalize_legacy_date(value):
+    """Return an ISO date for ISO, Access dd/mm/yy and Access timestamp values."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        pass
+    date_part = raw.split()[0]
+    for fmt in ("%d/%m/%Y", "%d/%m/%y", "%Y-%m-%d", "%Y/%m/%d",
+                "%m/%d/%Y", "%m/%d/%y"):
+        try:
+            return datetime.strptime(date_part, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
 def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=None,
                               department_id=None, code=None, limit=100000, family_id=None):
-    """Daily quantities sold over time for every selected product, family, or department."""
+    """Daily quantities sold over time, normalized from original Access dates."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
     if not all(_has(c, table) for table in ("Ventas", "Ventas_Detalle", "CartasTecnicas")):
         return []
+
+    first_filter = _normalize_legacy_date(date_from) if date_from else None
+    last_filter = _normalize_legacy_date(date_to) if date_to else None
+    if date_from and not first_filter:
+        raise ValueError("La fecha inicial no tiene un formato válido.")
+    if date_to and not last_filter:
+        raise ValueError("La fecha final no tiene un formato válido.")
+    if first_filter and last_filter and first_filter > last_filter:
+        raise ValueError("El inicio del período no puede ser posterior al final.")
 
     recipe_cols = _columns(c, "CartasTecnicas")
     detail_cols = _columns(c, "Ventas_Detalle")
@@ -239,12 +274,6 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
 
     where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes','si','sí')"]
     params = []
-    if date_from:
-        where.append("substr(v.Fecha,1,10)>=?")
-        params.append(str(date_from)[:10])
-    if date_to:
-        where.append("substr(v.Fecha,1,10)<=?")
-        params.append(str(date_to)[:10])
     if department_id is not None:
         where.append(f"CAST({dept_key} AS INTEGER)=?")
         params.append(int(department_id))
@@ -261,23 +290,40 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
             where.append(f"CAST(r.{_quoted(direct_family)} AS TEXT)=?")
         params.append(str(family_id))
 
-    sql = f"""WITH aggregated AS (
-      SELECT substr(v.Fecha,1,10) AS Periodo,
+    sql = f"""SELECT v.Fecha AS FechaRaw,
         CAST({series_key} AS TEXT) AS SerieId,
         CAST({series_label} AS TEXT) AS Serie,
         SUM(CAST(x.{_quoted(quantity_col)} AS REAL)) AS Cantidad
       {' '.join(joins)}
       WHERE {' AND '.join(where)}
-      GROUP BY substr(v.Fecha,1,10),{series_key},{series_label}
-    )
-    SELECT Periodo,SerieId,Serie,Cantidad FROM aggregated
-    WHERE SerieId IN (
-      SELECT SerieId FROM aggregated
-      GROUP BY SerieId ORDER BY SUM(Cantidad) DESC,SerieId LIMIT ?
-    )
-    ORDER BY Periodo,Serie COLLATE NOCASE"""
-    rows = c.execute(sql, params + [max(1, min(int(limit), 100000))]).fetchall()
-    return [dict(row) for row in rows]
+      GROUP BY v.Fecha,{series_key},{series_label}"""
+    rows = c.execute(sql, params).fetchall()
+
+    totals = {}
+    daily = {}
+    for row in rows:
+        period = _normalize_legacy_date(row["FechaRaw"])
+        if not period or (first_filter and period < first_filter) or (last_filter and period > last_filter):
+            continue
+        series_id = str(row["SerieId"] or "")
+        series_name = str(row["Serie"] or "Sin clasificación")
+        amount = float(row["Cantidad"] or 0)
+        key = (period, series_id, series_name)
+        daily[key] = daily.get(key, 0.0) + amount
+        totals[(series_id, series_name)] = totals.get((series_id, series_name), 0.0) + amount
+
+    safe_limit = max(1, min(int(limit), 100000))
+    chosen = {
+        key for key, _total in sorted(
+            totals.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
+        )[:safe_limit]
+    }
+    result = [
+        {"Periodo": period, "SerieId": series_id, "Serie": series_name, "Cantidad": amount}
+        for (period, series_id, series_name), amount in daily.items()
+        if (series_id, series_name) in chosen
+    ]
+    return sorted(result, key=lambda item: (item["Periodo"], item["Serie"].casefold(), item["SerieId"]))
 
 def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
                  code=None, date_from=None, date_to=None, limit=100000, offset=0):
