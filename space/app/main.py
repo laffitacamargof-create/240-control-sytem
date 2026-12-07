@@ -477,7 +477,7 @@ async def require_original_user(request: Request, call_next):
         control_plane_exact = {
             "/api/auth/login", "/api/auth/select-business", "/api/auth/logout",
             "/api/platform/login", "/api/platform/password", "/api/platform/logout",
-            "/api/desktop/sync-token", "/api/desktop/sync",
+            "/api/desktop/sync-token", "/api/desktop/sync", "/mcp",
             "/api/admin/users", "/api/admin/ai-tokens",
             "/api/exchange-rates/trigger",
         }
