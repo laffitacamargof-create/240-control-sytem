@@ -151,3 +151,60 @@ def test_startup_does_not_import_shared_cab_into_business_without_its_own_sync(m
             }
             assert "legacy__Productos" not in platform_tables
     main._REQUEST_DB_PATH.set(None)
+
+def test_access_snapshot_is_isolated_between_two_businesses(monkeypatch, tmp_path):
+    if not main.ACCESS_DB_PATH.is_file():
+        pytest.skip("data.CAB is not mounted in this test environment")
+
+    business_a, business_b = str(uuid.uuid4()), str(uuid.uuid4())
+    token_a, token_b = "business-a-session", "business-b-session"
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setenv("CS240_HF_DATA_TOKEN", "")
+    monkeypatch.setenv("CS240_DATA_REPO_ID", "")
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path / "tenant-isolation")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "tenant-isolation" / "controlsystem240.sqlite3")
+    main.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(main, "_RESTORED_BUSINESSES", set())
+    monkeypatch.setattr(main, "_BUSINESS_DATA_SOURCES", {})
+    monkeypatch.setattr(
+        main, "_download_business_cab",
+        lambda requested_business: Path(main.ACCESS_DB_PATH)
+        if requested_business == business_a else None
+    )
+    main._REQUEST_DB_PATH.set(None)
+    main.init_db()
+    with main.db() as connection:
+        for business_id, token, user_id in (
+            (business_a, token_a, "owner-a"), (business_b, token_b, "owner-b")
+        ):
+            connection.execute(
+                """INSERT INTO web_sessions(
+                    token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id
+                ) VALUES(?,?,?,?,?,?,?)""",
+                (
+                    hashlib.sha256(token.encode()).hexdigest(), user_id, user_id,
+                    1, "2999-01-01T00:00:00+00:00", "supabase-" + user_id, business_id
+                )
+            )
+
+    with TestClient(main.app) as client:
+        response_a = client.get(
+            "/api/original/products", headers={"Authorization": "Bearer " + token_a}
+        )
+        response_b = client.get(
+            "/api/original/products", headers={"Authorization": "Bearer " + token_b}
+        )
+
+    assert response_a.status_code == 200, response_a.text
+    assert len(response_a.json()) == 187
+    assert response_b.status_code == 503, response_b.text
+    db_a = main.DATA_DIR / "businesses" / business_a / "controlsystem240.sqlite3"
+    db_b = main.DATA_DIR / "businesses" / business_b / "controlsystem240.sqlite3"
+    with sqlite3.connect(db_a) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0] == 187
+    with sqlite3.connect(db_b) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'"
+        ).fetchone() is None
+    main._REQUEST_DB_PATH.set(None)
+
