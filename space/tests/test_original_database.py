@@ -22,14 +22,18 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
         assert len(stock) == 374
         assert len(client.get("/api/original/departments").json()) == 2
         assert len(client.get("/api/original/families").json()) > 0
-        daily_chart = client.get("/api/original/reports/ventas-serie?group_by=department&limit=100000")
+        daily_chart = client.get("/api/original/sales/series?group_by=department&limit=100000")
         assert daily_chart.status_code == 200, daily_chart.text
         chart_rows = daily_chart.json()
         assert chart_rows and all(len(str(row["Periodo"])) == 10 for row in chart_rows)
-        sales_pdf = client.get("/api/original/reports/ventas-pdf?group_by=all")
-        assert sales_pdf.status_code == 200, sales_pdf.text[:500]
-        assert sales_pdf.headers.get("content-type", "").startswith("application/pdf")
-        assert sales_pdf.content.startswith(b"%PDF")
+        departments = client.get("/api/original/departments").json()
+        selected = [int(row["id"]) for row in departments]
+        query = "&".join("department_ids=" + str(value) for value in selected)
+        multi_chart = client.get("/api/original/sales/series?group_by=department&" + query)
+        assert multi_chart.status_code == 200, multi_chart.text
+        assert multi_chart.json()
+        assert {str(row["SerieId"]) for row in multi_chart.json()} <= {str(value) for value in selected}
+        assert client.get("/api/original/reports/ventas-pdf?group_by=all").status_code == 404
         dash = client.get("/api/dashboard").json()
         assert dash["source"] == "data.CAB"
         assert dash["products"] > 0 and dash["sales_count"] == 14
