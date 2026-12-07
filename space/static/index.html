@@ -1071,7 +1071,7 @@ const salesChartCatalogCache={};
 function salesChartDimensionConfig(dimension){
  if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento'};
  if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia'};
- return {endpoint:'original/products',parameter:'codes',label:'Producto'};
+ return {endpoint:'original/recipes',parameter:'codes',label:'Producto vendido'};
 }
 async function loadSalesCatalogs(){
  const dimension=$('salesChartDimension')?.value||'department';
@@ -1082,7 +1082,7 @@ async function loadSalesCatalogs(){
   if(!response.ok)throw new Error('No disponible: no se pudo cargar el catálogo de '+config.label.toLowerCase()+'.');
   const rows=await response.json();
   salesChartCatalogCache[dimension]=rows.map(row=>{
-   if(dimension==='product')return {id:String(row.code),name:String(row.code)+' · '+row.name};
+   if(dimension==='product'){const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(code??''),name:String(code??'')+' · '+String(name??'')};}
    return {id:String(row.id),name:String(row.name)};
   }).filter(row=>row.id&&row.name);
  }
