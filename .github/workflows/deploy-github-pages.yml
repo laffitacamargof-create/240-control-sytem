@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "space/static/**"
       - "index.html"
