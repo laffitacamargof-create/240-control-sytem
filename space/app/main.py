@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from io import BytesIO
 from contextvars import ContextVar
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -204,14 +204,37 @@ def persist_database(session_token: str | None, force: bool = False) -> bool:
 
 @app.on_event("startup")
 def startup():
-    """Initialize only the platform control database.
+    """Initialize the platform DB and automatically prepare only the demo tenant.
 
-    The original Access CAB is tenant data, not trunk/platform data. It is
-    imported lazily into the designated demonstration business when that
-    business is first selected; other chains and businesses never inherit it.
+    The Access CAB is tenant data. Import it into the designated demo business
+    database, never into the central platform database or another tenant.
+    The per-business loader is idempotent and restores from the private HF
+    snapshot first, then the mounted CAB when the local business copy is absent.
     """
+    global LEGACY_IMPORT_STATUS
     init_db()
     load_exchange_rate_cache()
+    demo_id = str(uuid.UUID(os.getenv(
+        "CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0"
+    )))
+    demo_db_path = DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
+    demo_db_path.parent.mkdir(parents=True, exist_ok=True)
+    request_db_token = _REQUEST_DB_PATH.set(demo_db_path)
+    try:
+        init_db()
+        if not _business_legacy_data_ready():
+            ensure_business_database_loaded(demo_id)
+        else:
+            _RESTORED_BUSINESSES.add(demo_id)
+            _BUSINESS_DATA_SOURCES[demo_id] = "local_business_database"
+    except Exception as exc:
+        LEGACY_IMPORT_STATUS = {
+            "available": ACCESS_DB_PATH.is_file(),
+            "reason": "automatic_demo_restore_failed",
+            "detail": str(exc)[:300],
+        }
+    finally:
+        _REQUEST_DB_PATH.reset(request_db_token)
 
 
 class OriginalProductIn(BaseModel):
@@ -1320,123 +1343,33 @@ def database_restore(request: Request):
           1 if user.get("admin") else 0,(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat(),token))
     return {"success":True,"restored":True,"sha256":PERSISTENCE_STATUS.get("sha256")}
 
-@app.get("/api/original/reports/ventas-serie")
-def original_sales_quantity_series(group_by: str = "product", date_from: str | None = None,
-                                   date_to: str | None = None, department_id: int | None = None,
-                                   code: int | None = None, family_id: int | None = None,
-                                   limit: int = 100000):
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
+@app.get("/api/original/sales/series")
+def original_sales_quantity_series(
+    group_by: str = "product",
+    date_from: str | None = None,
+    date_to: str | None = None,
+    department_ids: list[int] | None = Query(default=None),
+    family_ids: list[str] | None = Query(default=None),
+    codes: list[int] | None = Query(default=None),
+    limit: int = 100000,
+):
     if group_by not in {"product", "family", "department"}:
         raise HTTPException(400, "Agrupación no válida.")
-    with db() as c:
-        return sales_quantity_timeseries(
-            c, group_by=group_by, date_from=date_from, date_to=date_to,
-            department_id=department_id, code=code, family_id=family_id, limit=limit
-        )
-
-
-@app.get("/api/original/reports/ventas-pdf")
-def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
-                       date_to: str | None = None, department_id: int | None = None,
-                       family_id: int | None = None, code: int | None = None):
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
-    if group_by not in {"all", "department", "family", "product"}:
-        raise HTTPException(400, "Agrupación no válida.")
     try:
-        from reportlab.lib import colors
-        from reportlab.lib.enums import TA_CENTER
-        from reportlab.lib.pagesizes import A4, landscape
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-        from reportlab.lib.units import mm
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
-        from reportlab.graphics.shapes import Drawing
-        from reportlab.graphics.charts.lineplots import LinePlot
-        from reportlab.graphics.charts.legends import Legend
-    except ImportError as exc:
-        raise HTTPException(503, "El generador PDF no está instalado en el servidor.") from exc
+        with db() as connection:
+            return sales_quantity_timeseries(
+                connection,
+                group_by=group_by,
+                date_from=date_from,
+                date_to=date_to,
+                department_ids=department_ids,
+                family_ids=family_ids,
+                codes=codes,
+                limit=limit,
+            )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
-    groups = ["department", "family", "product"] if group_by == "all" else [group_by]
-    buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=14*mm,
-                            leftMargin=14*mm, topMargin=12*mm, bottomMargin=12*mm)
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle("ReportTitle", parent=styles["Title"], alignment=TA_CENTER)
-    story = [Paragraph("240 CONTROL SYSTEM — INFORME DE VENTAS", title_style),
-             Paragraph("Período: " + (date_from or "Inicio") + " — " + (date_to or "Actualidad"), styles["Normal"]),
-             Spacer(1, 6*mm)]
-    labels = {"department": "Ventas por departamento", "family": "Ventas por familia", "product": "Ventas por producto"}
-    with db() as connection:
-        for index, group in enumerate(groups):
-            rows = sales_quantity_timeseries(connection, group_by=group, date_from=date_from,
-                date_to=date_to, department_id=department_id, family_id=family_id, code=code, limit=100000)
-            story.append(Paragraph(labels[group], styles["Heading2"]))
-            story.append(Paragraph("Eje X: días del período · Eje Y: cantidad vendida (unidades)", styles["Normal"]))
-            if not rows:
-                story.append(Paragraph("No existen ventas para los filtros seleccionados.", styles["Normal"]))
-                if index < len(groups)-1: story.append(PageBreak())
-                continue
-            observed_periods = sorted({str(row["Periodo"]) for row in rows})
-            series = sorted({str(row["Serie"]) for row in rows})
-            from datetime import date, timedelta
-            first_day = date.fromisoformat(date_from[:10]) if date_from else date.fromisoformat(observed_periods[0])
-            last_day = date.fromisoformat(date_to[:10]) if date_to else date.fromisoformat(observed_periods[-1])
-            periods = []
-            cursor = first_day
-            while cursor <= last_day and len(periods) < 3661:
-                periods.append(cursor.isoformat())
-                cursor += timedelta(days=1)
-            data_by_series = {name: {str(row["Periodo"]): float(row["Cantidad"] or 0) for row in rows if str(row["Serie"]) == name} for name in series}
-            drawing = Drawing(245*mm, 105*mm)
-            plot = LinePlot()
-            plot.x = 42; plot.y = 18; plot.width = 185*mm; plot.height = 78*mm
-            plot.data = [[(i, data_by_series[name].get(period, 0)) for i, period in enumerate(periods)] for name in series]
-            palette = [colors.HexColor(value) for value in (
-                "#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed",
-                "#0891b2", "#db2777", "#4d7c0f", "#9333ea", "#0f766e"
-            )]
-            for line_index, _name in enumerate(series):
-                plot.lines[line_index].strokeColor = palette[line_index % len(palette)]
-                plot.lines[line_index].strokeWidth = 1.6
-            plot.xValueAxis.valueMin = 0
-            plot.xValueAxis.valueMax = max(1, len(periods)-1)
-            step = max(1, (len(periods) + 9) // 10)
-            plot.xValueAxis.valueSteps = list(range(0, len(periods), step))
-            if periods and (len(periods)-1) not in plot.xValueAxis.valueSteps:
-                plot.xValueAxis.valueSteps.append(len(periods)-1)
-            plot.xValueAxis.labelTextFormat = lambda value, p=periods: p[int(value)] if 0 <= int(value) < len(p) else ""
-            plot.yValueAxis.valueMin = 0
-            plot.yValueAxis.valueMax = max(1, max(float(row["Cantidad"] or 0) for row in rows)*1.1)
-            drawing.add(plot)
-            legend = Legend()
-            legend.x = 48
-            legend.y = 4
-            legend.dx = 7
-            legend.dy = 7
-            legend.fontSize = 7
-            legend.columnMaximum = 4
-            legend.deltax = 90
-            legend.deltay = 0
-            legend.colorNamePairs = [(palette[index % len(palette)], name) for index, name in enumerate(series)]
-            drawing.add(legend)
-            story.append(drawing)
-            table_data = [["Serie", "Período", "Cantidad"]] + [[str(row["Serie"]), str(row["Periodo"]), f'{float(row["Cantidad"] or 0):,.2f}'] for row in rows]
-            table = Table(table_data, repeatRows=1, colWidths=[100*mm, 45*mm, 40*mm])
-            table.setStyle(TableStyle([
-                ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#243b53")),
-                ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-                ("GRID", (0,0), (-1,-1), 0.35, colors.HexColor("#cbd5e1")),
-                ("FONTSIZE", (0,0), (-1,-1), 7),
-                ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f1f5f9")]),
-                ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-            ]))
-            story.extend([table, Spacer(1, 5*mm)])
-            if index < len(groups)-1: story.append(PageBreak())
-    doc.build(story)
-    buffer.seek(0)
-    return StreamingResponse(buffer, media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="informe-ventas-240.pdf"'})
 
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
