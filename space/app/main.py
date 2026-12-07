@@ -493,11 +493,9 @@ async def require_original_user(request: Request, call_next):
                 {"detail": "Base empresarial de solo lectura. La única actualización permitida es reemplazar la base completa mediante el sincronizador local autorizado."},
                 status_code=403,
             )
-    if path == "/mcp" and method not in {"GET", "HEAD", "OPTIONS"}:
-        return JSONResponse(
-            {"detail": "Las operaciones MCP de escritura están deshabilitadas. La base empresarial solo se actualiza mediante sincronización completa."},
-            status_code=403,
-        )
+    # MCP uses POST for both read-only discovery and read-only tool calls.
+    # The MCP tool registry contains queries only; business-data writes remain
+    # blocked by the API route guard above and the MCP dispatcher allowlist.
     # In unauthenticated smoke-test/development mode, use an isolated demo
     # tenant database. Never route demo CAB data into the global control DB.
     if os.getenv("CS240_AUTH_REQUIRED", "1") == "0":
@@ -509,7 +507,9 @@ async def require_original_user(request: Request, call_next):
             demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
             demo_path = DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
             _REQUEST_DB_PATH.set(demo_path)
-            if path.startswith("/api/") and path not in {"/api/health", "/api/auth/login"}:
+            if (path.startswith("/api/") and path not in {"/api/health", "/api/auth/login"}
+                    and not path.startswith("/api/platform/")
+                    and path != "/api/desktop/sync"):
                 try:
                     if not ensure_business_database_loaded(demo_id):
                         return JSONResponse({"detail":"Los datos de demostración aún se están restaurando."}, status_code=503)
