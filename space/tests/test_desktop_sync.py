@@ -32,9 +32,11 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     def fake_rpc(name, payload, session_token=None):
         if name == "cs240_validate_desktop_sync_token":
             assert payload["p_token"] == "desktop-test-token"
+            assert payload["p_activation_token"] == "install-activation-token"
             return {"success": True, "business_id": business_id}
         if name == "cs240_register_business_database":
             assert payload["p_sync_token"] == "desktop-test-token"
+            assert payload["p_activation_token"] == "install-activation-token"
             assert len(payload["p_sha256"]) == 64
             assert payload["p_size_bytes"] > 0
             return {"success": True, "sync_version": 1}
@@ -44,6 +46,7 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     cab_bytes = source.read_bytes()
     headers = {
         "Authorization": "Bearer desktop-test-token",
+        "X-CS240-Install-Activation": "install-activation-token",
         "Content-Type": "application/octet-stream"
     }
     with TestClient(main.app) as client:
@@ -135,6 +138,7 @@ def test_failed_recovery_snapshot_does_not_replace_live_business_database(monkey
         response = client.post(
             "/api/desktop/sync",
             headers={"Authorization": "Bearer desktop-test-token",
+                     "X-CS240-Install-Activation": "install-activation-token",
                      "Content-Type": "application/octet-stream"},
             content=b"x" * 2048
         )
@@ -195,6 +199,7 @@ def test_oversized_desktop_sync_is_rejected_before_reading_body(monkeypatch, tmp
             "/api/desktop/sync",
             headers={
                 "Authorization": "Bearer desktop-test-token",
+                "X-CS240-Install-Activation": "install-activation-token",
                 "Content-Type": "application/octet-stream",
                 "Content-Length": str(100 * 1024 * 1024 + 1),
             },
