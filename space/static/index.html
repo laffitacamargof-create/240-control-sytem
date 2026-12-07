@@ -202,6 +202,10 @@ tr:hover td{background:#f1f6ff}
  .loginhead.login-brand{padding:17px 18px;min-height:76px}
  .login-brand img{width:46px;height:46px}
 }
+/* Tenant business data is strictly read-only in the web interface. */
+#newButton,#editorVeil{display:none!important}
+#tableArea button.actionbtn:not([onclick*="openDocumentDetail"]){display:none!important}
+.readonly-notice{margin:0 0 12px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-size:13px}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 <style>/* Temas extendidos 240 Control System: paletas completas de interfaz */
 :root[data-theme="midnight"]{color-scheme:dark;--ink:#e7edf7;--muted:#9aabc2;--line:#2c3d55;--surface:#172438;--soft:#1d2e45;--blue:#53b9ff;background:#0d1726;color:#e7edf7}
@@ -364,6 +368,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
+<div class="readonly-notice">Modo de solo lectura: la web permite consultar e informar, pero no editar ni registrar datos empresariales. Las actualizaciones se reciben exclusivamente mediante el sincronizador local.</div>
 <div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="reportFilterBar" class="toolbar2" style="display:none">
 <label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
@@ -417,7 +422,23 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
-async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
+const READONLY_CONTROL_EXACT=new Set(['auth/select-business','auth/logout','desktop/sync-token','admin/users','admin/ai-tokens','business/interface','exchange-rates/trigger']);
+function canWriteControlPlane(path){
+ const p=String(path||'').replace(/^\\/+|\\/+$/g,'');
+ return READONLY_CONTROL_EXACT.has(p) ||
+  p.startsWith('desktop/sync-token/') ||
+  p.startsWith('admin/users/') ||
+  p.startsWith('admin/ai-tokens/') ||
+  p.startsWith('business/interface/rollback/') ||
+  p.startsWith('integrations/clients');
+}
+async function api(path,options={}){
+ const method=String(options.method||'GET').toUpperCase();
+ if(!['GET','HEAD','OPTIONS'].includes(method)&&!canWriteControlPlane(path))
+  throw new Error('Base empresarial en solo lectura. Los datos solo se actualizan reemplazando la base completa desde el sincronizador local.');
+ const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
+ const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()
+}
 async function showBusinessPicker(businesses){
  $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
  const box=$('businessChoices');box.innerHTML='';
@@ -456,7 +477,9 @@ async function init(){
     }
    }
   }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
-  modules=modules.filter(group=>String(group.name||'').trim().toLocaleLowerCase()!=='archivo');
+  modules=modules
+   .map(group=>({...group,items:(group.items||[]).filter(item=>!['backup','restore'].includes(item.id))}))
+   .filter(group=>group.items.length&&String(group.name||'').trim().toLocaleLowerCase()!=='archivo');
   renderMenus();
   $('settingsButton').style.display='inline-flex';
   const count=legacy.table_count||0;
@@ -490,7 +513,7 @@ async function openModule(id){
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
   const createModules=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','departamentos','familias','unidades','red-cajas','razones-gastos','cartas-tecnicas','usuarios','backup','restore','submayor'];
-  $('newButton').style.display=createModules.includes(id)?'inline-block':'none';
+  $('newButton').style.display='none';
   $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
