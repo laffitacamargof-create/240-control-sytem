@@ -47,7 +47,7 @@ def test_sales_quantity_series_by_product_and_day():
     assert values[("2026-01-05", "1001 · Cafe")] == 3
     assert values[("2026-02-05", "1001 · Cafe")] == 2
     assert values[("2026-02-05", "1002 · Pan")] == 4
-    assert not any("Leche" in row["Serie"] for row in rows)
+    assert values[("2026-02-11", "1003 · Leche")] == 50
 
 
 def test_sales_quantity_series_by_family_and_department():
@@ -69,7 +69,7 @@ def test_sales_quantity_series_respects_date_filter():
     rows = sales_quantity_timeseries(
         connection, group_by="product", date_from="2026-02-01", date_to="2026-02-28"
     )
-    assert all(row["Periodo"] == "2026-02-05" for row in rows)
+    assert {row["Periodo"] for row in rows} == {"2026-02-05", "2026-02-11"}
 
 
 
@@ -78,13 +78,13 @@ def test_sales_quantity_series_can_filter_a_specific_family():
     rows = sales_quantity_timeseries(connection, group_by="product", family_id=6)
     assert rows
     assert {row["Serie"] for row in rows} == {"1003 · Leche"}
-    assert sum(row["Cantidad"] for row in rows) == 100
+    assert sum(row["Cantidad"] for row in rows) == 50
 
 
 def test_sales_quantity_series_returns_more_than_eight_series_when_requested():
     connection = make_sales_db()
     rows = sales_quantity_timeseries(connection, group_by="product", limit=5000)
-    assert len({row["SerieId"] for row in rows}) == 2
+    assert len({row["SerieId"] for row in rows}) == 3
 
 
 
@@ -111,3 +111,28 @@ def test_sales_quantity_series_includes_all_selected_products_beyond_eight():
     product_ids = {row["SerieId"] for row in rows}
     assert len(product_ids) == 13
     assert all(str(200 + index) in product_ids for index in range(10))
+
+
+
+def test_sales_quantity_series_normalizes_access_date_and_applies_iso_filters():
+    connection = make_sales_db()
+    connection.execute(
+        "INSERT INTO legacy__Ventas VALUES (?, ?, ?, ?)",
+        (99, "08/11/26 0", 1, "True"),
+    )
+    connection.execute(
+        "INSERT INTO legacy__Ventas_Detalle VALUES (?, ?, ?, ?)",
+        (99, 10, 7, 1),
+    )
+    connection.commit()
+
+    all_rows = sales_quantity_timeseries(connection, group_by="product")
+    assert ("2026-11-08", "1001 · Cafe", 7) in {
+        (row["Periodo"], row["Serie"], row["Cantidad"]) for row in all_rows
+    }
+
+    filtered = sales_quantity_timeseries(
+        connection, group_by="product", date_from="2026-11-08", date_to="2026-11-08"
+    )
+    assert filtered
+    assert {row["Periodo"] for row in filtered} == {"2026-11-08"}
