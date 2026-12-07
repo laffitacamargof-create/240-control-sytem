@@ -50,7 +50,7 @@ def _download_business_cab(business_id: str):
     token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
     demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0").strip()
     if not repo_id or not token:
-        return ACCESS_DB_PATH if business_id == demo_id and ACCESS_DB_PATH.is_file() else None
+        return None
 
     from huggingface_hub import hf_hub_download
     from huggingface_hub.errors import EntryNotFoundError
@@ -60,9 +60,7 @@ def _download_business_cab(business_id: str):
             repo_id=repo_id, repo_type="dataset", filename=path_in_repo, token=token
         ))
     except EntryNotFoundError:
-        # Only the designated demo business may use the legacy root CAB fallback.
-        if business_id == demo_id and ACCESS_DB_PATH.is_file():
-            return ACCESS_DB_PATH
+        # No shared/demo CAB fallback: every tenant must upload its own source.
         return None
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://mpejkdzuofwsbdjitonr.supabase.co").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d")
@@ -963,23 +961,7 @@ class SaleIn(BaseModel):
 
 @app.get("/api/health")
 def health():
-    # The platform health probe must not inspect or initialize the trunk with tenant data.
-    # In isolated smoke-test/dev mode only, validate the configured CAB inside the
-    # dedicated demonstration-business database.
-    if os.getenv("CS240_AUTH_REQUIRED", "1") == "0" and ACCESS_DB_PATH.is_file():
-        demo_id = os.getenv("CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0")
-        demo_db_path = (DB_PATH if DB_PATH != DATA_DIR / "controlsystem240.sqlite3"
-                        else DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3")
-        demo_db_path.parent.mkdir(parents=True, exist_ok=True)
-        _REQUEST_DB_PATH.set(demo_db_path)
-        init_db()
-        with db() as connection:
-            imported = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
-        if not imported:
-            with db() as connection:
-                status = import_access(ACCESS_DB_PATH, connection)
-            global LEGACY_IMPORT_STATUS
-            LEGACY_IMPORT_STATUS = status if isinstance(status, dict) else {"available": True}
+    # Health checks are observational only. They never import or initialize tenant data.
     with db() as c:
         tables=int(c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'").fetchone()[0])
         has_products=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
