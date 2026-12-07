@@ -28,6 +28,17 @@ MODULE_GROUPS = [
   {"id":"mermas-ct","name":"Mermas de cartas técnicas","form":"MermasCT","tables":["MermasCT","MermasCT_Detalle"]},
   {"id":"punto-venta","name":"Punto de venta","form":"POS","tables":["POS","POS_Detalle","POS_Devolucion"]}
  ]},
+ {"name":"Reportes","items":[
+  {"id":"existencias","name":"Existencias","form":"Existencias","tables":["ConsultaExistencias"]},
+  {"id":"ipv","name":"IPV","form":"IPV","tables":["Productos","Departamentos"]},
+  {"id":"compras-periodo","name":"Compras por período","form":"ComprasXPeriodos","tables":["ComprasXPeriodos"]},
+  {"id":"ventas-periodo","name":"Ventas por período","form":"VentasXPeriodos","tables":["VentasXPeriodos"]},
+  {"id":"ventas-periodo-detallado","name":"Ventas por período detallado","form":"VentasXPeriodos_Detallado","tables":["VentasXPeriodoDetallado"]},
+  {"id":"salidas-periodo","name":"Salidas por período","form":"SalidasXPeriodos","tables":["SalidasXPeriodo"]},
+  {"id":"stock-productos","name":"Stock de productos","form":"StockProductos","tables":["StockProductos"]},
+  {"id":"top-ventas","name":"Top ventas","form":"TopTen","tables":["Ventas","Ventas_Detalle"]},
+  {"id":"submayor","name":"Submayor","form":"Submayor","tables":["Submayor"]}
+ ]},
  {"name":"Caja","items":[
   {"id":"borrar-caja","name":"Borrar caja","form":"Form1","tables":[]},
   {"id":"arqueo-cup","name":"Arqueo CUP","form":"ArqueoCUP","tables":["Ventas_BilletesMonedas"]}
