@@ -41,6 +41,7 @@ jobs:
           rm -rf _site
           mkdir -p _site
           cp -R space/static/. _site/
+          cp app.ico _site/app.ico
           touch _site/.nojekyll
           python - <<'PY'
           import json, os
