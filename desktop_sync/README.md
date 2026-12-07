@@ -14,7 +14,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 6. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
-- En el menú Inicio quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
+7. En el menú Inicio quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
 
 ## Seguridad y comportamiento
 
@@ -23,7 +23,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 - Si OptimaVentas está abierto, el archivo cambia, la red falla o el servidor rechaza la carga, no borra datos y vuelve a intentarlo.
 - El token del negocio y el token de activación se cifran con DPAPI en el perfil Windows; no se comparten entre usuarios de Windows.
 - La contraseña de licencia solo se introduce durante el asistente, se verifica en la nube y nunca se persiste. Supabase Vault la almacena cifrada; la base de datos solo guarda hashes de los tokens de activación.
-- Cada activación se vincula al primer negocio sincronizado, vence a los 365 días y puede revocarse desde la administración de Supabase.
+- Cada activación se vincula al primer negocio sincronizado, vence a los 365 días y puede revocarse directamente en Supabase.
 - El actualizador solo descarga el instalador adjunto a una Release oficial de este repositorio. Si GitHub publica el digest SHA-256 del activo, lo comprueba antes de ejecutarlo.
 - El registro del actualizador se guarda en `%LOCALAPPDATA%\ControlSystem240\updater.log`.
 
@@ -36,6 +36,6 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 - Si se revoca el token, vence la activación, se pierde el perfil Windows o se cambia de negocio, vuelve a ejecutar **Reconfigurar sincronización** y completa otra vez la activación en la nube y el token del negocio.
 - Las instalaciones anteriores a la licencia en la nube deben reconfigurarse antes de volver a sincronizar.
 
-## Alcance de esta primera versión
+## Alcance de esta versión
 
 El instalador automatiza la instalación, las tareas de Windows y las actualizaciones del sincronizador. El agente programado corre en segundo plano; el usuario puede forzar una sincronización o reconfigurar el token desde los accesos del menú Inicio. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
