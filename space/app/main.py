@@ -906,6 +906,18 @@ async def desktop_sync(request: Request):
         finally:
             _REQUEST_DB_PATH.reset(context_token)
 
+        # Publish and verify the durable SQLite snapshot BEFORE changing the current
+        # CAB object or the live local database. The manifest is the restore pointer;
+        # publishing it last inside archive_business_database_to_hf keeps the previous
+        # snapshot usable if any upload step fails.
+        from app.enterprise_extensions import archive_business_database_to_hf
+        snapshot_status = archive_business_database_to_hf(business_id, staging_db)
+        if not snapshot_status.get("persisted"):
+            raise HTTPException(
+                503,
+                "No se pudo publicar y verificar la copia de recuperación. La base actual no se reemplazó; se reintentará."
+            )
+
         from huggingface_hub import HfApi
         api = HfApi(token=hf_token)
         path_in_repo = f"businesses/{business_id}/data.CAB"
@@ -923,13 +935,10 @@ async def desktop_sync(request: Request):
         if registered.get("error"):
             raise HTTPException(503, "El archivo se publicó, pero no se pudo registrar su versión.")
 
+        # Switch the live tenant database only after validation, snapshot publication,
+        # CAB upload verification and Supabase registration all succeed.
         business_db = business_dir / "controlsystem240.sqlite3"
         os.replace(staging_db, business_db)
-        # Keep the raw Access CAB as the desktop synchronization/import artifact.
-        # The isolated SQLite snapshot is the web application's durable operational
-        # database and is restored before any CAB import on subsequent sessions.
-        from app.enterprise_extensions import archive_business_database_to_hf
-        snapshot_status = archive_business_database_to_hf(business_id, business_db)
         global LEGACY_IMPORT_STATUS
         LEGACY_IMPORT_STATUS = import_status
         _RESTORED_BUSINESSES.add(business_id)
