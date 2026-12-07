@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
-      - rebuild/sistema-ventas-web-api
       - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "space/**"
@@ -12,7 +11,6 @@ on:
       - ".github/workflows/deploy-huggingface-space.yml"
   push:
     branches:
-      - rebuild/sistema-ventas-web-api
       - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "space/**"
