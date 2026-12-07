@@ -22,7 +22,8 @@ def make_sales_db():
       INSERT INTO legacy__Ventas VALUES
         (1, '2026-01-05', 1, 'True'),
         (2, '2026-02-05', 2, 'True'),
-        (3, '2026-02-10', 1, 'False');
+        (3, '2026-02-10', 1, 'False'),
+        (4, '2026-02-11', 1, 'True');
       INSERT INTO legacy__CartasTecnicas VALUES
         (10, 1001, 'Cafe', 1, 5),
         (11, 1002, 'Pan', 2, 5),
@@ -33,7 +34,8 @@ def make_sales_db():
         (1, 10, 3, 10),
         (2, 10, 2, 10),
         (2, 11, 4, 5),
-        (3, 12, 50, 2);
+        (3, 12, 50, 2),
+        (4, 12, 50, 2);
     """)
     return connection
 
