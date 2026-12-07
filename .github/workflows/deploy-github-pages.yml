@@ -5,11 +5,6 @@ on:
   push:
     branches:
       - rebuild/logica-empresarial-vercel-alternativa
-    paths:
-      - "space/static/**"
-      - "space/app/**"
-      - "tests/**"
-      - ".github/workflows/deploy-github-pages.yml"
 
 permissions:
   contents: read
