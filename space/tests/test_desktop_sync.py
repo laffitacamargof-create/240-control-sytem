@@ -63,3 +63,30 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     assert all(repo == "owner/private-dataset" for _, _, repo in calls)
     imported_db = tmp_path / "businesses" / business_id / "controlsystem240.sqlite3"
     assert imported_db.is_file()
+
+def test_web_business_data_write_routes_are_blocked(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    with TestClient(main.app) as client:
+        attempts = [
+            ("POST", "/api/products", {"name": "No debe crearse", "price": 1}),
+            ("POST", "/api/sales", {"items": [{"product_id": 1, "quantity": 1}]}),
+            ("POST", "/api/original/sales", {}),
+            ("PUT", "/api/original/products/1", {}),
+            ("DELETE", "/api/original/products/1", None),
+            ("POST", "/api/original/expenses", {}),
+            ("POST", "/api/original/stock-docs/receipts", {}),
+            ("POST", "/api/admin/database/restore", {}),
+        ]
+        for method, path, payload in attempts:
+            response = client.request(method, path, json=payload)
+            assert response.status_code == 403, (method, path, response.status_code, response.text)
+            assert "solo lectura" in response.json()["detail"].lower()
+
+
+def test_web_database_backup_and_restore_helpers_are_disabled(monkeypatch):
+    calls = []
+    monkeypatch.setattr(main, "supabase_rpc", lambda *args, **kwargs: calls.append(args) or {"success": True})
+    assert main.persist_database("business-session", force=True) is False
+    assert main.restore_database_from_supabase("business-session") is False
+    assert calls == []
+
