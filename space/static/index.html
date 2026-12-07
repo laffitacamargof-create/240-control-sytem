@@ -288,23 +288,7 @@ tr:hover td{background:#f1f6ff}
 <details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
 <details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
 <details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
-<details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
-<div class="settings-caption">PERSONALIZACIÓN</div>
-<label for="themeSelect">Tema de interfaz</label>
-<select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)">
-<option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option>
-</select>
-<label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
-<button type="button" id="resetBusinessSettings">Restablecer preferencias visuales de este navegador</button>
-<div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
-<button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
-<a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
-<p class="settings-note">Para sincronizar manualmente en Windows: Inicio → 240 Control System → Sincronizar ahora. El sincronizador carga una copia segura de data.CAB cuando OptimaVentas está cerrado y estable. Las preferencias visuales se guardan en este navegador; esta versión todavía no sincroniza temas ni ajustes de interfaz con el programa original de escritorio.</p>
-<button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
-<div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
-<button type="button" id="customUiButton" style="display:none">Personalizar interfaz del negocio</button>
-<button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
-</div></details></nav>
+</nav>
 <div class="toolbar">
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
 <button class="tool" onclick="openModule('recepciones')">Recepciones</button>
