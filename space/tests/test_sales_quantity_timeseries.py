@@ -136,3 +136,23 @@ def test_sales_quantity_series_normalizes_access_date_and_applies_iso_filters():
     )
     assert filtered
     assert {row["Periodo"] for row in filtered} == {"2026-11-08"}
+
+
+
+def test_sales_quantity_series_filters_multiple_departments_families_and_products():
+    connection = make_sales_db()
+
+    departments = sales_quantity_timeseries(
+        connection, group_by="department", department_ids=[1, 2]
+    )
+    assert {row["SerieId"] for row in departments} == {"1", "2"}
+
+    families = sales_quantity_timeseries(
+        connection, group_by="family", family_ids=["5", "6"]
+    )
+    assert {row["SerieId"] for row in families} == {"5", "6"}
+
+    products = sales_quantity_timeseries(
+        connection, group_by="product", codes=[1001, 1002]
+    )
+    assert {row["Serie"] for row in products} == {"1001 · Cafe", "1002 · Pan"}
