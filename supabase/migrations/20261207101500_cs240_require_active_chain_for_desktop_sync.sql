@@ -62,7 +62,7 @@ begin
   select * into v_session
   from cs240_private.app_sessions
   where token_hash=encode(extensions.digest(
-    coalesce((coalesce(current_setting('request.headers',true),'{}'::jsonb)->>'x-cs240-session'), ''),
+    coalesce((coalesce(current_setting('request.headers',true),'{}')::jsonb)->>'x-cs240-session', ''),
     'sha256'),'hex')
     and expires_at>now();
   if not found or v_session.role not in ('owner','admin') then
