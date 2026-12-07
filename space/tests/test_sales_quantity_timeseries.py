@@ -85,3 +85,29 @@ def test_sales_quantity_series_returns_more_than_eight_series_when_requested():
     connection = make_sales_db()
     rows = sales_quantity_timeseries(connection, group_by="product", limit=5000)
     assert len({row["SerieId"] for row in rows}) == 2
+
+
+
+def test_sales_quantity_series_includes_all_selected_products_beyond_eight():
+    connection = make_sales_db()
+    for index in range(10):
+        card_id = 200 + index
+        sale_id = 300 + index
+        connection.execute(
+            "INSERT INTO legacy__CartasTecnicas VALUES (?, ?, ?, ?, ?)",
+            (card_id, 2000 + index, f"Producto {index}", 1, 7),
+        )
+        connection.execute(
+            "INSERT INTO legacy__Ventas VALUES (?, ?, ?, ?)",
+            (sale_id, "2026-03-01", 1, "True"),
+        )
+        connection.execute(
+            "INSERT INTO legacy__Ventas_Detalle VALUES (?, ?, ?, ?)",
+            (sale_id, card_id, index + 1, 1),
+        )
+    connection.commit()
+
+    rows = sales_quantity_timeseries(connection, group_by="product", limit=100000)
+    product_ids = {row["SerieId"] for row in rows}
+    assert len(product_ids) == 13
+    assert all(str(200 + index) in product_ids for index in range(10))
