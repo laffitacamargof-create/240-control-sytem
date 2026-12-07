@@ -1324,7 +1324,7 @@ def database_restore(request: Request):
 def original_sales_quantity_series(group_by: str = "product", date_from: str | None = None,
                                    date_to: str | None = None, department_id: int | None = None,
                                    code: int | None = None, family_id: int | None = None,
-                                   limit: int = 5000):
+                                   limit: int = 100000):
     if date_from and date_to and date_from > date_to:
         raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     if group_by not in {"product", "family", "department"}:
@@ -1370,7 +1370,7 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
     with db() as connection:
         for index, group in enumerate(groups):
             rows = sales_quantity_timeseries(connection, group_by=group, date_from=date_from,
-                date_to=date_to, department_id=department_id, family_id=family_id, code=code, limit=5000)
+                date_to=date_to, department_id=department_id, family_id=family_id, code=code, limit=100000)
             story.append(Paragraph(labels[group], styles["Heading2"]))
             if not rows:
                 story.append(Paragraph("No existen ventas para los filtros seleccionados.", styles["Normal"]))
@@ -1386,7 +1386,8 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
             plot.lines.strokeWidth = 1.5
             plot.xValueAxis.valueMin = 0
             plot.xValueAxis.valueMax = max(1, len(periods)-1)
-            plot.xValueAxis.valueSteps = list(range(len(periods))) if len(periods) <= 12 else None
+            if len(periods) <= 12:
+                plot.xValueAxis.valueSteps = list(range(len(periods)))
             plot.xValueAxis.labelTextFormat = lambda value, p=periods: p[int(value)] if 0 <= int(value) < len(p) else ""
             plot.yValueAxis.valueMin = 0
             plot.yValueAxis.valueMax = max(1, max(float(row["Cantidad"] or 0) for row in rows)*1.1)
