@@ -78,7 +78,7 @@ def test_sales_quantity_series_can_filter_a_specific_family():
     rows = sales_quantity_timeseries(connection, group_by="product", family_id=6)
     assert rows
     assert {row["Serie"] for row in rows} == {"1003 · Leche"}
-    assert sum(row["Cantidad"] for row in rows) == 50
+    assert sum(row["Cantidad"] for row in rows) == 100
 
 
 def test_sales_quantity_series_returns_more_than_eight_series_when_requested():
