@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173b5b"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="icon" type="image/x-icon" href="./app.ico">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>240 Control System</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
@@ -180,9 +180,109 @@ tr:hover td{background:#f1f6ff}
 :root[data-theme="dark"] .loginhead,:root[data-theme="dark"] .editorhead{background:#0b1725}
 
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
-</head>
+<style>/* Temas extendidos 240 Control System: paletas completas de interfaz */
+:root[data-theme="midnight"]{color-scheme:dark;--ink:#e7edf7;--muted:#9aabc2;--line:#2c3d55;--surface:#172438;--soft:#1d2e45;--blue:#53b9ff;background:#0d1726;color:#e7edf7}
+:root[data-theme="midnight"] body{background:radial-gradient(ellipse at 15% 0,#172e4b 0,#0d1726 55%);color:#e7edf7}
+:root[data-theme="midnight"] .titlebar{background:linear-gradient(110deg,#080f1c,#14263d 65%,#16456a)}
+:root[data-theme="midnight"] .menubar,:root[data-theme="midnight"] .toolbar,:root[data-theme="midnight"] .footer{background:#121f31;color:#dce8f7;border-color:#2a3b52}
+:root[data-theme="midnight"] .menu summary,:root[data-theme="midnight"] .dropdown button,:root[data-theme="midnight"] .statusline,:root[data-theme="midnight"] .theme-label{color:#c4d2e4}
+:root[data-theme="midnight"] .menu summary:hover,:root[data-theme="midnight"] .dropdown button:hover{background:#263d59}
+:root[data-theme="midnight"] .panel,:root[data-theme="midnight"] .dropdown,:root[data-theme="midnight"] .editorbox,:root[data-theme="midnight"] .loginbox{background:#172438;color:#e7edf7;border-color:#344861}
+:root[data-theme="midnight"] .panelhead,:root[data-theme="midnight"] th{background:#20334b;color:#e7edf7;border-color:#344861}
+:root[data-theme="midnight"] .card,:root[data-theme="midnight"] td{background:#192a40;color:#dce8f7;border-color:#2b3e57}
+:root[data-theme="midnight"] tr:nth-child(even) td{background:#1d3048}
+:root[data-theme="midnight"] tr:hover td{background:#29415e}
+:root[data-theme="midnight"] .welcome,:root[data-theme="midnight"] .panelhead h1,:root[data-theme="midnight"] .card strong{color:#e8f3ff}
+:root[data-theme="midnight"] .sectiontitle,:root[data-theme="midnight"] .muted{color:#a8bad0}
+:root[data-theme="midnight"] input,:root[data-theme="midnight"] select,:root[data-theme="midnight"] textarea,:root[data-theme="midnight"] .theme-select{background:#101d2e;color:#e7edf7;border-color:#3a506b}
+:root[data-theme="midnight"] .tool,:root[data-theme="midnight"] .btn{background:#20334b;color:#e7edf7;border-color:#3a506b}
+:root[data-theme="midnight"] .btn.primary{background:#1677c8;border-color:#1677c8}
+:root[data-theme="arctic"]{color-scheme:light;background:#edf4ff;color:#172b48}
+:root[data-theme="arctic"] body{background:linear-gradient(145deg,#e8f2ff,#f7faff 55%,#e8f5ff)}
+:root[data-theme="arctic"] .titlebar{background:linear-gradient(110deg,#15365d,#2563eb 65%,#38bdf8)}
+:root[data-theme="arctic"] .menubar,:root[data-theme="arctic"] .toolbar,:root[data-theme="arctic"] .footer{background:rgba(255,255,255,.88);border-color:#d5e4f7}
+:root[data-theme="arctic"] .panel{background:#fff;border-color:#d9e7f8;box-shadow:0 14px 38px #24518c12}
+:root[data-theme="arctic"] .panelhead,:root[data-theme="arctic"] th{background:#edf5ff;color:#24466f;border-color:#d9e7f8}
+:root[data-theme="arctic"] .card{background:linear-gradient(145deg,#fff,#f1f7ff);border-color:#dce9f8}
+:root[data-theme="arctic"] .card strong,:root[data-theme="arctic"] .welcome{color:#245fc5}
+:root[data-theme="arctic"] .tool:hover,:root[data-theme="arctic"] tr:hover td{background:#e5f1ff}
+:root[data-theme="emerald"]{color-scheme:light;background:#edf5f1;color:#19372f}
+:root[data-theme="emerald"] body{background:linear-gradient(145deg,#e5f0eb,#f5f9f6 58%,#e7f2ed)}
+:root[data-theme="emerald"] .titlebar{background:linear-gradient(110deg,#102f2a,#166653 65%,#15966d)}
+:root[data-theme="emerald"] .menubar,:root[data-theme="emerald"] .toolbar,:root[data-theme="emerald"] .footer{background:#fbfdfb;border-color:#d9e7df}
+:root[data-theme="emerald"] .panel{border-color:#d7e6dd;box-shadow:0 12px 32px #123e2d0d}
+:root[data-theme="emerald"] .panelhead,:root[data-theme="emerald"] th{background:#edf6f0;color:#245444;border-color:#d7e6dd}
+:root[data-theme="emerald"] .card{background:linear-gradient(145deg,#fff,#f1f8f3);border-color:#dce9e0}
+:root[data-theme="emerald"] .card strong,:root[data-theme="emerald"] .welcome{color:#16704f}
+:root[data-theme="emerald"] .tool:hover,:root[data-theme="emerald"] tr:hover td{background:#e4f3e9}
+:root[data-theme="sandstone"]{color-scheme:light;background:#f4eee5;color:#45372b}
+:root[data-theme="sandstone"] body{background:linear-gradient(145deg,#eee3d4,#faf7f1 58%,#f1e8dc)}
+:root[data-theme="sandstone"] .titlebar{background:linear-gradient(110deg,#49382d,#98613e 68%,#bd8758)}
+:root[data-theme="sandstone"] .menubar,:root[data-theme="sandstone"] .toolbar,:root[data-theme="sandstone"] .footer{background:#fffdf9;border-color:#e6d8c7}
+:root[data-theme="sandstone"] .panel{border-color:#e6d9c9;box-shadow:0 12px 30px #674b3210}
+:root[data-theme="sandstone"] .panelhead,:root[data-theme="sandstone"] th{background:#f5eee4;color:#62462f;border-color:#e6d9c9}
+:root[data-theme="sandstone"] .card{background:linear-gradient(145deg,#fffdf9,#f8f0e5);border-color:#eadfD1}
+:root[data-theme="sandstone"] .card strong,:root[data-theme="sandstone"] .welcome{color:#98613e}
+:root[data-theme="sandstone"] .tool:hover,:root[data-theme="sandstone"] tr:hover td{background:#f4e9dc}
+:root[data-theme="aurora"]{color-scheme:dark;background:#151329;color:#eeeafd}
+:root[data-theme="aurora"] body{background:radial-gradient(ellipse at 12% 0,#30244f,#17152d 52%,#111827)}
+:root[data-theme="aurora"] .titlebar{background:linear-gradient(110deg,#17142d,#38275e 65%,#5b3c83)}
+:root[data-theme="aurora"] .menubar,:root[data-theme="aurora"] .toolbar,:root[data-theme="aurora"] .footer{background:#201d39;color:#e8e3fa;border-color:#393451}
+:root[data-theme="aurora"] .menu summary,:root[data-theme="aurora"] .dropdown button,:root[data-theme="aurora"] .statusline,:root[data-theme="aurora"] .theme-label{color:#d4ccef}
+:root[data-theme="aurora"] .panel,:root[data-theme="aurora"] .dropdown,:root[data-theme="aurora"] .editorbox,:root[data-theme="aurora"] .loginbox{background:#211e3a;color:#eeeafd;border-color:#45405f}
+:root[data-theme="aurora"] .panelhead,:root[data-theme="aurora"] th{background:#2d2850;color:#f0ebff;border-color:#45405f}
+:root[data-theme="aurora"] .card,:root[data-theme="aurora"] td{background:#24213f;color:#e4def7;border-color:#393451}
+:root[data-theme="aurora"] tr:nth-child(even) td{background:#292545}
+:root[data-theme="aurora"] .welcome,:root[data-theme="aurora"] .panelhead h1,:root[data-theme="aurora"] .card strong{color:#e8ddff}
+:root[data-theme="aurora"] .muted,:root[data-theme="aurora"] .sectiontitle{color:#c0b6df}
+:root[data-theme="aurora"] input,:root[data-theme="aurora"] select,:root[data-theme="aurora"] textarea,:root[data-theme="aurora"] .theme-select{background:#19172e;color:#eeeafd;border-color:#4a4369}
+:root[data-theme="aurora"] .tool,:root[data-theme="aurora"] .btn{background:#302b50;color:#eeeafd;border-color:#4a4369}
+:root[data-theme="aurora"] .btn.primary{background:#8061d8;border-color:#8061d8}
+:root[data-theme="forest"]{color-scheme:light;background:#edf3ee;color:#20382e}
+:root[data-theme="forest"] body{background:linear-gradient(145deg,#e5eee6,#f7faf6 60%,#eaf1e9)}
+:root[data-theme="forest"] .titlebar{background:linear-gradient(110deg,#1d382c,#315d43 68%,#557d5d)}
+:root[data-theme="forest"] .menubar,:root[data-theme="forest"] .toolbar,:root[data-theme="forest"] .footer{background:#fbfdf9;border-color:#dce6dc}
+:root[data-theme="forest"] .panel{border-color:#dce6dc;box-shadow:0 12px 30px #1f40280d}
+:root[data-theme="forest"] .panelhead,:root[data-theme="forest"] th{background:#eef5ed;color:#315640;border-color:#dce6dc}
+:root[data-theme="forest"] .card{background:linear-gradient(145deg,#fff,#f2f7ef);border-color:#dce6dc}
+:root[data-theme="forest"] .card strong,:root[data-theme="forest"] .welcome{color:#34704b}
+:root[data-theme="forest"] .tool:hover,:root[data-theme="forest"] tr:hover td{background:#e8f2e6}
+
+
+.currency-panel{border:1px solid var(--line,#cbd5e1);border-radius:12px;padding:14px;margin:10px 0 18px;background:var(--panel,#fff)}
+.currency-controls,.currency-manual,.currency-convert{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0}
+.currency-panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+.currency-panel input,.currency-panel select{min-height:36px;min-width:110px;max-width:100%;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--input,#fff);color:var(--ink,#172536)}
+.currency-panel strong{display:block;font-size:22px;margin:12px 0;color:var(--accent,#173b5b)}
+.currency-panel p{font-size:11px;line-height:1.45;margin-bottom:0}
+
+.settings-menu{margin-left:10px;flex:0 0 auto}.titlebar .settings-menu>summary{color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:8px 13px;font-weight:700}.titlebar .settings-menu[open]>summary,.titlebar .settings-menu>summary:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}.settings-dropdown{min-width:290px;max-width:min(360px,calc(100vw - 24px));padding:13px;display:grid;gap:8px;max-height:80vh;overflow:auto}.settings-dropdown .settings-caption{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71839a;margin:8px 2px 1px}.settings-dropdown label{font-size:12px;font-weight:700;color:#334155}.settings-dropdown .settings-scope{display:flex;align-items:center;gap:8px;margin:3px 2px}.settings-dropdown .settings-scope input{width:16px;height:16px}.settings-dropdown .theme-select{width:100%;min-width:0;max-width:none;padding:8px;border:1px solid #dce4ee;border-radius:8px;background:#fff;color:#26384d}.settings-dropdown button,.settings-download{display:block;width:100%;text-align:left;padding:9px 11px;border:1px solid #d7e5f7;border-radius:8px;background:#f8fbff;color:#245fc5;font:inherit;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none}.settings-dropdown button:hover,.settings-download:hover{background:#eaf2ff}.settings-note{font-size:11px;line-height:1.5;color:#64748b;margin:3px 2px}.brand-mark{flex:none}.sales-chart-choice{min-width:0}.sales-chart-choice span{overflow-wrap:anywhere}@media(max-width:760px){.settings-menu{margin-left:0}.settings-dropdown{position:fixed;top:62px;right:10px;left:auto}.titlebar .settings-menu>summary{padding:7px 10px}}</style></head>
 <body><div class="app">
-<header class="titlebar"><span class="brand" style="display:flex;align-items:center;gap:10px"><img src="./app.ico" alt="" width="30" height="30" style="object-fit:contain;display:block">240 CONTROL SYSTEM</span><span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span><button class="pwaInstall" id="installPwa" type="button">Instalar app</button><button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button></header>
+<header class="titlebar">
+<span class="brand" style="display:flex;align-items:center;gap:10px"><img class="brand-mark" src="./icon.svg" alt="" width="38" height="38" style="object-fit:contain;display:block">240 CONTROL SYSTEM</span>
+<span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span>
+<button class="pwaInstall" id="installPwa" type="button">Instalar app</button>
+<details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
+<div class="settings-caption">PERSONALIZACIÓN</div>
+<label for="themeSelect">Tema de interfaz</label>
+<select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)">
+<option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option>
+</select>
+<label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
+<label for="settingsScope">Guardar configuración en</label>
+<select id="settingsScope" class="theme-select"><option value="business">Este negocio</option><option value="chain" disabled>Toda la cadena (no disponible)</option></select>
+<button type="button" id="resetBusinessSettings">Restablecer configuración visual</button>
+<div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
+<button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
+<a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
+<p class="settings-note">Para sincronizar manualmente en Windows: Inicio → 240 Control System → Sincronizar ahora. El sincronizador carga una copia segura de data.CAB cuando OptimaVentas está cerrado y estable.</p>
+<button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
+<div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
+<button type="button" id="customUiButton" style="display:none">Personalizar interfaz del negocio</button>
+<button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
+</div></details>
+<button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
+</header>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -197,8 +297,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" id="customUiButton" type="button" style="display:none">Personalizar interfaz</button>
-<label class="theme-label" for="themeSelect">Tema</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Original</option><option value="dark">Oscuro</option><option value="blue">Azul</option><option value="green">Verde</option></select>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" type="button" onclick="openModule('ventas').then(()=>document.getElementById('salesChartPanel').scrollIntoView({behavior:'smooth',block:'start'}))">Gráficas de ventas</button>
 <span class="readonly-note">Gestión web · operaciones según permisos</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
@@ -333,7 +432,7 @@ function applyReportFilters(){
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;applySectionTheme();$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
@@ -962,7 +1061,7 @@ async function postDocument(type,id){
 }
 function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
 function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
-function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';currentModule=null;currentTable=null}
+function showHome(){currentModule=null;applySectionTheme();$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
@@ -1099,12 +1198,23 @@ $('salesChartChoices')?.addEventListener('change',updateSalesChartSelectionInfo)
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
 
 function setTheme(theme){
- const allowed=['original','dark','blue','green'];
+ const allowed=['original','dark','blue','green','midnight','arctic','emerald','sandstone','aurora','forest'];
  const value=allowed.includes(theme)?theme:'original';
+ const sectionOnly=!!($('themeCurrentOnly')?.checked&&currentModule?.id);
  document.documentElement.dataset.theme=value;
- try{localStorage.setItem('cs240_theme',value)}catch(e){}
+ try{if(sectionOnly)localStorage.setItem('cs240_theme_module_'+currentModule.id,value);else localStorage.setItem('cs240_theme',value)}catch(e){}
  const selector=$('themeSelect');if(selector)selector.value=value;
 }
+function applySectionTheme(){
+ let value='original';
+ try{value=currentModule?.id?(localStorage.getItem('cs240_theme_module_'+currentModule.id)||localStorage.getItem('cs240_theme')||'original'):(localStorage.getItem('cs240_theme')||'original');if($('themeCurrentOnly'))$('themeCurrentOnly').checked=!!(currentModule?.id&&localStorage.getItem('cs240_theme_module_'+currentModule.id))}catch(e){}
+ document.documentElement.dataset.theme=value;if($('themeSelect'))$('themeSelect').value=value;
+}
+$('resetBusinessSettings')?.addEventListener('click',()=>{
+ if(!confirm('¿Restablecer las preferencias visuales de este navegador?'))return;
+ try{localStorage.removeItem('cs240_theme');for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('cs240_theme_module_'))localStorage.removeItem(key)}}catch(e){}
+ if($('themeCurrentOnly'))$('themeCurrentOnly').checked=false;setTheme('original');
+});
 try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
 
 let deferredPwaPrompt=null;
