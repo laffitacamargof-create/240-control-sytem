@@ -1351,6 +1351,7 @@ def original_sales_quantity_series(
     department_ids: list[int] | None = Query(default=None),
     family_ids: list[str] | None = Query(default=None),
     codes: list[int] | None = Query(default=None),
+    recipe_ids: list[int] | None = Query(default=None),
     limit: int = 100000,
 ):
     if group_by not in {"product", "family", "department"}:
@@ -1365,6 +1366,7 @@ def original_sales_quantity_series(
                 department_ids=department_ids,
                 family_ids=family_ids,
                 codes=codes,
+                recipe_ids=recipe_ids,
                 limit=limit,
             )
     except ValueError as exc:
