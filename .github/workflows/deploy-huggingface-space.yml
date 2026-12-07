@@ -98,8 +98,12 @@ jobs:
               "Y axis is units sold": "Cantidad vendida (unidades)" in html,
               "X axis is days": "Días del período" in html,
               "new sales-series endpoint": "original/sales/series" in html,
-              "old report menu removed": '"name":"Reportes"' not in catalog and '"name": "Reportes"' not in catalog,
-              "old generic reports API removed": '@app.get("/api/original/reports/{report_type}")' not in backend,
+              "lock-and-key app icon configured": '"<img src="/static/app.ico"' in html,
+              "lock-and-key app icon is staged": Path("app.ico").is_file(),
+              "original reports menu restored": '"name":"Reportes"' in catalog and '"id":"ventas-periodo"' in catalog,
+              "original reports API restored": '@app.get("/api/original/reports/{report_type}")' in backend,
+              "original report selector restored": "reportIds=[" in html and "currentTable='__report-'" in html and "original/reports/" in html,
+              "one-minute automatic refresh": "autoRestoreTimer=setInterval(checkAutomaticRestore,60000)" in html,
               "PDF report dependency removed": "reportlab" not in requirements.lower(),
               "old PDF/report interface removed": all(x not in html for x in ("salesPdfButton", "saveSalesReportPdf", "ventas-pdf", "ventas-serie", "salesChartGroup", "reportFilterBar", "Todas las gráficas")),
           }
@@ -235,6 +239,8 @@ jobs:
               except Exception:
                   pass
               api.add_space_variable(repo_id=space_id, key=key, value=value)
+          import shutil
+          shutil.copyfile("app.ico", "space/static/app.ico")
           api.upload_folder(
               folder_path="space",
               repo_id=space_id,
