@@ -1,7 +1,6 @@
 name: Publish Control System interface to GitHub Pages
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - rebuild/sistema-ventas-web-api
@@ -32,6 +31,9 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Build the published static interface
+        env:
+          BUILD_SHA: ${{ github.sha }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           rm -rf _site
           mkdir -p _site
@@ -39,11 +41,27 @@ jobs:
           touch _site/.nojekyll
           test -s _site/index.html
           python - <<'PY'
-          import re
+          import json, os, re
           from pathlib import Path
-          html = Path("_site/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
-          Path("/tmp/cs240-pages.js").write_text("\\n".join(scripts), encoding="utf-8")
+          root = Path("_site")
+          html = root / "index.html"
+          source = html.read_text(encoding="utf-8")
+          marker = '<span class="build">Gestión comercial · Edición web</span>'
+          replacement = '<span class="build">GitHub Pages · Build ' + os.environ["BUILD_NUMBER"] + ' · ' + os.environ["BUILD_SHA"][:7] + '</span>'
+          if marker not in source:
+              raise SystemExit("No se encontró el marcador de versión de la interfaz.")
+          html.write_text(source.replace(marker, replacement, 1), encoding="utf-8")
+          (root / "build.json").write_text(json.dumps({
+              "project": "240 Control System",
+              "branch": "rebuild/sistema-ventas-web-api",
+              "commit": os.environ["BUILD_SHA"],
+              "build": os.environ["BUILD_NUMBER"]
+          }, ensure_ascii=False, indent=2), encoding="utf-8")
+          forbidden = [str(p) for p in root.rglob("*") if p.is_file() and p.suffix.lower() in {".cab", ".mdb", ".env", ".sqlite", ".db"}]
+          if forbidden:
+              raise SystemExit("Archivos privados detectados en Pages: " + ", ".join(forbidden))
+          scripts = re.findall(r"<script>(.*?)</script>", source, re.S)
+          Path("/tmp/cs240-pages.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/cs240-pages.js
       - name: Upload Pages artifact
@@ -61,6 +79,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publish the static interface
+      - name: Publish the current interface
         id: deployment
         uses: actions/deploy-pages@v4
