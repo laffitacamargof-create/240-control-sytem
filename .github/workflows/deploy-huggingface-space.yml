@@ -137,11 +137,27 @@ jobs:
           CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
         run: |
           python - <<'PY'
+          import os
+          import sqlite3
+          from pathlib import Path
           import runpy
           from fastapi.testclient import TestClient
           namespace = runpy.run_path("space/app.py", run_name="cs240_space_entrypoint_test")
           app = namespace["application"]
+          demo_id = os.environ["CS240_DEMO_BUSINESS_ID"]
+          data_dir = Path(os.environ["CS240_DATA_DIR"])
+          tenant_db = data_dir / "businesses" / demo_id / "controlsystem240.sqlite3"
+          platform_db = data_dir / "controlsystem240.sqlite3"
           with TestClient(app) as client:
+              assert tenant_db.is_file(), "Startup did not create the isolated demo-business database."
+              with sqlite3.connect(tenant_db) as db:
+                  tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                  assert "legacy__Productos" in tables, "Automatic startup did not import the Access CAB."
+                  assert db.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0] == 187
+              if platform_db.is_file():
+                  with sqlite3.connect(platform_db) as db:
+                      tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                      assert "legacy__Productos" not in tables, "Access tenant tables leaked into the platform database."
               page = client.get("/")
               assert page.status_code == 200, page.status_code
               assert "text/html" in page.headers.get("content-type", "")
