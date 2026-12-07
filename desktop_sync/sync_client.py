@@ -128,6 +128,8 @@ def stable_closed_snapshot(path: Path) -> Path | None:
 
 
 def upload(endpoint: str, token: str, snapshot: Path) -> dict:
+    expected_sha256 = sha256_file(snapshot)
+    expected_size = snapshot.stat().st_size
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
@@ -135,7 +137,7 @@ def upload(endpoint: str, token: str, snapshot: Path) -> dict:
             headers={
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/octet-stream",
-                "X-Content-SHA256": sha256_file(snapshot),
+                "X-Content-SHA256": expected_sha256,
             },
             timeout=(20, 900),
         )
@@ -147,6 +149,10 @@ def upload(endpoint: str, token: str, snapshot: Path) -> dict:
         raise RuntimeError("El servidor no devolvió una confirmación JSON válida.") from exc
     if not result.get("success"):
         raise RuntimeError("El servidor no confirmó el registro de la versión.")
+    if result.get("sha256") != expected_sha256:
+        raise RuntimeError("El servidor confirmó un SHA-256 distinto al archivo enviado; se reintentará.")
+    if result.get("size_bytes") != expected_size:
+        raise RuntimeError("El servidor confirmó un tamaño distinto al archivo enviado; se reintentará.")
     return result
 
 
