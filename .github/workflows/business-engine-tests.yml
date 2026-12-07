@@ -47,7 +47,7 @@ jobs:
           if not path.is_file() or path.stat().st_size < 1000:
               raise SystemExit("The private Access test fixture is missing or invalid.")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"CS240_ACCESS_DB={path}\\n")
+              env_file.write(f"CS240_ACCESS_DB={path}\n")
           print("Private Access fixture staged only in the ephemeral CI runner; it is not uploaded as an artifact.")
           PY
       - name: Run business engine regression tests
