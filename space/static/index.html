@@ -577,7 +577,13 @@ async function openModule(id){
   }else if(id==='punto-venta'){
     currentTable='__pos';$('moduleInfo').textContent='Punto de venta original: emisión de vales, cuenta casa y devoluciones.';loadTable();
   }else if(reportIds.includes(id)){
-    currentTable='__report-'+id;$('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';loadTable();
+    currentTable='__report-'+id;
+    if(id==='submayor'&&(!reportFilters.code||!reportFilters.department_id)){
+      $('moduleInfo').textContent='Selecciona un producto y un departamento para consultar el submayor.';
+      $('tableArea').innerHTML='<div class="empty">Pulsa «Seleccionar producto» para elegir el producto y el departamento.</div>';
+    }else{
+      $('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access.';loadTable();
+    }
   }else if(id==='backup'||id==='restore'){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
   }else if(id==='usuarios'){
