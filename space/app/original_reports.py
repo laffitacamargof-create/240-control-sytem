@@ -262,7 +262,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         params.append(str(family_id))
 
     sql = f"""WITH aggregated AS (
-      SELECT substr(v.Fecha,1,7) AS Periodo,
+      SELECT substr(v.Fecha,1,10) AS Periodo,
         CAST({series_key} AS TEXT) AS SerieId,
         CAST({series_label} AS TEXT) AS Serie,
         SUM(CAST(x.{_quoted(quantity_col)} AS REAL)) AS Cantidad
