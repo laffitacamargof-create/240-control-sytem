@@ -171,8 +171,8 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     return [dict(row) for row in rows]
 
 def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=None,
-                              department_id=None, code=None, limit=8):
-    """Monthly quantity sold grouped by product, family, or department."""
+                              department_id=None, code=None, limit=1000, family_id=None):
+    """Monthly quantities for every selected product, family, or department."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
     if not all(_has(c, table) for table in ("Ventas", "Ventas_Detalle", "CartasTecnicas")):
@@ -206,10 +206,8 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         dept_key = "NULL"
 
     joins = [
-        f'FROM legacy__Ventas v JOIN legacy__Ventas_Detalle x '
-        f'ON CAST(v.{_quoted(header_sale_id)} AS INTEGER)=CAST(x.{_quoted(detail_sale_id)} AS INTEGER)',
-        f'JOIN legacy__CartasTecnicas r '
-        f'ON CAST(r.{_quoted(recipe_id)} AS INTEGER)=CAST(x.{_quoted(detail_recipe_id)} AS INTEGER)'
+        f'FROM legacy__Ventas v JOIN legacy__Ventas_Detalle x ON CAST(v.{_quoted(header_sale_id)} AS INTEGER)=CAST(x.{_quoted(detail_sale_id)} AS INTEGER)',
+        f'JOIN legacy__CartasTecnicas r ON CAST(r.{_quoted(recipe_id)} AS INTEGER)=CAST(x.{_quoted(detail_recipe_id)} AS INTEGER)'
     ]
     dept_id = _column(dept_cols, "IdDpto", "IdDepartamento")
     dept_name = _column(dept_cols, "Departamento", "Nombre")
@@ -219,12 +217,12 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     else:
         dept_label = f"CAST({dept_key} AS TEXT)"
 
-    family_id = _column(recipe_cols, "IdFamilia", "FamiliaId")
-    family_name = _column(family_cols, "Familia", "Nombre")
-    if family_id and _has(c, "Familias"):
-        joins.append(f'LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{_quoted(family_id)} AS TEXT)')
-        family_key = f"COALESCE(CAST(r.{_quoted(family_id)} AS TEXT),'')"
-        family_label = f"COALESCE(CAST(f.{_quoted(family_name)} AS TEXT),'Sin familia')" if family_name else family_key
+    family_id_col = _column(recipe_cols, "IdFamilia", "FamiliaId")
+    family_name_col = _column(family_cols, "Familia", "Nombre")
+    if family_id_col and _has(c, "Familias"):
+        joins.append(f'LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{_quoted(family_id_col)} AS TEXT)')
+        family_key = f"COALESCE(CAST(r.{_quoted(family_id_col)} AS TEXT),'')"
+        family_label = f"COALESCE(CAST(f.{_quoted(family_name_col)} AS TEXT),'Sin familia')" if family_name_col else family_key
     else:
         direct_family = _column(recipe_cols, "Familia")
         family_key = f"COALESCE(CAST(r.{_quoted(direct_family)} AS TEXT),'')" if direct_family else "''"
@@ -253,6 +251,15 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     if code is not None:
         where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
         params.append(int(code))
+    if family_id is not None:
+        if family_id_col:
+            where.append(f"CAST(r.{_quoted(family_id_col)} AS TEXT)=?")
+        else:
+            direct_family = _column(recipe_cols, "Familia")
+            if not direct_family:
+                return []
+            where.append(f"CAST(r.{_quoted(direct_family)} AS TEXT)=?")
+        params.append(str(family_id))
 
     sql = f"""WITH aggregated AS (
       SELECT substr(v.Fecha,1,7) AS Periodo,
@@ -269,9 +276,8 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
       GROUP BY SerieId ORDER BY SUM(Cantidad) DESC,SerieId LIMIT ?
     )
     ORDER BY Periodo,Serie COLLATE NOCASE"""
-    rows = c.execute(sql, params + [max(1, min(int(limit), 20))]).fetchall()
+    rows = c.execute(sql, params + [max(1, min(int(limit), 5000))]).fetchall()
     return [dict(row) for row in rows]
-
 
 def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
                  code=None, date_from=None, date_to=None, limit=100000, offset=0):
