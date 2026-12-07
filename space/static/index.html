@@ -233,12 +233,13 @@ tr:hover td{background:#f1f6ff}
 <div class="panelbody">
 <div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
 <div id="reportFilterBar" class="toolbar2" style="display:none">
-<label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
-<label>Código <input id="reportCode" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
+<label>Departamento <select id="reportDepartment" style="min-width:150px"><option value="">Todos</option></select></label>
+<label>Familia <select id="reportFamily" style="min-width:150px"><option value="">Todas</option></select></label>
+<label>Producto <select id="reportCode" style="min-width:180px"><option value="">Todos</option></select></label>
 <label>Desde <input id="reportFrom" type="date" style="min-width:145px"></label>
 <label>Hasta <input id="reportTo" type="date" style="min-width:145px"></label>
 <button class="btn primary" onclick="applyReportFilters()">Aplicar filtros</button>
-<button class="btn" onclick="clearReportFilters()">Limpiar</button><span id="salesChartControls" style="display:none;align-items:center;gap:8px;flex-wrap:wrap"><label>Gráfica <select id="salesChartGroup"><option value="product">Por producto</option><option value="family">Por familia</option><option value="department">Por departamento</option></select></label><button class="btn" id="salesChartRefresh" type="button">Actualizar gráfica</button><button class="btn primary" id="salesPdfButton" type="button">Guardar PDF</button></span>
+<button class="btn" onclick="clearReportFilters()">Limpiar</button><span id="salesChartControls" style="display:none;align-items:center;gap:8px;flex-wrap:wrap"><label>Gráfica <select id="salesChartGroup"><option value="all">Todas las gráficas</option><option value="department">Por departamento</option><option value="family">Por familia</option><option value="product">Por producto</option></select></label><button class="btn" id="salesChartRefresh" type="button">Actualizar gráfica</button><button class="btn primary" id="salesPdfButton" type="button">Guardar PDF</button></span>
 </div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div><section id="salesChartPanel" style="display:none;border:1px solid #d5dde6;border-radius:8px;background:#fff;padding:14px;margin:12px 0"><h2 id="salesChartTitle" style="font-size:15px;margin:0 0 4px">Cantidad vendida por período</h2><p id="salesChartSubtitle" class="muted" style="margin:0 0 10px"></p><div id="salesChart" role="img" aria-label="Gráfica de cantidades vendidas por período"></div><div id="salesChartLegend" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px"></div></section>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
@@ -398,62 +399,91 @@ function menuAction(id){closeAllMenus();if(id==='exit'){showHome();return}openMo
 })();
 const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b'];
 function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function loadSalesChart(){
- if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none')return;
- const group=$('salesChartGroup')?.value||'product';
- const params=new URLSearchParams({group_by:group,limit:'8'});
- if(reportFilters.date_from)params.set('date_from',reportFilters.date_from);
- if(reportFilters.date_to)params.set('date_to',reportFilters.date_to);
- if(reportFilters.department_id)params.set('department_id',String(reportFilters.department_id));
- if(reportFilters.code)params.set('code',String(reportFilters.code));
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
- $('salesChart').textContent='Calculando cantidades vendidas…';
- try{
-  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
-  const response=await fetch(apiUrl('original/reports/ventas-serie?'+params.toString()),{headers,cache:'no-store',signal:controller.signal});
-  if(!response.ok)throw new Error('HTTP '+response.status);
+let salesChartRowsByGroup={};
+async function loadSalesCatalogs(){
+ const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+ const requests=[['original/departments','reportDepartment','Todos'],['original/families','reportFamily','Todas'],['original/products','reportCode','Todos']];
+ for(const [path,id,allLabel] of requests){
+  const select=$(id);if(!select||select.dataset.loaded==='1')continue;
+  const response=await fetch(apiUrl(path),{headers,cache:'no-store'});
+  if(!response.ok)throw new Error('No se pudo cargar el catálogo '+path+' (HTTP '+response.status+')');
   const rows=await response.json();
-  renderSalesChart(Array.isArray(rows)?rows:[],group);
- }catch(error){$('salesChart').textContent='No se pudo cargar la gráfica: '+error.message;$('salesChartLegend').textContent=''}
- finally{clearTimeout(timeout)}
+  const options=rows.map(row=>path.endsWith('departments')?{id:row.id,name:row.name}:path.endsWith('families')?{id:row.id,name:row.name}:{id:row.code,name:String(row.code)+' · '+row.name});
+  select.innerHTML='<option value="">'+allLabel+'</option>'+options.map(row=>'<option value="'+chartEscape(row.id)+'">'+chartEscape(row.name)+'</option>').join('');
+  select.dataset.loaded='1';
+ }
 }
-function renderSalesChart(rows,group){
- const title=group==='family'?'Cantidad vendida por familia':group==='department'?'Cantidad vendida por departamento':'Cantidad vendida por producto';
- $('salesChartTitle').textContent=title;
- $('salesChartSubtitle').textContent='Unidades vendidas por mes · ventas inventariadas'+(reportFilters.date_from?' · Desde '+reportFilters.date_from:'')+(reportFilters.date_to?' · Hasta '+reportFilters.date_to:'');
- if(!rows.length){$('salesChart').innerHTML='<p class="muted">No hay ventas en el período seleccionado.</p>';$('salesChartLegend').textContent='';return}
+function salesChartSvg(rows,group){
+ const title=group==='family'?'Ventas por familia':group==='department'?'Ventas por departamento':'Ventas por producto';
+ if(!rows.length)return '<p class="muted">No hay ventas registradas para esta selección.</p>';
  const periods=[...new Set(rows.map(r=>String(r.Periodo)))].sort();
  const names=[...new Set(rows.map(r=>String(r.Serie)))],values={};
  names.forEach(name=>values[name]={});
  rows.forEach(row=>values[String(row.Serie)][String(row.Periodo)]=Number(row.Cantidad)||0);
  const max=Math.max(1,...rows.map(r=>Number(r.Cantidad)||0));
- const width=920,height=360,left=66,right=24,top=24,bottom=54,plotW=width-left-right,plotH=height-top-bottom;
+ const width=920,height=Math.max(330,Math.min(650,220+names.length*2)),left=70,right=24,top=24,bottom=54,plotW=width-left-right,plotH=height-top-bottom;
  const x=i=>periods.length<2?left+plotW/2:left+i*plotW/(periods.length-1);
  const y=v=>top+plotH-(v/max)*plotH;
  let svg='<svg viewBox="0 0 '+width+' '+height+'" width="100%" role="img" aria-label="'+chartEscape(title)+'" xmlns="http://www.w3.org/2000/svg">';
  for(let tick=0;tick<=4;tick++){const value=max*tick/4,yy=y(value);svg+='<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="#e5eaf1"/><text x="'+(left-10)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="#64748b">'+(Math.round(value*100)/100)+'</text>'}
  periods.forEach((period,i)=>{if(periods.length<=12||i%Math.ceil(periods.length/12)===0||i===periods.length-1)svg+='<text x="'+x(i)+'" y="'+(height-20)+'" text-anchor="middle" font-size="11" fill="#64748b">'+chartEscape(period)+'</text>'});
  names.forEach((name,index)=>{const color=salesChartPalette[index%salesChartPalette.length],points=periods.map((period,i)=>x(i)+','+y(values[name][period]||0)).join(' ');svg+='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';periods.forEach((period,i)=>{svg+='<circle cx="'+x(i)+'" cy="'+y(values[name][period]||0)+'" r="3.5" fill="'+color+'"/>'})});
- svg+='</svg>';$('salesChart').innerHTML=svg;
- $('salesChartLegend').innerHTML=names.map((name,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(name)+'</span>').join('');
+ svg+='</svg><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px">'+names.map((name,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(name)+'</span>').join('')+'</div>';
+ return svg;
+}
+async function loadSalesChart(){
+ if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none')return;
+ const selected=$('salesChartGroup')?.value||'all';
+ const groups=selected==='all'?['department','family','product']:[selected];
+ $('salesChart').innerHTML='<p class="muted">Calculando gráficas…</p>';
+ $('salesChartLegend').textContent='';
+ try{
+  await loadSalesCatalogs();
+  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+  const results=await Promise.all(groups.map(async group=>{
+   const params=new URLSearchParams({group_by:group,limit:'5000'});
+   if(reportFilters.date_from)params.set('date_from',reportFilters.date_from);
+   if(reportFilters.date_to)params.set('date_to',reportFilters.date_to);
+   if(reportFilters.department_id)params.set('department_id',String(reportFilters.department_id));
+   if(reportFilters.code)params.set('code',String(reportFilters.code));
+   if(reportFilters.family_id)params.set('family_id',String(reportFilters.family_id));
+   const response=await fetch(apiUrl('original/reports/ventas-serie?'+params.toString()),{headers,cache:'no-store'});
+   if(!response.ok)throw new Error('HTTP '+response.status+' al cargar '+group);
+   return {group,rows:await response.json()};
+  }));
+  salesChartRowsByGroup={};
+  $('salesChart').innerHTML=results.map(({group,rows})=>{
+   salesChartRowsByGroup[group]=rows;
+   const title=group==='department'?'Ventas de cada departamento':group==='family'?'Ventas de cada familia':'Ventas de cada producto';
+   return '<section class="sales-chart-sheet" style="margin:0 0 22px;break-inside:avoid;page-break-inside:avoid"><h3 style="font-size:14px;margin:8px 0">'+title+'</h3>'+salesChartSvg(rows,group)+'</section>';
+  }).join('');
+  $('salesChartTitle').textContent=selected==='all'?'Informe completo de ventas · todas las gráficas':selected==='department'?'Ventas por departamento':selected==='family'?'Ventas por familia':'Ventas por producto';
+  $('salesChartSubtitle').textContent='Unidades vendidas por mes · '+(reportFilters.date_from||'inicio')+' a '+(reportFilters.date_to||'hoy')+(reportFilters.department_id?' · departamento seleccionado':'')+(reportFilters.family_id?' · familia seleccionada':'')+(reportFilters.code?' · producto seleccionado':'');
+ }catch(error){$('salesChart').innerHTML='<p class="muted">No se pudieron cargar las gráficas: '+chartEscape(error.message)+'</p>'}
 }
 async function saveSalesReportPdf(){
  if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none'){alert('Abre primero el informe de ventas.');return}
- // Ensure the selected grouping and date range are fully rendered before printing.
- await loadSalesChart();
- window.print();
+ const button=$('salesPdfButton');button.disabled=true;button.textContent='Preparando PDF…';
+ try{
+  await loadSalesChart();
+  if(!$('salesChart').querySelector('svg'))throw new Error('No hay gráficas disponibles para incluir en el informe.');
+  const previous=document.title;document.title='Informe de ventas - 240 Control System';
+  window.addEventListener('afterprint',()=>{document.title=previous;button.disabled=false;button.textContent='Guardar PDF'},{once:true});
+  window.print();
+ }catch(error){alert(error.message);button.disabled=false;button.textContent='Guardar PDF'}
 }
 $('salesChartGroup')?.addEventListener('change',loadSalesChart);
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
 $('salesPdfButton')?.addEventListener('click',saveSalesReportPdf);
 function applyReportFilters(){
  reportFilters={department_id:$('reportDepartment').value?Number($('reportDepartment').value):null,
+  family_id:$('reportFamily').value?Number($('reportFamily').value):null,
   code:$('reportCode').value?Number($('reportCode').value):null,
   date_from:$('reportFrom').value||null,date_to:$('reportTo').value||null};
  if(reportFilters.date_from&&reportFilters.date_to&&reportFilters.date_from>reportFilters.date_to){$('moduleInfo').textContent='La fecha inicial no puede ser posterior a la fecha final.';return}
  offset=0;loadTable();
 }
-function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
+function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportFamily').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
  try{
   await ensureDatabaseReady();
@@ -495,8 +525,9 @@ async function openModule(id){
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
     currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
   }else if(reportIds.includes(id)){
-    currentTable='__report-'+id;$('reportFilterBar').style.display='flex';const salesChartEnabled=['ventas-periodo','top-ventas'].includes(id);$('salesChartControls').style.display=salesChartEnabled?'inline-flex':'none';$('salesChartPanel').style.display=salesChartEnabled?'block':'none';
+    currentTable='__report-'+id;$('reportFilterBar').style.display='flex';const salesChartEnabled=['ventas-periodo','top-ventas'].includes(id);$('salesChartControls').style.display=salesChartEnabled?'inline-flex':'none';$('salesChartPanel').style.display=salesChartEnabled?'block':'none';if(salesChartEnabled){loadSalesCatalogs().then(loadSalesChart).catch(e=>$('moduleInfo').textContent=e.message)}
     $('reportDepartment').value=reportFilters.department_id||'';
+    $('reportFamily').value=reportFilters.family_id||'';
     $('reportCode').value=reportFilters.code||'';
     $('reportFrom').value=reportFilters.date_from||'';
     $('reportTo').value=reportFilters.date_to||'';
