@@ -68,3 +68,18 @@ def test_sales_quantity_series_respects_date_filter():
         connection, group_by="product", date_from="2026-02-01", date_to="2026-02-28"
     )
     assert all(row["Periodo"] == "2026-02" for row in rows)
+
+
+
+def test_sales_quantity_series_can_filter_a_specific_family():
+    connection = make_sales_db()
+    rows = sales_quantity_timeseries(connection, group_by="product", family_id=6)
+    assert rows
+    assert {row["Serie"] for row in rows} == {"1003 · Leche"}
+    assert sum(row["Cantidad"] for row in rows) == 50
+
+
+def test_sales_quantity_series_returns_more_than_eight_series_when_requested():
+    connection = make_sales_db()
+    rows = sales_quantity_timeseries(connection, group_by="product", limit=5000)
+    assert len({row["SerieId"] for row in rows}) == 2
