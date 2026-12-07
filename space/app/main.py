@@ -14,7 +14,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger
+from .original_reports import sales_detail, sales_quantity_timeseries
 from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
@@ -1370,68 +1370,6 @@ def original_sales_quantity_series(
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
-
-@app.get("/api/original/reports/{report_type}")
-def original_report(report_type: str, year: int | None = None, month: int | None = None,
-                    department_id: int | None = None, code: int | None = None,
-                    product_id: int | None = None, date_from: str | None = None,
-                    date_to: str | None = None, limit: int = 100):
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
-    with db() as c:
-        if report_type == "ventas-periodo":
-            return sales_period(c, year, month, department_id, product_id, date_from, date_to)
-        if report_type == "compras-periodo":
-            return purchases_period(c, year, month, department_id, code, date_from, date_to)
-        if report_type == "top-ventas":
-            return top_sales(c, limit, date_from, date_to, department_id, code)
-        if report_type in {"ipv", "stock-productos", "existencias"}:
-            return inventory_value(c, department_id, code)
-        if report_type == "submayor":
-            if code is None or department_id is None:
-                raise HTTPException(400, "El submayor requiere código de producto y departamento.")
-            return inventory_ledger(c, code, department_id, date_from, date_to)
-        if report_type == "ventas-periodo-detallado":
-            return sales_detail(
-                c, year=year, month=month, department_id=department_id,
-                product_id=product_id, code=code, date_from=date_from,
-                date_to=date_to, limit=limit
-            )
-        if report_type == "salidas-periodo":
-            where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
-            params = []
-            if date_from:
-                where.append("substr(h.Fecha,1,10)>=?")
-                params.append(date_from[:10])
-            if date_to:
-                where.append("substr(h.Fecha,1,10)<=?")
-                params.append(date_to[:10])
-            if department_id is not None:
-                where.append("CAST(h.Departamento AS INTEGER)=?")
-                params.append(department_id)
-            if code is not None:
-                where.append("CAST(x.Codigo AS INTEGER)=?")
-                params.append(code)
-            rows = c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
-              COUNT(DISTINCT h.IdSalida) AS Documentos,
-              SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
-              SUM(CAST(x.Cantidad AS REAL)) AS Unidades
-              FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
-              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
-              LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
-              WHERE ''' + " AND ".join(where) + '''
-              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''', params).fetchall()
-            selected = []
-            for row in rows:
-                item = dict(row)
-                period = str(item.get("Periodo", ""))
-                if year is not None and period[:4] != str(year):
-                    continue
-                if month is not None and int(period[5:7] or 0) != month:
-                    continue
-                selected.append(item)
-            return selected
-    raise HTTPException(404, "Informe no encontrado.")
 
 @app.get("/api/original/cash/reconciliation")
 def original_cash_reconciliation(date_from: str | None = None, date_to: str | None = None):
