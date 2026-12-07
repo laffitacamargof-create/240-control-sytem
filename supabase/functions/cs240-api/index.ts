@@ -43,7 +43,9 @@ Deno.serve(async (req: Request) => {
     try { payload = await req.json(); }
     catch { return json({ detail: "Solicitud de licencia no válida." }, 400); }
     const license = typeof payload?.license === "string" ? payload.license : "";
-    const clientIp = req.headers.get("cf-connecting-ip") ?? "unknown";
+    const forwardedFor = req.headers.get("x-forwarded-for") ?? "";
+    const forwardedIp = forwardedFor.split(",").map(value => value.trim()).filter(Boolean).at(-1);
+    const clientIp = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? forwardedIp ?? "unknown";
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clientIp));
     const clientHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
     try {
