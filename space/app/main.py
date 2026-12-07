@@ -1418,7 +1418,7 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
             legend.columnMaximum = 4
             legend.deltax = 90
             legend.deltay = 0
-            legend.data = [(name, palette[index % len(palette)]) for index, name in enumerate(series)]
+            legend.colorNamePairs = [(palette[index % len(palette)], name) for index, name in enumerate(series)]
             drawing.add(legend)
             story.append(drawing)
             table_data = [["Serie", "Período", "Cantidad"]] + [[str(row["Serie"]), str(row["Periodo"]), f'{float(row["Cantidad"] or 0):,.2f}'] for row in rows]
