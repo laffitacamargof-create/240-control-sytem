@@ -38,13 +38,13 @@ def make_sales_db():
     return connection
 
 
-def test_sales_quantity_series_by_product_and_month():
+def test_sales_quantity_series_by_product_and_day():
     connection = make_sales_db()
     rows = sales_quantity_timeseries(connection, group_by="product")
     values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in rows}
-    assert values[("2026-01", "1001 · Cafe")] == 3
-    assert values[("2026-02", "1001 · Cafe")] == 2
-    assert values[("2026-02", "1002 · Pan")] == 4
+    assert values[("2026-01-05", "1001 · Cafe")] == 3
+    assert values[("2026-02-05", "1001 · Cafe")] == 2
+    assert values[("2026-02-05", "1002 · Pan")] == 4
     assert not any("Leche" in row["Serie"] for row in rows)
 
 
@@ -52,14 +52,14 @@ def test_sales_quantity_series_by_family_and_department():
     connection = make_sales_db()
     family_rows = sales_quantity_timeseries(connection, group_by="family")
     family_values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in family_rows}
-    assert family_values[("2026-01", "Alimentos")] == 3
-    assert family_values[("2026-02", "Alimentos")] == 6
+    assert family_values[("2026-01-05", "Alimentos")] == 3
+    assert family_values[("2026-02-05", "Alimentos")] == 6
 
     department_rows = sales_quantity_timeseries(connection, group_by="department")
     department_values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in department_rows}
-    assert department_values[("2026-01", "Bebidas")] == 3
-    assert department_values[("2026-02", "Bebidas")] == 2
-    assert department_values[("2026-02", "Panaderia")] == 4
+    assert department_values[("2026-01-05", "Bebidas")] == 3
+    assert department_values[("2026-02-05", "Bebidas")] == 2
+    assert department_values[("2026-02-05", "Panaderia")] == 4
 
 
 def test_sales_quantity_series_respects_date_filter():
@@ -67,7 +67,7 @@ def test_sales_quantity_series_respects_date_filter():
     rows = sales_quantity_timeseries(
         connection, group_by="product", date_from="2026-02-01", date_to="2026-02-28"
     )
-    assert all(row["Periodo"] == "2026-02" for row in rows)
+    assert all(row["Periodo"] == "2026-02-05" for row in rows)
 
 
 
