@@ -239,7 +239,7 @@ tr:hover td{background:#f1f6ff}
 <label>Desde <input id="reportFrom" type="date" style="min-width:145px"></label>
 <label>Hasta <input id="reportTo" type="date" style="min-width:145px"></label>
 <button class="btn primary" onclick="applyReportFilters()">Aplicar filtros</button>
-<button class="btn" onclick="clearReportFilters()">Limpiar</button><span id="salesChartControls" style="display:none;align-items:center;gap:8px;flex-wrap:wrap"><label>Gráfica <select id="salesChartGroup"><option value="all">Todas las gráficas</option><option value="department">Por departamento</option><option value="family">Por familia</option><option value="product">Por producto</option></select></label><button class="btn" id="salesChartRefresh" type="button">Actualizar gráfica</button><button class="btn primary" id="salesPdfButton" type="button">Guardar PDF</button></span>
+<button class="btn" onclick="clearReportFilters()">Limpiar</button><span id="salesChartControls" style="display:none;align-items:center;gap:8px;flex-wrap:wrap"><label>Gráfica <select id="salesChartGroup"><option value="all">Todas las gráficas</option><option value="department">Por departamento</option><option value="family">Por familia</option><option value="product">Por producto</option></select></label><button class="btn" id="salesChartRefresh" type="button">Actualizar gráfica</button><button class="btn primary" id="salesPdfButton" type="button">Descargar PDF</button></span>
 </div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div><section id="salesChartPanel" style="display:none;border:1px solid #d5dde6;border-radius:8px;background:#fff;padding:14px;margin:12px 0"><h2 id="salesChartTitle" style="font-size:15px;margin:0 0 4px">Cantidad vendida por período</h2><p id="salesChartSubtitle" class="muted" style="margin:0 0 10px"></p><div id="salesChart" role="img" aria-label="Gráfica de cantidades vendidas por período"></div><div id="salesChartLegend" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px"></div></section>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
@@ -463,14 +463,23 @@ async function loadSalesChart(){
 }
 async function saveSalesReportPdf(){
  if(!$('salesChartPanel')||$('salesChartPanel').style.display==='none'){alert('Abre primero el informe de ventas.');return}
- const button=$('salesPdfButton');button.disabled=true;button.textContent='Preparando PDF…';
+ const button=$('salesPdfButton');button.disabled=true;button.textContent='Generando PDF…';
  try{
   await loadSalesChart();
   if(!$('salesChart').querySelector('svg'))throw new Error('No hay gráficas disponibles para incluir en el informe.');
-  const previous=document.title;document.title='Informe de ventas - 240 Control System';
-  window.addEventListener('afterprint',()=>{document.title=previous;button.disabled=false;button.textContent='Guardar PDF'},{once:true});
-  window.print();
- }catch(error){alert(error.message);button.disabled=false;button.textContent='Guardar PDF'}
+  const params=new URLSearchParams({group_by:$('salesChartGroup')?.value||'all'});
+  if(reportFilters.date_from)params.set('date_from',reportFilters.date_from);
+  if(reportFilters.date_to)params.set('date_to',reportFilters.date_to);
+  if(reportFilters.department_id)params.set('department_id',String(reportFilters.department_id));
+  if(reportFilters.family_id)params.set('family_id',String(reportFilters.family_id));
+  if(reportFilters.code)params.set('code',String(reportFilters.code));
+  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+  const response=await fetch(apiUrl('original/reports/ventas-pdf?'+params.toString()),{headers,cache:'no-store'});
+  if(!response.ok){let message='HTTP '+response.status;try{const body=await response.json();message=body.detail||message}catch(_){}throw new Error(message)}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='informe-ventas-240.pdf';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ }catch(error){alert('No se pudo generar el PDF: '+error.message)}
+ finally{button.disabled=false;button.textContent='Descargar PDF'}
 }
 $('salesChartGroup')?.addEventListener('change',loadSalesChart);
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
