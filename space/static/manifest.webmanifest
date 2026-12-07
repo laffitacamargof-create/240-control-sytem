@@ -19,11 +19,6 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
-    },
-    {
-      "src": "./app.ico",
-      "sizes": "64x64",
-      "type": "image/x-icon"
     }
   ]
 }
