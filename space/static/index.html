@@ -263,8 +263,25 @@ tr:hover td{background:#f1f6ff}
 <span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span>
 <button class="pwaInstall" id="installPwa" type="button">Instalar app</button>
 
+<button class="settings-launch" id="settingsButton" type="button" onclick="openSettings()">Ajustes</button>
 <button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
 </header>
+<section id="settingsScreen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
+ <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><div><h1 id="settingsTitle">Ajustes</h1><p>Configuración del sistema y conexiones</p></div></header>
+ <div class="settings-screen-body">
+  <section class="settings-section"><div class="settings-section-title"><span>01</span><div><h2>Interfaz y apariencia</h2><p>Personaliza la presentación de este espacio de trabajo.</p></div></div>
+   <div class="settings-fields"><label for="themeSelect">Tema de interfaz</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
+   <label class="settings-check"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label><label for="settingsScope">Ámbito de configuración</label><select id="settingsScope" class="theme-select"><option value="business">Este negocio · navegador actual</option><option value="chain" disabled>Toda la cadena · no disponible</option></select>
+   <button type="button" id="resetBusinessSettings" class="settings-action">Restablecer configuración visual</button><button type="button" id="customUiButton" class="settings-action" style="display:none">Personalizar interfaz del negocio</button></div></section>
+  <section class="settings-section"><div class="settings-section-title"><span>02</span><div><h2>Conectores de IA</h2><p>Gestiona autorizaciones, permisos y tokens de asistentes externos.</p></div></div>
+   <div class="settings-action-row"><div><strong>Conector de IA</strong><p>Crear, consultar y revocar conexiones para el negocio activo.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240AiConnectLink').click()">Abrir conector de IA</button></div></section>
+  <section class="settings-section"><div class="settings-section-title"><span>03</span><div><h2>Escritorio y sincronización</h2><p>Vincula el cliente Windows y administra el token de sincronización.</p></div></div>
+   <div class="settings-action-row"><div><strong>Vincular equipo de escritorio</strong><p>Genera un token para el sincronizador del negocio seleccionado.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240DesktopLink').click()">Configurar sincronización</button></div>
+   <div class="settings-downloads"><a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a><a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.0/app-debug.apk" target="_blank" rel="noopener">Descargar APK Android (beta)</a></div>
+   <p class="settings-note">La sincronización de data.CAB se realiza desde el cliente Windows. Los temas y preferencias visuales se guardan actualmente en este navegador y no se sincronizan con el escritorio.</p></section>
+  <section class="settings-section"><div class="settings-section-title"><span>04</span><div><h2>Administración de cuentas</h2><p>Administración de cadenas, negocios y usuarios de plataforma.</p></div></div>
+   <div class="settings-action-row"><div><strong>Administrador de cuentas, cadenas y negocios</strong><p>Acceso sujeto a las credenciales y permisos de plataforma.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240PlatformLauncher').click()">Abrir administrador</button></div></section>
+ </div></section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -273,30 +290,13 @@ tr:hover td{background:#f1f6ff}
 <details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
 <details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
 </nav>
-<div class="toolbar"><details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
-<div class="settings-caption">PERSONALIZACIÓN</div>
-<label for="themeSelect">Tema de interfaz</label>
-<select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)">
-<option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option>
-</select>
-<label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label><label for="settingsScope">Ámbito de configuración</label><select id="settingsScope" class="theme-select" aria-label="Ámbito de configuración"><option value="business">Este negocio · navegador actual</option><option value="chain" disabled>Toda la cadena · no disponible</option></select>
-<button type="button" id="resetBusinessSettings">Restablecer configuración visual de este negocio</button>
-<div class="settings-caption">SINCRONIZACIÓN Y DISPOSITIVOS</div>
-<button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Sincronización de escritorio · vincular equipo</button>
-<a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
-<a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.0/app-debug.apk" target="_blank" rel="noopener">Descargar APK Android (beta)</a>
-<p class="settings-note">Para sincronizar manualmente en Windows: Inicio → 240 Control System → Sincronizar ahora. El sincronizador carga una copia segura de data.CAB cuando OptimaVentas está cerrado y estable. Las preferencias visuales se guardan en este navegador; esta versión todavía no sincroniza temas ni ajustes de interfaz con el programa original de escritorio.</p>
-<button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conector de IA · administrar conexiones y tokens</button>
-<div class="settings-caption">CONECTORES Y ADMINISTRACIÓN</div>
-<button type="button" id="customUiButton" style="display:none">Administrar interfaz del negocio</button>
-<button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administrador de cuentas, cadenas y negocios</button>
-</div></details>
+<div class="toolbar">
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
 <button class="tool" onclick="openModule('recepciones')">Recepciones</button>
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" type="button" onclick="openModule('ventas').then(()=>document.getElementById('salesChartPanel').scrollIntoView({behavior:'smooth',block:'start'}))">Gráficas de ventas</button>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" type="button" onclick="openModule('ventas').then(()=>document.getElementById('salesChartPanel').scrollIntoView({behavior:'smooth',block:'start'}))">Gráficas</button>
 <span class="readonly-note">Gestión web · operaciones según permisos</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
