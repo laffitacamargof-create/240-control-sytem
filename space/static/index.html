@@ -1119,6 +1119,7 @@ async function loadSalesCatalogs(){
  }).join('')||'<span class="muted">No hay elementos disponibles en este catálogo.</span>';
  filterSalesChartChoices();
  updateSalesChartSelectionInfo();
+ $('salesChartTop').innerHTML='';
  $('salesChart').innerHTML='<p class="muted">Selecciona uno o varios elementos y pulsa «Mostrar gráfica».</p>';
  $('salesChartSubtitle').textContent='Y: Cantidad vendida (unidades) · X: Días del período';
 }
@@ -1192,6 +1193,7 @@ async function loadSalesChart(){
  const dateFrom=$('salesChartFrom').value||'';
  const dateTo=$('salesChartTo').value||'';
  if(!selected.length){
+  $('salesChartTop').innerHTML='';
   $('salesChart').innerHTML='<p class="muted">Selecciona al menos un '+config.label.toLocaleLowerCase()+' para dibujar la gráfica.</p>';
   updateSalesChartSelectionInfo();return;
  }
