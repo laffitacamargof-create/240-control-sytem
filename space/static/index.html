@@ -179,6 +179,29 @@ tr:hover td{background:#f1f6ff}
 :root[data-theme="dark"] .menu summary:hover,:root[data-theme="dark"] .dropdown button:hover{background:#30465e}
 :root[data-theme="dark"] .loginhead,:root[data-theme="dark"] .editorhead{background:#0b1725}
 
+
+/* Login/settings identity and mobile layout corrections */
+.loginhead.login-brand{display:flex;align-items:center;gap:12px;min-height:82px}
+.login-brand img{width:52px;height:52px;object-fit:contain;flex:none;border-radius:12px}
+.settings-lock{width:48px;height:48px;object-fit:contain;border-radius:12px;flex:none}
+.settings-screen{min-height:100dvh}
+.settings-screen-head{min-height:94px}
+.settings-screen-body{padding-top:24px}
+.settings-section{min-width:0}
+@media(max-width:600px){
+ .settings-screen-head{gap:11px;padding:13px 14px;align-items:center}
+ .settings-back{padding:9px 11px;font-size:12px}
+ .settings-lock{width:40px;height:40px}
+ .settings-screen-head h1{font-size:19px}
+ .settings-screen-body{padding:13px 11px 30px;gap:11px}
+ .settings-section{padding:15px;border-radius:12px}
+ .settings-fields{grid-template-columns:1fr;gap:8px}
+ .settings-fields .settings-check{grid-column:1}
+ .settings-action-row{align-items:flex-start;flex-direction:column;gap:10px}
+ .settings-action-row .settings-action{width:100%}
+ .loginhead.login-brand{padding:17px 18px;min-height:76px}
+ .login-brand img{width:46px;height:46px}
+}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 <style>/* Temas extendidos 240 Control System: paletas completas de interfaz */
 :root[data-theme="midnight"]{color-scheme:dark;--ink:#e7edf7;--muted:#9aabc2;--line:#2c3d55;--surface:#172438;--soft:#1d2e45;--blue:#53b9ff;background:#0d1726;color:#e7edf7}
@@ -290,7 +313,7 @@ tr:hover td{background:#f1f6ff}
 <button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
 </header>
 <section id="settingsScreen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
- <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><div><h1 id="settingsTitle">Ajustes</h1><p>Configuración del sistema y conexiones</p></div></header>
+ <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><img class="settings-lock" src="./icon.svg" alt="Candado 240 Control System"><div><h1 id="settingsTitle">Ajustes</h1><p>Configuración del sistema y conexiones</p></div></header>
  <div class="settings-screen-body">
   <section class="settings-section"><div class="settings-section-title"><span>01</span><div><h2>Interfaz y apariencia</h2><p>Personaliza la presentación de este espacio de trabajo.</p></div></div>
    <div class="settings-fields"><label for="themeSelect">Tema de interfaz</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
@@ -320,7 +343,6 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" type="button" onclick="openModule('ventas').then(()=>document.getElementById('salesChartPanel').scrollIntoView({behavior:'smooth',block:'start'}))">Gráficas</button>
-<span class="readonly-note">Gestión web · operaciones según permisos</span>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
@@ -386,7 +408,8 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead">240 CONTROL SYSTEM · Control de Acceso</div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>\n<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead">Seleccione el negocio</div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>240 CONTROL SYSTEM · Control de Acceso</span></div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>
+<div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>Seleccione el negocio</span></div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
@@ -434,6 +457,7 @@ async function init(){
     }
    }
   }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
+  modules=modules.filter(group=>String(group.name||'').trim().toLocaleLowerCase()!=='archivo');
   renderMenus();
   $('settingsButton').style.display='inline-flex';
   const count=legacy.table_count||0;
@@ -455,6 +479,8 @@ function applyReportFilters(){
 }
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
+ document.querySelectorAll('details[open]').forEach(reader=>{reader.open=false});
+ if($('settingsScreen')?.classList.contains('open'))closeSettings();
  try{
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;applySectionTheme();$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
@@ -1209,7 +1235,9 @@ async function loadSalesChart(){
   const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
   const response=await fetch(apiUrl('original/sales/series?'+params.toString()),{headers,cache:'no-store'});
   if(!response.ok){let message='HTTP '+response.status;try{const body=await response.json();message=body.detail||message}catch(_){}throw new Error(message)}
-  const rows=await response.json();
+  const payload=await response.json();
+  const rows=Array.isArray(payload)?payload:(Array.isArray(payload.items)?payload.items:(Array.isArray(payload.rows)?payload.rows:[]));
+  if(!rows.length){$('salesChartTop').innerHTML='';$('salesChart').innerHTML='<p class="muted">No hay ventas inventariadas para los filtros seleccionados. Comprueba el período y el estado de las ventas.</p>';$('salesChartSubtitle').textContent=config.label+' · Sin registros en el período';updateSalesChartSelectionInfo();return;}
   const totals=new Map();
   rows.forEach(row=>{const id=String(row.SerieId),name=String(row.Serie??id);const item=totals.get(id)||{id,name,quantity:0};item.quantity+=Number(row.Cantidad)||0;totals.set(id,item)});
   const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity);
@@ -1219,7 +1247,7 @@ async function loadSalesChart(){
   updateSalesChartSelectionInfo();
  }catch(error){
   $('salesChartTop').innerHTML='';
-  $('salesChart').innerHTML='<p class="muted">La gráfica no está disponible para esta consulta en este momento. Comprueba la conexión y vuelve a intentarlo.</p>';
+  $('salesChart').innerHTML='<p class="muted">No se pudo generar la gráfica: '+chartEscape(error?.message||String(error))+'</p>';
   console.error('Sales chart unavailable',error);
  }
 }
