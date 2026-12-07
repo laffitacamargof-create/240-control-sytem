@@ -501,9 +501,9 @@ function applyReportFilters(){
   code:$('reportCode').value?Number($('reportCode').value):null,
   date_from:$('reportFrom').value||null,date_to:$('reportTo').value||null};
  if(reportFilters.date_from&&reportFilters.date_to&&reportFilters.date_from>reportFilters.date_to){$('moduleInfo').textContent='La fecha inicial no puede ser posterior a la fecha final.';return}
- offset=0;loadTable();
+ offset=0;loadTable();if($('salesChartPanel')&&$('salesChartPanel').style.display!=='none')loadSalesChart();
 }
-function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportFamily').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
+function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportFamily').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable();if($('salesChartPanel')&&$('salesChartPanel').style.display!=='none')loadSalesChart()}
 async function openModule(id){
  try{
   await ensureDatabaseReady();
