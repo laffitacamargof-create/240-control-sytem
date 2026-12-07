@@ -3,7 +3,7 @@ name: Inspect Sistema Ventas archive and Access database
 on:
   push:
     branches:
-      - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - ".github/workflows/inspect-sistema-ventas.yml"
       - "sistema de venta.rar"
