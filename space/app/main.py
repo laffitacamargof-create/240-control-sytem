@@ -136,71 +136,18 @@ def supabase_rpc(function_name: str, payload: dict, session_token: str | None = 
     return response.json()
 
 def restore_database_from_supabase(session_token: str) -> bool:
-    if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
-        return False
-    try:
-        result = supabase_rpc("cs240_db_load", {}, session_token)
-        if not result.get("available"):
-            PERSISTENCE_STATUS["restored"] = False
-            return False
-        compressed = base64.b64decode(result["database_base64"])
-        digest = hashlib.sha256(compressed).hexdigest()
-        if digest != result.get("sha256"):
-            raise ValueError("El respaldo remoto no supera la comprobación SHA-256.")
-        raw = gzip.decompress(compressed)
-        target_db = active_db_path()
-        target_db.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = target_db.with_suffix(".restore.tmp")
-        temp_path.write_bytes(raw)
-        temp_path.replace(target_db)
-        PERSISTENCE_STATUS["restored"] = True
-        PERSISTENCE_STATUS["sha256"] = digest
-        return True
-    except Exception as exc:
-        PERSISTENCE_STATUS["restore_error"] = str(exc)[:300]
-        return False
+    """Disabled by design: tenant data may only enter through a complete desktop sync."""
+    PERSISTENCE_STATUS["restored"] = False
+    PERSISTENCE_STATUS["restore_error"] = "La restauración desde Supabase está deshabilitada; use el sincronizador del negocio."
+    return False
+
 
 def persist_database(session_token: str | None, force: bool = False) -> bool:
-    if os.getenv("CS240_SUPABASE_SYNC", "1") == "0":
-        return False
-    if not force and os.getenv("CS240_SYNC_WRITES", "1") == "0":
-        return False
-    if not session_token or not active_db_path().exists():
-        PERSISTENCE_STATUS["saved"] = False
-        return False
-    try:
-        target_db = active_db_path()
-        backup_path = target_db.with_suffix(".backup.tmp")
-        source_db = sqlite3.connect(target_db)
-        backup_db = sqlite3.connect(backup_path)
-        try:
-            source_db.backup(backup_db)
-            backup_db.execute("DELETE FROM web_sessions")
-            backup_db.execute('DROP TABLE IF EXISTS "legacy__Usuarios"')
-            backup_db.execute('DROP TABLE IF EXISTS "legacy__Config"')
-            backup_db.commit()
-        finally:
-            backup_db.close()
-            source_db.close()
-        raw_backup = backup_path.read_bytes()
-        backup_path.unlink(missing_ok=True)
-        compressed = gzip.compress(raw_backup, compresslevel=6)
-        digest = hashlib.sha256(compressed).hexdigest()
-        result = supabase_rpc(
-            "cs240_db_save",
-            {"p_database_base64": base64.b64encode(compressed).decode("ascii"), "p_sha256": digest},
-            session_token
-        )
-        if not result.get("success"):
-            raise RuntimeError(result.get("error", "No se pudo guardar el respaldo remoto."))
-        PERSISTENCE_STATUS["saved"] = True
-        PERSISTENCE_STATUS["sha256"] = digest
-        PERSISTENCE_STATUS.pop("save_error", None)
-        return True
-    except Exception as exc:
-        PERSISTENCE_STATUS["saved"] = False
-        PERSISTENCE_STATUS["save_error"] = str(exc)[:300]
-        return False
+    """Disabled by design: web/API writes and per-row snapshots are not an ingestion path."""
+    PERSISTENCE_STATUS["saved"] = False
+    PERSISTENCE_STATUS["save_error"] = "La escritura web está bloqueada. Solo se acepta reemplazo completo mediante el sincronizador."
+    return False
+
 
 @app.on_event("startup")
 def startup():
@@ -488,15 +435,9 @@ def _ensure_business_database_loaded_unlocked(business_id: str, session_token: s
                     "business_id": business_id, "detail": str(exc)[:240]
                 }
                 raise
-        elif session_token:
-            # Supabase is a recovery fallback only when this business has no
-            # usable HF snapshot and no business-scoped CAB available.
-            restored = restore_database_from_supabase(session_token)
-            ready = _business_legacy_data_ready()
-            if ready:
-                _BUSINESS_DATA_SOURCES[business_id] = "snapshot_cache"
-                archive_business_database_to_hf(business_id, db_path)
         else:
+            # No demo/shared CAB and no Supabase row-level snapshot fallback:
+            # a tenant becomes available only after its own desktop sync upload.
             LEGACY_IMPORT_STATUS = {
                 "available": False, "reason": "awaiting_desktop_sync",
                 "business_id": business_id
@@ -529,6 +470,35 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     path = request.url.path
+    # Business records are immutable through the web, REST, MCP and AI APIs.
+    # Only a complete data.CAB replacement by the business-scoped desktop
+    # synchronizer may ingest tenant data. Account/chain/token administration
+    # remains available because it does not write business records.
+    method = request.method.upper()
+    if method in {"POST", "PUT", "PATCH", "DELETE"}:
+        control_plane_exact = {
+            "/api/auth/login", "/api/auth/select-business", "/api/auth/logout",
+            "/api/platform/login", "/api/platform/password", "/api/platform/logout",
+            "/api/desktop/sync-token", "/api/desktop/sync",
+            "/api/admin/users", "/api/admin/ai-tokens",
+            "/api/exchange-rates/trigger",
+        }
+        control_plane_prefixes = (
+            "/api/platform/chains", "/api/platform/businesses",
+            "/api/desktop/sync-token/", "/api/admin/users/",
+            "/api/admin/ai-tokens/",
+        )
+        is_control_plane = path in control_plane_exact or any(path.startswith(prefix) for prefix in control_plane_prefixes)
+        if not is_control_plane:
+            return JSONResponse(
+                {"detail": "Base empresarial de solo lectura. La única actualización permitida es reemplazar la base completa mediante el sincronizador local autorizado."},
+                status_code=403,
+            )
+    if path == "/mcp" and method not in {"GET", "HEAD", "OPTIONS"}:
+        return JSONResponse(
+            {"detail": "Las operaciones MCP de escritura están deshabilitadas. La base empresarial solo se actualiza mediante sincronización completa."},
+            status_code=403,
+        )
     # In unauthenticated smoke-test/development mode, use an isolated demo
     # tenant database. Never route demo CAB data into the global control DB.
     if os.getenv("CS240_AUTH_REQUIRED", "1") == "0":
