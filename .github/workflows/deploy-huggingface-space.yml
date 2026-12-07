@@ -98,7 +98,7 @@ jobs:
               "Y axis is units sold": "Cantidad vendida (unidades)" in html,
               "X axis is days": "Días del período" in html,
               "new sales-series endpoint": "original/sales/series" in html,
-              "lock-and-key app icon configured": '"<img src="/static/app.ico"' in html,
+              "lock-and-key app icon configured": '<img src="/static/app.ico"' in html,
               "lock-and-key app icon is staged": Path("app.ico").is_file(),
               "original reports menu restored": '"name":"Reportes"' in catalog and '"id":"ventas-periodo"' in catalog,
               "original reports API restored": '@app.get("/api/original/reports/{report_type}")' in backend,
