@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
     paths:
       - "sistema de venta.rar"
       - ".github/workflows/recover-sistema-ventas-source.yml"
@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: rebuild/sistema-ventas-web-api
+          ref: rebuild/logica-empresarial-vercel-alternativa
       - name: Install 7-Zip
         run: |
           sudo apt-get update
