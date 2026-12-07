@@ -484,7 +484,8 @@ async def require_original_user(request: Request, call_next):
         control_plane_prefixes = (
             "/api/platform/chains", "/api/platform/businesses",
             "/api/desktop/sync-token/", "/api/admin/users/",
-            "/api/admin/ai-tokens/",
+            "/api/admin/ai-tokens/", "/api/business/interface",
+            "/api/integrations/clients",
         )
         is_control_plane = path in control_plane_exact or any(path.startswith(prefix) for prefix in control_plane_prefixes)
         if not is_control_plane:
