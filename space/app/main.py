@@ -1418,7 +1418,6 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
             legend.columnMaximum = 4
             legend.deltax = 90
             legend.deltay = 0
-            legend.colorName = "strokeColor"
             legend.data = [(name, palette[index % len(palette)]) for index, name in enumerate(series)]
             drawing.add(legend)
             story.append(drawing)
