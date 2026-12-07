@@ -97,3 +97,85 @@ def test_web_ui_hides_business_data_editing_controls():
     assert "['backup','restore'].includes(item.id)" in html
     assert "Base empresarial en solo lectura" in html
 
+def test_failed_recovery_snapshot_does_not_replace_live_business_database(monkeypatch, tmp_path):
+    business_id = str(uuid.uuid4())
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("CS240_HF_DATA_TOKEN", "test-private-dataset-token")
+    monkeypatch.setenv("CS240_DATA_REPO_ID", "owner/private-dataset")
+    live_db = tmp_path / "businesses" / business_id / "controlsystem240.sqlite3"
+    live_db.parent.mkdir(parents=True)
+    live_db.write_bytes(b"previous-known-good-database")
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append(name)
+        if name == "cs240_validate_desktop_sync_token":
+            return {"success": True, "business_id": business_id}
+        if name == "cs240_register_business_database":
+            raise AssertionError("Registration must not happen when recovery snapshot publication fails")
+        raise AssertionError(f"Unexpected RPC: {name}")
+
+    def fake_import(cab, connection):
+        connection.execute("CREATE TABLE legacy__Productos (Codigo TEXT, Nombre TEXT)")
+        connection.execute("INSERT INTO legacy__Productos VALUES ('1', 'Producto de prueba')")
+        return {"available": True, "table_count": 1}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(main, "inspect_access", lambda path: {
+        "available": True, "table_count": 1,
+        "sha256": "a" * 64, "size_bytes": 2048
+    })
+    monkeypatch.setattr(main, "import_access", fake_import)
+    import app.enterprise_extensions as extensions
+    monkeypatch.setattr(extensions, "archive_business_database_to_hf", lambda business, source: {
+        "persisted": False, "storage": "upload-failed"
+    })
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/desktop/sync",
+            headers={"Authorization": "Bearer desktop-test-token",
+                     "Content-Type": "application/octet-stream"},
+            content=b"x" * 2048
+        )
+
+    assert response.status_code == 503, response.text
+    assert "no se reemplazó" in response.json()["detail"].lower()
+    assert live_db.read_bytes() == b"previous-known-good-database"
+    assert calls == ["cs240_validate_desktop_sync_token"]
+
+
+def test_invalid_access_upload_never_publishes_or_registers(monkeypatch, tmp_path):
+    business_id = str(uuid.uuid4())
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("CS240_HF_DATA_TOKEN", "test-private-dataset-token")
+    monkeypatch.setenv("CS240_DATA_REPO_ID", "owner/private-dataset")
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append(name)
+        if name == "cs240_validate_desktop_sync_token":
+            return {"success": True, "business_id": business_id}
+        raise AssertionError(f"Unexpected RPC: {name}")
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(main, "inspect_access", lambda path: {
+        "available": False, "table_count": 0, "sha256": "0" * 64, "size_bytes": 8
+    })
+    import app.enterprise_extensions as extensions
+    monkeypatch.setattr(extensions, "archive_business_database_to_hf", lambda *args: {
+        "persisted": True
+    })
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/desktop/sync",
+            headers={"Authorization": "Bearer desktop-test-token",
+                     "Content-Type": "application/octet-stream"},
+            content=b"not-an-access-db"
+        )
+
+    assert response.status_code == 400
+    assert calls == ["cs240_validate_desktop_sync_token"]
+    assert not (tmp_path / "businesses" / business_id / "controlsystem240.sqlite3").exists()
+
