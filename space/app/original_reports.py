@@ -19,7 +19,7 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
         SELECT IdVenta,SUM(CAST(Cantidad AS REAL)) AS Extracciones
         FROM legacy__Ventas_Extracciones GROUP BY IdVenta
       )
-      SELECT substr(v.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
+      SELECT substr(v.Fecha,1,10) AS Periodo,d.Departamento AS Departamento,
         COUNT(DISTINCT v.IdVenta) AS Documentos,
         SUM(COALESCE(a.Importe,0)) AS Importe,
         SUM(COALESCE(e.Extracciones,0)) AS Extracciones
@@ -172,7 +172,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
 
 def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=None,
                               department_id=None, code=None, limit=1000, family_id=None):
-    """Monthly quantities for every selected product, family, or department."""
+    """Daily quantities sold over time for every selected product, family, or department."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
     if not all(_has(c, table) for table in ("Ventas", "Ventas_Detalle", "CartasTecnicas")):
@@ -268,7 +268,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         SUM(CAST(x.{_quoted(quantity_col)} AS REAL)) AS Cantidad
       {' '.join(joins)}
       WHERE {' AND '.join(where)}
-      GROUP BY substr(v.Fecha,1,7),{series_key},{series_label}
+      GROUP BY substr(v.Fecha,1,10),{series_key},{series_label}
     )
     SELECT Periodo,SerieId,Serie,Cantidad FROM aggregated
     WHERE SerieId IN (
