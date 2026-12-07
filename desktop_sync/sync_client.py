@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 
 APP_NAME = "ControlSystem240"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 
 
 def app_version() -> str:
