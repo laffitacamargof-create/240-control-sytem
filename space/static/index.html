@@ -375,6 +375,7 @@ tr:hover td{background:#f1f6ff}
   <span class="muted" id="salesChartSelectionInfo">Selecciona uno o varios elementos.</span>
  </div>
  <div id="salesChartChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:10px;background:#f8fafc"></div>
+ <div id="salesChartTop" class="sales-chart-top" aria-live="polite"></div>
  <p id="salesChartSubtitle" class="muted" style="margin:12px 0 8px">Y: Cantidad vendida (unidades) · X: Días del período</p>
  <div id="salesChart" role="img" aria-label="Cantidad de productos vendidos contra los días del período"></div>
 </section>
@@ -1207,10 +1208,15 @@ async function loadSalesChart(){
   const response=await fetch(apiUrl('original/sales/series?'+params.toString()),{headers,cache:'no-store'});
   if(!response.ok){let message='HTTP '+response.status;try{const body=await response.json();message=body.detail||message}catch(_){}throw new Error(message)}
   const rows=await response.json();
+  const totals=new Map();
+  rows.forEach(row=>{const id=String(row.SerieId),name=String(row.Serie??id);const item=totals.get(id)||{id,name,quantity:0};item.quantity+=Number(row.Cantidad)||0;totals.set(id,item)});
+  const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity);
+  $('salesChartTop').innerHTML=ranking.length?'<div class="sales-chart-top-head"><strong>Mayor venta del período</strong><span>'+config.label+'</span></div><div class="sales-chart-ranking">'+ranking.map((item,index)=>'<div class="sales-chart-rank '+(index===0?'winner':'')+'"><span class="rank-number">'+(index+1)+'</span><span class="rank-name">'+chartEscape(item.name)+'</span><strong>'+item.quantity.toLocaleString('es-ES')+' <small>unidades</small></strong></div>').join('')+'</div>':'<p class="muted">No hay ventas para los filtros seleccionados.</p>';
   $('salesChart').innerHTML=salesChartSvg(rows,dimension,dateFrom,dateTo);
   $('salesChartSubtitle').textContent=config.label+' · '+selected.length+' seleccionados · Y: Cantidad vendida (unidades) · X: Días del período · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
   updateSalesChartSelectionInfo();
  }catch(error){
+  $('salesChartTop').innerHTML='';
   $('salesChart').innerHTML='<p class="muted">La gráfica no está disponible para esta consulta en este momento. Comprueba la conexión y vuelve a intentarlo.</p>';
   console.error('Sales chart unavailable',error);
  }
