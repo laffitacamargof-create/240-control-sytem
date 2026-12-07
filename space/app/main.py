@@ -2552,6 +2552,14 @@ async def mcp_endpoint(request: Request):
     }, status_code=404)
 
 
+@app.get("/app.ico", include_in_schema=False)
+def app_icon():
+    icon_path = STATIC_DIR / "app.ico"
+    if not icon_path.is_file():
+        raise HTTPException(404, "Icono de la aplicación no disponible.")
+    return Response(icon_path.read_bytes(), media_type="image/x-icon",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
 @app.get("/platform")
 def platform_panel():
     return HTMLResponse((STATIC_DIR / "platform.html").read_text(encoding="utf-8"))
