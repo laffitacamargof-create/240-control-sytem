@@ -90,3 +90,10 @@ def test_web_database_backup_and_restore_helpers_are_disabled(monkeypatch):
     assert main.restore_database_from_supabase("business-session") is False
     assert calls == []
 
+def test_web_ui_hides_business_data_editing_controls():
+    html = (Path(main.__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+    assert "#newButton,#editorVeil{display:none!important}" in html
+    assert "Modo de solo lectura" in html
+    assert "['backup','restore'].includes(item.id)" in html
+    assert "Base empresarial en solo lectura" in html
+
