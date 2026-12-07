@@ -179,3 +179,28 @@ def test_invalid_access_upload_never_publishes_or_registers(monkeypatch, tmp_pat
     assert calls == ["cs240_validate_desktop_sync_token"]
     assert not (tmp_path / "businesses" / business_id / "controlsystem240.sqlite3").exists()
 
+def test_oversized_desktop_sync_is_rejected_before_reading_body(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append(name)
+        if name == "cs240_validate_desktop_sync_token":
+            return {"success": True, "business_id": str(uuid.uuid4())}
+        raise AssertionError(f"Unexpected RPC: {name}")
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/desktop/sync",
+            headers={
+                "Authorization": "Bearer desktop-test-token",
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(100 * 1024 * 1024 + 1),
+            },
+            content=b"x"
+        )
+    assert response.status_code == 413, response.text
+    assert "100 MB" in response.json()["detail"]
+    assert calls == ["cs240_validate_desktop_sync_token"]
+
