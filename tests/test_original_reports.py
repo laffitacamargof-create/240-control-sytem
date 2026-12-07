@@ -54,9 +54,9 @@ def test_sales_detail_keeps_department_family_code_quantity_price_and_amount():
 
 
 
-def test_sales_quantity_timeseries_groups_product_family_and_department_by_month():
+def test_sales_quantity_timeseries_groups_product_family_and_department_by_day():
     c = _db()
-    # Add a sale in the next month to prove that the result is a time series.
+    # Add a sale on another day to prove that the result is a daily time series.
     c.execute("INSERT INTO legacy__Ventas VALUES ('1003','2027-01-03','2','True')")
     c.execute("INSERT INTO legacy__Ventas_Detalle VALUES ('1003','31','4','27.00')")
 
@@ -70,8 +70,9 @@ def test_sales_quantity_timeseries_groups_product_family_and_department_by_month
             c, group_by=group_by, date_from="2026-12-01", date_to="2027-01-31"
         )
         assert [(row["Periodo"], row["Serie"], float(row["Cantidad"])) for row in rows] == [
-            ("2026-12", label, 5.0),
-            ("2027-01", label, 4.0),
+            ("2026-12-01", label, 3.0),
+            ("2026-12-02", label, 2.0),
+            ("2027-01-03", label, 4.0),
         ]
 
 
