@@ -198,7 +198,7 @@ def _normalize_legacy_date(value):
 
 def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=None,
                               department_id=None, code=None, limit=100000, family_id=None,
-                              department_ids=None, family_ids=None, codes=None):
+                              department_ids=None, family_ids=None, codes=None, recipe_ids=None):
     """Daily quantities sold over time, normalized from original Access dates."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
@@ -278,6 +278,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     selected_departments = sorted({int(value) for value in (department_ids or [])})
     selected_families = sorted({str(value) for value in (family_ids or [])})
     selected_codes = sorted({int(value) for value in (codes or [])})
+    selected_recipe_ids = sorted({int(value) for value in (recipe_ids or [])})
     if selected_departments:
         placeholders = ",".join("?" for _ in selected_departments)
         where.append(f"CAST({dept_key} AS INTEGER) IN ({placeholders})")
@@ -285,7 +286,11 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     elif department_id is not None:
         where.append(f"CAST({dept_key} AS INTEGER)=?")
         params.append(int(department_id))
-    if selected_codes:
+    if selected_recipe_ids:
+        placeholders = ",".join("?" for _ in selected_recipe_ids)
+        where.append(f"CAST(r.{_quoted(recipe_id)} AS INTEGER) IN ({placeholders})")
+        params.extend(selected_recipe_ids)
+    elif selected_codes:
         placeholders = ",".join("?" for _ in selected_codes)
         where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders})")
         params.extend(selected_codes)
