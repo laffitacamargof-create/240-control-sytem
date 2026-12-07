@@ -6,7 +6,7 @@ on:
       - rebuild/logica-empresarial-vercel-alternativa
   pull_request:
     branches:
-      - main
+      - rebuild/logica-empresarial-vercel-alternativa
 
 jobs:
   original-business-engine:
