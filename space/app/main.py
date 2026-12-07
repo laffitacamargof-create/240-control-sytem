@@ -336,9 +336,6 @@ class PlatformNameIn(BaseModel):
 class PlatformPasswordIn(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
-class DesktopLicenseIn(BaseModel):
-    license: str = Field(min_length=1, max_length=128)
-
 class DesktopSyncTokenIn(BaseModel):
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
@@ -480,7 +477,7 @@ async def require_original_user(request: Request, call_next):
         control_plane_exact = {
             "/api/auth/login", "/api/auth/select-business", "/api/auth/logout",
             "/api/platform/login", "/api/platform/password", "/api/platform/logout",
-            "/api/desktop/license/activate", "/api/desktop/sync-token", "/api/desktop/sync", "/mcp",
+            "/api/desktop/sync-token", "/api/desktop/sync", "/mcp",
             "/api/admin/users", "/api/admin/ai-tokens",
             "/api/exchange-rates/trigger",
         }
@@ -512,7 +509,7 @@ async def require_original_user(request: Request, call_next):
             _REQUEST_DB_PATH.set(demo_path)
             if (path.startswith("/api/") and path not in {"/api/health", "/api/auth/login"}
                     and not path.startswith("/api/platform/")
-                    and path not in {"/api/desktop/sync", "/api/desktop/license/activate"}):
+                    and path != "/api/desktop/sync"):
                 try:
                     if not ensure_business_database_loaded(demo_id):
                         return JSONResponse({"detail":"Los datos de demostración aún se están restaurando."}, status_code=503)
@@ -520,7 +517,7 @@ async def require_original_user(request: Request, call_next):
                     return JSONResponse({"detail":"No se pudo restaurar la base de demostración. Se reintentará."}, status_code=503)
     protected = (
         (path.startswith("/api/") and path not in {
-            "/api/health", "/api/auth/login", "/api/platform/login", "/api/desktop/license/activate", "/api/exchange-rates", "/api/exchange-rates/trigger"
+            "/api/health", "/api/auth/login", "/api/platform/login", "/api/exchange-rates", "/api/exchange-rates/trigger"
         })
     )
     # Web/mobile business mutations are enabled for authenticated sessions.
@@ -878,24 +875,6 @@ def platform_change_password(payload: PlatformPasswordIn, request: Request):
 @app.post("/api/platform/logout")
 def platform_logout(request: Request):
     return _platform_call(request, "cs240_platform_logout")
-
-@app.post("/api/desktop/license/activate")
-def activate_desktop_install_license(payload: DesktopLicenseIn, request: Request):
-    client_hint = request.headers.get("x-cs240-license-client", "unknown").strip()[:256] or "unknown"
-    client_hash = hashlib.sha256(client_hint.encode("utf-8")).hexdigest()
-    try:
-        result = supabase_rpc("cs240_activate_desktop_install_license", {
-            "p_license": payload.license,
-            "p_client_hash": client_hash,
-        })
-    except Exception as exc:
-        raise HTTPException(503, "No se pudo verificar la licencia en la nube.") from exc
-    if not result.get("success"):
-        if result.get("error") == "license_rate_limited":
-            raise HTTPException(429, "Demasiados intentos. Espera 15 minutos antes de volver a activar.")
-        raise HTTPException(403, "Licencia de instalación incorrecta o no disponible.")
-    return result
-
 
 @app.post("/api/desktop/sync-token")
 def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
