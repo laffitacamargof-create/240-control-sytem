@@ -3,8 +3,8 @@ name: Build Windows desktop installer
 on:
   push:
     branches:
-      - rebuild/activate-tenant-extensions
-      - rebuild/sistema-ventas-web-api
+      - rebuild/logica-empresarial-vercel-alternativa
+      - rebuild/logica-empresarial-vercel-alternativa
     tags:
       - "desktop-v*"
   workflow_dispatch:
