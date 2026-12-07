@@ -1376,8 +1376,16 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
                 story.append(Paragraph("No existen ventas para los filtros seleccionados.", styles["Normal"]))
                 if index < len(groups)-1: story.append(PageBreak())
                 continue
-            periods = sorted({str(row["Periodo"]) for row in rows})
+            observed_periods = sorted({str(row["Periodo"]) for row in rows})
             series = sorted({str(row["Serie"]) for row in rows})
+            from datetime import date, timedelta
+            first_day = date.fromisoformat(date_from[:10]) if date_from else date.fromisoformat(observed_periods[0])
+            last_day = date.fromisoformat(date_to[:10]) if date_to else date.fromisoformat(observed_periods[-1])
+            periods = []
+            cursor = first_day
+            while cursor <= last_day and len(periods) < 3661:
+                periods.append(cursor.isoformat())
+                cursor += timedelta(days=1)
             data_by_series = {name: {str(row["Periodo"]): float(row["Cantidad"] or 0) for row in rows if str(row["Serie"]) == name} for name in series}
             drawing = Drawing(245*mm, 105*mm)
             plot = LinePlot()
