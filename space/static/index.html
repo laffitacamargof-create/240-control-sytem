@@ -453,12 +453,23 @@ async function loadSalesChart(){
   }));
   salesChartRowsByGroup={};
   $('salesChart').innerHTML=results.map(({group,rows})=>{
+   const byKey=new Map(rows.map(row=>[String(row.SerieId)+'|'+String(row.Periodo),row]));
+   const series=[...new Map(rows.map(row=>[String(row.SerieId),String(row.Serie)])).entries()];
+   const observed=rows.map(row=>String(row.Periodo)).sort();
+   const first=reportFilters.date_from||observed[0],last=reportFilters.date_to||observed[observed.length-1];
+   const days=[];
+   if(first&&last){
+    const cursor=new Date(first+'T00:00:00Z'),end=new Date(last+'T00:00:00Z');
+    for(let guard=0;cursor<=end&&guard<3661;guard++,cursor.setUTCDate(cursor.getUTCDate()+1))days.push(cursor.toISOString().slice(0,10));
+   }
+   const complete=days.length?series.flatMap(([id,name])=>days.map(day=>byKey.get(id+'|'+day)||{Periodo:day,SerieId:id,Serie:name,Cantidad:0})):rows;
+   rows=complete;
    salesChartRowsByGroup[group]=rows;
    const title=group==='department'?'Ventas de cada departamento':group==='family'?'Ventas de cada familia':'Ventas de cada producto';
    return '<section class="sales-chart-sheet" style="margin:0 0 22px;break-inside:avoid;page-break-inside:avoid"><h3 style="font-size:14px;margin:8px 0">'+title+'</h3>'+salesChartSvg(rows,group)+'</section>';
   }).join('');
   $('salesChartTitle').textContent=selected==='all'?'Informe completo de ventas · todas las gráficas':selected==='department'?'Ventas por departamento':selected==='family'?'Ventas por familia':'Ventas por producto';
-  $('salesChartSubtitle').textContent='Unidades vendidas por mes · '+(reportFilters.date_from||'inicio')+' a '+(reportFilters.date_to||'hoy')+(reportFilters.department_id?' · departamento seleccionado':'')+(reportFilters.family_id?' · familia seleccionada':'')+(reportFilters.code?' · producto seleccionado':'');
+  $('salesChartSubtitle').textContent='Unidades vendidas por día · '+(reportFilters.date_from||'inicio')+' a '+(reportFilters.date_to||'hoy')+(reportFilters.department_id?' · departamento seleccionado':'')+(reportFilters.family_id?' · familia seleccionada':'')+(reportFilters.code?' · producto seleccionado':'');
  }catch(error){$('salesChart').innerHTML='<p class="muted">No se pudieron cargar las gráficas: '+chartEscape(error.message)+'</p>'}
 }
 async function saveSalesReportPdf(){
