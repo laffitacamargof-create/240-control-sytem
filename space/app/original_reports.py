@@ -171,7 +171,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     return [dict(row) for row in rows]
 
 def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=None,
-                              department_id=None, code=None, limit=1000, family_id=None):
+                              department_id=None, code=None, limit=100000, family_id=None):
     """Daily quantities sold over time for every selected product, family, or department."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
@@ -276,7 +276,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
       GROUP BY SerieId ORDER BY SUM(Cantidad) DESC,SerieId LIMIT ?
     )
     ORDER BY Periodo,Serie COLLATE NOCASE"""
-    rows = c.execute(sql, params + [max(1, min(int(limit), 5000))]).fetchall()
+    rows = c.execute(sql, params + [max(1, min(int(limit), 100000))]).fetchall()
     return [dict(row) for row in rows]
 
 def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
