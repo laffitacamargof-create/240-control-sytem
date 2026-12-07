@@ -1322,7 +1322,8 @@ def database_restore(request: Request):
 @app.get("/api/original/reports/ventas-serie")
 def original_sales_quantity_series(group_by: str = "product", date_from: str | None = None,
                                    date_to: str | None = None, department_id: int | None = None,
-                                   code: int | None = None, limit: int = 8):
+                                   code: int | None = None, family_id: int | None = None,
+                                   limit: int = 5000):
     if date_from and date_to and date_from > date_to:
         raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     if group_by not in {"product", "family", "department"}:
@@ -1330,7 +1331,7 @@ def original_sales_quantity_series(group_by: str = "product", date_from: str | N
     with db() as c:
         return sales_quantity_timeseries(
             c, group_by=group_by, date_from=date_from, date_to=date_to,
-            department_id=department_id, code=code, limit=limit
+            department_id=department_id, code=code, family_id=family_id, limit=limit
         )
 
 
@@ -1959,6 +1960,19 @@ def original_stock(department: int | None = None, code: int | None = None, activ
     if active_only:
         rows=[r for r in rows if r["active"]]
     return rows
+
+@app.get("/api/original/families")
+def original_families():
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Familias'").fetchone():
+            return []
+        columns = {str(row[1]).lower(): str(row[1]) for row in c.execute('PRAGMA table_info("legacy__Familias")')}
+        id_col = columns.get("idfamilia")
+        name_col = columns.get("familia") or columns.get("nombre")
+        if not id_col or not name_col:
+            return []
+        sql = 'SELECT "' + id_col + '" AS id, "' + name_col + '" AS name FROM legacy__Familias ORDER BY "' + name_col + '" COLLATE NOCASE'
+        return [dict(r) for r in c.execute(sql)]
 
 @app.get("/api/original/departments")
 def original_departments():
