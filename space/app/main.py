@@ -878,9 +878,17 @@ def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
 async def desktop_sync(request: Request):
     business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
     sync_token = request.state.desktop_sync_token
-    body = await request.body()
-    if not body or len(body) > 104857600:
-        raise HTTPException(413, "El archivo data.CAB está vacío o supera 100 MB.")
+    max_upload_bytes = 100 * 1024 * 1024
+    content_length = request.headers.get("content-length", "").strip()
+    if content_length:
+        try:
+            declared_size = int(content_length)
+        except ValueError as exc:
+            raise HTTPException(400, "El encabezado Content-Length no es válido.") from exc
+        if declared_size < 0:
+            raise HTTPException(400, "El encabezado Content-Length no es válido.")
+        if declared_size > max_upload_bytes:
+            raise HTTPException(413, "El archivo data.CAB supera el límite de 100 MB.")
     hf_token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
     repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
     if not hf_token or not repo_id:
@@ -891,8 +899,19 @@ async def desktop_sync(request: Request):
     staging_dir.mkdir(parents=True, exist_ok=True)
     cab_path = staging_dir / (secrets.token_hex(12) + ".CAB")
     staging_db = staging_dir / (secrets.token_hex(12) + ".sqlite3")
-    cab_path.write_bytes(body)
     try:
+        # Stream to disk with a hard cap instead of buffering an untrusted upload
+        # entirely in RAM. Content-Length is only an early hint; enforce the cap
+        # again while consuming chunked or incorrectly declared requests.
+        received_bytes = 0
+        with cab_path.open("wb") as destination:
+            async for chunk in request.stream():
+                received_bytes += len(chunk)
+                if received_bytes > max_upload_bytes:
+                    raise HTTPException(413, "El archivo data.CAB supera el límite de 100 MB.")
+                destination.write(chunk)
+        if received_bytes == 0:
+            raise HTTPException(413, "El archivo data.CAB está vacío.")
         info = inspect_access(cab_path)
         if not info.get("available") or not info.get("table_count"):
             raise HTTPException(400, "El archivo recibido no es un data.CAB Access válido.")
