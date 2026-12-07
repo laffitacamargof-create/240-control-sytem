@@ -1158,7 +1158,7 @@ async function postDocument(type,id){
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
 function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
-function refreshCurrent(){if(currentModule)loadTable();else init()}
+function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
 function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);safeLocalSet('cs240_offline_session_active','1');$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_business_id');safeLocalRemove('cs240_last_business_id');safeLocalRemove('cs240_offline_session_active');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
