@@ -89,6 +89,8 @@ jobs:
           from pathlib import Path
           html = Path("space/static/index.html").read_text(encoding="utf-8")
           catalog = Path("space/app/module_catalog.py").read_text(encoding="utf-8")
+          backend = Path("space/app/main.py").read_text(encoding="utf-8")
+          requirements = Path("space/requirements.txt").read_text(encoding="utf-8")
           checks = {
               "sales chart selector": 'id="salesChartDimension"' in html,
               "multi-select checkboxes": 'type="checkbox"' in html and 'id="salesChartChoices"' in html,
@@ -97,7 +99,9 @@ jobs:
               "X axis is days": "Días del período" in html,
               "new sales-series endpoint": "original/sales/series" in html,
               "old report menu removed": '"name":"Reportes"' not in catalog and '"name": "Reportes"' not in catalog,
-              "old PDF/report interface removed": all(x not in html for x in ("salesPdfButton", "saveSalesReportPdf", "ventas-pdf", "salesChartGroup", "reportFilterBar", "Todas las gráficas")),
+              "old generic reports API removed": '@app.get("/api/original/reports/{report_type}")' not in backend,
+              "PDF report dependency removed": "reportlab" not in requirements.lower(),
+              "old PDF/report interface removed": all(x not in html for x in ("salesPdfButton", "saveSalesReportPdf", "ventas-pdf", "ventas-serie", "salesChartGroup", "reportFilterBar", "Todas las gráficas")),
           }
           for label, ok in checks.items():
               print(("PASS " if ok else "FAIL ") + label)
