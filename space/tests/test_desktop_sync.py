@@ -175,6 +175,7 @@ def test_invalid_access_upload_never_publishes_or_registers(monkeypatch, tmp_pat
         response = client.post(
             "/api/desktop/sync",
             headers={"Authorization": "Bearer desktop-test-token",
+                     "X-CS240-Install-Activation": "install-activation-token",
                      "Content-Type": "application/octet-stream"},
             content=b"not-an-access-db"
         )
