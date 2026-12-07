@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 
 def test_health_and_dashboard(tmp_path, monkeypatch):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "test.sqlite3")
     with TestClient(main.app) as client:
         health = client.get("/api/health")
@@ -19,7 +20,8 @@ def test_health_and_dashboard(tmp_path, monkeypatch):
             assert dashboard.json()["products"] == 0
 
 
-def test_web_business_api_accepts_validated_writes(tmp_path, monkeypatch):
+def test_web_business_api_rejects_business_data_writes(tmp_path, monkeypatch):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "readonly.sqlite3")
     with TestClient(main.app) as client:
         assert client.get("/api/products").status_code == 200
@@ -31,7 +33,6 @@ def test_web_business_api_accepts_validated_writes(tmp_path, monkeypatch):
         sale_write = client.post("/api/sales", json={
             "payment_method": "cash", "items": []
         })
-        assert product_write.status_code == 201
-        assert product_write.json()["name"] == "Producto de prueba"
-        # Empty sales are rejected by the original business contract.
-        assert sale_write.status_code == 422
+        assert product_write.status_code == 403
+        assert "solo lectura" in product_write.json()["detail"].lower()
+        assert sale_write.status_code == 403
