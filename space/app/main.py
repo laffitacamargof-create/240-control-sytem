@@ -1391,15 +1391,35 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
             plot = LinePlot()
             plot.x = 42; plot.y = 18; plot.width = 185*mm; plot.height = 78*mm
             plot.data = [[(i, data_by_series[name].get(period, 0)) for i, period in enumerate(periods)] for name in series]
-            plot.lines.strokeWidth = 1.5
+            palette = [colors.HexColor(value) for value in (
+                "#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed",
+                "#0891b2", "#db2777", "#4d7c0f", "#9333ea", "#0f766e"
+            )]
+            for line_index, _name in enumerate(series):
+                plot.lines[line_index].strokeColor = palette[line_index % len(palette)]
+                plot.lines[line_index].strokeWidth = 1.6
             plot.xValueAxis.valueMin = 0
             plot.xValueAxis.valueMax = max(1, len(periods)-1)
-            if len(periods) <= 12:
-                plot.xValueAxis.valueSteps = list(range(len(periods)))
+            step = max(1, (len(periods) + 9) // 10)
+            plot.xValueAxis.valueSteps = list(range(0, len(periods), step))
+            if periods and (len(periods)-1) not in plot.xValueAxis.valueSteps:
+                plot.xValueAxis.valueSteps.append(len(periods)-1)
             plot.xValueAxis.labelTextFormat = lambda value, p=periods: p[int(value)] if 0 <= int(value) < len(p) else ""
             plot.yValueAxis.valueMin = 0
             plot.yValueAxis.valueMax = max(1, max(float(row["Cantidad"] or 0) for row in rows)*1.1)
             drawing.add(plot)
+            legend = Legend()
+            legend.x = 48
+            legend.y = 4
+            legend.dx = 7
+            legend.dy = 7
+            legend.fontSize = 7
+            legend.columnMaximum = 4
+            legend.deltax = 90
+            legend.deltay = 0
+            legend.colorName = "strokeColor"
+            legend.data = [(name, palette[index % len(palette)]) for index, name in enumerate(series)]
+            drawing.add(legend)
             story.append(drawing)
             table_data = [["Serie", "Período", "Cantidad"]] + [[str(row["Serie"]), str(row["Periodo"]), f'{float(row["Cantidad"] or 0):,.2f}'] for row in rows]
             table = Table(table_data, repeatRows=1, colWidths=[100*mm, 45*mm, 40*mm])
