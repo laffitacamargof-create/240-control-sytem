@@ -3,6 +3,7 @@ from app import main
 
 
 def test_elaborations_are_visible_but_not_writable_from_web(tmp_path, monkeypatch):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "elaborations.sqlite3")
     with TestClient(main.app) as client:
         assert client.get("/api/original/departments").status_code == 200
@@ -12,4 +13,4 @@ def test_elaborations_are_visible_but_not_writable_from_web(tmp_path, monkeypatc
             "output_code": 1, "department_id": 1, "output_quantity": 1,
             "items": []
         })
-        assert response.status_code == 422
+        assert response.status_code == 403
