@@ -256,13 +256,16 @@ tr:hover td{background:#f1f6ff}
 .currency-panel strong{display:block;font-size:22px;margin:12px 0;color:var(--accent,#173b5b)}
 .currency-panel p{font-size:11px;line-height:1.45;margin-bottom:0}
 
-.settings-menu{margin-left:10px;flex:0 0 auto}.titlebar .settings-menu>summary{color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:8px 13px;font-weight:700}.titlebar .settings-menu[open]>summary,.titlebar .settings-menu>summary:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}.settings-dropdown{min-width:290px;max-width:min(360px,calc(100vw - 24px));padding:13px;display:grid;gap:8px;max-height:80vh;overflow:auto}.settings-dropdown .settings-caption{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71839a;margin:8px 2px 1px}.settings-dropdown label{font-size:12px;font-weight:700;color:#334155}.settings-dropdown .settings-scope{display:flex;align-items:center;gap:8px;margin:3px 2px}.settings-dropdown .settings-scope input{width:16px;height:16px}.settings-dropdown .theme-select{width:100%;min-width:0;max-width:none;padding:8px;border:1px solid #dce4ee;border-radius:8px;background:#fff;color:#26384d}.settings-dropdown button,.settings-download{display:block;width:100%;text-align:left;padding:9px 11px;border:1px solid #d7e5f7;border-radius:8px;background:#f8fbff;color:#245fc5;font:inherit;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none}.settings-dropdown button:hover,.settings-download:hover{background:#eaf2ff}.settings-note{font-size:11px;line-height:1.5;color:#64748b;margin:3px 2px}.brand-mark{flex:none}.sales-chart-choice{min-width:0}.sales-chart-choice span{overflow-wrap:anywhere}@media(max-width:760px){.settings-menu{margin-left:0}.settings-dropdown{position:fixed;top:62px;right:10px;left:auto}.titlebar .settings-menu>summary{padding:7px 10px}}</style></head>
+.settings-menu{margin-left:10px;flex:0 0 auto}.titlebar .settings-menu>summary{color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:9px;padding:8px 13px;font-weight:700}.titlebar .settings-menu[open]>summary,.titlebar .settings-menu>summary:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}.settings-dropdown{min-width:290px;max-width:min(360px,calc(100vw - 24px));padding:13px;display:grid;gap:8px;max-height:80vh;overflow:auto}.settings-dropdown .settings-caption{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71839a;margin:8px 2px 1px}.settings-dropdown label{font-size:12px;font-weight:700;color:#334155}.settings-dropdown .settings-scope{display:flex;align-items:center;gap:8px;margin:3px 2px}.settings-dropdown .settings-scope input{width:16px;height:16px}.settings-dropdown .theme-select{width:100%;min-width:0;max-width:none;padding:8px;border:1px solid #dce4ee;border-radius:8px;background:#fff;color:#26384d}.settings-dropdown button,.settings-download{display:block;width:100%;text-align:left;padding:9px 11px;border:1px solid #d7e5f7;border-radius:8px;background:#f8fbff;color:#245fc5;font:inherit;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none}.settings-dropdown button:hover,.settings-download:hover{background:#eaf2ff}.settings-note{font-size:11px;line-height:1.5;color:#64748b;margin:3px 2px}.brand-mark{flex:none}.sales-chart-choice{min-width:0}.sales-chart-choice span{overflow-wrap:anywhere}@media(max-width:760px){.settings-menu{margin:0 0 4px 0}.menubar>.settings-menu{grid-column:1/-1;justify-self:start}.menubar>.settings-menu .settings-dropdown{position:fixed;top:110px;right:10px;left:10px;max-width:calc(100vw - 20px)}.menubar>.settings-menu>summary{padding:9px 16px}}</style></head>
 <body><div class="app">
 <header class="titlebar">
 <span class="brand" style="display:flex;align-items:center;gap:10px"><img class="brand-mark" src="./icon.svg" alt="" width="38" height="38" style="object-fit:contain;display:block">240 CONTROL SYSTEM</span>
 <span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span>
 <button class="pwaInstall" id="installPwa" type="button">Instalar app</button>
-<details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
+
+<button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
+</header>
+<nav class="menubar" id="menubar"><details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
 <div class="settings-caption">PERSONALIZACIÓN</div>
 <label for="themeSelect">Tema de interfaz</label>
 <select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)">
@@ -279,16 +282,29 @@ tr:hover td{background:#f1f6ff}
 <button type="button" id="customUiButton" style="display:none">Personalizar interfaz del negocio</button>
 <button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
 </div></details>
-<button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
-</header>
-<nav class="menubar" id="menubar">
 <details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
 <details class="menu"><summary>Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
 <details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
 <details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
 <details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
-</nav>
+<details class="menu settings-menu" id="settingsMenu"><summary>Ajustes</summary><div class="dropdown settings-dropdown">
+<div class="settings-caption">PERSONALIZACIÓN</div>
+<label for="themeSelect">Tema de interfaz</label>
+<select id="themeSelect" class="theme-select" aria-label="Seleccionar tema visual" onchange="setTheme(this.value)">
+<option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option>
+</select>
+<label class="settings-scope"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label>
+<button type="button" id="resetBusinessSettings">Restablecer preferencias visuales de este navegador</button>
+<div class="settings-caption">DISPOSITIVOS Y CONEXIONES</div>
+<button type="button" onclick="document.getElementById('cs240DesktopLink').click()">Vincular aplicación de escritorio</button>
+<a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a>
+<p class="settings-note">Para sincronizar manualmente en Windows: Inicio → 240 Control System → Sincronizar ahora. El sincronizador carga una copia segura de data.CAB cuando OptimaVentas está cerrado y estable. Las preferencias visuales se guardan en este navegador; esta versión todavía no sincroniza temas ni ajustes de interfaz con el programa original de escritorio.</p>
+<button type="button" onclick="document.getElementById('cs240AiConnectLink').click()">Conectar asistente de IA</button>
+<div class="settings-caption">CUENTA Y ADMINISTRACIÓN</div>
+<button type="button" id="customUiButton" style="display:none">Personalizar interfaz del negocio</button>
+<button type="button" onclick="document.getElementById('cs240PlatformLauncher').click()">Administración de cuentas, cadenas y negocios</button>
+</div></details></nav>
 <div class="toolbar">
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
 <button class="tool" onclick="openModule('recepciones')">Recepciones</button>
@@ -1078,7 +1094,7 @@ async function loadSalesCatalogs(){
  if(!salesChartCatalogCache[dimension]){
   const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
   const response=await fetch(apiUrl(config.endpoint),{headers,cache:'no-store'});
-  if(!response.ok)throw new Error('No se pudo cargar el catálogo de '+config.label.toLowerCase()+' (HTTP '+response.status+')');
+  if(!response.ok)throw new Error('No disponible: no se pudo cargar el catálogo de '+config.label.toLowerCase()+'.');
   const rows=await response.json();
   salesChartCatalogCache[dimension]=rows.map(row=>{
    if(dimension==='product')return {id:String(row.code),name:String(row.code)+' · '+row.name};
@@ -1125,9 +1141,9 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
    for(let index=0;index<=days;index++)periods.push(new Date(start+index*86400000).toISOString().slice(0,10));
   }
  }
- const names=[...new Map(rows.map(row=>[String(row.SerieId),String(row.Serie)])).values()];
- const values={};names.forEach(name=>values[name]={});
- rows.forEach(row=>{const name=String(row.Serie);values[name][String(row.Periodo)]=Number(row.Cantidad)||0});
+ const series=[...new Map(rows.map(row=>[String(row.SerieId),{id:String(row.SerieId),name:String(row.Serie)}])).values()];
+ const values={};series.forEach(item=>values[item.id]={});
+ rows.forEach(row=>{const id=String(row.SerieId);if(!values[id])values[id]={};values[id][String(row.Periodo)]=(values[id][String(row.Periodo)]||0)+(Number(row.Cantidad)||0)});
  const max=Math.max(1,...rows.map(row=>Number(row.Cantidad)||0));
  const width=960,height=380,left=82,right=25,top=28,bottom=78,plotW=width-left-right,plotH=height-top-bottom;
  const x=index=>periods.length<2?left+plotW/2:left+index*plotW/(periods.length-1);
@@ -1146,16 +1162,17 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
   }
  });
  svg+='<text x="19" y="'+(top+plotH/2)+'" transform="rotate(-90 19 '+(top+plotH/2)+')" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Cantidad vendida (unidades)</text><text x="'+(left+plotW/2)+'" y="'+(height-5)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Días del período</text>';
- names.forEach((name,index)=>{
+ series.forEach((item,index)=>{
+  const name=item.name,id=item.id;
   const color=salesChartPalette[index%salesChartPalette.length];
-  const points=periods.map((period,dayIndex)=>x(dayIndex)+','+y(values[name][period]||0)).join(' ');
+  const points=periods.map((period,dayIndex)=>x(dayIndex)+','+y(values[id][period]||0)).join(' ');
   svg+='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
   periods.forEach((period,dayIndex)=>{
-   const quantity=values[name][period]||0;
+   const quantity=values[id][period]||0;
    svg+='<circle cx="'+x(dayIndex)+'" cy="'+y(quantity)+'" r="3.2" fill="'+color+'"><title>'+chartEscape(name)+' · '+period+': '+quantity+' unidades</title></circle>';
   });
  });
- svg+='</svg><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px">'+names.map((name,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(name)+'</span>').join('')+'</div>';
+ svg+='</svg><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px">'+series.map((item,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(item.name)+'</span>').join('')+'</div>';
  return svg;
 }
 async function loadSalesChart(){
@@ -1185,10 +1202,11 @@ async function loadSalesChart(){
   $('salesChartSubtitle').textContent=config.label+' · '+selected.length+' seleccionados · Y: Cantidad vendida (unidades) · X: Días del período · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
   updateSalesChartSelectionInfo();
  }catch(error){
-  $('salesChart').innerHTML='<p class="muted">No se pudo cargar la gráfica: '+chartEscape(error.message)+'</p>';
+  $('salesChart').innerHTML='<p class="muted">La gráfica no está disponible para esta consulta en este momento. Comprueba la conexión y vuelve a intentarlo.</p>';
+  console.error('Sales chart unavailable',error);
  }
 }
-$('salesChartDimension')?.addEventListener('change',()=>loadSalesCatalogs().catch(error=>$('salesChart').textContent=error.message));
+$('salesChartDimension')?.addEventListener('change',()=>loadSalesCatalogs().catch(error=>{$('salesChartChoices').textContent='No disponible: no se pudo cargar el catálogo seleccionado.';$('salesChart').textContent='La gráfica no está disponible en este momento.';console.error(error)}));
 $('salesChartSearch')?.addEventListener('input',filterSalesChartChoices);
 $('salesChartSelectAll')?.addEventListener('click',()=>setSalesChartSelection(true));
 $('salesChartClear')?.addEventListener('click',()=>setSalesChartSelection(false));
