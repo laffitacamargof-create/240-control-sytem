@@ -3,10 +3,11 @@ from pathlib import Path
 from threading import Lock
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
+from io import BytesIO
 from contextvars import ContextVar
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import httpx
@@ -1334,6 +1335,79 @@ def original_sales_quantity_series(group_by: str = "product", date_from: str | N
             department_id=department_id, code=code, family_id=family_id, limit=limit
         )
 
+
+@app.get("/api/original/reports/ventas-pdf")
+def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
+                       date_to: str | None = None, department_id: int | None = None,
+                       family_id: int | None = None, code: int | None = None):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
+    if group_by not in {"all", "department", "family", "product"}:
+        raise HTTPException(400, "Agrupación no válida.")
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_CENTER
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+        from reportlab.graphics.shapes import Drawing
+        from reportlab.graphics.charts.lineplots import LinePlot
+        from reportlab.graphics.charts.legends import Legend
+    except ImportError as exc:
+        raise HTTPException(503, "El generador PDF no está instalado en el servidor.") from exc
+
+    groups = ["department", "family", "product"] if group_by == "all" else [group_by]
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=14*mm,
+                            leftMargin=14*mm, topMargin=12*mm, bottomMargin=12*mm)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("ReportTitle", parent=styles["Title"], alignment=TA_CENTER)
+    story = [Paragraph("240 CONTROL SYSTEM — INFORME DE VENTAS", title_style),
+             Paragraph("Período: " + (date_from or "Inicio") + " — " + (date_to or "Actualidad"), styles["Normal"]),
+             Spacer(1, 6*mm)]
+    labels = {"department": "Ventas por departamento", "family": "Ventas por familia", "product": "Ventas por producto"}
+    with db() as connection:
+        for index, group in enumerate(groups):
+            rows = sales_quantity_timeseries(connection, group_by=group, date_from=date_from,
+                date_to=date_to, department_id=department_id, family_id=family_id, code=code, limit=5000)
+            story.append(Paragraph(labels[group], styles["Heading2"]))
+            if not rows:
+                story.append(Paragraph("No existen ventas para los filtros seleccionados.", styles["Normal"]))
+                if index < len(groups)-1: story.append(PageBreak())
+                continue
+            periods = sorted({str(row["Periodo"]) for row in rows})
+            series = sorted({str(row["Serie"]) for row in rows})
+            data_by_series = {name: {str(row["Periodo"]): float(row["Cantidad"] or 0) for row in rows if str(row["Serie"]) == name} for name in series}
+            drawing = Drawing(245*mm, 105*mm)
+            plot = LinePlot()
+            plot.x = 42; plot.y = 18; plot.width = 185*mm; plot.height = 78*mm
+            plot.data = [[(i, data_by_series[name].get(period, 0)) for i, period in enumerate(periods)] for name in series]
+            plot.lines.strokeWidth = 1.5
+            plot.xValueAxis.valueMin = 0
+            plot.xValueAxis.valueMax = max(1, len(periods)-1)
+            plot.xValueAxis.valueSteps = list(range(len(periods))) if len(periods) <= 12 else None
+            plot.xValueAxis.labelTextFormat = lambda value, p=periods: p[int(value)] if 0 <= int(value) < len(p) else ""
+            plot.yValueAxis.valueMin = 0
+            plot.yValueAxis.valueMax = max(1, max(float(row["Cantidad"] or 0) for row in rows)*1.1)
+            drawing.add(plot)
+            story.append(drawing)
+            table_data = [["Serie", "Período", "Cantidad"]] + [[str(row["Serie"]), str(row["Periodo"]), f'{float(row["Cantidad"] or 0):,.2f}'] for row in rows]
+            table = Table(table_data, repeatRows=1, colWidths=[100*mm, 45*mm, 40*mm])
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#243b53")),
+                ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+                ("GRID", (0,0), (-1,-1), 0.35, colors.HexColor("#cbd5e1")),
+                ("FONTSIZE", (0,0), (-1,-1), 7),
+                ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f1f5f9")]),
+                ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
+            ]))
+            story.extend([table, Spacer(1, 5*mm)])
+            if index < len(groups)-1: story.append(PageBreak())
+    doc.build(story)
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="informe-ventas-240.pdf"'})
 
 @app.get("/api/original/reports/{report_type}")
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
