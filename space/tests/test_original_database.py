@@ -126,6 +126,7 @@ def test_startup_does_not_import_shared_cab_into_business_without_its_own_sync(m
     monkeypatch.setenv("CS240_DATA_REPO_ID", "")
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "isolated-data")
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "isolated-data" / "controlsystem240.sqlite3")
+    main.DATA_DIR.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(main, "_RESTORED_BUSINESSES", set())
     monkeypatch.setattr(main, "_BUSINESS_DATA_SOURCES", {})
     monkeypatch.setattr(main, "_download_business_cab", lambda business_id: None)
