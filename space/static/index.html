@@ -333,7 +333,7 @@ function applyReportFilters(){
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('reportFilterBar').style.display='none';
+  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
