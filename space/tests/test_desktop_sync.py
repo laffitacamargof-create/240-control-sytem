@@ -239,3 +239,61 @@ def test_business_write_route_matrix_is_closed(monkeypatch, tmp_path):
                 method, path, response.status_code, response.text
             )
 
+def test_owner_can_issue_and_revoke_sync_token_before_first_cab_upload(monkeypatch, tmp_path):
+    import hashlib
+
+    business_id = str(uuid.uuid4())
+    web_token = "owner-web-session"
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path / "tenant-data")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "platform.sqlite3")
+    main._REQUEST_DB_PATH.set(None)
+    main.init_db()
+    with main.db() as connection:
+        connection.execute(
+            """INSERT INTO web_sessions(
+                token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id
+            ) VALUES(?,?,?,?,?,?,?)""",
+            (
+                hashlib.sha256(web_token.encode()).hexdigest(), "owner-1", "owner",
+                1, "2999-01-01T00:00:00+00:00", "supabase-owner-session", business_id
+            )
+        )
+
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append((name, payload, session_token))
+        if name == "cs240_issue_desktop_sync_token":
+            return {"success": True, "token_id": str(uuid.uuid4()), "sync_token": "x" * 64}
+        if name == "cs240_revoke_desktop_sync_token":
+            return {"success": True}
+        raise AssertionError(f"Unexpected RPC: {name}")
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(
+        main, "ensure_business_database_loaded",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("Token management must not require an initial CAB")
+        )
+    )
+
+    token_id = str(uuid.uuid4())
+    with TestClient(main.app) as client:
+        headers = {"Authorization": "Bearer " + web_token}
+        issued = client.post("/api/desktop/sync-token", headers=headers, json={"label": "PC principal"})
+        revoked = client.post(
+            f"/api/desktop/sync-token/{token_id}/revoke", headers=headers
+        )
+
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["success"] is True
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["success"] is True
+    assert [call[0] for call in calls] == [
+        "cs240_issue_desktop_sync_token", "cs240_revoke_desktop_sync_token"
+    ]
+    assert all(call[2] == "supabase-owner-session" for call in calls)
+    assert not (tmp_path / "tenant-data" / "businesses" / business_id / "controlsystem240.sqlite3").exists()
+    main._REQUEST_DB_PATH.set(None)
+
