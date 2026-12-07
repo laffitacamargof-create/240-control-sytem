@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 def test_health_and_dashboard(tmp_path, monkeypatch):
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.setattr(main, "ACCESS_DB_PATH", tmp_path / "not-mounted.CAB")
     with TestClient(main.app) as client:
         health = client.get("/api/health")
         assert health.status_code == 200
