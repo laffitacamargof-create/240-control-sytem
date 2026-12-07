@@ -1,4 +1,5 @@
 name: Build Windows desktop installer
+# sync-readonly-audit-v1
 
 on:
   push:
