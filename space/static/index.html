@@ -1071,7 +1071,7 @@ const salesChartCatalogCache={};
 function salesChartDimensionConfig(dimension){
  if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento'};
  if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia'};
- return {endpoint:'original/recipes',parameter:'codes',label:'Producto vendido'};
+ return {endpoint:'original/recipes?active_only=false',parameter:'codes',label:'Producto vendido'};
 }
 async function loadSalesCatalogs(){
  const dimension=$('salesChartDimension')?.value||'department';
