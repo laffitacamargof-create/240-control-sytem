@@ -601,7 +601,22 @@ async def require_original_user(request: Request, call_next):
             request.state.supabase_token = user["supabase_token"]
             if user["selected_business_id"]:
                 _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
-                if request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
+                # Control-plane operations needed to bootstrap or administer a
+                # tenant must remain available before its first CAB upload.
+                tenant_independent_exact = {
+                    "/api/auth/me", "/api/auth/businesses", "/api/auth/select-business",
+                    "/api/auth/logout", "/api/desktop/sync-token",
+                    "/api/admin/users", "/api/admin/ai-tokens",
+                }
+                tenant_independent_prefixes = (
+                    "/api/desktop/sync-token/", "/api/admin/users/",
+                    "/api/admin/ai-tokens/",
+                )
+                tenant_independent = (
+                    request.url.path in tenant_independent_exact
+                    or any(request.url.path.startswith(prefix) for prefix in tenant_independent_prefixes)
+                )
+                if not tenant_independent:
                     try:
                         tenant_ready = ensure_business_database_loaded(str(user["selected_business_id"]), user["supabase_token"])
                         if not tenant_ready:
