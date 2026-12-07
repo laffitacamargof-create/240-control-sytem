@@ -518,7 +518,7 @@ def _ensure_business_database_loaded_unlocked(business_id: str, session_token: s
 
 
 def ensure_business_database_loaded(business_id: str, session_token: str | None = None):
-    """Serialize recovery attempts so startup and the 30-second watcher cannot race."""
+    """Serialize recovery attempts so startup and the one-minute recovery check cannot race."""
     normalized_id = str(uuid.UUID(str(business_id)))
     with _BUSINESS_RESTORE_LOCKS_GUARD:
         restore_lock = _BUSINESS_RESTORE_LOCKS.setdefault(normalized_id, Lock())
