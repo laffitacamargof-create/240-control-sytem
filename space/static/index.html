@@ -371,18 +371,16 @@ async function init(){
  }catch(e){$('connection').textContent='Error de conexión: '+e.message}
 }
 async function ensureDatabaseReady(){
- let status=await api('legacy/status');
- if(status.available&&status.imported)return status;
- $('connection').textContent='Base de datos pendiente. Recuperándola automáticamente…';
- $('moduleInfo').textContent='Preparando los datos del negocio antes de abrir el módulo…';
- // Only attempt remote restore when the selected business has no imported DB.
- try{await api('admin/database/restore',{method:'POST'});}
- catch(restoreError){
-  status=await api('legacy/status');
-  if(!(status.available&&status.imported))throw new Error('No se pudo recuperar automáticamente la base de datos de este negocio. '+restoreError.message);
+ $('connection').textContent='Comprobando la base de datos del negocio…';
+ $('moduleInfo').textContent='Verificando la recuperación automática antes de abrir el módulo…';
+ // The API middleware restores this tenant from its own verified HF snapshot,
+ // its own CAB, or its Supabase recovery snapshot when local data is missing.
+ // Do not call /admin/database/restore here: that endpoint is admin-only and
+ // replaces the active SQLite file, so it is reserved for an explicit manual restore.
+ const status=await api('legacy/status');
+ if(!status.available||!status.imported){
+  throw new Error('La base de datos de este negocio todavía no está disponible. El servidor intentó recuperarla automáticamente; vuelve a intentarlo cuando termine la recuperación.');
  }
- status=await api('legacy/status');
- if(!status.available||!status.imported)throw new Error('La base de datos todavía no está disponible. El sistema seguirá reintentando automáticamente.');
  lastAutoRestoreFingerprint=status.database_fingerprint||status.sha256||status.imported_at||'ready';
  $('connection').textContent='Servidor conectado · base de datos disponible ('+status.table_count+' tablas)';
  return status;
