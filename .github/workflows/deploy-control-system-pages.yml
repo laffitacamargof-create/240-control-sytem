@@ -37,7 +37,8 @@ jobs:
           cp -R space/static/. _site/
           touch _site/.nojekyll
           test -s _site/index.html
-          node --check <(python -c "import re,pathlib; s=pathlib.Path('_site/index.html').read_text(); print('\\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S)))")
+          python -c "import re,pathlib; s=pathlib.Path('_site/index.html').read_text(); pathlib.Path('/tmp/cs240-pages.js').write_text(chr(10).join(re.findall(r'<script>(.*?)</script>',s,re.S)))"
+          node --check /tmp/cs240-pages.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
