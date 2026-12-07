@@ -1,3 +1,6 @@
+import os
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 from app import main
@@ -56,3 +59,31 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
 
         # Legacy Access credentials are intentionally excluded from tenant snapshots.
         # Web authentication is handled by the Supabase account/session layer.
+
+
+def test_startup_automatically_imports_cab_into_demo_business_database():
+    if not main.ACCESS_DB_PATH.is_file():
+        pytest.skip("data.CAB is not mounted in this test environment")
+    demo_id = os.getenv(
+        "CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0"
+    )
+    business_db = main.DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
+    with TestClient(main.app):
+        assert business_db.is_file(), "El arranque no creó la base del negocio de demostración."
+        with sqlite3.connect(business_db) as connection:
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            assert "legacy__Productos" in tables
+            assert connection.execute(
+                "SELECT COUNT(*) FROM legacy__Productos"
+            ).fetchone()[0] == 187
+        with sqlite3.connect(main.DB_PATH) as connection:
+            platform_tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            assert "legacy__Productos" not in platform_tables
