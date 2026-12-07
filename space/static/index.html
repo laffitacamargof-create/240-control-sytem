@@ -329,7 +329,6 @@ tr:hover td{background:#f1f6ff}
    <div class="settings-action-row"><div><strong>Administrador de cuentas, cadenas y negocios</strong><p>Acceso sujeto a las credenciales y permisos de plataforma.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240PlatformLauncher').click()">Abrir administrador</button></div></section>
  </div></section>
 <nav class="menubar" id="menubar">
-<details class="menu"><summary>Archivo</summary><div class="dropdown" data-group="Archivo"></div></details>
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
 <details class="menu"><summary>Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
 <details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
@@ -1122,7 +1121,7 @@ const salesChartCatalogCache={};
 function salesChartDimensionConfig(dimension){
  if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento'};
  if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia'};
- return {endpoint:'original/recipes?active_only=false',parameter:'codes',label:'Producto vendido'};
+ return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto vendido'};
 }
 async function loadSalesCatalogs(){
  const dimension=$('salesChartDimension')?.value||'department';
@@ -1133,7 +1132,7 @@ async function loadSalesCatalogs(){
   if(!response.ok)throw new Error('No disponible: no se pudo cargar el catálogo de '+config.label.toLowerCase()+'.');
   const rows=await response.json();
   salesChartCatalogCache[dimension]=rows.map(row=>{
-   if(dimension==='product'){const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(code??''),name:String(code??'')+' · '+String(name??'')};}
+   if(dimension==='product'){const id=row.IdCartaTecnica??row.id;const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(id??''),name:String(code??'')+' · '+String(name??'')};}
    return {id:String(row.id),name:String(row.name)};
   }).filter(row=>row.id&&row.name);
  }
@@ -1141,13 +1140,14 @@ async function loadSalesCatalogs(){
  const items=salesChartCatalogCache[dimension]||[];
  choices.innerHTML=items.map((item,index)=>{
   const id='salesChartChoice_'+dimension+'_'+index;
-  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
+  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" checked style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
  }).join('')||'<span class="muted">No hay elementos disponibles en este catálogo.</span>';
  filterSalesChartChoices();
  updateSalesChartSelectionInfo();
  $('salesChartTop').innerHTML='';
  $('salesChart').innerHTML='<p class="muted">Selecciona uno o varios elementos y pulsa «Mostrar gráfica».</p>';
  $('salesChartSubtitle').textContent='Y: Cantidad vendida (unidades) · X: Días del período';
+ if(items.length)loadSalesChart();
 }
 function filterSalesChartChoices(){
  const query=String($('salesChartSearch')?.value||'').trim().toLocaleLowerCase();
@@ -1253,10 +1253,12 @@ async function loadSalesChart(){
 }
 $('salesChartDimension')?.addEventListener('change',()=>loadSalesCatalogs().catch(error=>{$('salesChartChoices').textContent='No disponible: no se pudo cargar el catálogo seleccionado.';$('salesChart').textContent='La gráfica no está disponible en este momento.';console.error(error)}));
 $('salesChartSearch')?.addEventListener('input',filterSalesChartChoices);
-$('salesChartSelectAll')?.addEventListener('click',()=>setSalesChartSelection(true));
-$('salesChartClear')?.addEventListener('click',()=>setSalesChartSelection(false));
-$('salesChartChoices')?.addEventListener('change',updateSalesChartSelectionInfo);
+$('salesChartSelectAll')?.addEventListener('click',()=>{setSalesChartSelection(true);loadSalesChart()});
+$('salesChartClear')?.addEventListener('click',()=>{setSalesChartSelection(false);loadSalesChart()});
+$('salesChartChoices')?.addEventListener('change',()=>{updateSalesChartSelectionInfo();loadSalesChart()});
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
+$('salesChartFrom')?.addEventListener('change',loadSalesChart);
+$('salesChartTo')?.addEventListener('change',loadSalesChart);
 
 function openSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.add('open');screen.setAttribute('aria-hidden','false');document.body.classList.add('settings-open');document.querySelectorAll('.menu[open]').forEach(menu=>menu.open=false)}
 function closeSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.remove('open');screen.setAttribute('aria-hidden','true');document.body.classList.remove('settings-open')}
