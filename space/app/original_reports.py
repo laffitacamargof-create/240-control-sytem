@@ -197,7 +197,8 @@ def _normalize_legacy_date(value):
 
 
 def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=None,
-                              department_id=None, code=None, limit=100000, family_id=None):
+                              department_id=None, code=None, limit=100000, family_id=None,
+                              department_ids=None, family_ids=None, codes=None):
     """Daily quantities sold over time, normalized from original Access dates."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
@@ -274,13 +275,35 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
 
     where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes','si','sí')"]
     params = []
-    if department_id is not None:
+    selected_departments = sorted({int(value) for value in (department_ids or [])})
+    selected_families = sorted({str(value) for value in (family_ids or [])})
+    selected_codes = sorted({int(value) for value in (codes or [])})
+    if selected_departments:
+        placeholders = ",".join("?" for _ in selected_departments)
+        where.append(f"CAST({dept_key} AS INTEGER) IN ({placeholders})")
+        params.extend(selected_departments)
+    elif department_id is not None:
         where.append(f"CAST({dept_key} AS INTEGER)=?")
         params.append(int(department_id))
-    if code is not None:
+    if selected_codes:
+        placeholders = ",".join("?" for _ in selected_codes)
+        where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders})")
+        params.extend(selected_codes)
+    elif code is not None:
         where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
         params.append(int(code))
-    if family_id is not None:
+    if selected_families:
+        if family_id_col:
+            family_filter_expr = f"CAST(r.{_quoted(family_id_col)} AS TEXT)"
+        else:
+            direct_family = _column(recipe_cols, "Familia")
+            if not direct_family:
+                return []
+            family_filter_expr = f"CAST(r.{_quoted(direct_family)} AS TEXT)"
+        placeholders = ",".join("?" for _ in selected_families)
+        where.append(f"{family_filter_expr} IN ({placeholders})")
+        params.extend(selected_families)
+    elif family_id is not None:
         if family_id_col:
             where.append(f"CAST(r.{_quoted(family_id_col)} AS TEXT)=?")
         else:
