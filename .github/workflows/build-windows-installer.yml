@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rebuild/logica-empresarial-vercel-alternativa
+      - work/sincronizacion-cadenas-negocios
     tags:
       - "desktop-v*"
   workflow_dispatch:
