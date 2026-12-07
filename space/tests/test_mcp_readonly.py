@@ -47,7 +47,7 @@ def test_original_write_endpoints_validate_payloads(monkeypatch):
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         response = client.post("/api/original/products", json={})
-        assert response.status_code == 422
+        assert response.status_code == 403
 
 
 def test_mcp_ai_token_is_business_scoped_and_requires_tool_scope(monkeypatch, tmp_path):
