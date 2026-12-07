@@ -95,7 +95,7 @@ def test_setup_verifies_cloud_license_and_never_saves_password(monkeypatch, tmp_
 
     cab = tmp_path / "data.CAB"
     cab.write_bytes(b"test CAB placeholder")
-    entered = iter(["license-entered-by-user", "business-sync-token"])
+    entered = iter(["license-entered-by-user", "business-sync-token-" + ("b" * 64)])
     monkeypatch.setattr(sync_client.getpass, "getpass", lambda prompt: next(entered))
     posted = {}
 
@@ -115,7 +115,7 @@ def test_setup_verifies_cloud_license_and_never_saves_password(monkeypatch, tmp_
 
     assert posted["endpoint"] == sync_client.DEFAULT_LICENSE_ENDPOINT
     assert posted["json"] == {"license": "license-entered-by-user"}
-    assert saved["token"] == "business-sync-token"
+    assert saved["token"] == "business-sync-token-" + ("b" * 64)
     assert saved["activation_token"] == "activation-" + ("a" * 64)
     assert "license" not in saved
     assert saved["cab"] == str(cab.resolve())
