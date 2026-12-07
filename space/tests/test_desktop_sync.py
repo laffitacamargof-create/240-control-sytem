@@ -204,3 +204,38 @@ def test_oversized_desktop_sync_is_rejected_before_reading_body(monkeypatch, tmp
     assert "100 MB" in response.json()["detail"]
     assert calls == ["cs240_validate_desktop_sync_token"]
 
+def test_business_write_route_matrix_is_closed(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "route-matrix.sqlite3")
+    attempts = [
+        ("POST", "/api/products"), ("POST", "/api/sales"),
+        ("POST", "/api/original/products"), ("PUT", "/api/original/products/1"),
+        ("DELETE", "/api/original/products/1"),
+        ("POST", "/api/original/master/departments"),
+        ("PUT", "/api/original/master/departments/1"),
+        ("DELETE", "/api/original/master/departments/1"),
+        ("POST", "/api/original/cash/count"),
+        ("POST", "/api/original/pos"), ("POST", "/api/original/pos/1/return"),
+        ("POST", "/api/original/recipes"), ("PUT", "/api/original/recipes/1"),
+        ("DELETE", "/api/original/recipes/1"),
+        ("POST", "/api/original/expense-reasons"),
+        ("POST", "/api/original/expenses"),
+        ("POST", "/api/original/elaborations"),
+        ("POST", "/api/original/elaborations/1/post"),
+        ("POST", "/api/original/recipe-docs/mermas-ct"),
+        ("POST", "/api/original/recipe-docs/mermas-ct/1/post"),
+        ("POST", "/api/original/stock-docs/transferencias"),
+        ("POST", "/api/original/stock-docs/transferencias/1/post"),
+        ("POST", "/api/original/sales"), ("PUT", "/api/original/sales/1"),
+        ("DELETE", "/api/original/sales/1"), ("POST", "/api/original/sales/1/post"),
+        ("POST", "/api/original/sales/1/pay"),
+        ("POST", "/api/original/receipts"), ("POST", "/api/original/receipts/1/post"),
+        ("POST", "/api/admin/database/backup"), ("POST", "/api/admin/database/restore"),
+    ]
+    with TestClient(main.app) as client:
+        for method, path in attempts:
+            response = client.request(method, path, json={})
+            assert response.status_code == 403, (
+                method, path, response.status_code, response.text
+            )
+
