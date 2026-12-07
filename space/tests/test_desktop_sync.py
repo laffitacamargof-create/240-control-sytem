@@ -302,3 +302,55 @@ def test_owner_can_issue_and_revoke_sync_token_before_first_cab_upload(monkeypat
     assert not (tmp_path / "tenant-data" / "businesses" / business_id / "controlsystem240.sqlite3").exists()
     main._REQUEST_DB_PATH.set(None)
 
+def test_cloud_license_endpoint_validates_without_a_business_web_session(monkeypatch):
+    import hashlib
+
+    received = {}
+
+    def fake_rpc(name, payload, session_token=None):
+        received.update({"name": name, "payload": payload, "session_token": session_token})
+        return {
+            "success": True, "activation_token": "a" * 64,
+            "expires_at": "2027-12-07T00:00:00+00:00"
+        }
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/desktop/license/activate",
+            headers={"X-CS240-License-Client": "203.0.113.17"},
+            json={"license": "license supplied by user"}
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["success"] is True
+    assert received["name"] == "cs240_activate_desktop_install_license"
+    assert received["payload"]["p_license"] == "license supplied by user"
+    assert received["payload"]["p_client_hash"] == hashlib.sha256(
+        b"203.0.113.17"
+    ).hexdigest()
+    assert received["session_token"] is None
+
+
+def test_sync_endpoint_rejects_missing_cloud_install_activation_before_rpc(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(
+        main, "supabase_rpc",
+        lambda *args, **kwargs: calls.append(args) or {"success": True, "business_id": str(uuid.uuid4())}
+    )
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/desktop/sync",
+            headers={
+                "Authorization": "Bearer business-sync-token",
+                "Content-Type": "application/octet-stream"
+            },
+            content=b"not-a-valid-cab"
+        )
+
+    assert response.status_code == 401
+    assert "licencia" in response.json()["detail"].lower()
+    assert calls == []
+
