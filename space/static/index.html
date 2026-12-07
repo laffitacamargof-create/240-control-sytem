@@ -434,6 +434,7 @@ async function init(){
    }
   }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
   renderMenus();
+  $('settingsButton').style.display='inline-flex';
   const count=legacy.table_count||0;
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
@@ -1085,7 +1086,7 @@ function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)off
 function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
 function showHome(){currentModule=null;applySectionTheme();$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
-async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
+async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
 const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b','#475569','#c2410c'];
@@ -1221,6 +1222,9 @@ $('salesChartClear')?.addEventListener('click',()=>setSalesChartSelection(false)
 $('salesChartChoices')?.addEventListener('change',updateSalesChartSelectionInfo);
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
 
+function openSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.add('open');screen.setAttribute('aria-hidden','false');document.body.classList.add('settings-open');document.querySelectorAll('.menu[open]').forEach(menu=>menu.open=false)}
+function closeSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.remove('open');screen.setAttribute('aria-hidden','true');document.body.classList.remove('settings-open')}
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('settingsScreen')?.classList.contains('open'))closeSettings()});
 function setTheme(theme){
  const allowed=['original','dark','blue','green','midnight','arctic','emerald','sandstone','aurora','forest'];
  const value=allowed.includes(theme)?theme:'original';
