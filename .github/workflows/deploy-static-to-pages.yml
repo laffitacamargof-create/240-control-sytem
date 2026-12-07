@@ -1,0 +1,59 @@
+name: Publish Control System interface to GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "space/static/**"
+      - ".github/workflows/deploy-static-to-pages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cs240-static-pages-publish
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout the Pages-approved branch
+        uses: actions/checkout@v4
+        with:
+          ref: rebuild/sistema-ventas-web-api
+          fetch-depth: 1
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Build the published static interface
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -R space/static/. _site/
+          touch _site/.nojekyll
+          test -s _site/index.html
+          node --check <(python -c "import re; from pathlib import Path; h=Path('_site/index.html').read_text(encoding='utf-8'); print('\\n'.join(re.findall(r'<script>(.*?)</script>', h, re.S)))")
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the static interface
+        id: deployment
+        uses: actions/deploy-pages@v4
