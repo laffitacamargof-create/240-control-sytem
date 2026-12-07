@@ -1372,6 +1372,7 @@ def original_sales_pdf(group_by: str = "all", date_from: str | None = None,
             rows = sales_quantity_timeseries(connection, group_by=group, date_from=date_from,
                 date_to=date_to, department_id=department_id, family_id=family_id, code=code, limit=100000)
             story.append(Paragraph(labels[group], styles["Heading2"]))
+            story.append(Paragraph("Eje X: días del período · Eje Y: cantidad vendida (unidades)", styles["Normal"]))
             if not rows:
                 story.append(Paragraph("No existen ventas para los filtros seleccionados.", styles["Normal"]))
                 if index < len(groups)-1: story.append(PageBreak())
