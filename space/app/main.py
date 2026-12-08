@@ -574,14 +574,21 @@ async def require_original_user(request: Request, call_next):
     if path == "/api/desktop/sync":
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
+        activation_token = request.headers.get("x-cs240-install-activation", "").strip()
+        if not activation_token:
+            return JSONResponse({"detail":"Se requiere el token de activación de esta instalación."}, status_code=401)
         try:
-            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {"p_token": bearer})
+            sync_access = supabase_rpc(
+                "cs240_validate_desktop_sync_token",
+                {"p_token": bearer, "p_activation_token": activation_token}
+            )
         except Exception:
-            return JSONResponse({"detail":"No se pudo validar el token de escritorio."}, status_code=503)
+            return JSONResponse({"detail":"No se pudo validar el token de escritorio y su activación."}, status_code=503)
         if not sync_access.get("success"):
-            return JSONResponse({"detail":"Token de escritorio inválido o revocado."}, status_code=401)
+            return JSONResponse({"detail":"Token de escritorio o activación inválidos, revocados o vinculados a otro negocio."}, status_code=401)
         business_id = str(sync_access["business_id"])
         request.state.desktop_sync_token = bearer
+        request.state.desktop_install_activation = activation_token
         request.state.desktop_sync_business_id = business_id
         _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3")
         return await call_next(request)
@@ -905,10 +912,20 @@ def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
         raise HTTPException(403, "No se pudo revocar el token.")
     return result
 
+def desktop_database_registration_payload(sync_token: str, activation_token: str, info: dict) -> dict:
+    return {
+        "p_sync_token": sync_token,
+        "p_activation_token": activation_token,
+        "p_sha256": info["sha256"],
+        "p_size_bytes": info["size_bytes"],
+    }
+
+
 @app.post("/api/desktop/sync")
 async def desktop_sync(request: Request):
     business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
     sync_token = request.state.desktop_sync_token
+    activation_token = request.state.desktop_install_activation
     body = await request.body()
     if not body or len(body) > 104857600:
         raise HTTPException(413, "El archivo data.CAB está vacío o supera 100 MB.")
@@ -946,11 +963,10 @@ async def desktop_sync(request: Request):
         if not api.file_exists(repo_id=repo_id, repo_type="dataset", filename=path_in_repo):
             raise HTTPException(502, "No se pudo verificar el data.CAB en el repositorio privado.")
 
-        registered = supabase_rpc("cs240_register_business_database", {
-            "p_sync_token": sync_token,
-            "p_sha256": info["sha256"],
-            "p_size_bytes": info["size_bytes"]
-        })
+        registered = supabase_rpc(
+            "cs240_register_business_database",
+            desktop_database_registration_payload(sync_token, activation_token, info)
+        )
         if registered.get("error"):
             raise HTTPException(503, "El archivo se publicó, pero no se pudo registrar su versión.")
 
@@ -2333,6 +2349,11 @@ def admin_revoke_ai_token(token_id: str, request: Request):
         raise HTTPException(503, "No se pudo revocar la autorización de IA.") from exc
     if result.get("error"):
         raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
+    if result.get("success") is not True:
+        raise HTTPException(
+            409,
+            "La conexión no existe, ya estaba revocada o pertenece a otro negocio."
+        )
     return result
 
 @app.get("/api/v1/catalog")

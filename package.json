@@ -1,0 +1,12 @@
+{
+  "name": "240-control-system-qa",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:load:smoke": "k6 run tests/load/health.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

@@ -132,3 +132,18 @@ def test_mcp_gateway_uses_forwarded_ai_bearer_instead_of_space_token(monkeypatch
     assert response.json()["result"]["isError"] is False
     assert seen_hashes == [hashlib.sha256(ai_token.encode()).hexdigest()]
     main._REQUEST_DB_PATH.set(None)
+
+
+def test_revoke_reports_when_grant_was_not_revoked(monkeypatch):
+    def fake_rpc(name, payload, session_token=None):
+        assert name == "cs240_revoke_ai_token"
+        assert payload["p_token_id"] == "missing-grant"
+        assert session_token == "owner-session-token"
+        return {"success": False}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    with pytest.raises(HTTPException) as error:
+        main.admin_revoke_ai_token("missing-grant", _owner_request())
+
+    assert error.value.status_code == 409
+    assert "no existe" in error.value.detail
