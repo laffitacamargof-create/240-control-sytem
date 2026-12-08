@@ -2349,6 +2349,11 @@ def admin_revoke_ai_token(token_id: str, request: Request):
         raise HTTPException(503, "No se pudo revocar la autorización de IA.") from exc
     if result.get("error"):
         raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
+    if result.get("success") is not True:
+        raise HTTPException(
+            409,
+            "La conexión no existe, ya estaba revocada o pertenece a otro negocio."
+        )
     return result
 
 @app.get("/api/v1/catalog")
