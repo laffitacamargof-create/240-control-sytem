@@ -65,6 +65,7 @@ jobs:
           tests/test_original_reports.py
           tests/test_desktop_sync_auth.py
           tests/test_desktop_sync_client.py
+          space/tests/test_ai_connector.py
       - name: Start isolated API with remote persistence disabled
         env:
           PYTHONPATH: space
