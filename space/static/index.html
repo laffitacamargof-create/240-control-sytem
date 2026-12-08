@@ -424,7 +424,7 @@ const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-a
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
 const READONLY_CONTROL_EXACT=new Set(['auth/select-business','auth/logout','desktop/sync-token','admin/users','admin/ai-tokens','business/interface','exchange-rates/trigger']);
 function canWriteControlPlane(path){
- const p=String(path||'').replace(/^\\/+|\\/+$/g,'');
+ const p=String(path||'').replace(/^\/+|\/+$/g,'');
  return READONLY_CONTROL_EXACT.has(p) ||
   p.startsWith('desktop/sync-token/') ||
   p.startsWith('admin/users/') ||
