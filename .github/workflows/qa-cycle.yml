@@ -58,7 +58,13 @@ jobs:
           PYTHONPATH: space:.
           CS240_SUPABASE_SYNC: '0'
           CS240_SYNC_WRITES: '0'
-        run: python -m pytest -q tests/test_desktop_sync_auth.py tests/test_desktop_sync_client.py
+        run: >-
+          python -m pytest -q
+          tests/test_original_cash_count.py
+          tests/test_original_document_details.py
+          tests/test_original_reports.py
+          tests/test_desktop_sync_auth.py
+          tests/test_desktop_sync_client.py
       - name: Start isolated API with remote persistence disabled
         env:
           PYTHONPATH: space
