@@ -1,4 +1,4 @@
-import http from 'k6/http';
+import http from 'k6';
 import { check, sleep } from 'k6';
 
 export const options = {
@@ -10,7 +10,8 @@ export const options = {
   ],
   thresholds: {
     http_req_failed: ['rate<0.01'],
-    http_req_duration: ['p(95)<1500']
+    http_req_duration: ['p(95)<1500'],
+    checks: ['rate>0.99']
   }
 };
 
@@ -28,13 +29,26 @@ export default function () {
     }
   });
 
-  // Auth must remain closed while the public health probe remains available.
-  const protectedResponse = http.get(`${baseUrl}/api/modules`, {
+  // Every virtual user has a separate pre-seeded local session.
+  const token = `qa-session-${__VU}`;
+  const session = http.get(`${baseUrl}/api/auth/me`, {
+    headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` },
+    tags: { scenario: 'authenticated-user-session' }
+  });
+  check(session, {
+    'authenticated session returns 200': r => r.status === 200,
+    'session belongs to this virtual user': r => {
+      try { return r.json('user.username') === `qa-user-${__VU}`; } catch (_) { return false; }
+    }
+  });
+
+  // Authentication boundary must remain closed for anonymous clients.
+  const anonymous = http.get(`${baseUrl}/api/modules`, {
     headers: { 'Accept': 'application/json' },
     responseCallback: http.expectedStatuses(401),
     tags: { scenario: 'unauthenticated-access-guard' }
   });
-  check(protectedResponse, {
+  check(anonymous, {
     'protected API rejects anonymous request': r => r.status === 401
   });
 
