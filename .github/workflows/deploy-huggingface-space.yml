@@ -136,7 +136,7 @@ jobs:
 
       - name: Smoke-test the actual Gradio Server entrypoint
         env:
-          PYTHONPATH: space
+          PYTHONPATH: space:.
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-entrypoint-smoke
           CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
           CS240_AUTH_REQUIRED: "0"
@@ -185,7 +185,7 @@ jobs:
 
       - name: Run API integration tests against the original database
         env:
-          PYTHONPATH: space
+          PYTHONPATH: space:.
           CS240_DATA_DIR: ${{ runner.temp }}/cs240-test-data
           CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
           CS240_AUTH_REQUIRED: "0"
