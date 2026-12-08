@@ -17,16 +17,24 @@ export const options = {
 const baseUrl = __ENV.BASE_URL || 'http://127.0.0.1:8000';
 
 export default function () {
-  const response = http.get(`${baseUrl}/api/health`, {
+  const health = http.get(`${baseUrl}/api/health`, {
     headers: { 'Accept': 'application/json' },
     tags: { scenario: 'isolated-health-smoke' }
   });
-
-  check(response, {
+  check(health, {
     'health endpoint returns 200': r => r.status === 200,
     'health payload reports ok': r => {
       try { return r.json('ok') === true; } catch (_) { return false; }
     }
+  });
+
+  // Auth must remain closed while the public health probe remains available.
+  const protectedResponse = http.get(`${baseUrl}/api/modules`, {
+    headers: { 'Accept': 'application/json' },
+    tags: { scenario: 'unauthenticated-access-guard' }
+  });
+  check(protectedResponse, {
+    'protected API rejects anonymous request': r => r.status === 401
   });
 
   sleep(0.2);
