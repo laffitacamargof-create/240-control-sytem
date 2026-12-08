@@ -66,6 +66,14 @@ jobs:
           tests/test_desktop_sync_auth.py
           tests/test_desktop_sync_client.py
           space/tests/test_ai_connector.py
+      - name: Seed independent local QA user sessions
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-qa-data
+          CS240_AUTH_REQUIRED: '1'
+          CS240_SUPABASE_SYNC: '0'
+          CS240_SYNC_WRITES: '0'
+        run: python tests/load/seed_qa_sessions.py
       - name: Start isolated API with remote persistence disabled
         env:
           PYTHONPATH: space
