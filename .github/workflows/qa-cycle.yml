@@ -1,0 +1,84 @@
+name: Isolated QA cycle — Playwright + k6
+
+on:
+  push:
+    branches:
+      - qa/cycle-playwright-k6-20261208
+  pull_request:
+    branches:
+      - qa/cycle-playwright-k6-20261208
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cs240-isolated-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-regression:
+    name: Playwright desktop and mobile smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Playwright
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser regression tests
+        run: npm run test:e2e
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  api-concurrency:
+    name: k6 isolated API concurrency test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install backend dependencies
+        run: python -m pip install -r space/requirements.txt
+      - name: Start isolated API with remote persistence disabled
+        env:
+          PYTHONPATH: space
+          CS240_DATA_DIR: ${{ runner.temp }}/cs240-qa-data
+          CS240_ACCESS_DB: ${{ runner.temp }}/no-production-data.CAB
+          CS240_AUTH_REQUIRED: '1'
+          CS240_SUPABASE_SYNC: '0'
+          CS240_SYNC_WRITES: '0'
+        run: |
+          mkdir -p "$CS240_DATA_DIR"
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/cs240-api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/cs240-api.log"
+          exit 1
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+      - name: Run staged virtual-user test
+        run: k6 run tests/load/health.js
+      - name: Upload API logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-api-logs
+          path: ${{ runner.temp }}/cs240-api.log
+          if-no-files-found: ignore
+          retention-days: 7
