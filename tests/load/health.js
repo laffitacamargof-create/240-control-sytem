@@ -31,6 +31,7 @@ export default function () {
   // Auth must remain closed while the public health probe remains available.
   const protectedResponse = http.get(`${baseUrl}/api/modules`, {
     headers: { 'Accept': 'application/json' },
+    responseCallback: http.expectedStatuses(401),
     tags: { scenario: 'unauthenticated-access-guard' }
   });
   check(protectedResponse, {
