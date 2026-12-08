@@ -6,7 +6,7 @@ on:
       - qa/cycle-playwright-k6-20261208
   pull_request:
     branches:
-      - qa/cycle-playwright-k6-20261208
+      - alternativa-2.0
   workflow_dispatch:
 
 permissions:
