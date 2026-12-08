@@ -33,6 +33,7 @@ def app_version() -> str:
 
 
 DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
+DEFAULT_ACTIVATION_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Flicense%2Factivate"
 POLL_SECONDS = 30
 STABLE_SECONDS = 15
 MAX_BYTES = 100 * 1024 * 1024
@@ -127,13 +128,39 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     return snapshot
 
 
-def upload(endpoint: str, token: str, snapshot: Path) -> dict:
+def activate_license(license_value: str, endpoint: str = DEFAULT_ACTIVATION_ENDPOINT) -> str:
+    """Exchange the one-time installation license for a revocable activation token."""
+    license_value = str(license_value or "").strip()
+    if not license_value:
+        raise RuntimeError("La licencia de instalación es obligatoria.")
+    response = requests.post(
+        endpoint,
+        json={"license": license_value},
+        headers={"Content-Type": "application/json"},
+        timeout=(10, 30),
+    )
+    if not response.ok:
+        raise RuntimeError(f"No se pudo activar esta instalación (HTTP {response.status_code}).")
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("El servicio de activación no devolvió JSON válido.") from exc
+    activation_token = result.get("activation_token") if result.get("success") else None
+    if not activation_token or len(str(activation_token)) < 32:
+        raise RuntimeError("La licencia no produjo un token de activación válido.")
+    return str(activation_token)
+
+
+def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> dict:
+    if not activation_token:
+        raise RuntimeError("Falta el token de activación. Ejecuta de nuevo la configuración --setup.")
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
             data=stream,
             headers={
                 "Authorization": "Bearer " + token,
+                "X-CS240-Install-Activation": activation_token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
             },
@@ -155,11 +182,19 @@ def setup(args) -> None:
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo: {cab}")
     endpoint = args.endpoint or DEFAULT_ENDPOINT
+    activation_endpoint = args.activation_endpoint or DEFAULT_ACTIVATION_ENDPOINT
     token = getpass.getpass("Token de sincronización (no se mostrará): ").strip()
     if len(token) < 32:
-        raise RuntimeError("El token no tiene el formato esperado.")
-    save_config({"cab": str(cab), "endpoint": endpoint, "token": token, "last_sha256": ""})
-    print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
+        raise RuntimeError("El token de sincronización no tiene el formato esperado.")
+    license_value = getpass.getpass("Licencia de instalación (no se mostrará): ").strip()
+    activation_token = activate_license(license_value, activation_endpoint)
+    # Never persist the license itself; only the short-lived activation credential is DPAPI-protected.
+    license_value = ""
+    save_config({
+        "cab": str(cab), "endpoint": endpoint, "activation_endpoint": activation_endpoint,
+        "token": token, "activation_token": activation_token, "last_sha256": ""
+    })
+    print("Configuración y activación guardadas cifradas con DPAPI para este usuario de Windows.")
     print(f"Archivo vigilado: {cab}")
     print("No se modificará ni reemplazará data.CAB.")
 
@@ -168,6 +203,9 @@ def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
     endpoint = config["endpoint"]
+    activation_token = str(config.get("activation_token") or "").strip()
+    if not activation_token:
+        raise RuntimeError("Esta instalación no tiene activación. Ejecuta de nuevo con --setup.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
     logging.info("Vigilando %s", cab)
@@ -182,7 +220,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], snapshot)
+                    result = upload(endpoint, config["token"], activation_token, snapshot)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(
@@ -205,6 +243,7 @@ def main() -> int:
     parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
     parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")
+    parser.add_argument("--activation-endpoint", default=DEFAULT_ACTIVATION_ENDPOINT, help="Endpoint HTTPS de activación de instalación")
     parser.add_argument("--once", action="store_true", help="Ejecutar una comprobación y salir")
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
