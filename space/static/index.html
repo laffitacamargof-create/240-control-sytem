@@ -1188,7 +1188,7 @@ async function checkAutomaticRestore(){
  autoRestoreCheckRunning=true;
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
  try{
-  const headers={Authorization:'Bearer '+authToken};
+  const headers={apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+authToken};
   // The Supabase gateway adds its private HF token, then forwards this user
   // credential to the tenant middleware. That middleware restores only the
   // selected business from its own verified snapshot when data is missing.
@@ -1676,7 +1676,7 @@ startAutomaticRestore();
  const usd=document.getElementById('rateUSD'),eur=document.getElementById('rateEUR'),status=document.getElementById('rateStatus'),updated=document.getElementById('rateUpdated');
  if(!usd||!eur)return;
  const fmt=v=>Number(v).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' CUP';
- const endpoints=[{url:apiUrl('exchange-rates'),headers:authToken?{Authorization:'Bearer '+authToken}:{}}];
+ const endpoints=[{url:apiUrl('exchange-rates'),headers:authToken?{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+authToken}:{apikey:SUPABASE_PUBLISHABLE_KEY}}];
  if(window.location.hostname==='francilaffita1027-controlsystem240.hf.space')endpoints.push({url:'/api/exchange-rates',headers:{}});
  async function refresh(){
   let lastError='La fuente automática no respondió.';
