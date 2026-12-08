@@ -253,6 +253,7 @@ tr:hover td{background:#f1f6ff}
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=250;
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d';
 let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
@@ -285,7 +286,7 @@ function restoreLastRenderedView(){
  }catch(e){restoringLocalView=false;console.warn('No se pudo recuperar la última vista local',e)}
 }
 async function api(path,options={}){
- const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
+ const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
  let attempt=0;
  while(true){
   let requestTimeout=null;
@@ -401,7 +402,7 @@ const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#089
 function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let salesChartRowsByGroup={};
 async function loadSalesCatalogs(){
- const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+ const headers={apikey:SUPABASE_PUBLISHABLE_KEY};if(authToken)headers.Authorization='Bearer '+authToken;
  const requests=[['original/departments','reportDepartment','Todos'],['original/families','reportFamily','Todas'],['original/products','reportCode','Todos']];
  for(const [path,id,allLabel] of requests){
   const select=$(id);if(!select||select.dataset.loaded==='1')continue;
@@ -439,7 +440,7 @@ async function loadSalesChart(){
  $('salesChartLegend').textContent='';
  try{
   await loadSalesCatalogs();
-  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+  const headers={apikey:SUPABASE_PUBLISHABLE_KEY};if(authToken)headers.Authorization='Bearer '+authToken;
   const results=await Promise.all(groups.map(async group=>{
    const params=new URLSearchParams({group_by:group,limit:'100000'});
    if(reportFilters.date_from)params.set('date_from',reportFilters.date_from);
@@ -484,7 +485,7 @@ async function saveSalesReportPdf(){
   if(reportFilters.department_id)params.set('department_id',String(reportFilters.department_id));
   if(reportFilters.family_id)params.set('family_id',String(reportFilters.family_id));
   if(reportFilters.code)params.set('code',String(reportFilters.code));
-  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
+  const headers={apikey:SUPABASE_PUBLISHABLE_KEY};if(authToken)headers.Authorization='Bearer '+authToken;
   const response=await fetch(apiUrl('original/reports/ventas-pdf?'+params.toString()),{headers,cache:'no-store'});
   if(!response.ok){let message='HTTP '+response.status;try{const body=await response.json();message=body.detail||message}catch(_){}throw new Error(message)}
   const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -1146,7 +1147,7 @@ async function postDocument(type,id){
 function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
 function refreshCurrent(){if(currentModule)loadTable();else init()}
 function showHome(){$('modulePanel').style.display='none';$('homePanel').style.display='block';currentModule=null;currentTable=null}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);safeLocalSet('cs240_offline_session_active','1');$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);safeLocalSet('cs240_offline_session_active','1');$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_business_id');safeLocalRemove('cs240_last_business_id');safeLocalRemove('cs240_offline_session_active');$('logoutButton').style.display='none';$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
@@ -1284,7 +1285,7 @@ startAutomaticRestore();
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const msg=s=>$('cs240PcMessage').textContent=s||'';
  const call=async(path,opts={})=>{
-  const headers={...(opts.headers||{})};
+  const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(opts.headers||{})};
   if(token)headers.Authorization='Bearer '+token;
   if(opts.body)headers['Content-Type']='application/json';
   const response=await fetch(apiUrl('platform/'+path),{...opts,headers});
@@ -1333,14 +1334,14 @@ startAutomaticRestore();
   const old=token;token='';sessionStorage.removeItem('cs240_platform_admin_token');
   $('cs240PcApp').hidden=true;$('cs240PcLogin').hidden=false;
   if(notify)msg('Sesión administrativa cerrada.');
-  if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{Authorization:'Bearer '+old}}).catch(()=>{});
+  if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{'apikey':SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+old}}).catch(()=>{});
  }
  $('cs240PlatformLauncher').addEventListener('click',()=>{root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}});
  $('cs240PcClose').addEventListener('click',()=>root.style.display='none');
  $('cs240PcLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();msg('Validando credenciales…');
   try{
-   const r=await fetch(apiUrl('platform/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
+   const r=await fetch(apiUrl('platform/login'),{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
    const d=await r.json();if(!r.ok||!d.access_token)throw new Error(d.detail||'Acceso denegado');
    token=d.access_token;sessionStorage.setItem('cs240_platform_admin_token',token);
    $('cs240PcPass').value='';$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;await load();
