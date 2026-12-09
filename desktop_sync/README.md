@@ -1,6 +1,6 @@
 # Control System 240 — Instalador de escritorio para Windows
 
-**Versión del sincronizador: 0.2.0.** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
+**Versión del sincronizador: 0.3.0.** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
 
 El instalador configura un sincronizador complementario para OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
@@ -8,10 +8,11 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 
 1. Descarga `ControlSystem240-Setup.exe` desde la sección **Releases** del repositorio.
 2. Ejecuta el instalador. No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
-3. En el asistente de configuración, selecciona el `data.CAB` real de OptimaVentas.
-4. Introduce la licencia de instalación cuando se solicite. Se verifica por HTTPS contra Supabase; no se guarda en el equipo ni se incluye en el ejecutable. La nube devuelve un token de activación aleatorio, limitado a 365 días.
-5. Desde la aplicación web, entra en el negocio correcto, pulsa **Vincular escritorio** y genera un token de sincronización. Introdúcelo cuando lo solicite el asistente. La activación y el token del negocio se cifran juntos con Windows DPAPI. En la primera sincronización, la activación queda vinculada a ese negocio y no puede utilizarse con otro.
-6. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
+3. Introduce únicamente la licencia general. El servidor la verifica por HTTPS; no se guarda en el equipo ni se incluye en el ejecutable.
+4. Elige **Añadir a una cadena existente** buscando en la lista, o pulsa **Crear nueva cadena**. Crear una cadena solicita su nombre y su contraseña; añadir una existente solo requiere seleccionarla.
+5. Introduce el nombre del negocio y su contraseña local. No se solicita usuario, correo ni token. El servidor crea el negocio, genera su identidad de acceso y el token de sincronización, y registra la ruta privada `businesses/<business_id>/data.CAB`.
+6. Selecciona el `data.CAB` original de OptimaVentas. El agente guarda la configuración cifrada con Windows DPAPI y comienza automáticamente la primera sincronización. No hay que copiar ni pegar tokens.
+7. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
 7. En el menú Inicio quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
@@ -22,7 +23,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 - El sincronizador exige acceso exclusivo, ausencia de archivos de bloqueo Jet/ACE, 15 segundos de estabilidad y una copia temporal verificada mediante SHA-256.
 - Si OptimaVentas está abierto, el archivo cambia, la red falla o el servidor rechaza la carga, no borra datos y vuelve a intentarlo.
 - El token del negocio y el token de activación se cifran con DPAPI en el perfil Windows; no se comparten entre usuarios de Windows.
-- La contraseña de licencia solo se introduce durante el asistente, se verifica en la nube y nunca se persiste. Supabase Vault la almacena cifrada; la base de datos solo guarda hashes de los tokens de activación.
+- La licencia general solo se introduce durante el asistente y se verifica en la nube. No se persiste. La contraseña de cadena se guarda como hash en Supabase y la contraseña local del negocio se guarda como hash en `cs240_private.user_credentials`.
 - Cada activación se vincula al primer negocio sincronizado, vence a los 365 días y puede revocarse directamente en Supabase.
 - El actualizador solo descarga el instalador adjunto a una Release oficial de este repositorio. Si GitHub publica el digest SHA-256 del activo, lo comprueba antes de ejecutarlo.
 - El registro del actualizador se guarda en `%LOCALAPPDATA%\ControlSystem240\updater.log`.
@@ -38,4 +39,4 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 
 ## Alcance de esta versión
 
-El instalador automatiza la instalación, las tareas de Windows y las actualizaciones del sincronizador. El agente programado corre en segundo plano; el usuario puede forzar una sincronización o reconfigurar el token desde los accesos del menú Inicio. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
+El instalador automatiza el alta de cadena/negocio, la emisión del token, la instalación, las tareas de Windows y las actualizaciones del sincronizador. El agente programado corre en segundo plano y sincroniza el negocio creado. No es un reemplazo de OptimaVentas ni una migración de su interfaz WinForms. La sincronización debe validarse con la instalación real de Jet/ACE y el archivo CAB del usuario cuando el PC esté disponible.
