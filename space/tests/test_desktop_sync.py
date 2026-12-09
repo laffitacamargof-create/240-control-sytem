@@ -326,3 +326,60 @@ def test_sync_endpoint_rejects_missing_cloud_install_activation_before_rpc(monke
     assert "licencia" in response.json()["detail"].lower()
     assert calls == []
 
+
+
+def test_installer_provisioning_uses_only_verified_activation_and_creates_chain_then_business(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    calls = []
+    chain_id = str(uuid.uuid4())
+    business_id = str(uuid.uuid4())
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append((name, payload, session_token))
+        assert payload["p_activation_token"] == "cloud-verified-license"
+        if name == "cs240_desktop_list_chains":
+            return {"success": True, "chains": [{"id": chain_id, "name": "Cadena Norte"}]}
+        if name == "cs240_desktop_create_chain":
+            assert payload["p_name"] == "Cadena Nueva"
+            assert payload["p_password"] == "chain-password"
+            return {"success": True, "chain_id": chain_id, "chain_name": "Cadena Nueva"}
+        if name == "cs240_desktop_create_business":
+            assert payload["p_chain_id"] == chain_id
+            assert payload["p_name"] == "Tienda Central"
+            assert payload["p_local_password"] == "local-business-password"
+            return {"success": True, "business_id": business_id, "sync_token": "server-generated-token"}
+        raise AssertionError(f"Unexpected RPC: {name}")
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    headers = {"X-CS240-Install-Activation": "cloud-verified-license"}
+
+    with TestClient(main.app) as client:
+        chains = client.get("/api/desktop/provision/chains", headers=headers)
+        created_chain = client.post(
+            "/api/desktop/provision/chains", headers=headers,
+            json={"name": "Cadena Nueva", "password": "chain-password"}
+        )
+        created_business = client.post(
+            "/api/desktop/provision/business", headers=headers,
+            json={"chain_id": chain_id, "name": "Tienda Central", "local_password": "local-business-password"}
+        )
+
+    assert chains.status_code == 200, chains.text
+    assert chains.json()["chains"][0]["name"] == "Cadena Norte"
+    assert created_chain.status_code == 200, created_chain.text
+    assert created_business.status_code == 200, created_business.text
+    assert created_business.json()["sync_token"] == "server-generated-token"
+    assert [call[0] for call in calls] == [
+        "cs240_desktop_list_chains", "cs240_desktop_create_chain", "cs240_desktop_create_business"
+    ]
+    assert all(call[2] is None for call in calls)
+
+
+def test_installer_provisioning_rejects_missing_license_before_rpc(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    calls = []
+    monkeypatch.setattr(main, "supabase_rpc", lambda *args, **kwargs: calls.append(args))
+    with TestClient(main.app) as client:
+        response = client.get("/api/desktop/provision/chains")
+    assert response.status_code == 401
+    assert calls == []
