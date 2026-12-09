@@ -1836,8 +1836,11 @@ startAutomaticRestore();
   const b=e.target.closest('[data-ai-revoke]');if(!b)return;
   const id=b.dataset.aiRevoke;if(!id||!confirm('¿Revocar esta conexión de IA? Las consultas nuevas dejarán de estar autorizadas.'))return;
   b.disabled=true;
-  try{await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});status('Autorización revocada.');await loadTokens()}
-  catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
+  try{
+   const result=await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});
+   if(result?.success!==true)throw new Error('El servidor no confirmó la revocación. La conexión puede estar ya revocada o no pertenecer al negocio activo.');
+   status('Autorización revocada.');await loadTokens();
+  }catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
  });
 })();
 </script>
