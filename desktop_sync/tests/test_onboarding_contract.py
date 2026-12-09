@@ -20,3 +20,15 @@ def test_onboarding_never_persists_platform_password_or_license():
     assert 'self.password.set("")' in source
     assert 'self.license.set("")' in source
     assert '"manager_password_hash": digest' in source
+
+
+
+def test_onboarding_uses_exponential_retry_with_a_hard_cap():
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from sync_client import next_retry_delay
+
+    assert next_retry_delay(30, 30) == 60
+    assert next_retry_delay(60, 30) == 120
+    assert next_retry_delay(900, 30) == 900
+    assert next_retry_delay(5, 30) == 30

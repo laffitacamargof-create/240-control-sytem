@@ -114,14 +114,18 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     snapshot = path.with_name(path.name + ".sync-snapshot")
     # Copy only after exclusive availability and a stable metadata interval.
     import shutil
-    shutil.copy2(path, snapshot)
-    if snapshot.stat().st_size != second.st_size:
+    try:
+        shutil.copy2(path, snapshot)
+        if snapshot.stat().st_size != second.st_size:
+            snapshot.unlink(missing_ok=True)
+            return None
+        if sha256_file(path) != sha256_file(snapshot):
+            snapshot.unlink(missing_ok=True)
+            return None
+        return snapshot
+    except Exception:
         snapshot.unlink(missing_ok=True)
-        return None
-    if sha256_file(path) != sha256_file(snapshot):
-        snapshot.unlink(missing_ok=True)
-        return None
-    return snapshot
+        raise
 
 
 def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> dict:
@@ -148,6 +152,12 @@ def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> 
     return result
 
 
+def next_retry_delay(current_delay: int, base_delay: int, max_delay: int = 900) -> int:
+    """Exponential retry delay, bounded between the poll interval and 15 minutes."""
+    base = max(10, min(max_delay, int(base_delay)))
+    return min(max_delay, max(base, int(current_delay) * 2))
+
+
 def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
@@ -157,9 +167,12 @@ def run(args) -> None:
         raise RuntimeError("Falta el comprobante de activación. Reconfigura este equipo.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
+    base_interval = max(10, min(900, int(args.interval)))
+    retry_delay = base_interval
     logging.info("Vigilando %s", cab)
     while True:
         snapshot = None
+        failed = False
         try:
             snapshot = stable_closed_snapshot(cab)
             if snapshot is None:
@@ -177,13 +190,15 @@ def run(args) -> None:
                         result.get("sync_version", "?"), digest
                     )
         except Exception:
+            failed = True
             logging.exception("Falló la sincronización; se reintentará sin borrar datos.")
         finally:
             if snapshot is not None:
                 snapshot.unlink(missing_ok=True)
         if args.once:
             return
-        time.sleep(max(10, args.interval))
+        retry_delay = next_retry_delay(retry_delay, base_interval) if failed else base_interval
+        time.sleep(retry_delay)
 
 
 def main() -> int:

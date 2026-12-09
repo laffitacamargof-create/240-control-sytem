@@ -959,6 +959,7 @@ async def desktop_sync(request: Request):
     staging_dir.mkdir(parents=True, exist_ok=True)
     cab_path = staging_dir / (secrets.token_hex(12) + ".CAB")
     staging_db = staging_dir / (secrets.token_hex(12) + ".sqlite3")
+    verify_dir = None
     cab_path.write_bytes(body)
     try:
         info = inspect_access(cab_path)
@@ -974,7 +975,7 @@ async def desktop_sync(request: Request):
         finally:
             _REQUEST_DB_PATH.reset(context_token)
 
-        from huggingface_hub import HfApi
+        from huggingface_hub import HfApi, hf_hub_download
         api = HfApi(token=hf_token)
         path_in_repo = f"businesses/{business_id}/data.CAB"
         api.upload_file(path_or_fileobj=str(cab_path), path_in_repo=path_in_repo,
@@ -982,6 +983,26 @@ async def desktop_sync(request: Request):
                         commit_message=f"Sync data.CAB for business {business_id}")
         if not api.file_exists(repo_id=repo_id, repo_type="dataset", filename=path_in_repo):
             raise HTTPException(502, "No se pudo verificar el data.CAB en el repositorio privado.")
+
+        # Download the committed revision and verify its bytes before changing
+        # the authoritative Supabase version metadata. HF commits preserve the
+        # previous revision, so a failed verification never discards old data.
+        verify_dir = staging_dir / ("verify-" + secrets.token_hex(8))
+        verify_dir.mkdir(parents=True, exist_ok=True)
+        remote_cab = Path(hf_hub_download(
+            repo_id=repo_id,
+            repo_type="dataset",
+            filename=path_in_repo,
+            token=hf_token,
+            force_download=True,
+            local_dir=str(verify_dir)
+        ))
+        remote_digest = hashlib.sha256()
+        with remote_cab.open("rb") as remote_stream:
+            for chunk in iter(lambda: remote_stream.read(1024 * 1024), b""):
+                remote_digest.update(chunk)
+        if remote_cab.stat().st_size != info["size_bytes"] or remote_digest.hexdigest() != info["sha256"]:
+            raise HTTPException(502, "La copia publicada en la nube no coincide con el SHA-256 local; se conserva la versión registrada anterior.")
 
         registered = supabase_rpc("cs240_register_business_database", {
             "p_sync_token": sync_token,
@@ -1012,6 +1033,9 @@ async def desktop_sync(request: Request):
                 path.unlink(missing_ok=True)
             except Exception:
                 pass
+        if verify_dir is not None:
+            import shutil
+            shutil.rmtree(verify_dir, ignore_errors=True)
 
 class ProductIn(BaseModel):
     code: str | None = None

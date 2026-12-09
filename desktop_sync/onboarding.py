@@ -164,6 +164,7 @@ class Onboarding:
                 raise RuntimeError("El servidor no confirmó el alta y la vinculación completa.")
 
             salt, digest = password_hash(local_password)
+            business_login_username = str(result.get("login_username") or "")
             config = {
                 "cab": str(cab),
                 "endpoint": sync_client.DEFAULT_ENDPOINT,
@@ -173,7 +174,8 @@ class Onboarding:
                 "manager_password_salt": salt,
                 "manager_password_hash": digest,
                 "business_id": str(result["business_id"]),
-                "chain_id": str(result["chain_id"])
+                "chain_id": str(result["chain_id"]),
+                "business_login_username": business_login_username
             }
             sync_client.save_config(config)
             self.password.set("")
@@ -181,10 +183,10 @@ class Onboarding:
             self.local_password.set("")
             self.local_confirm.set("")
             self.session = None
-            self.status.set("Alta remota confirmada. Token y configuración protegidos con DPAPI.")
+            self.status.set("Alta remota confirmada. Usuario del negocio: " + (business_login_username or "pendiente"))
             messagebox.showinfo(
                 "240 Control System",
-                "El servidor verificó el acceso, confirmó la cadena y el negocio, vinculó esta instalación y emitió el token de sincronización. La configuración quedó protegida con DPAPI. Ya puedes pulsar Instalar."
+                "El servidor verificó el acceso, confirmó la cadena y el negocio, vinculó esta instalación y emitió el token de sincronización.\n\nUsuario de acceso del negocio: " + (business_login_username or "consulta al administrador") + "\nLa contraseña de acceso del negocio corresponde a la credencial verificada en la plataforma; no se guarda en este equipo.\n\nLa configuración local quedó protegida con DPAPI. Ya puedes pulsar Instalar."
             )
             self.completed = True
             self.root.destroy()
