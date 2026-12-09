@@ -15,7 +15,7 @@ El instalador configura un sincronizador complementario para OptimaVentas. No re
 7. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
-7. En el menú Inicio quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
+7. En el menú Inicio quedan accesos para **Cambiar base local**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
 
 ## Seguridad y comportamiento
 
