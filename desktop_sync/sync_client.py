@@ -131,6 +131,10 @@ def stable_closed_snapshot(path: Path) -> Path | None:
 
 
 def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> dict:
+    if not str(activation_token or "").strip():
+        raise RuntimeError("Falta el token de activación. Ejecuta de nuevo la configuración --setup.")
+    if not str(token or "").strip():
+        raise RuntimeError("Falta el token de sincronización del negocio.")
     expected_sha256 = sha256_file(snapshot)
     expected_size = snapshot.stat().st_size
     with snapshot.open("rb") as stream:
