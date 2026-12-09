@@ -5,6 +5,8 @@ from app import main
 
 def test_desktop_sync_rejects_missing_install_activation(monkeypatch):
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setenv("CS240_HF_DATA_TOKEN", "test-hf-token")
+    monkeypatch.setenv("CS240_DATA_REPO_ID", "test/repo")
     calls = []
 
     def fake_rpc(function_name, payload, session_token=None):
