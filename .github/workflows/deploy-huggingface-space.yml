@@ -178,6 +178,8 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           ELTOQUE_API_TOKEN: ${{ secrets.ELTOQUE_API_TOKEN }}
           CS240_GENERAL_LICENSE: ${{ secrets.CS240_GENERAL_LICENSE }}
+          CS240_HF_DATA_TOKEN: ${{ secrets.CS240_HF_DATA_TOKEN }}
+          CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
           HF_SPACE_ID: francilaffita1027/controlsystem240
         run: |
           python - <<'PY'
@@ -187,6 +189,11 @@ jobs:
           space_id = os.environ["HF_SPACE_ID"]
           api = HfApi(token=token)
           configured = []
+          data_token = os.environ.get("CS240_HF_DATA_TOKEN", "").strip() or token
+          data_repo_id = os.environ.get("CS240_DATA_REPO_ID", "").strip() or "francilaffita1027/240-control-system-data"
+          api.add_space_secret(repo_id=space_id, key="CS240_HF_DATA_TOKEN", value=data_token, token=token)
+          api.add_space_variable(repo_id=space_id, key="CS240_DATA_REPO_ID", value=data_repo_id, token=token)
+          configured.extend(["CS240_HF_DATA_TOKEN", "CS240_DATA_REPO_ID"])
           for key in ("ELTOQUE_API_TOKEN", "CS240_GENERAL_LICENSE"):
               value = os.environ.get(key, "").strip()
               if value:
