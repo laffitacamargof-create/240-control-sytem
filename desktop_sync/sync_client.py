@@ -17,6 +17,11 @@ from pathlib import Path
 
 import requests
 
+try:
+    from .writer_guard import legacy_process_running, new_writer_active
+except ImportError:
+    from writer_guard import legacy_process_running, new_writer_active
+
 APP_NAME = "ControlSystem240"
 APP_VERSION = "0.3.0"
 
@@ -108,12 +113,16 @@ def access_lock_present(path: Path) -> bool:
 def stable_closed_snapshot(path: Path) -> Path | None:
     if not path.is_file() or path.stat().st_size < 1024 or path.stat().st_size > MAX_BYTES:
         return None
+    if legacy_process_running() or new_writer_active():
+        return None
     if access_lock_present(path) or not is_exclusively_available(path):
         return None
     first = path.stat()
     time.sleep(STABLE_SECONDS)
     second = path.stat()
     if (first.st_size, first.st_mtime_ns) != (second.st_size, second.st_mtime_ns):
+        return None
+    if legacy_process_running() or new_writer_active():
         return None
     if access_lock_present(path) or not is_exclusively_available(path):
         return None
