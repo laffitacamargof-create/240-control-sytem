@@ -412,7 +412,7 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>240 CONTROL SYSTEM · Control de Acceso</span></div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>240 CONTROL SYSTEM · Control de Acceso</span></div><form class="loginbody" id="loginForm"><div class="muted">Para abrir una cadena, introduzca el nombre de la cadena y su contraseña. Para entrar directamente a un negocio, use el nombre del negocio y su contraseña local.</div><label for="loginUser">Nombre de cadena o negocio</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><button type="button" class="btn" id="recoverLocalPassword">Olvidé la contraseña local</button><div class="loginerror" id="loginError"></div></form></div></div>
 <div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>Seleccione el negocio</span></div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -1135,6 +1135,31 @@ function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)off
 function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
 function showHome(){currentModule=null;applySectionTheme();$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';currentTable=null}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
+$('recoverLocalPassword').addEventListener('click',async()=>{
+  const businessName=$('loginUser').value.trim();
+  if(!businessName){$('loginError').textContent='Escribe primero el nombre exacto del negocio.';return}
+  const license=window.prompt('Introduce la licencia general para recuperar la contraseña local:');
+  if(!license)return;
+  const newPassword=window.prompt('Introduce la nueva contraseña local del negocio (mínimo 8 caracteres):');
+  if(!newPassword||newPassword.length<8){$('loginError').textContent='La nueva contraseña debe tener al menos 8 caracteres.';return}
+  $('loginError').textContent='Verificando licencia general…';
+  try{
+   const activationResponse=await fetch(API_GATEWAY+'?path='+encodeURIComponent('/api/desktop/license/activate'),{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({license})
+   });
+   const activation=await activationResponse.json();
+   if(!activationResponse.ok||!activation.success||!activation.activation_token)throw new Error(activation.detail||'La licencia general no fue aceptada.');
+   $('loginError').textContent='Actualizando la contraseña local…';
+   const recoveryResponse=await fetch(apiUrl('desktop/provision/recover-password'),{
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CS240-Install-Activation':activation.activation_token},
+    body:JSON.stringify({business_name:businessName,new_password:newPassword})
+   });
+   const recovery=await recoveryResponse.json();
+   if(!recoveryResponse.ok||!recovery.success)throw new Error(recovery.detail||'No se pudo recuperar la contraseña local.');
+   $('loginError').textContent='Contraseña local actualizada. Ya puedes iniciar sesión con el nombre del negocio y la nueva contraseña.';
+  }catch(error){$('loginError').textContent=error.message}
+});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
