@@ -80,6 +80,7 @@ Deno.serve(async (req: Request) => {
   const isInstallerProvisioning = [
     "/api/desktop/provision/chains",
     "/api/desktop/provision/business",
+    "/api/desktop/provision/recover-password",
   ].includes(cleanPath) && ["GET","POST"].includes(method);
   if (isInstallerProvisioning && !req.headers.get("X-CS240-Install-Activation")) {
     return json({ detail: "Se requiere una licencia de instalación verificada." }, 401);
