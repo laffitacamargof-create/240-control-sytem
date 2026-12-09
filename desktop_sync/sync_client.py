@@ -183,27 +183,22 @@ def activate_license(license_value: str, endpoint: str = DEFAULT_LICENSE_ENDPOIN
 
 
 def setup(args) -> None:
-    cab = Path(args.cab).expanduser().resolve()
+    # The wizard asks only for the general cloud license, then guides chain
+    # selection/creation and business creation. Sync credentials are provisioned
+    # by the server and never copied or typed by the installer user.
+    from setup_wizard import run_setup_wizard
+    license_endpoint = getattr(args, "license_endpoint", None) or DEFAULT_LICENSE_ENDPOINT
+    config = run_setup_wizard(license_endpoint, activate_license)
+    if args.endpoint:
+        config["endpoint"] = args.endpoint
+    cab = Path(config["cab"]).expanduser().resolve()
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo: {cab}")
-    endpoint = args.endpoint or DEFAULT_ENDPOINT
-    license_endpoint = getattr(args, "license_endpoint", None) or DEFAULT_LICENSE_ENDPOINT
-    license_value = getpass.getpass("Licencia de instalación (se verifica en la nube y no se guarda): ").strip()
-    if not license_value:
-        raise RuntimeError("Debes introducir la licencia de instalación.")
-    activation_token = activate_license(license_value, license_endpoint)
-    del license_value
-    print("Licencia verificada. Esta instalación queda autorizada por la nube.")
-    token = getpass.getpass("Token de sincronización del negocio (no se mostrará): ").strip()
-    if len(token) < 32:
-        raise RuntimeError("El token de sincronización no tiene el formato esperado.")
-    save_config({
-        "cab": str(cab), "endpoint": endpoint, "token": token,
-        "activation_token": activation_token, "last_sha256": ""
-    })
-    print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
-    print(f"Archivo vigilado: {cab}")
-    print("No se modificará ni reemplazará data.CAB.")
+    save_config(config)
+    print("Alta de cadena y negocio completada. Token de sincronización guardado cifrado con DPAPI.")
+    print(f"Base vigilada: {cab}")
+    print("La primera sincronización comenzará automáticamente al iniciar el agente.")
+    print("OptimaVentas conserva el control de escritura de data.CAB.")
 
 
 def run(args) -> None:
