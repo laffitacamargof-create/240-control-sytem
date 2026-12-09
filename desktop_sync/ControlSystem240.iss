@@ -26,6 +26,7 @@ RestartApplications=no
 [Files]
 Source: "..\dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\ControlSystem240Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\ControlSystem240Onboarding.exe"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "update.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "run-sync.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -41,6 +42,26 @@ Name: "{userprograms}\240 Control System\Buscar actualizaciones"; Filename: "{sy
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
+
+[Code]
+function InitializeSetup(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := True;
+  if WizardSilent then Exit;
+  try
+    ExtractTemporaryFile('ControlSystem240Onboarding.exe');
+    if not Exec(ExpandConstant('{tmp}\ControlSystem240Onboarding.exe'), '', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+      Result := False
+    else
+      Result := ResultCode = 0;
+  except
+    Result := False;
+  end;
+  if not Result then
+    MsgBox('No se completó la verificación del servidor. No se instalará el programa.', mbError, MB_OK);
+end;
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden

@@ -7,7 +7,6 @@ The original OptimaVentas application remains the only local database writer.
 from __future__ import annotations
 
 import argparse
-import getpass
 import hashlib
 import json
 import logging
@@ -125,7 +124,7 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     return snapshot
 
 
-def upload(endpoint: str, token: str, snapshot: Path, license_key: str) -> dict:
+def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> dict:
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
@@ -134,7 +133,7 @@ def upload(endpoint: str, token: str, snapshot: Path, license_key: str) -> dict:
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
-                "X-CS240-License": license_key,
+                "X-CS240-Activation": activation_token,
             },
             timeout=(20, 900),
         )
@@ -149,31 +148,13 @@ def upload(endpoint: str, token: str, snapshot: Path, license_key: str) -> dict:
     return result
 
 
-def setup(args) -> None:
-    cab = Path(args.cab).expanduser().resolve()
-    if not cab.is_file():
-        raise RuntimeError(f"No se encontró el archivo: {cab}")
-    endpoint = args.endpoint or DEFAULT_ENDPOINT
-    token = getpass.getpass("Token de sincronización (no se mostrará): ").strip()
-    if len(token) < 32:
-        raise RuntimeError("El token no tiene el formato esperado.")
-    license_key = getpass.getpass("Licencia general 240 Control System (no se mostrará): ").strip()
-    if len(license_key) < 8:
-        raise RuntimeError("La licencia no tiene el formato esperado.")
-    save_config({"cab": str(cab), "endpoint": endpoint, "token": token,
-                 "license_key": license_key, "last_sha256": ""})
-    print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
-    print(f"Archivo vigilado: {cab}")
-    print("No se modificará ni reemplazará data.CAB.")
-
-
 def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
     endpoint = config["endpoint"]
-    license_key = str(config.get("license_key") or "")
-    if len(license_key) < 8:
-        raise RuntimeError("Falta la licencia general. Ejecuta Reconfigurar sincronización para activarla.")
+    activation_token = str(config.get("activation_token") or "")
+    if len(activation_token) < 32:
+        raise RuntimeError("Falta el comprobante de activación. Reconfigura este equipo.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
     logging.info("Vigilando %s", cab)
@@ -188,7 +169,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], snapshot, license_key)
+                    result = upload(endpoint, config["token"], snapshot, activation_token)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(
@@ -207,10 +188,7 @@ def run(args) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincronizador seguro de data.CAB para Windows")
-    parser.add_argument("--setup", action="store_true", help="Configurar CAB, endpoint y token cifrado")
     parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
-    parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
-    parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")
     parser.add_argument("--once", action="store_true", help="Ejecutar una comprobación y salir")
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
@@ -220,10 +198,7 @@ def main() -> int:
     log_path = config_path().parent / "sync.log"
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.StreamHandler(), logging.FileHandler(log_path, encoding="utf-8")])
     try:
-        if args.setup:
-            setup(args)
-        else:
-            run(args)
+        run(args)
         return 0
     except KeyboardInterrupt:
         return 130

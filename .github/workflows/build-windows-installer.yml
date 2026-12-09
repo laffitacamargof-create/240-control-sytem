@@ -5,6 +5,7 @@ on:
     branches:
       - rebuild/activate-tenant-extensions
       - rebuild/sistema-ventas-web-api
+      - feat/desktop-sync-activation-contract
     paths:
       - "desktop_sync/**"
       - "app.ico"
@@ -51,6 +52,10 @@ jobs:
         run: pyinstaller --noconfirm --clean --onefile --icon app.ico --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
       - name: Build Windows desktop manager GUI
         run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Manager --hidden-import win32crypt --hidden-import pywintypes desktop_sync/manager.py
+      - name: Build pre-install onboarding wizard
+        run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Onboarding --hidden-import win32crypt --hidden-import pywintypes --paths desktop_sync desktop_sync/onboarding.py
+      - name: Validate Python sources
+        run: python -m py_compile desktop_sync/onboarding.py desktop_sync/manager.py desktop_sync/sync_client.py
       - name: Write installer version
         shell: pwsh
         run: |

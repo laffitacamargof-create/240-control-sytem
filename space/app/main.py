@@ -405,6 +405,11 @@ class PlatformChainCreateIn(BaseModel):
     business_name: str = Field(min_length=2, max_length=120)
     business_code: str = Field(min_length=3, max_length=40)
 
+class PlatformDesktopSyncTokenIn(BaseModel):
+    business_id: uuid.UUID
+    activation_token: str = Field(min_length=32, max_length=256)
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
 class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
@@ -452,13 +457,19 @@ async def require_original_user(request: Request, call_next):
     if path == "/api/desktop/sync":
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
+        activation_token = request.headers.get("x-cs240-activation", "").strip()
+        if not activation_token:
+            return JSONResponse({"detail":"Falta el comprobante de activación de esta instalación."}, status_code=401)
         try:
-            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {"p_token": bearer})
+            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {
+                "p_token": bearer, "p_activation_token": activation_token
+            })
         except Exception:
-            return JSONResponse({"detail":"No se pudo validar el token de escritorio."}, status_code=503)
+            return JSONResponse({"detail":"No se pudo validar el token de escritorio y su activación."}, status_code=503)
         if not sync_access.get("success"):
-            return JSONResponse({"detail":"Token de escritorio inválido o revocado."}, status_code=401)
+            return JSONResponse({"detail":"Token de escritorio o activación inválidos, vencidos o vinculados a otro negocio."}, status_code=401)
         business_id = str(sync_access["business_id"])
+        request.state.desktop_activation_token = activation_token
         request.state.desktop_sync_token = bearer
         request.state.desktop_sync_business_id = business_id
         _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3")
@@ -785,6 +796,7 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_reset_chain_password": "chain.password_reset",
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
+        "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
     }
     action = action_map.get(function_name)
     audit_result = {"persisted": False}
@@ -855,6 +867,14 @@ def platform_delete_business(business_id: uuid.UUID, request: Request):
 def platform_delete_chain(chain_id: uuid.UUID, request: Request):
     return _platform_call(request, "cs240_platform_delete_chain", {"p_chain_id": str(chain_id)})
 
+@app.post("/api/platform/desktop-sync-token")
+def platform_issue_desktop_sync_token(payload: PlatformDesktopSyncTokenIn, request: Request):
+    return _platform_call(request, "cs240_platform_issue_desktop_sync_token", {
+        "p_business_id": str(payload.business_id),
+        "p_activation_token": payload.activation_token,
+        "p_label": payload.label
+    })
+
 @app.post("/api/platform/password")
 def platform_change_password(payload: PlatformPasswordIn, request: Request):
     return _platform_call(request, "cs240_platform_change_password",
@@ -890,15 +910,8 @@ def _general_license_valid(presented: str, configured: str) -> bool:
 
 @app.post("/api/desktop/sync")
 async def desktop_sync(request: Request):
-    configured_license = os.getenv("CS240_GENERAL_LICENSE", "").strip()
-    require_license = os.getenv("CS240_REQUIRE_GENERAL_LICENSE", "0").strip().lower() in {"1", "true", "yes"}
-    presented_license = request.headers.get("X-CS240-License", "").strip()
-    if require_license and not configured_license:
-        raise HTTPException(503, "La licencia general todavía no está configurada en el servidor.")
-    if configured_license and not _general_license_valid(presented_license, configured_license):
-        raise HTTPException(403, "Licencia general no válida.")
-    if require_license and not presented_license:
-        raise HTTPException(403, "Falta la licencia general del sincronizador.")
+    # General license was verified once by cs240-desktop-activate.
+    # This request is authenticated by the business-scoped sync token and activation token.
     business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
     sync_token = request.state.desktop_sync_token
     body = await request.body()
@@ -940,6 +953,7 @@ async def desktop_sync(request: Request):
 
         registered = supabase_rpc("cs240_register_business_database", {
             "p_sync_token": sync_token,
+            "p_activation_token": request.state.desktop_activation_token,
             "p_sha256": info["sha256"],
             "p_size_bytes": info["size_bytes"]
         })
