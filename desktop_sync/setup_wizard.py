@@ -51,9 +51,6 @@ def _choose_chain(root, chains, activation):
         if not name or len(name.strip())<2:return
         password=simpledialog.askstring("Contraseña de la cadena","Contraseña que protegerá esta cadena:",show="*",parent=win)
         if not password:return
-        confirm=simpledialog.askstring("Confirmar contraseña","Repite la contraseña de la cadena:",show="*",parent=win)
-        if password!=confirm:
-            messagebox.showerror("Contraseña","Las contraseñas no coinciden.",parent=win); return
         try:
             data=_request("/api/desktop/provision/chains",activation,"POST",{"name":name.strip(),"password":password})
             result["chain"]={"id":data["chain_id"],"name":data["chain_name"],"code":data.get("chain_code")}
@@ -85,8 +82,6 @@ def run_setup_wizard(license_endpoint, activate_license):
         if not business_name or len(business_name.strip())<2: raise RuntimeError("Debes introducir el nombre del negocio.")
         local_password=simpledialog.askstring("Contraseña local del negocio","Contraseña local para acceder a este negocio:",show="*",parent=root)
         if not local_password: raise RuntimeError("Debes introducir la contraseña local del negocio.")
-        confirm=simpledialog.askstring("Confirmar contraseña local","Repite la contraseña local:",show="*",parent=root)
-        if local_password!=confirm: raise RuntimeError("Las contraseñas locales no coinciden.")
 
         cab=filedialog.askopenfilename(parent=root,title="Selecciona el data.CAB original de OptimaVentas",
             filetypes=[("Base Access","*.CAB *.mdb"),("Todos los archivos","*.*")])
