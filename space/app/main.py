@@ -410,6 +410,15 @@ class PlatformDesktopSyncTokenIn(BaseModel):
     activation_token: str = Field(min_length=32, max_length=256)
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
+class PlatformDesktopOnboardIn(BaseModel):
+    mode: str = Field(min_length=3, max_length=8)
+    chain_id: uuid.UUID | None = None
+    chain_name: str = Field(default="", max_length=120)
+    business_name: str = Field(min_length=2, max_length=120)
+    business_code: str = Field(min_length=3, max_length=40)
+    activation_token: str = Field(min_length=32, max_length=256)
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
 class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
@@ -457,7 +466,11 @@ async def require_original_user(request: Request, call_next):
     if path == "/api/desktop/sync":
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
-        activation_token = request.headers.get("x-cs240-activation", "").strip()
+        activation_token = (
+            request.headers.get("x-cs240-install-activation")
+            or request.headers.get("x-cs240-activation")
+            or ""
+        ).strip()
         if not activation_token:
             return JSONResponse({"detail":"Falta el comprobante de activación de esta instalación."}, status_code=401)
         try:
@@ -797,14 +810,19 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
         "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
+        "cs240_platform_desktop_onboard": "desktop_sync.onboard",
     }
     action = action_map.get(function_name)
     audit_result = {"persisted": False}
     if action:
         try:
+            audit_params = {
+                key: ("[redacted]" if "token" in key.lower() or "password" in key.lower() else value)
+                for key, value in (params or {}).items()
+            }
             audit_result = write_platform_audit(
                 str(admin.get("admin_id", "")), str(admin.get("username", "")),
-                action, params or {}
+                action, audit_params
             )
         except Exception as audit_error:
             print("Platform audit persistence failed:", str(audit_error)[:240])
@@ -875,6 +893,24 @@ def platform_issue_desktop_sync_token(payload: PlatformDesktopSyncTokenIn, reque
         "p_label": payload.label
     })
 
+@app.post("/api/platform/desktop-onboard")
+def platform_desktop_onboard(payload: PlatformDesktopOnboardIn, request: Request):
+    if payload.mode not in {"existing", "new"}:
+        raise HTTPException(400, "Modo de alta no válido.")
+    if payload.mode == "existing" and payload.chain_id is None:
+        raise HTTPException(400, "Selecciona la cadena existente.")
+    if payload.mode == "new" and len(payload.chain_name.strip()) < 2:
+        raise HTTPException(400, "Escribe el nombre de la cadena nueva.")
+    return _platform_call(request, "cs240_platform_desktop_onboard", {
+        "p_mode": payload.mode,
+        "p_chain_id": str(payload.chain_id) if payload.chain_id else None,
+        "p_chain_name": payload.chain_name.strip(),
+        "p_business_name": payload.business_name.strip(),
+        "p_business_code": payload.business_code.strip(),
+        "p_activation_token": payload.activation_token,
+        "p_label": payload.label
+    })
+
 @app.post("/api/platform/password")
 def platform_change_password(payload: PlatformPasswordIn, request: Request):
     return _platform_call(request, "cs240_platform_change_password",
@@ -927,6 +963,7 @@ async def desktop_sync(request: Request):
     staging_dir.mkdir(parents=True, exist_ok=True)
     cab_path = staging_dir / (secrets.token_hex(12) + ".CAB")
     staging_db = staging_dir / (secrets.token_hex(12) + ".sqlite3")
+    verify_dir = None
     cab_path.write_bytes(body)
     try:
         info = inspect_access(cab_path)
@@ -942,7 +979,7 @@ async def desktop_sync(request: Request):
         finally:
             _REQUEST_DB_PATH.reset(context_token)
 
-        from huggingface_hub import HfApi
+        from huggingface_hub import HfApi, hf_hub_download
         api = HfApi(token=hf_token)
         path_in_repo = f"businesses/{business_id}/data.CAB"
         api.upload_file(path_or_fileobj=str(cab_path), path_in_repo=path_in_repo,
@@ -950,6 +987,26 @@ async def desktop_sync(request: Request):
                         commit_message=f"Sync data.CAB for business {business_id}")
         if not api.file_exists(repo_id=repo_id, repo_type="dataset", filename=path_in_repo):
             raise HTTPException(502, "No se pudo verificar el data.CAB en el repositorio privado.")
+
+        # Download the committed revision and verify its bytes before changing
+        # the authoritative Supabase version metadata. HF commits preserve the
+        # previous revision, so a failed verification never discards old data.
+        verify_dir = staging_dir / ("verify-" + secrets.token_hex(8))
+        verify_dir.mkdir(parents=True, exist_ok=True)
+        remote_cab = Path(hf_hub_download(
+            repo_id=repo_id,
+            repo_type="dataset",
+            filename=path_in_repo,
+            token=hf_token,
+            force_download=True,
+            local_dir=str(verify_dir)
+        ))
+        remote_digest = hashlib.sha256()
+        with remote_cab.open("rb") as remote_stream:
+            for chunk in iter(lambda: remote_stream.read(1024 * 1024), b""):
+                remote_digest.update(chunk)
+        if remote_cab.stat().st_size != info["size_bytes"] or remote_digest.hexdigest() != info["sha256"]:
+            raise HTTPException(502, "La copia publicada en la nube no coincide con el SHA-256 local; se conserva la versión registrada anterior.")
 
         registered = supabase_rpc("cs240_register_business_database", {
             "p_sync_token": sync_token,
@@ -980,6 +1037,9 @@ async def desktop_sync(request: Request):
                 path.unlink(missing_ok=True)
             except Exception:
                 pass
+        if verify_dir is not None:
+            import shutil
+            shutil.rmtree(verify_dir, ignore_errors=True)
 
 class ProductIn(BaseModel):
     code: str | None = None

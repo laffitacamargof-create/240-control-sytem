@@ -6,12 +6,20 @@ on:
       - rebuild/activate-tenant-extensions
       - rebuild/sistema-ventas-web-api
       - feat/desktop-sync-activation-contract
+      - feat/desktop-onboarding-idempotent-provisioning
     paths:
       - "desktop_sync/**"
       - "app.ico"
       - ".github/workflows/build-windows-installer.yml"
     tags:
       - "desktop-v*"
+  pull_request:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "desktop_sync/**"
+      - "app.ico"
+      - ".github/workflows/build-windows-installer.yml"
   workflow_dispatch:
     inputs:
       version:
@@ -38,7 +46,7 @@ jobs:
       - name: Install build dependencies
         run: python -m pip install --upgrade pyinstaller requests pywin32 pytest
       - name: Test single-writer coordination
-        run: python -m pytest -q space/tests/test_writer_guard.py space/tests/test_desktop_sync_snapshot.py
+        run: python -m pytest -q space/tests/test_writer_guard.py space/tests/test_desktop_sync_snapshot.py desktop_sync/tests/test_onboarding_contract.py
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
@@ -55,7 +63,7 @@ jobs:
       - name: Build pre-install onboarding wizard
         run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Onboarding --hidden-import win32crypt --hidden-import pywintypes --paths desktop_sync desktop_sync/onboarding.py
       - name: Validate Python sources
-        run: python -m py_compile desktop_sync/onboarding.py desktop_sync/manager.py desktop_sync/sync_client.py
+        run: python -m py_compile space/app/main.py desktop_sync/onboarding.py desktop_sync/manager.py desktop_sync/sync_client.py
       - name: Write installer version
         shell: pwsh
         run: |
@@ -71,6 +79,30 @@ jobs:
       - name: Smoke-test installed executable and uninstaller
         shell: pwsh
         run: |
+          $smokeCab = Join-Path $env:TEMP "cs240-smoke-data.CAB"
+          [System.IO.File]::WriteAllBytes($smokeCab, [byte[]](1..2048 | ForEach-Object { 65 }))
+          $smokeConfig = @'
+          import json, os
+          from pathlib import Path
+          import win32crypt
+          root = Path(os.environ["LOCALAPPDATA"]) / "ControlSystem240"
+          root.mkdir(parents=True, exist_ok=True)
+          payload = {
+              "cab": str(Path(os.environ["TEMP"]) / "cs240-smoke-data.CAB"),
+              "endpoint": "https://127.0.0.1:9/api/desktop/sync",
+              "token": "a" * 64,
+              "activation_token": "b" * 64,
+              "last_sha256": "",
+              "manager_password_salt": "00" * 16,
+              "manager_password_hash": "00" * 32,
+              "business_id": "00000000-0000-0000-0000-000000000001",
+              "chain_id": "00000000-0000-0000-0000-000000000002"
+          }
+          encrypted = win32crypt.CryptProtectData(json.dumps(payload).encode("utf-8"), "ControlSystem240", None, None, None, 0)
+          (root / "sync-config.dpapi").write_bytes(encrypted)
+          '@
+          $smokeConfig | Set-Content -Path (Join-Path $env:TEMP "cs240-smoke-config.py") -Encoding UTF8
+          python (Join-Path $env:TEMP "cs240-smoke-config.py")
           $setup = (Resolve-Path "dist/setup/ControlSystem240-Setup.exe").Path
           Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
           $root = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"

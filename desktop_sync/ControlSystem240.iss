@@ -49,7 +49,20 @@ var
   ResultCode: Integer;
 begin
   Result := True;
-  if WizardSilent then Exit;
+  if WizardSilent then begin
+    try
+      ExtractTemporaryFile('ControlSystem240Onboarding.exe');
+      if Exec(ExpandConstant('{tmp}\\ControlSystem240Onboarding.exe'), '--validate-config', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        Result := ResultCode = 0
+      else
+        Result := False;
+    except
+      Result := False;
+    end;
+    if not Result then
+      MsgBox('La instalación silenciosa requiere una configuración DPAPI válida, con tokens y contraseña local.', mbError, MB_OK);
+    Exit;
+  end;
   try
     ExtractTemporaryFile('ControlSystem240Onboarding.exe');
     if not Exec(ExpandConstant('{tmp}\ControlSystem240Onboarding.exe'), '', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
