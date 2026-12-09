@@ -796,6 +796,7 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_reset_chain_password": "chain.password_reset",
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
+        "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
     }
     action = action_map.get(function_name)
     audit_result = {"persisted": False}
