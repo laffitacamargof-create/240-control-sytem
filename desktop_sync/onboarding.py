@@ -169,7 +169,7 @@ class Onboarding:
                     self.auth_status.configure(text="Verificación fallida")
                     self.status.set(message)
                     messagebox.showerror("Verificación del servidor", message)
-                    self.finish.configure(state="normal")
+                    self.finish.configure(state="disabled")
                 self.root.after(0, failed)
 
         threading.Thread(target=worker, daemon=True).start()
