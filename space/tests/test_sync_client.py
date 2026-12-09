@@ -90,59 +90,49 @@ def test_sync_upload_rejects_non_json_success_response(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="JSON válida"):
         sync_client.upload("https://sync.example.test", "scoped-token", "activation-token", snapshot)
 
-def test_setup_verifies_cloud_license_and_never_saves_password(monkeypatch, tmp_path):
+def test_setup_uses_guided_wizard_and_saves_only_server_provisioned_credentials(monkeypatch, tmp_path):
     from types import SimpleNamespace
+    from desktop_sync import setup_wizard
 
     cab = tmp_path / "data.CAB"
     cab.write_bytes(b"test CAB placeholder")
-    entered = iter(["license-entered-by-user", "business-sync-token-" + ("b" * 64)])
-    monkeypatch.setattr(sync_client.getpass, "getpass", lambda prompt: next(entered))
-    posted = {}
-
-    def fake_post(endpoint, json, headers, timeout):
-        posted.update({"endpoint": endpoint, "json": json, "headers": headers, "timeout": timeout})
-        return _response({
-            "success": True, "activation_token": "activation-" + ("a" * 64)
-        })
-
-    monkeypatch.setattr(sync_client.requests, "post", fake_post)
+    provisioned = {
+        "cab": str(cab), "endpoint": sync_client.DEFAULT_ENDPOINT,
+        "token": "server-generated-sync-token", "activation_token": "cloud-activation-token",
+        "last_sha256": "", "business_id": "business-123", "chain_id": "chain-456",
+        "business_name": "Tienda Central"
+    }
+    monkeypatch.setattr(setup_wizard, "run_setup_wizard", lambda endpoint, activate: provisioned)
     saved = {}
     monkeypatch.setattr(sync_client, "save_config", lambda config: saved.update(config))
 
-    sync_client.setup(SimpleNamespace(
-        cab=str(cab), endpoint=None, license_endpoint=None
-    ))
+    sync_client.setup(SimpleNamespace(endpoint=None, license_endpoint=None))
 
-    assert posted["endpoint"] == sync_client.DEFAULT_LICENSE_ENDPOINT
-    assert posted["json"] == {"license": "license-entered-by-user"}
-    assert saved["token"] == "business-sync-token-" + ("b" * 64)
-    assert saved["activation_token"] == "activation-" + ("a" * 64)
-    assert "license" not in saved
+    assert saved["token"] == "server-generated-sync-token"
+    assert saved["activation_token"] == "cloud-activation-token"
+    assert saved["business_id"] == "business-123"
+    assert saved["chain_id"] == "chain-456"
     assert saved["cab"] == str(cab.resolve())
+    assert "license" not in saved
+    assert "username" not in saved
+    assert "password" not in saved
 
 
-def test_setup_stops_when_cloud_rejects_license(monkeypatch, tmp_path):
-    from types import SimpleNamespace
+def test_setup_wizard_provision_requests_use_activation_header_and_no_user_credentials(monkeypatch):
+    from desktop_sync import setup_wizard
+    captured = {}
 
-    cab = tmp_path / "data.CAB"
-    cab.write_bytes(b"test CAB placeholder")
-    prompts = []
-    monkeypatch.setattr(
-        sync_client.getpass, "getpass",
-        lambda prompt: prompts.append(prompt) or "incorrect-license"
-    )
-    monkeypatch.setattr(
-        sync_client.requests, "post",
-        lambda *args, **kwargs: _response({}, ok=False, status_code=403)
-    )
-    saved = []
-    monkeypatch.setattr(sync_client, "save_config", lambda config: saved.append(config))
+    def fake_request(method, url, json, headers, timeout):
+        captured.update({"method":method,"url":url,"json":json,"headers":headers})
+        return _response({"success":True,"chains":[]})
 
-    with pytest.raises(RuntimeError, match="no pudo verificarse"):
-        sync_client.setup(SimpleNamespace(cab=str(cab), endpoint=None, license_endpoint=None))
-
-    assert len(prompts) == 1
-    assert saved == []
+    monkeypatch.setattr(setup_wizard.requests, "request", fake_request)
+    result = setup_wizard._request("/api/desktop/provision/chains", "activation-secret")
+    assert result["success"] is True
+    assert captured["method"] == "GET"
+    assert captured["headers"]["X-CS240-Install-Activation"] == "activation-secret"
+    assert "Authorization" not in captured["headers"]
+    assert "username" not in (captured["json"] or {})
 
 
 def test_load_config_rejects_legacy_install_without_cloud_activation(monkeypatch, tmp_path):
