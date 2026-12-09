@@ -477,7 +477,7 @@ async def require_original_user(request: Request, call_next):
         control_plane_exact = {
             "/api/auth/login", "/api/auth/select-business", "/api/auth/logout",
             "/api/platform/login", "/api/platform/password", "/api/platform/logout",
-            "/api/desktop/sync-token", "/api/desktop/sync", "/api/desktop/provision/chains", "/api/desktop/provision/business", "/mcp",
+            "/api/desktop/sync-token", "/api/desktop/sync", "/api/desktop/provision/chains", "/api/desktop/provision/business", "/api/desktop/provision/recover-password", "/mcp",
             "/api/admin/users", "/api/admin/ai-tokens",
             "/api/exchange-rates/trigger",
         }
@@ -900,6 +900,19 @@ def desktop_provision_create_chain(payload: dict, request: Request):
         "p_activation_token": activation,
         "p_name": str(payload.get("name", "")),
         "p_password": str(payload.get("password", "")),
+    })
+    if result.get("error"):
+        raise HTTPException(400, str(result.get("error")))
+    return result
+
+
+@app.post("/api/desktop/provision/recover-password")
+def desktop_provision_recover_password(payload: dict, request: Request):
+    activation = getattr(request.state, "desktop_install_activation", "")
+    result = supabase_rpc("cs240_desktop_recover_business_password", {
+        "p_activation_token": activation,
+        "p_business_name": str(payload.get("business_name", "")),
+        "p_new_password": str(payload.get("new_password", "")),
     })
     if result.get("error"):
         raise HTTPException(400, str(result.get("error")))
