@@ -6,6 +6,7 @@ on:
     branches:
       - rebuild/logica-empresarial-vercel-alternativa
       - work/sincronizacion-cadenas-negocios
+      - integration/240-control-system-release-2026-12-09
     tags:
       - "desktop-v*"
   workflow_dispatch:
@@ -13,7 +14,7 @@ on:
       version:
         description: "Versión a publicar, por ejemplo 0.1.1"
         required: true
-        default: "0.3.0"
+        default: "0.3.1"
         type: string
 
 concurrency:
@@ -47,7 +48,7 @@ jobs:
       - name: Write installer version
         shell: pwsh
         run: |
-          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } else { "0.3.0" }
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } else { "0.3.1" }
           Set-Content -Path dist/version.txt -Value $version -NoNewline
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
@@ -95,7 +96,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-desktop]')
         uses: softprops/action-gh-release@v2
         with:
-          name: Control System 240 ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.3.0') }}
+          name: Control System 240 ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.3.1') }}
           tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.3.0') }}
           target_commitish: ${{ github.sha }}
           overwrite_files: true
