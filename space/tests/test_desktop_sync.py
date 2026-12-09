@@ -16,18 +16,33 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     monkeypatch.setenv("CS240_DATA_REPO_ID", "owner/private-dataset")
     calls = []
 
+    uploaded = {}
+
     class FakeHfApi:
         def __init__(self, token=None):
             assert token == "test-private-dataset-token"
 
         def upload_file(self, **kwargs):
             calls.append(("upload", kwargs["path_in_repo"], kwargs["repo_id"]))
+            uploaded["bytes"] = Path(kwargs["path_or_fileobj"]).read_bytes()
 
         def file_exists(self, **kwargs):
             return True
 
     import huggingface_hub
     monkeypatch.setattr(huggingface_hub, "HfApi", FakeHfApi)
+
+    def fake_hf_hub_download(repo_id, repo_type, filename, token, force_download, local_dir):
+        assert repo_id == "owner/private-dataset"
+        assert repo_type == "dataset"
+        assert token == "test-private-dataset-token"
+        assert force_download is True
+        target = Path(local_dir) / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(uploaded["bytes"])
+        return str(target)
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", fake_hf_hub_download)
 
     def fake_rpc(name, payload, session_token=None):
         if name == "cs240_validate_desktop_sync_token":
