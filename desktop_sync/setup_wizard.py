@@ -1,7 +1,5 @@
 """Interactive, license-only Windows onboarding wizard for 240 Control System."""
 from __future__ import annotations
-import tkinter as tk
-from tkinter import simpledialog, messagebox, filedialog
 import requests
 
 PROVISION_BASE = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path="
@@ -24,6 +22,7 @@ def _request(path, activation, method="GET", payload=None):
     return data
 
 def _choose_chain(root, chains, activation):
+    from tkinter import simpledialog, messagebox
     result={"chain":None}
     win=tk.Toplevel(root); win.title("240 Control System — Cadena"); win.geometry("560x430"); win.transient(root); win.grab_set()
     tk.Label(win,text="Selecciona la cadena del negocio",font=("Segoe UI",14,"bold")).pack(pady=(16,8))
@@ -67,6 +66,8 @@ def _choose_chain(root, chains, activation):
     return result["chain"]
 
 def run_setup_wizard(license_endpoint, activate_license):
+    import tkinter as tk
+    from tkinter import simpledialog, messagebox, filedialog
     root=tk.Tk(); root.withdraw()
     try:
         license_value=simpledialog.askstring("Activar 240 Control System","Introduce la licencia general de instalación:",show="*",parent=root)
