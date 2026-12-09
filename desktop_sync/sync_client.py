@@ -20,7 +20,7 @@ from writer_guard import access_lock_present, legacy_process_running, new_writer
 
 APP_NAME = "ControlSystem240"
 APP_VERSION = "0.1.0"
-SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cs240_public_client_key"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d"
 
 
 def app_version() -> str:
