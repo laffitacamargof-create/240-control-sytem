@@ -13,6 +13,13 @@ on:
       - ".github/workflows/build-windows-installer.yml"
     tags:
       - "desktop-v*"
+  pull_request:
+    branches:
+      - rebuild/sistema-ventas-web-api
+    paths:
+      - "desktop_sync/**"
+      - "app.ico"
+      - ".github/workflows/build-windows-installer.yml"
   workflow_dispatch:
     inputs:
       version:
