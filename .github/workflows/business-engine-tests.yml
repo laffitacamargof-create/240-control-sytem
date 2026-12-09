@@ -5,7 +5,9 @@ on:
   push:
     branches:
       - rebuild/logica-empresarial-vercel-alternativa
+      - integration/240-control-system-release-2026-12-09
       - work/sincronizacion-cadenas-negocios
+      - integration/240-control-system-release-2026-12-09
   pull_request:
     branches:
       - rebuild/logica-empresarial-vercel-alternativa
