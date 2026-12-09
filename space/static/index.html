@@ -1825,7 +1825,7 @@ startAutomaticRestore();
    const jpgBase64=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
    const binary=atob(jpgBase64),jpg=new Uint8Array(binary.length);
    for(let i=0;i<binary.length;i++)jpg[i]=binary.charCodeAt(i);
-   const clean=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/[\\()]/g,'\\</body>');
+   const clean=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/[\\()]/g,character=>'\\'+character);
    const dimension=document.getElementById('salesChartDimension');
    const selected=[...document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked')].map(input=>{
     const label=input.closest('label');return (label?label.textContent:input.value).trim().replace(/\s+/g,' ');
