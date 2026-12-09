@@ -125,16 +125,16 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     return snapshot
 
 
-def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> dict:
+def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> dict:
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
             data=stream,
             headers={
                 "Authorization": "Bearer " + token,
-                "X-CS240-Activation": activation_token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
+                "X-CS240-Activation": activation_token,
             },
             timeout=(20, 900),
         )
@@ -154,7 +154,15 @@ def setup(args) -> None:
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo: {cab}")
     endpoint = args.endpoint or DEFAULT_ENDPOINT
-    raise RuntimeError("El alta debe realizarse con ControlSystem240Onboarding.exe para verificar licencia y acceso de plataforma en el servidor.")
+    token = getpass.getpass("Token de sincronización (no se mostrará): ").strip()
+    if len(token) < 32:
+        raise RuntimeError("El token no tiene el formato esperado.")
+    activation_token = getpass.getpass("Comprobante de activación emitido por el servidor (no se mostrará): ").strip()
+    if len(activation_token) < 32:
+        raise RuntimeError("El comprobante de activación no tiene el formato esperado.")
+    save_config({"cab": str(cab), "endpoint": endpoint, "token": token,
+                 "activation_token": activation_token, "last_sha256": ""})
+    print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
     print(f"Archivo vigilado: {cab}")
     print("No se modificará ni reemplazará data.CAB.")
 
@@ -163,8 +171,9 @@ def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
     endpoint = config["endpoint"]
-    if len(str(config.get("activation_token") or "")) < 32:
-        raise RuntimeError("Falta el comprobante de activación del servidor. Ejecuta el asistente de instalación.")
+    activation_token = str(config.get("activation_token") or "")
+    if len(activation_token) < 32:
+        raise RuntimeError("Falta el comprobante de activación. Reconfigura este equipo.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
     logging.info("Vigilando %s", cab)
@@ -179,7 +188,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], config["activation_token"], snapshot)
+                    result = upload(endpoint, config["token"], snapshot, activation_token)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(

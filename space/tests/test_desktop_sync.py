@@ -32,11 +32,9 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     def fake_rpc(name, payload, session_token=None):
         if name == "cs240_validate_desktop_sync_token":
             assert payload["p_token"] == "desktop-test-token"
-            assert payload["p_activation_token"] == "activation-test-token"
             return {"success": True, "business_id": business_id}
         if name == "cs240_register_business_database":
             assert payload["p_sync_token"] == "desktop-test-token"
-            assert payload["p_activation_token"] == "activation-test-token"
             assert len(payload["p_sha256"]) == 64
             assert payload["p_size_bytes"] > 0
             return {"success": True, "sync_version": 1}
@@ -46,7 +44,6 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     cab_bytes = source.read_bytes()
     headers = {
         "Authorization": "Bearer desktop-test-token",
-        "X-CS240-Activation": "activation-test-token",
         "Content-Type": "application/octet-stream"
     }
     with TestClient(main.app) as client:

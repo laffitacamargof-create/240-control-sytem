@@ -8,7 +8,7 @@ import webbrowser
 from pathlib import Path
 from types import SimpleNamespace
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 import sync_client
 
@@ -28,9 +28,6 @@ class DesktopManager:
             self.old_config = sync_client.load_config()
         except Exception:
             self.old_config = {}
-        if not self._authenticate_local_admin():
-            self.root.destroy()
-            return
         self._build()
         self._load_fields()
         log_path = sync_client.config_path().parent / "sync.log"
@@ -40,28 +37,6 @@ class DesktopManager:
             format="%(asctime)s %(levelname)s %(message)s",
             handlers=[logging.FileHandler(log_path, encoding="utf-8")],
         )
-
-    def _authenticate_local_admin(self):
-        password_hash = str(self.old_config.get("manager_password_hash") or "")
-        if not password_hash:
-            messagebox.showerror("240 Control System", "No existe contraseña local de administrador. Repite el asistente de instalación.")
-            return False
-        entered = simpledialog.askstring("Acceso local", "Contraseña local del administrador:", show="*", parent=self.root)
-        if entered is None:
-            return False
-        try:
-            import hashlib
-            scheme, rounds, salt_hex, digest_hex = password_hash.split("$", 3)
-            if scheme != "pbkdf2_sha256":
-                raise ValueError("scheme")
-            actual = hashlib.pbkdf2_hmac("sha256", entered.encode("utf-8"), bytes.fromhex(salt_hex), int(rounds)).hex()
-            if not __import__("hmac").compare_digest(actual, digest_hex):
-                messagebox.showerror("Acceso denegado", "La contraseña local no es correcta.")
-                return False
-            return True
-        except Exception:
-            messagebox.showerror("Acceso denegado", "No se pudo validar la contraseña local.")
-            return False
 
     def _build(self):
         outer = ttk.Frame(self.root, padding=18)
@@ -83,8 +58,11 @@ class DesktopManager:
         self.optima = tk.StringVar()
         self._field(box, "Archivo data.CAB", self.cab, 0, browse=True)
         self._field(box, "Endpoint HTTPS", self.endpoint, 1)
-        self._field(box, "OptimaVentas.exe (opcional)", self.optima, 2, browse_exe=True)
-        ttk.Label(box, text="Las credenciales de sincronización fueron emitidas por el servidor y permanecen cifradas. Para cambiar negocio, cadena o conexión usa Reconfigurar sincronización.", foreground="#526579", wraplength=690).grid(row=3, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        self._field(box, "Token de sincronización", self.token, 2, secret=True)
+        self._field(box, "Licencia general", self.license, 3, secret=True)
+        self._field(box, "Contraseña Access (opcional)", self.access_password, 4, secret=True)
+        self._field(box, "OptimaVentas.exe (opcional)", self.optima, 5, browse_exe=True)
+        ttk.Label(box, text="Los campos secretos quedan cifrados con DPAPI en esta cuenta de Windows. Déjalos vacíos para conservar los valores guardados.", foreground="#526579", wraplength=690).grid(row=6, column=0, columnspan=3, sticky="w", pady=(8, 2))
 
         actions = ttk.LabelFrame(outer, text="Operaciones", padding=12)
         actions.pack(fill="x", pady=10)
@@ -115,8 +93,8 @@ class DesktopManager:
         self.cab.set(self.old_config.get("cab", ""))
         self.endpoint.set(self.old_config.get("endpoint", sync_client.DEFAULT_ENDPOINT))
         self.optima.set(self.old_config.get("optima_exe", ""))
-        configured = bool(self.old_config.get("token") and self.old_config.get("activation_token"))
-        self.status.set("Equipo vinculado y configuración cifrada." if configured else "El equipo todavía no está vinculado al servidor.")
+        configured = bool(self.old_config.get("token") and self.old_config.get("license_key"))
+        self.status.set("Configuración cifrada encontrada." if configured else "Configura data.CAB, token y licencia para activar este equipo.")
 
     def browse_cab(self):
         path = filedialog.askopenfilename(title="Seleccionar data.CAB", filetypes=[("Base de datos Access", "*.CAB *.mdb"), ("Todos los archivos", "*.*")])
@@ -133,10 +111,13 @@ class DesktopManager:
         if not cab.is_file():
             messagebox.showerror("240 Control System", "Selecciona un archivo data.CAB válido.")
             return
-        token = str(self.old_config.get("token") or "")
-        activation_token = str(self.old_config.get("activation_token") or "")
-        if len(token) < 32 or len(activation_token) < 32:
-            messagebox.showerror("240 Control System", "Falta la autorización del servidor. Usa Reconfigurar sincronización.")
+        token = self.token.get().strip() or str(self.old_config.get("token") or "")
+        license_key = self.license.get().strip() or str(self.old_config.get("license_key") or "")
+        if len(token) < 32:
+            messagebox.showerror("240 Control System", "Introduce un token de sincronización válido.")
+            return
+        if len(license_key) < 8:
+            messagebox.showerror("240 Control System", "Introduce la licencia general válida.")
             return
         endpoint = self.endpoint.get().strip() or sync_client.DEFAULT_ENDPOINT
         original = self.optima.get().strip()
@@ -147,14 +128,17 @@ class DesktopManager:
             "cab": str(cab.resolve()),
             "endpoint": endpoint,
             "token": token,
-            "activation_token": activation_token,
-            "manager_password_hash": self.old_config.get("manager_password_hash", ""),
+            "license_key": license_key,
+            "access_db_password": self.access_password.get().strip() or str(self.old_config.get("access_db_password") or ""),
             "optima_exe": original,
             "last_sha256": self.old_config.get("last_sha256", ""),
         }
         try:
             sync_client.save_config(config)
             self.old_config = config
+            self.token.set("")
+            self.license.set("")
+            self.access_password.set("")
             self.status.set("Configuración guardada y cifrada con DPAPI.")
             messagebox.showinfo("240 Control System", "Configuración guardada de forma segura.")
         except Exception as exc:
@@ -202,6 +186,8 @@ class DesktopManager:
             return
         try:
             env = os.environ.copy()
+            if self.old_config.get("access_db_password"):
+                env["OPTIMAVENTAS_DB_PASSWORD"] = str(self.old_config["access_db_password"])
             subprocess.Popen([path], cwd=str(Path(path).parent), env=env)
         except Exception as exc:
             messagebox.showerror("240 Control System", str(exc))

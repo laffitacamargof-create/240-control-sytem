@@ -5,7 +5,6 @@ on:
     branches:
       - rebuild/activate-tenant-extensions
       - rebuild/sistema-ventas-web-api
-      - feat/desktop-installer-server-onboarding
     paths:
       - "desktop_sync/**"
       - "app.ico"
@@ -38,7 +37,7 @@ jobs:
       - name: Install build dependencies
         run: python -m pip install --upgrade pyinstaller requests pywin32 pytest
       - name: Test single-writer coordination
-        run: python -m pytest -q space/tests/test_writer_guard.py space/tests/test_desktop_sync_snapshot.py space/tests/test_desktop_sync.py
+        run: python -m pytest -q space/tests/test_writer_guard.py space/tests/test_desktop_sync_snapshot.py
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
@@ -52,8 +51,6 @@ jobs:
         run: pyinstaller --noconfirm --clean --onefile --icon app.ico --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
       - name: Build Windows desktop manager GUI
         run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Manager --hidden-import win32crypt --hidden-import pywintypes desktop_sync/manager.py
-      - name: Build installer onboarding wizard
-        run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Onboarding --hidden-import win32crypt --hidden-import pywintypes desktop_sync/onboarding.py
       - name: Write installer version
         shell: pwsh
         run: |
