@@ -13,6 +13,8 @@ import logging
 import os
 import sys
 import time
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -58,9 +60,65 @@ def unprotect(data: bytes) -> bytes:
     return win32crypt.CryptUnprotectData(data, None, None, None, 0)[1]
 
 
+def _atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, path)
+    finally:
+        try:
+            Path(temporary_name).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def save_config(config: dict) -> None:
     raw = json.dumps(config, ensure_ascii=False).encode("utf-8")
-    config_path().write_bytes(protect(raw))
+    _atomic_write(config_path(), protect(raw))
+
+
+def pending_activation_path() -> Path:
+    return config_path().with_name("pending-activation.dpapi")
+
+
+def save_pending_activation(token: str, expires_at: str | None = None) -> None:
+    if len(str(token or "")) < 32:
+        raise ValueError("Invalid pending activation token.")
+    payload = json.dumps({
+        "activation_token": token,
+        "expires_at": expires_at,
+    }).encode("utf-8")
+    _atomic_write(pending_activation_path(), protect(payload))
+
+
+def load_pending_activation() -> str | None:
+    path = pending_activation_path()
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(unprotect(path.read_bytes()).decode("utf-8"))
+        token = str(payload.get("activation_token") or "")
+        if len(token) < 32:
+            return None
+        expires_at = payload.get("expires_at")
+        if expires_at:
+            expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            if expiry <= datetime.now(timezone.utc):
+                clear_pending_activation()
+                return None
+        return token
+    except Exception:
+        return None
+
+
+def clear_pending_activation() -> None:
+    pending_activation_path().unlink(missing_ok=True)
 
 
 def load_config() -> dict:

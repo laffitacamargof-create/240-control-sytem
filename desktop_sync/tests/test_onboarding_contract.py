@@ -81,3 +81,30 @@ def test_sync_client_uses_header_forwarded_by_cs240_api_edge_function():
 def test_sync_client_includes_supabase_publishable_key():
     source = (ROOT / "sync_client.py").read_text(encoding="utf-8")
     assert '"apikey": SUPABASE_PUBLISHABLE_KEY' in source
+
+
+
+def test_pending_activation_is_saved_encrypted_and_reused_until_expiry(tmp_path, monkeypatch):
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import sync_client
+    from datetime import datetime, timedelta, timezone
+
+    config_file = tmp_path / "sync-config.dpapi"
+    monkeypatch.setattr(sync_client, "config_path", lambda: config_file)
+    monkeypatch.setattr(sync_client, "protect", lambda data: b"encrypted:" + data)
+    monkeypatch.setattr(sync_client, "unprotect", lambda data: data.removeprefix(b"encrypted:"))
+
+    token = "a" * 64
+    expiry = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    sync_client.save_pending_activation(token, expiry)
+    pending_path = tmp_path / "pending-activation.dpapi"
+    assert pending_path.read_bytes().startswith(b"encrypted:")
+    assert sync_client.load_pending_activation() == token
+
+    sync_client.clear_pending_activation()
+    assert sync_client.load_pending_activation() is None
+
+    expired = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    sync_client.save_pending_activation(token, expired)
+    assert sync_client.load_pending_activation() is None

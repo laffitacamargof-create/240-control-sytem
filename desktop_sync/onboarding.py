@@ -36,7 +36,7 @@ class Onboarding:
         root.minsize(700, 680)
         root.configure(bg="#f2f5f8")
         self.session = None
-        self.pending_activation = None
+        self.pending_activation = sync_client.load_pending_activation()
         self.completed = False
         self.chains = []
         self.mode = tk.StringVar(value="existing")
@@ -107,6 +107,8 @@ class Onboarding:
         if not pending_activation and not license_key:
             messagebox.showerror("Verificación del servidor", "Introduce la licencia general.")
             return
+        if pending_activation:
+            self.status.set("Recuperada una activación pendiente protegida con DPAPI; se reutilizará para evitar duplicar el negocio.")
         if not platform_username or not platform_password:
             messagebox.showerror("Verificación del servidor", "Introduce el usuario y la contraseña de plataforma.")
             return
@@ -133,9 +135,11 @@ class Onboarding:
                     )
                     if not response.ok:
                         raise RuntimeError(f"El servidor rechazó la licencia (HTTP {response.status_code}).")
-                    activation = response.json().get("activation_token")
+                    activation_data = response.json()
+                    activation = activation_data.get("activation_token")
                     if not activation:
                         raise RuntimeError("El servidor no devolvió una activación válida.")
+                    sync_client.save_pending_activation(activation, activation_data.get("expires_at"))
                     self.pending_activation = activation
 
                 session = api("/api/platform/login", "POST", payload={
