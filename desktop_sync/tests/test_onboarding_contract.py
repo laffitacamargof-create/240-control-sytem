@@ -118,3 +118,12 @@ def test_existing_chain_selection_sends_uuid_not_display_label():
     assert 'self.chain_combo.bind("<<ComboboxSelected>>", self._select_chain)' in source
     assert 'self.chain_id.set(self.chain_options.get(selected, ""))' in source
     assert '"chain_id": self.chain_id.get().strip() if self.mode.get() == "existing" else None' in source
+
+
+def test_onboarding_shows_summary_before_remote_business_creation():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    complete = source[source.index("    def complete(self):"):source.index("\\ndef main():")]
+    assert "messagebox.askokcancel" in complete
+    assert "Cadena: {chain_summary}" in complete
+    assert "Archivo local: {cab}" in complete
+    assert complete.index("messagebox.askokcancel") < complete.index('api("/api/platform/desktop-onboard"')

@@ -208,6 +208,20 @@ class Onboarding:
             if self.mode.get() == "existing" and not self.chain_id.get().strip():
                 raise RuntimeError("Selecciona una cadena existente.")
 
+            chain_summary = self.chain_choice.get().strip() if self.mode.get() == "existing" else self.chain_name.get().strip() + " (nueva)"
+            summary = (
+                "Revisa los datos antes de registrar el negocio en la nube.\\n\\n"
+                f"Acceso de plataforma: verificado por el servidor\\n"
+                f"Cadena: {chain_summary}\\n"
+                f"Negocio: {self.business_name.get().strip()}\\n"
+                f"Código: {self.business_code.get().strip().upper()}\\n"
+                f"Archivo local: {cab}\\n"
+                "Administrador local: contraseña configurada; no se envía al servidor.\\n\\n"
+                "Al continuar, el servidor vinculará la instalación y emitirá el token de sincronización."
+            )
+            if not messagebox.askokcancel("Confirmar alta de 240 Control System", summary):
+                return
+
             # One server-side transaction creates/reuses the chain and business,
             # binds the activation and issues the sync token. No tenant credentials
             # are invented and neither the platform password nor license is persisted.
