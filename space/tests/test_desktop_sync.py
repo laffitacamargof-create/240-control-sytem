@@ -61,7 +61,7 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     cab_bytes = source.read_bytes()
     headers = {
         "Authorization": "Bearer desktop-test-token",
-        "X-CS240-Activation": "activation-test-token",
+        "X-CS240-Install-Activation": "activation-test-token",
         "Content-Type": "application/octet-stream"
     }
     with TestClient(main.app) as client:
