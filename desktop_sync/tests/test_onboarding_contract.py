@@ -124,6 +124,7 @@ def test_onboarding_shows_summary_before_remote_business_creation():
     source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
     complete = source[source.index("    def complete(self):"):source.index("\\ndef main():")]
     assert "messagebox.askokcancel" in complete
+    assert r"\\n" not in complete
     assert "Cadena: {chain_summary}" in complete
     assert "Archivo local: {cab}" in complete
     assert complete.index("messagebox.askokcancel") < complete.index('api("/api/platform/desktop-onboard"')
