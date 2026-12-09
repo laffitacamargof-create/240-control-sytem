@@ -452,14 +452,20 @@ async def require_original_user(request: Request, call_next):
     if path == "/api/desktop/sync":
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
+activation_token = request.headers.get("X-CS240-Activation", "").strip()
+        if not activation_token:
+            return JSONResponse({"detail":"Falta el comprobante de activación de este equipo."}, status_code=401)
         try:
-            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {"p_token": bearer})
+            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {
+                "p_token": bearer, "p_activation_token": activation_token
+            })
         except Exception:
             return JSONResponse({"detail":"No se pudo validar el token de escritorio."}, status_code=503)
         if not sync_access.get("success"):
             return JSONResponse({"detail":"Token de escritorio inválido o revocado."}, status_code=401)
         business_id = str(sync_access["business_id"])
         request.state.desktop_sync_token = bearer
+        request.state.desktop_sync_activation_token = activation_token
         request.state.desktop_sync_business_id = business_id
         _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3")
         return await call_next(request)
@@ -940,6 +946,7 @@ async def desktop_sync(request: Request):
 
         registered = supabase_rpc("cs240_register_business_database", {
             "p_sync_token": sync_token,
+            "p_activation_token": request.state.desktop_sync_activation_token,
             "p_sha256": info["sha256"],
             "p_size_bytes": info["size_bytes"]
         })

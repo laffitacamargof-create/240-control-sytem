@@ -125,13 +125,14 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     return snapshot
 
 
-def upload(endpoint: str, token: str, snapshot: Path, license_key: str) -> dict:
+def upload(endpoint: str, token: str, activation_token: str, snapshot: Path, license_key: str) -> dict:
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
             data=stream,
             headers={
                 "Authorization": "Bearer " + token,
+                "X-CS240-Activation": activation_token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
                 "X-CS240-License": license_key,
@@ -188,7 +189,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], snapshot, license_key)
+                    result = upload(endpoint, config["token"], config["activation_token"], snapshot, license_key)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(
