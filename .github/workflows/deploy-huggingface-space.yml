@@ -81,23 +81,29 @@ jobs:
           open('/tmp/controlsystem240.js', 'w', encoding='utf-8').write('\n'.join(scripts))
           PY
           node --check /tmp/controlsystem240.js
-      - name: Assert corrected mobile navigation, settings and PDF controls
+      - name: Assert current 240 interface requirements
         run: |
           python - <<'PY'
           from pathlib import Path
           import re
           html = Path('space/static/index.html').read_text(encoding='utf-8')
           checks = {
-              'Home button immediately before logout': bool(re.search(r'id="homeButton".{0,220}id="logoutButton"', html, re.S)),
-              'one settings entry': html.count('<summary>Ajustes</summary>') == 1,
-              'settings close action': 'onclick="closeSettingsMenu()"' in html,
-              'full-screen settings viewport': 'inset:0!important' in html and 'height:100dvh!important' in html,
-              'Escape closes settings': "e.key==='Escape'" in html,
-              'only account and chain administration action': html.count('Administración de cuentas, cadenas y negocios') == 1 and 'Administrar interfaz del negocio' not in html,
-              'no repeated settings quick button': 'settings-quick' not in html,
-              'no floating settings button': 'settingsFloatingButton' not in html,
-              'no redundant Back button': '>Volver</button>' not in html,
-              'real downloadable PDF blob': "new Blob([pdf],{type:'application/pdf'})" in html and 'a.download=name' in html,
+              'account lock beside username': 'class="account-label"' in html and 'class="account-lock"' in html and 'id="userLabel"' in html,
+              'home button immediately before logout': bool(re.search(r'id="homeButton".{0,220}id="logoutButton"', html, re.S)),
+              'single settings control': html.count('id="settingsButton"') == 1,
+              'settings close action': 'onclick="closeSettings()"' in html and 'function closeSettings(){' in html,
+              'full-screen settings viewport': '.settings-screen{display:none;position:fixed;inset:0' in html,
+              'Escape closes settings': "event.key==='Escape'" in html and 'closeSettings()' in html,
+              'account and chain administration in settings': html.count('Administrador de cuentas, cadenas y negocios') == 1,
+              'AI connector grouped in settings': 'Conectores de IA' in html,
+              'desktop sync grouped in settings': 'Escritorio y sincronización' in html,
+              'no Archivo menu': '<summary>Archivo</summary>' not in html,
+              'no Gestión web entry': 'Gestión web' not in html,
+              'reader closes on module selection': "document.querySelectorAll('details[open]').forEach(reader=>{reader.open=false})" in html,
+              'stock view loads original stock data': "m.virtual_view==='stock'" in html and "api('original/stock?active_only=true')" in html,
+              'sales charts include date and product dimensions': all(x in html for x in ['salesChartFrom','salesChartTo','salesChartDimension','salesChartChoices']),
+              'no duplicate settings controls': 'settings-quick' not in html and 'settingsFloatingButton' not in html,
+              'no redundant module back button': '>Volver</button>' not in html,
           }
           for label, ok in checks.items():
               print(('PASS ' if ok else 'FAIL ') + label)
@@ -105,48 +111,8 @@ jobs:
           if failed:
               raise SystemExit('UI acceptance checks failed: ' + ', '.join(failed))
           PY
-      - name: Execute real PDF generation and download smoke test
-        run: |
-          node <<'JS'
-          const fs = require('node:fs');
-          const vm = require('node:vm');
-          const html = fs.readFileSync('space/static/index.html', 'utf8');
-          const start = html.indexOf('async function downloadReportPdf(){');
-          const end = html.indexOf("\n}\n$('reportActionPdf')", start);
-          if (start < 0 || end < 0) throw new Error('PDF function could not be extracted');
-          const source = html.slice(start, end + 2);
-          const button = {disabled:false,textContent:'PDF de este informe'};
-          const info = {textContent:''};
-          let downloadedBlob = null, downloadedName = '', clicked = false;
-          const anchor = {style:{},click(){clicked=true},remove(){}};
-          const sandbox = {
-            isReportModule:()=>true,
-            currentTable:'__report-ipv',
-            currentModule:{name:'Informe de prueba'},
-            reportFilters:{code:'',department_id:''},
-            api:async path=>({rows:Array.from({length:58},(_,i)=>({Producto:'Producto '+i,Cantidad:i+1,Valor:(i+1)*2.5}))}),
-            $:id=>id==='reportActionPdf'?button:info,
-            Blob,
-            URL:{createObjectURL(blob){downloadedBlob=blob;return 'blob:pdf-test'}},
-            document:{createElement:()=>anchor,body:{appendChild(){}}},
-            setTimeout:()=>0,
-            alert:message=>{throw new Error(message)}
-          };
-          (async()=>{
-            vm.runInNewContext(source,sandbox);
-            await sandbox.downloadReportPdf();
-            if(!downloadedBlob || downloadedBlob.type!=='application/pdf') throw new Error('PDF Blob missing or wrong MIME type');
-            const bytes=Buffer.from(await downloadedBlob.arrayBuffer());
-            const pdf=bytes.toString('latin1');
-            if(!pdf.startsWith('%PDF-1.4') || !pdf.trimEnd().endsWith('%%EOF')) throw new Error('Invalid PDF header/trailer');
-            if(!pdf.includes('/Count 3')) throw new Error('Expected three pages for 58 report rows');
-            if(!clicked || anchor.href!=='blob:pdf-test' || !anchor.download.endsWith('_240_Control_System.pdf')) throw new Error('Browser download was not triggered correctly');
-            if(!info.textContent.includes('58 registros') || button.disabled) throw new Error('Download completion UI did not reset correctly');
-            console.log('PASS real PDF generation: '+bytes.length+' bytes, 3 pages, browser download triggered');
-          })().catch(error=>{console.error(error);process.exitCode=1});
-          JS
-
       - name: Validate Android PWA assets
+
         run: |
           python -m json.tool space/static/manifest.webmanifest > /dev/null
           node --check space/static/sw.js
@@ -427,7 +393,7 @@ jobs:
                   viewport:innerWidth,document:document.documentElement.scrollWidth,
                   login:!!document.querySelector('#loginForm'),
                   homeNextToLogout:document.querySelector('#homeButton')?.nextElementSibling?.id==='logoutButton',
-                  settingsCount:document.querySelectorAll('#settingsMenu').length,
+                  settingsCount:document.querySelectorAll('#settingsButton').length,
                   duplicateSettings:document.querySelectorAll('.settings-quick,#settingsFloatingButton').length,
                   oldInterfaceAdmin:[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Administrar interfaz del negocio')),
                   installApp:[...document.querySelectorAll('button,a')].some(b=>/instalar app/i.test(b.textContent))
@@ -440,19 +406,30 @@ jobs:
                 assert(!initial.oldInterfaceAdmin,size.name+': obsolete interface administration remains');
                 assert(!initial.installApp,size.name+': install app control remains');
                 await page.locator('#loginVeil').evaluate(el=>el.style.display='none');
-                await page.locator('#settingsMenu > summary').click();
-                const panel = await page.locator('#settingsMenu > .settings-dropdown').evaluate(el=>{
+                await page.locator('#settingsButton').evaluate(el=>el.style.display='inline-flex');
+              await page.locator('#settingsButton').click();
+                const panel = await page.locator('#settingsScreen').evaluate(el=>{
                   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-                  return {position:s.position,x:r.x,y:r.y,width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight};
+                  return {open:el.classList.contains('open'),position:s.position,x:r.x,y:r.y,width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight};
                 });
-                assert(panel.position==='fixed' && panel.x<=1 && panel.y<=1 && panel.width>=size.width-2 && panel.height>=size.height-2,
+                assert(panel.open && panel.position==='fixed' && panel.x<=1 && panel.y<=1 && panel.width>=size.width-2 && panel.height>=size.height-2,
                   size.name+': settings does not cover the whole screen: '+JSON.stringify(panel));
-                await page.locator('.settings-close').click();
-                assert(!(await page.locator('#settingsMenu').evaluate(el=>el.open)),size.name+': close settings button failed');
-                await page.locator('#settingsMenu > summary').click();
+                await page.locator('.settings-back').click();
+                assert(!(await page.locator('#settingsScreen').evaluate(el=>el.classList.contains('open'))),size.name+': close settings button failed');
+                await page.locator('#settingsButton').click();
                 await page.keyboard.press('Escape');
-                assert(!(await page.locator('#settingsMenu').evaluate(el=>el.open)),size.name+': Escape did not close settings');
-                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',close:'button+Escape',home:'next to logout'}));
+                assert(!(await page.locator('#settingsScreen').evaluate(el=>el.classList.contains('open'))),size.name+': Escape did not close settings');
+                await page.locator('#modulePanel').evaluate(el=>el.style.display='block');
+                await page.locator('#homePanel').evaluate(el=>el.style.display='none');
+                await page.locator('#salesChartPanel').evaluate(el=>el.style.display='block');
+                await page.locator('#salesChart').evaluate(el=>{el.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320"><rect width="640" height="320" fill="#ffffff"/><path d="M40 260 L180 180 L320 210 L460 90 L600 120" fill="none" stroke="#2563eb" stroke-width="5"/><text x="40" y="30" font-size="20">Prueba de ventas</text></svg>'});
+                const [pdfDownload] = await Promise.all([page.waitForEvent('download'),page.locator('#salesChartPdf').click()]);
+                assert(pdfDownload.suggestedFilename()==='informe-ventas-240.pdf',size.name+': PDF filename is incorrect');
+                const pdfPath=await pdfDownload.path();
+                const pdfBytes=require('node:fs').readFileSync(pdfPath);
+                const pdfText=pdfBytes.toString('latin1');
+                assert(pdfText.startsWith('%PDF-1.4') && pdfText.includes('%%EOF'),size.name+': downloaded PDF is invalid');
+                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',pdf:'downloaded',home:'next to logout'}));
                 await page.close();
               }
               assert(failures.length===0,'Uncaught browser errors: '+failures.join(' | '));
