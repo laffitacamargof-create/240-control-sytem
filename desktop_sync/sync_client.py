@@ -7,7 +7,6 @@ The original OptimaVentas application remains the only local database writer.
 from __future__ import annotations
 
 import argparse
-import getpass
 import hashlib
 import json
 import logging
@@ -149,24 +148,6 @@ def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> 
     return result
 
 
-def setup(args) -> None:
-    cab = Path(args.cab).expanduser().resolve()
-    if not cab.is_file():
-        raise RuntimeError(f"No se encontró el archivo: {cab}")
-    endpoint = args.endpoint or DEFAULT_ENDPOINT
-    token = getpass.getpass("Token de sincronización (no se mostrará): ").strip()
-    if len(token) < 32:
-        raise RuntimeError("El token no tiene el formato esperado.")
-    activation_token = getpass.getpass("Comprobante de activación emitido por el servidor (no se mostrará): ").strip()
-    if len(activation_token) < 32:
-        raise RuntimeError("El comprobante de activación no tiene el formato esperado.")
-    save_config({"cab": str(cab), "endpoint": endpoint, "token": token,
-                 "activation_token": activation_token, "last_sha256": ""})
-    print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
-    print(f"Archivo vigilado: {cab}")
-    print("No se modificará ni reemplazará data.CAB.")
-
-
 def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
@@ -207,10 +188,7 @@ def run(args) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincronizador seguro de data.CAB para Windows")
-    parser.add_argument("--setup", action="store_true", help="Configurar CAB, endpoint y token cifrado")
     parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
-    parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
-    parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")
     parser.add_argument("--once", action="store_true", help="Ejecutar una comprobación y salir")
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
@@ -220,10 +198,7 @@ def main() -> int:
     log_path = config_path().parent / "sync.log"
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.StreamHandler(), logging.FileHandler(log_path, encoding="utf-8")])
     try:
-        if args.setup:
-            setup(args)
-        else:
-            run(args)
+        run(args)
         return 0
     except KeyboardInterrupt:
         return 130

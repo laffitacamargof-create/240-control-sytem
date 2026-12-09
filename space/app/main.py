@@ -405,6 +405,11 @@ class PlatformChainCreateIn(BaseModel):
     business_name: str = Field(min_length=2, max_length=120)
     business_code: str = Field(min_length=3, max_length=40)
 
+class PlatformDesktopSyncTokenIn(BaseModel):
+    business_id: uuid.UUID
+    activation_token: str = Field(min_length=32, max_length=256)
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
 class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
@@ -861,6 +866,14 @@ def platform_delete_business(business_id: uuid.UUID, request: Request):
 def platform_delete_chain(chain_id: uuid.UUID, request: Request):
     return _platform_call(request, "cs240_platform_delete_chain", {"p_chain_id": str(chain_id)})
 
+@app.post("/api/platform/desktop-sync-token")
+def platform_issue_desktop_sync_token(payload: PlatformDesktopSyncTokenIn, request: Request):
+    return _platform_call(request, "cs240_platform_issue_desktop_sync_token", {
+        "p_business_id": str(payload.business_id),
+        "p_activation_token": payload.activation_token,
+        "p_label": payload.label
+    })
+
 @app.post("/api/platform/password")
 def platform_change_password(payload: PlatformPasswordIn, request: Request):
     return _platform_call(request, "cs240_platform_change_password",
@@ -896,15 +909,8 @@ def _general_license_valid(presented: str, configured: str) -> bool:
 
 @app.post("/api/desktop/sync")
 async def desktop_sync(request: Request):
-    configured_license = os.getenv("CS240_GENERAL_LICENSE", "").strip()
-    require_license = os.getenv("CS240_REQUIRE_GENERAL_LICENSE", "0").strip().lower() in {"1", "true", "yes"}
-    presented_license = request.headers.get("X-CS240-License", "").strip()
-    if require_license and not configured_license:
-        raise HTTPException(503, "La licencia general todavía no está configurada en el servidor.")
-    if configured_license and not _general_license_valid(presented_license, configured_license):
-        raise HTTPException(403, "Licencia general no válida.")
-    if require_license and not presented_license:
-        raise HTTPException(403, "Falta la licencia general del sincronizador.")
+    # General license was verified once by cs240-desktop-activate.
+    # This request is authenticated by the business-scoped sync token and activation token.
     business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
     sync_token = request.state.desktop_sync_token
     body = await request.body()
