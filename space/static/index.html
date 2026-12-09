@@ -311,7 +311,6 @@ tr:hover td{background:#f1f6ff}
 <header class="titlebar">
 <span class="brand" style="display:flex;align-items:center;gap:10px"><img class="brand-mark" src="./icon.svg" alt="" width="38" height="38" style="object-fit:contain;display:block">240 CONTROL SYSTEM</span>
 <span class="build">Gestión comercial · Edición web</span><span class="account-label"><img class="account-lock" src="./icon.svg" alt="" width="17" height="17" aria-hidden="true"><span class="user" id="userLabel">Sesión de trabajo</span></span>
-<button class="pwaInstall" id="installPwa" type="button">Instalar app</button>
 
 <button class="settings-launch" id="settingsButton" type="button" onclick="openSettings()">Ajustes</button>
 <button class="home-launch" id="homeButton" type="button" onclick="showHome()">Inicio</button>
@@ -323,13 +322,12 @@ tr:hover td{background:#f1f6ff}
   <section class="settings-section"><div class="settings-section-title"><span>01</span><div><h2>Interfaz y apariencia</h2><p>Personaliza la presentación de este espacio de trabajo.</p></div></div>
    <div class="settings-fields"><label for="themeSelect">Tema de interfaz</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
    <label class="settings-check"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label><label for="settingsScope">Ámbito de configuración</label><select id="settingsScope" class="theme-select"><option value="business">Este negocio · navegador actual</option><option value="chain" disabled>Toda la cadena · no disponible</option></select>
-   <button type="button" id="resetBusinessSettings" class="settings-action">Restablecer configuración visual</button><button type="button" id="customUiButton" class="settings-action" style="display:none">Personalizar interfaz del negocio</button></div></section>
+   <button type="button" id="resetBusinessSettings" class="settings-action">Restablecer configuración visual</button></div></section>
   <section class="settings-section"><div class="settings-section-title"><span>02</span><div><h2>Conectores de IA</h2><p>Gestiona autorizaciones, permisos y tokens de asistentes externos.</p></div></div>
    <div class="settings-action-row"><div><strong>Conector de IA</strong><p>Crear, consultar y revocar conexiones para el negocio activo.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240AiConnectLink').click()">Abrir conector de IA</button></div></section>
   <section class="settings-section"><div class="settings-section-title"><span>03</span><div><h2>Escritorio y sincronización</h2><p>Vincula el cliente Windows y administra el token de sincronización.</p></div></div>
    <div class="settings-action-row"><div><strong>Vincular equipo de escritorio</strong><p>Genera un token para el sincronizador del negocio seleccionado.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240DesktopLink').click()">Configurar sincronización</button></div>
-   <div class="settings-downloads"><a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a><a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.0/app-debug.apk" target="_blank" rel="noopener">Descargar APK Android (beta)</a></div>
-   <p class="settings-note">La sincronización de data.CAB se realiza desde el cliente Windows. Los temas y preferencias visuales se guardan actualmente en este navegador y no se sincronizan con el escritorio.</p></section>
+      <p class="settings-note">La sincronización de data.CAB se realiza desde el cliente Windows. Los temas y preferencias visuales se guardan actualmente en este navegador y no se sincronizan con el escritorio.</p></section>
   <section class="settings-section"><div class="settings-section-title"><span>04</span><div><h2>Administración de cuentas</h2><p>Administración de cadenas, negocios y usuarios de plataforma.</p></div></div>
    <div class="settings-action-row"><div><strong>Administrador de cuentas, cadenas y negocios</strong><p>Acceso sujeto a las credenciales y permisos de plataforma.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240PlatformLauncher').click()">Abrir administrador</button></div></section>
  </div></section>
@@ -437,7 +435,7 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
@@ -1288,21 +1286,6 @@ $('resetBusinessSettings')?.addEventListener('click',()=>{
 });
 try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
 
-let deferredPwaPrompt=null;
-const installPwaButton=$('installPwa');
-window.addEventListener('beforeinstallprompt',event=>{
- event.preventDefault();deferredPwaPrompt=event;
- if(installPwaButton)installPwaButton.style.display='inline-block';
-});
-if(installPwaButton)installPwaButton.addEventListener('click',async()=>{
- if(!deferredPwaPrompt)return;
- deferredPwaPrompt.prompt();
- try{await deferredPwaPrompt.userChoice}catch(e){}
- deferredPwaPrompt=null;installPwaButton.style.display='none';
-});
-window.addEventListener('appinstalled',()=>{
- deferredPwaPrompt=null;if(installPwaButton)installPwaButton.style.display='none';
-});
 if('serviceWorker' in navigator){
  window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{}));
 }
@@ -1639,7 +1622,7 @@ startAutomaticRestore();
    status(d.mode==='custom'?'Interfaz personalizada cargada.':'No hay una configuración personalizada activa; se usa la interfaz estándar.');
   }catch(e){status('No se pudo cargar: '+e.message)}
  }
- $('customUiButton').addEventListener('click',()=>{root.style.display='flex';load()});
+ $('customUiButton')?.addEventListener('click',()=>{root.style.display='flex';load()});
  $('cs240UiClose').addEventListener('click',()=>{root.style.display='none'});
  $('cs240UiLoad').addEventListener('click',load);
  $('cs240UiSave').addEventListener('click',async()=>{
