@@ -49,7 +49,12 @@ var
   ResultCode: Integer;
 begin
   Result := True;
-  if WizardSilent then Exit;
+  if WizardSilent then begin
+    Result := FileExists(ExpandConstant('{localappdata}\\ControlSystem240\\sync-config.dpapi'));
+    if not Result then
+      MsgBox('La instalación silenciosa requiere una configuración previamente verificada por el servidor.', mbError, MB_OK);
+    Exit;
+  end;
   try
     ExtractTemporaryFile('ControlSystem240Onboarding.exe');
     if not Exec(ExpandConstant('{tmp}\ControlSystem240Onboarding.exe'), '', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then

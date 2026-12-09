@@ -133,41 +133,63 @@ class Onboarding:
 
     def complete(self):
         try:
-            if not self.session: raise RuntimeError("Primero verifica la licencia y el acceso en el servidor.")
-            cab=Path(self.cab.get().strip()).expanduser().resolve()
-            if not cab.is_file() or cab.suffix.lower() not in {".cab",".mdb"}: raise RuntimeError("Selecciona un data.CAB válido.")
-            if len(self.business_name.get().strip())<2 or len(self.business_code.get().strip())<3: raise RuntimeError("Completa nombre y código del negocio.")
-            lp=self.local_password.get()
-            if len(lp)<10 or lp!=self.local_confirm.get(): raise RuntimeError("La contraseña local debe tener al menos 10 caracteres y ambas entradas deben coincidir.")
-            token=self.session["token"]; activation=self.session["activation_token"]
-            suffix=secrets.token_hex(5)
-            owner_user="cs240-"+suffix
-            owner_pass=secrets.token_urlsafe(32)
-            if self.mode.get()=="new":
-                if len(self.chain_name.get().strip())<2: raise RuntimeError("Escribe el nombre de la cadena nueva.")
-                result=api("/api/platform/chains","POST",token,{"name":self.chain_name.get().strip(),"login_username":owner_user,"password":owner_pass,"business_name":self.business_name.get().strip(),"business_code":self.business_code.get().strip()})
-            else:
-                selected=self.chain_combo.get()
-                if not selected: raise RuntimeError("Selecciona una cadena existente.")
-                chain_id=selected.rsplit("[",1)[-1].rstrip("]")
-                result=api("/api/platform/businesses","POST",token,{"chain_id":chain_id,"name":self.business_name.get().strip(),"code":self.business_code.get().strip(),"owner_username":owner_user,"owner_password":owner_pass})
-            if result.get("error") or not result.get("business_id"): raise RuntimeError("El servidor no confirmó la creación del negocio.")
-            issue=api("/api/platform/desktop-sync-token","POST",token,{"business_id":result["business_id"],"activation_token":activation,"label":"240Sync "+self.business_name.get().strip()})
-            sync_token=issue.get("sync_token")
-            if not sync_token: raise RuntimeError("El servidor no emitió credenciales de sincronización.")
-            salt,digest=password_hash(lp)
-            config={"cab":str(cab),"endpoint":sync_client.DEFAULT_ENDPOINT,"token":sync_token,"activation_token":activation,
-                    "last_sha256":"","manager_password_salt":salt,"manager_password_hash":digest,
-                    "business_id":str(result["business_id"]),"chain_id":str(result["chain_id"])}
+            if not self.session:
+                raise RuntimeError("Primero verifica la licencia y el acceso en el servidor.")
+            cab = Path(self.cab.get().strip()).expanduser().resolve()
+            if not cab.is_file() or cab.suffix.lower() not in {".cab", ".mdb"}:
+                raise RuntimeError("Selecciona un data.CAB válido.")
+            if len(self.business_name.get().strip()) < 2 or len(self.business_code.get().strip()) < 3:
+                raise RuntimeError("Completa nombre y código del negocio.")
+            local_password = self.local_password.get()
+            if len(local_password) < 10 or local_password != self.local_confirm.get():
+                raise RuntimeError("La contraseña local debe tener al menos 10 caracteres y ambas entradas deben coincidir.")
+            if self.mode.get() == "new" and len(self.chain_name.get().strip()) < 2:
+                raise RuntimeError("Escribe el nombre de la cadena nueva.")
+            if self.mode.get() == "existing" and not self.chain_id.get().strip():
+                raise RuntimeError("Selecciona una cadena existente.")
+
+            # One server-side transaction creates/reuses the chain and business,
+            # binds the activation and issues the sync token. No tenant credentials
+            # are invented and neither the platform password nor license is persisted.
+            result = api("/api/platform/desktop-onboard", "POST", self.session["token"], {
+                "mode": self.mode.get(),
+                "chain_id": self.chain_id.get().strip() if self.mode.get() == "existing" else None,
+                "chain_name": self.chain_name.get().strip() if self.mode.get() == "new" else "",
+                "business_name": self.business_name.get().strip(),
+                "business_code": self.business_code.get().strip(),
+                "activation_token": self.session["activation_token"],
+                "label": "240Sync " + self.business_name.get().strip()
+            })
+            if result.get("error") or not result.get("business_id") or not result.get("sync_token"):
+                raise RuntimeError("El servidor no confirmó el alta y la vinculación completa.")
+
+            salt, digest = password_hash(local_password)
+            config = {
+                "cab": str(cab),
+                "endpoint": sync_client.DEFAULT_ENDPOINT,
+                "token": result["sync_token"],
+                "activation_token": self.session["activation_token"],
+                "last_sha256": "",
+                "manager_password_salt": salt,
+                "manager_password_hash": digest,
+                "business_id": str(result["business_id"]),
+                "chain_id": str(result["chain_id"])
+            }
             sync_client.save_config(config)
-            self.password.set(""); self.license.set(""); self.local_password.set(""); self.local_confirm.set("")
-            self.session=None
-            self.status.set("Alta remota completada. Configuración cifrada con DPAPI; la contraseña de plataforma no se guardó.")
-            messagebox.showinfo("240 Control System","Servidor verificado. Negocio creado y vinculado. Configuración local protegida. Ya puedes pulsar Instalar.")
+            self.password.set("")
+            self.license.set("")
+            self.local_password.set("")
+            self.local_confirm.set("")
+            self.session = None
+            self.status.set("Alta remota confirmada. Token y configuración protegidos con DPAPI.")
+            messagebox.showinfo(
+                "240 Control System",
+                "El servidor verificó el acceso, confirmó la cadena y el negocio, vinculó esta instalación y emitió el token de sincronización. La configuración quedó protegida con DPAPI. Ya puedes pulsar Instalar."
+            )
             self.completed = True
             self.root.destroy()
         except Exception as e:
-            messagebox.showerror("No se pudo preparar la instalación",str(e))
+            messagebox.showerror("No se pudo preparar la instalación", str(e))
 
 def main():
     root=tk.Tk()

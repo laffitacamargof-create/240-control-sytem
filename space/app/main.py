@@ -410,6 +410,15 @@ class PlatformDesktopSyncTokenIn(BaseModel):
     activation_token: str = Field(min_length=32, max_length=256)
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
+class PlatformDesktopOnboardIn(BaseModel):
+    mode: str = Field(min_length=3, max_length=8)
+    chain_id: uuid.UUID | None = None
+    chain_name: str = Field(default="", max_length=120)
+    business_name: str = Field(min_length=2, max_length=120)
+    business_code: str = Field(min_length=3, max_length=40)
+    activation_token: str = Field(min_length=32, max_length=256)
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
 class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
@@ -797,14 +806,19 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
         "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
+        "cs240_platform_desktop_onboard": "desktop_sync.onboard",
     }
     action = action_map.get(function_name)
     audit_result = {"persisted": False}
     if action:
         try:
+            audit_params = {
+                key: ("[redacted]" if "token" in key.lower() or "password" in key.lower() else value)
+                for key, value in (params or {}).items()
+            }
             audit_result = write_platform_audit(
                 str(admin.get("admin_id", "")), str(admin.get("username", "")),
-                action, params or {}
+                action, audit_params
             )
         except Exception as audit_error:
             print("Platform audit persistence failed:", str(audit_error)[:240])
@@ -871,6 +885,24 @@ def platform_delete_chain(chain_id: uuid.UUID, request: Request):
 def platform_issue_desktop_sync_token(payload: PlatformDesktopSyncTokenIn, request: Request):
     return _platform_call(request, "cs240_platform_issue_desktop_sync_token", {
         "p_business_id": str(payload.business_id),
+        "p_activation_token": payload.activation_token,
+        "p_label": payload.label
+    })
+
+@app.post("/api/platform/desktop-onboard")
+def platform_desktop_onboard(payload: PlatformDesktopOnboardIn, request: Request):
+    if payload.mode not in {"existing", "new"}:
+        raise HTTPException(400, "Modo de alta no válido.")
+    if payload.mode == "existing" and payload.chain_id is None:
+        raise HTTPException(400, "Selecciona la cadena existente.")
+    if payload.mode == "new" and len(payload.chain_name.strip()) < 2:
+        raise HTTPException(400, "Escribe el nombre de la cadena nueva.")
+    return _platform_call(request, "cs240_platform_desktop_onboard", {
+        "p_mode": payload.mode,
+        "p_chain_id": str(payload.chain_id) if payload.chain_id else None,
+        "p_chain_name": payload.chain_name.strip(),
+        "p_business_name": payload.business_name.strip(),
+        "p_business_code": payload.business_code.strip(),
         "p_activation_token": payload.activation_token,
         "p_label": payload.label
     })
