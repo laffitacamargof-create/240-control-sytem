@@ -36,7 +36,7 @@ def test_upload_sends_install_activation_header(monkeypatch, tmp_path):
 
     def fake_post(url, **kwargs):
         calls.append((url, kwargs))
-        return FakeResponse({"success": True, "sync_version": 1})
+        return FakeResponse({"success": True, "sync_version": 1, "sha256": sync_client.sha256_file(snapshot), "size_bytes": snapshot.stat().st_size})
 
     monkeypatch.setattr(sync_client.requests, "post", fake_post)
     result = sync_client.upload(
