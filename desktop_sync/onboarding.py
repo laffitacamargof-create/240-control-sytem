@@ -35,6 +35,7 @@ class Onboarding:
         root.minsize(700, 680)
         root.configure(bg="#f2f5f8")
         self.session = None
+        self.pending_activation = None
         self.completed = False
         self.chains = []
         self.mode = tk.StringVar(value="existing")
@@ -101,7 +102,8 @@ class Onboarding:
         license_key = self.license.get().strip()
         platform_username = self.username.get().strip()
         platform_password = self.password.get()
-        if not license_key:
+        pending_activation = self.pending_activation
+        if not pending_activation and not license_key:
             messagebox.showerror("Verificación del servidor", "Introduce la licencia general.")
             return
         if not platform_username or not platform_password:
@@ -115,22 +117,25 @@ class Onboarding:
             try:
                 # License activation is performed server-side. The key and platform
                 # password are held only for this request and are never persisted.
-                response = requests.post(
-                    EDGE_ACTIVATE,
-                    headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"},
-                    json={
-                        "license": license_key,
-                        "client_hash": hashlib.sha256(
-                            (os.environ.get("COMPUTERNAME", "") + "|" + os.environ.get("USERNAME", "")).encode()
-                        ).hexdigest()
-                    },
-                    timeout=(15, 45)
-                )
-                if not response.ok:
-                    raise RuntimeError(f"El servidor rechazó la licencia (HTTP {response.status_code}).")
-                activation = response.json().get("activation_token")
+                activation = pending_activation
                 if not activation:
-                    raise RuntimeError("El servidor no devolvió una activación válida.")
+                    response = requests.post(
+                        EDGE_ACTIVATE,
+                        headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"},
+                        json={
+                            "license": license_key,
+                            "client_hash": hashlib.sha256(
+                                (os.environ.get("COMPUTERNAME", "") + "|" + os.environ.get("USERNAME", "")).encode()
+                            ).hexdigest()
+                        },
+                        timeout=(15, 45)
+                    )
+                    if not response.ok:
+                        raise RuntimeError(f"El servidor rechazó la licencia (HTTP {response.status_code}).")
+                    activation = response.json().get("activation_token")
+                    if not activation:
+                        raise RuntimeError("El servidor no devolvió una activación válida.")
+                    self.pending_activation = activation
 
                 session = api("/api/platform/login", "POST", payload={
                     "username": platform_username,
@@ -219,6 +224,7 @@ class Onboarding:
             self.local_password.set("")
             self.local_confirm.set("")
             self.session = None
+            self.pending_activation = None
             self.status.set("Alta remota confirmada. No se generaron credenciales adicionales.")
             messagebox.showinfo(
                 "240 Control System",

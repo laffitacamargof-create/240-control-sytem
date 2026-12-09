@@ -53,3 +53,12 @@ def test_verification_worker_does_not_read_tk_variables_from_background_thread()
     assert "self.license.get()" not in worker
     assert "self.username.get()" not in worker
     assert "self.password.get()" not in worker
+
+
+
+def test_failed_platform_login_can_retry_without_redeeming_the_general_license_again():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    verify = source[source.index("    def verify(self):"):source.index("    def complete(self):")]
+    assert "pending_activation = self.pending_activation" in verify
+    assert "activation = pending_activation" in verify
+    assert "self.pending_activation = activation" in verify
