@@ -50,7 +50,7 @@ var
 begin
   Result := True;
   if WizardSilent then begin
-    Result := FileExists(ExpandConstant('{localappdata}\\ControlSystem240\\sync-config.dpapi'));
+    Result := FileExists(ExpandConstant('{localappdata}\ControlSystem240\sync-config.dpapi'));
     if not Result then
       MsgBox('La instalación silenciosa requiere una configuración previamente verificada por el servidor.', mbError, MB_OK);
     Exit;

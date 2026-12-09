@@ -91,6 +91,9 @@ begin
     if exists (
       select 1 from cs240_private.user_credentials
       where lower(username) = lower(v_owner_username)
+    ) or exists (
+      select 1 from public.cs240_chains
+      where lower(login_username) = lower(v_owner_username)
     ) then
       return jsonb_build_object('error', 'business_login_already_exists');
     end if;
