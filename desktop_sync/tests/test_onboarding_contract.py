@@ -137,3 +137,8 @@ def test_silent_install_uses_full_dpapi_configuration_validation():
     assert "validate_existing_configuration()" in source
     assert 'uuid.UUID(str(config.get("business_id") or ""))' in source
     assert "--validate-config" in installer
+
+
+def test_onboarding_propagates_silent_config_validation_exit_code():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    assert 'if __name__=="__main__": raise SystemExit(main())' in source
