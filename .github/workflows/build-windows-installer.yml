@@ -90,8 +90,8 @@ jobs:
           payload = {
               "cab": str(Path(os.environ["TEMP"]) / "cs240-smoke-data.CAB"),
               "endpoint": "https://127.0.0.1:9/api/desktop/sync",
-              "token": "smoke-token-not-valid",
-              "activation_token": "smoke-activation-not-valid",
+              "token": "a" * 64,
+              "activation_token": "b" * 64,
               "last_sha256": "",
               "manager_password_salt": "00" * 16,
               "manager_password_hash": "00" * 32,
