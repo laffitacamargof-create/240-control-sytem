@@ -17,7 +17,7 @@ def password_hash(value: str, salt: bytes | None = None):
     return salt.hex(), digest.hex()
 
 def api(path, method="GET", token=None, payload=None):
-    headers = {"Accept":"application/json"}
+    headers = {"Accept":"application/json", "apikey":SUPABASE_PUBLISHABLE_KEY}
     if token: headers["Authorization"] = "Bearer " + token
     response = requests.request(method, API_BASE + path.lstrip("/"), headers=headers,
                                  json=payload, timeout=(15, 45))

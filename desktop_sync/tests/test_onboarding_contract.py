@@ -36,3 +36,10 @@ def test_onboarding_uses_exponential_retry_with_a_hard_cap():
     assert next_retry_delay(60, 30) == 120
     assert next_retry_delay(900, 30) == 900
     assert next_retry_delay(5, 30) == 30
+
+
+
+def test_platform_api_requests_include_supabase_publishable_key():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    api_helper = source[source.index("def api("):source.index("\nclass Onboarding")]
+    assert '"apikey":SUPABASE_PUBLISHABLE_KEY' in api_helper
