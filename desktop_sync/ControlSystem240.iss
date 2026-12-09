@@ -50,9 +50,17 @@ var
 begin
   Result := True;
   if WizardSilent then begin
-    Result := FileExists(ExpandConstant('{localappdata}\ControlSystem240\sync-config.dpapi'));
+    try
+      ExtractTemporaryFile('ControlSystem240Onboarding.exe');
+      if Exec(ExpandConstant('{tmp}\\ControlSystem240Onboarding.exe'), '--validate-config', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        Result := ResultCode = 0
+      else
+        Result := False;
+    except
+      Result := False;
+    end;
     if not Result then
-      MsgBox('La instalación silenciosa requiere una configuración previamente verificada por el servidor.', mbError, MB_OK);
+      MsgBox('La instalación silenciosa requiere una configuración DPAPI válida, con tokens y contraseña local.', mbError, MB_OK);
     Exit;
   end;
   try

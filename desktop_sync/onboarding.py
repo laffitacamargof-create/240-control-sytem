@@ -267,7 +267,29 @@ class Onboarding:
         except Exception as e:
             messagebox.showerror("No se pudo preparar la instalación", str(e))
 
+def validate_existing_configuration():
+    config = sync_client.load_config()
+    cab = Path(str(config.get("cab") or "")).expanduser()
+    if not cab.is_file() or cab.suffix.lower() not in {".cab", ".mdb"}:
+        raise RuntimeError("La configuración no apunta a un archivo data.CAB válido.")
+    if len(str(config.get("token") or "")) < 32 or len(str(config.get("activation_token") or "")) < 32:
+        raise RuntimeError("Faltan los tokens protegidos de sincronización y activación.")
+    if len(str(config.get("manager_password_salt") or "")) != 32 or len(str(config.get("manager_password_hash") or "")) != 64:
+        raise RuntimeError("Falta la contraseña local del administrador.")
+    uuid.UUID(str(config.get("business_id") or ""))
+    uuid.UUID(str(config.get("chain_id") or ""))
+    return True
+
+
 def main():
+    if "--validate-config" in sys.argv:
+        try:
+            validate_existing_configuration()
+            print("Configuración local protegida y válida.")
+            return 0
+        except Exception as exc:
+            print("Configuración local no válida:", str(exc))
+            return 2
     root=tk.Tk()
     try: ttk.Style().theme_use("vista")
     except tk.TclError: pass

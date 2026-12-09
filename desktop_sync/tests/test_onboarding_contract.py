@@ -128,3 +128,12 @@ def test_onboarding_shows_summary_before_remote_business_creation():
     assert "Cadena: {chain_summary}" in complete
     assert "Archivo local: {cab}" in complete
     assert complete.index("messagebox.askokcancel") < complete.index('api("/api/platform/desktop-onboard"')
+
+
+def test_silent_install_uses_full_dpapi_configuration_validation():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    installer = (ROOT / "ControlSystem240.iss").read_text(encoding="utf-8")
+    assert "--validate-config" in source
+    assert "validate_existing_configuration()" in source
+    assert 'uuid.UUID(str(config.get("business_id") or ""))' in source
+    assert "--validate-config" in installer
