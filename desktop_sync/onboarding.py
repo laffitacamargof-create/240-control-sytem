@@ -159,10 +159,11 @@ class Onboarding:
 
                 self.root.after(0, done)
             except Exception as exc:
-                def failed():
+                error_message = str(exc)
+                def failed(message=error_message):
                     self.auth_status.configure(text="Verificación fallida")
-                    self.status.set(str(exc))
-                    messagebox.showerror("Verificación del servidor", str(exc))
+                    self.status.set(message)
+                    messagebox.showerror("Verificación del servidor", message)
                     self.finish.configure(state="normal")
                 self.root.after(0, failed)
 
