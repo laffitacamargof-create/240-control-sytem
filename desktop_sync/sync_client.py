@@ -185,7 +185,11 @@ def setup(args) -> None:
     # The wizard asks only for the general cloud license, then guides chain
     # selection/creation and business creation. Sync credentials are provisioned
     # by the server and never copied or typed by the installer user.
-    try:\n        from .setup_wizard import run_setup_wizard\n    except ImportError:\n        from setup_wizard import run_setup_wizard\n    license_endpoint = getattr(args, "license_endpoint", None) or DEFAULT_LICENSE_ENDPOINT
+    try:
+        from .setup_wizard import run_setup_wizard
+    except ImportError:
+        from setup_wizard import run_setup_wizard
+    license_endpoint = getattr(args, "license_endpoint", None) or DEFAULT_LICENSE_ENDPOINT
     config = run_setup_wizard(license_endpoint, activate_license)
     if args.endpoint:
         config["endpoint"] = args.endpoint
