@@ -189,6 +189,7 @@ jobs:
               assert health.status_code == 200, health.text
               data = health.json()
               assert data.get("ok") is True, data
+              assert data.get("data_ready") is True and data.get("source") == "data.CAB", data
               assert data.get("tables", 0) > 0 and data.get("products", 0) > 0, data
               print({"ui": page.status_code, "health": data})
           PY
@@ -300,7 +301,7 @@ jobs:
               repo_type="space",
               commit_message="Attach original Access database to private Space",
           )
-          for stale in ("dockerfile", "server.js", "package.json", "apt.txt"):
+          for stale in ("Dockerfile", "dockerfile", "server.js", "package.json", "apt.txt"):
               try:
                   api.delete_file(
                       path_in_repo=stale,
@@ -368,7 +369,7 @@ jobs:
                   health_req = urllib.request.Request(base + "/api/health", headers=headers)
                   with urllib.request.urlopen(health_req, timeout=5) as response:
                       data = json.loads(response.read())
-                  if data.get("ok") is True and data.get("tables", 0) > 0 and data.get("products", 0) > 0:
+                  if data.get("ok") is True and data.get("data_ready") is True and data.get("source") == "data.CAB" and data.get("tables", 0) > 0 and data.get("products", 0) > 0:
                       print(json.dumps({"interface":"ok","login_form":"present","auth_guard":"ok","health":data}, ensure_ascii=False))
                       break
                   last_error = "Unexpected health response: " + repr(data)[:300]
