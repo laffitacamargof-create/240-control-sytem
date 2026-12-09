@@ -13,6 +13,8 @@ def test_onboarding_uses_single_server_transaction_and_no_generated_owner_passwo
     assert "owner_pass" not in complete
     assert "secrets.token_urlsafe" not in complete
     assert "secrets.token_hex" not in complete
+    assert "login_username" not in complete
+    assert "business_login_username" not in source
 
 
 def test_onboarding_never_persists_platform_password_or_license():
@@ -20,6 +22,8 @@ def test_onboarding_never_persists_platform_password_or_license():
     assert 'self.password.set("")' in source
     assert 'self.license.set("")' in source
     assert '"manager_password_hash": digest' in source
+    assert "owner_user" not in source
+    assert "owner_pass" not in source
 
 
 
