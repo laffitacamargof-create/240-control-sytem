@@ -22,6 +22,7 @@ def _request(path, activation, method="GET", payload=None):
     return data
 
 def _choose_chain(root, chains, activation):
+    import tkinter as tk
     from tkinter import simpledialog, messagebox
     result={"chain":None}
     win=tk.Toplevel(root); win.title("240 Control System — Cadena"); win.geometry("560x430"); win.transient(root); win.grab_set()
