@@ -125,7 +125,7 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     return snapshot
 
 
-def upload(endpoint: str, token: str, activation_token: str, snapshot: Path, license_key: str) -> dict:
+def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> dict:
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
@@ -135,7 +135,6 @@ def upload(endpoint: str, token: str, activation_token: str, snapshot: Path, lic
                 "X-CS240-Activation": activation_token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
-                "X-CS240-License": license_key,
             },
             timeout=(20, 900),
         )
@@ -155,15 +154,7 @@ def setup(args) -> None:
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo: {cab}")
     endpoint = args.endpoint or DEFAULT_ENDPOINT
-    token = getpass.getpass("Token de sincronización (no se mostrará): ").strip()
-    if len(token) < 32:
-        raise RuntimeError("El token no tiene el formato esperado.")
-    license_key = getpass.getpass("Licencia general 240 Control System (no se mostrará): ").strip()
-    if len(license_key) < 8:
-        raise RuntimeError("La licencia no tiene el formato esperado.")
-    save_config({"cab": str(cab), "endpoint": endpoint, "token": token,
-                 "license_key": license_key, "last_sha256": ""})
-    print("Configuración guardada cifrada con DPAPI para este usuario de Windows.")
+    raise RuntimeError("El alta debe realizarse con ControlSystem240Onboarding.exe para verificar licencia y acceso de plataforma en el servidor.")
     print(f"Archivo vigilado: {cab}")
     print("No se modificará ni reemplazará data.CAB.")
 
@@ -172,9 +163,8 @@ def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
     endpoint = config["endpoint"]
-    license_key = str(config.get("license_key") or "")
-    if len(license_key) < 8:
-        raise RuntimeError("Falta la licencia general. Ejecuta Reconfigurar sincronización para activarla.")
+    if len(str(config.get("activation_token") or "")) < 32:
+        raise RuntimeError("Falta el comprobante de activación del servidor. Ejecuta el asistente de instalación.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
     logging.info("Vigilando %s", cab)
@@ -189,7 +179,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], config["activation_token"], snapshot, license_key)
+                    result = upload(endpoint, config["token"], config["activation_token"], snapshot)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(

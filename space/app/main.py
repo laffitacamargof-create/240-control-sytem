@@ -452,7 +452,7 @@ async def require_original_user(request: Request, call_next):
     if path == "/api/desktop/sync":
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
-activation_token = request.headers.get("X-CS240-Activation", "").strip()
+        activation_token = request.headers.get("X-CS240-Activation", "").strip()
         if not activation_token:
             return JSONResponse({"detail":"Falta el comprobante de activación de este equipo."}, status_code=401)
         try:
@@ -896,15 +896,9 @@ def _general_license_valid(presented: str, configured: str) -> bool:
 
 @app.post("/api/desktop/sync")
 async def desktop_sync(request: Request):
-    configured_license = os.getenv("CS240_GENERAL_LICENSE", "").strip()
-    require_license = os.getenv("CS240_REQUIRE_GENERAL_LICENSE", "0").strip().lower() in {"1", "true", "yes"}
-    presented_license = request.headers.get("X-CS240-License", "").strip()
-    if require_license and not configured_license:
-        raise HTTPException(503, "La licencia general todavía no está configurada en el servidor.")
-    if configured_license and not _general_license_valid(presented_license, configured_license):
-        raise HTTPException(403, "Licencia general no válida.")
-    if require_license and not presented_license:
-        raise HTTPException(403, "Falta la licencia general del sincronizador.")
+    # The server-issued activation token proves that the general license was
+    # checked during onboarding. The background sync never stores or retransmits
+    # the platform password or the general license.
     business_id = str(uuid.UUID(str(request.state.desktop_sync_business_id)))
     sync_token = request.state.desktop_sync_token
     body = await request.body()
@@ -1044,9 +1038,10 @@ def health():
         has_products=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
         products=int(c.execute("SELECT COUNT(*) FROM legacy__Productos").fetchone()[0]) if has_products else 0
     ready=tables>0 and products>0
-    return {"ok":ready,"status":"ok" if ready else "degraded","service":"240 Control System",
+    return {"ok":True,"status":"ok","service":"240 Control System",
             "version":app.version,"database":"sqlite","source":ACCESS_DB_PATH.name if ACCESS_DB_PATH.exists() else None,
-            "tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
+            "data_ready":ready,"tables":tables,"products":products,
+            "import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
 
 @app.get("/api/products")
 def list_products(q: str = ""):

@@ -26,6 +26,8 @@ RestartApplications=no
 [Files]
 Source: "..\dist\ControlSystem240.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\ControlSystem240Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\ControlSystem240Onboarding.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\ControlSystem240Onboarding.exe"; Flags: dontcopy
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "update.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "run-sync.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -40,10 +42,26 @@ Name: "{userprograms}\240 Control System\Sincronizar ahora"; Filename: "{app}\{#
 Name: "{userprograms}\240 Control System\Buscar actualizaciones"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Description: "Activar sincronización automática"; StatusMsg: "Activando sincronización segura..."
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\ControlSystem240"
+
+[Code]
+procedure InitializeWizard;
+var
+  ResultCode: Integer;
+  OnboardingPath: String;
+begin
+  if WizardSilent then
+    exit;
+  ExtractTemporaryFile('ControlSystem240Onboarding.exe');
+  OnboardingPath := ExpandConstant('{tmp}\ControlSystem240Onboarding.exe');
+  if not Exec(OnboardingPath, '', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    RaiseException('No se pudo iniciar el asistente de activación.');
+  if ResultCode <> 0 then
+    RaiseException('La activación fue cancelada o no pudo completarse. No se instalará el programa.');
+end;
