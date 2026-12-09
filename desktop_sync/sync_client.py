@@ -203,6 +203,32 @@ def setup(args) -> None:
     print("OptimaVentas conserva el control de escritura de data.CAB.")
 
 
+def change_cab(args) -> None:
+    """Change only the local source path; never create another cloud business."""
+    config = load_config()
+    import tkinter as tk
+    from tkinter import filedialog, messagebox
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        selected = filedialog.askopenfilename(
+            parent=root,
+            title="Selecciona el data.CAB del negocio ya vinculado",
+            filetypes=[("Base Access", "*.CAB *.mdb"), ("Todos los archivos", "*.*")]
+        )
+        if not selected:
+            return
+        path = Path(selected).expanduser().resolve()
+        if not path.is_file():
+            raise RuntimeError("No se encontró el archivo seleccionado.")
+        config["cab"] = str(path)
+        config["last_sha256"] = ""
+        save_config(config)
+        messagebox.showinfo("240 Control System", "Archivo local actualizado. El negocio y su token permanecen iguales; la sincronización automática detectará la base y la enviará.")
+    finally:
+        root.destroy()
+
+
 def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
@@ -241,6 +267,7 @@ def run(args) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincronizador seguro de data.CAB para Windows")
     parser.add_argument("--setup", action="store_true", help="Abrir asistente de licencia, cadena y negocio")
+    parser.add_argument("--change-cab", action="store_true", help="Cambiar el archivo local del negocio ya vinculado")
     parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
     parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")
@@ -256,6 +283,8 @@ def main() -> int:
     try:
         if args.setup:
             setup(args)
+        elif args.change_cab:
+            change_cab(args)
         else:
             run(args)
         return 0
