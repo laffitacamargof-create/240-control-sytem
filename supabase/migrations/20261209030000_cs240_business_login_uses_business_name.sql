@@ -130,9 +130,9 @@ exception when unique_violation then
 end;
 $$;
 
-revoke all on function public.cs240_desktop_list_chains(text) from public, anon, authenticated;
-revoke all on function public.cs240_desktop_create_chain(text,text,text) from public, anon, authenticated;
-revoke all on function public.cs240_desktop_create_business(text,uuid,text,text) from public, anon, authenticated;
-grant execute on function public.cs240_desktop_list_chains(text) to service_role;
-grant execute on function public.cs240_desktop_create_chain(text,text,text) to service_role;
-grant execute on function public.cs240_desktop_create_business(text,uuid,text,text) to service_role;
+revoke all on function public.cs240_desktop_list_chains(text) from public;
+revoke all on function public.cs240_desktop_create_chain(text,text,text) from public;
+revoke all on function public.cs240_desktop_create_business(text,uuid,text,text) from public;
+grant execute on function public.cs240_desktop_list_chains(text) to anon, authenticated;
+grant execute on function public.cs240_desktop_create_chain(text,text,text) to anon, authenticated;
+grant execute on function public.cs240_desktop_create_business(text,uuid,text,text) to anon, authenticated;
