@@ -109,3 +109,11 @@ def test_pending_activation_is_saved_encrypted_and_reused_until_expiry(tmp_path,
     expired = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     sync_client.save_pending_activation(token, expired)
     assert sync_client.load_pending_activation() is None
+
+
+def test_existing_chain_selection_sends_uuid_not_display_label():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    assert "textvariable=self.chain_choice" in source
+    assert 'self.chain_combo.bind("<<ComboboxSelected>>", self._select_chain)' in source
+    assert 'self.chain_id.set(self.chain_options.get(selected, ""))' in source
+    assert '"chain_id": self.chain_id.get().strip() if self.mode.get() == "existing" else None' in source

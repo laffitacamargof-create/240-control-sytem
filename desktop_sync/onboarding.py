@@ -44,6 +44,8 @@ class Onboarding:
         self.username = tk.StringVar()
         self.password = tk.StringVar()
         self.chain_id = tk.StringVar()
+        self.chain_choice = tk.StringVar()
+        self.chain_options = {}
         self.chain_name = tk.StringVar()
         self.business_name = tk.StringVar()
         self.business_code = tk.StringVar()
@@ -67,8 +69,9 @@ class Onboarding:
         ttk.Radiobutton(area,text="Incorporar a una cadena existente",variable=self.mode,value="existing",command=self._mode).grid(row=0,column=0,sticky="w")
         ttk.Radiobutton(area,text="Crear una cadena nueva",variable=self.mode,value="new",command=self._mode).grid(row=0,column=1,sticky="w")
         ttk.Label(area,text="Cadena existente").grid(row=1,column=0,sticky="w",pady=5)
-        self.chain_combo=ttk.Combobox(area,textvariable=self.chain_id,state="readonly",width=48)
+        self.chain_combo=ttk.Combobox(area,textvariable=self.chain_choice,state="readonly",width=48)
         self.chain_combo.grid(row=1,column=1,sticky="ew",pady=5)
+        self.chain_combo.bind("<<ComboboxSelected>>", self._select_chain)
         self._entry(area,"Nombre de la nueva cadena",self.chain_name,2)
         self._entry(area,"Nombre del negocio",self.business_name,3)
         self._entry(area,"Código del negocio",self.business_code,4)
@@ -94,6 +97,10 @@ class Onboarding:
         new=self.mode.get()=="new"
         self.chain_combo.configure(state="disabled" if new else ("readonly" if self.chains else "disabled"))
         self.finish.configure(state="normal" if self.session else "disabled")
+
+    def _select_chain(self, _event=None):
+        selected = self.chain_choice.get()
+        self.chain_id.set(self.chain_options.get(selected, ""))
 
     def browse(self):
         p=filedialog.askopenfilename(title="Seleccionar data.CAB",filetypes=[("Base de datos Access","*.CAB;*.mdb"),("Todos","*.*")])
@@ -155,12 +162,17 @@ class Onboarding:
                 self.chains = chains
 
                 def done():
-                    self.chain_combo["values"] = [
-                        f'{x.get("name")} — {x.get("code")} [{x.get("id")}]' for x in chains
-                    ]
-                    if chains:
+                    self.chain_options = {
+                        f'{x.get("name")} — {x.get("code")} [{x.get("id")}]': str(x.get("id"))
+                        for x in chains if x.get("id")
+                    }
+                    self.chain_combo["values"] = list(self.chain_options)
+                    if self.chain_combo["values"]:
                         self.chain_combo.current(0)
-                        self.chain_id.set(str(chains[0]["id"]))
+                        self._select_chain()
+                    else:
+                        self.chain_choice.set("")
+                        self.chain_id.set("")
                     self.password.set("")
                     self.license.set("")
                     self.auth_status.configure(text="Acceso verificado por el servidor")
