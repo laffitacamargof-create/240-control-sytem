@@ -224,6 +224,7 @@ class Onboarding:
                 "chain_id": str(result["chain_id"])
             }
             sync_client.save_config(config)
+            sync_client.clear_pending_activation()
             self.password.set("")
             self.license.set("")
             self.local_password.set("")

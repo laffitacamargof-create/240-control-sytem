@@ -22,6 +22,7 @@ def test_onboarding_never_persists_platform_password_or_license():
     assert 'self.password.set("")' in source
     assert 'self.license.set("")' in source
     assert '"manager_password_hash": digest' in source
+    assert "sync_client.clear_pending_activation()" in complete
     assert "owner_user" not in source
     assert "owner_pass" not in source
 
