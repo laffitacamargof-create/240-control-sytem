@@ -75,3 +75,9 @@ def test_edge_function_api_paths_keep_the_required_leading_slash():
 def test_sync_client_uses_header_forwarded_by_cs240_api_edge_function():
     source = (ROOT / "sync_client.py").read_text(encoding="utf-8")
     assert '"X-CS240-Install-Activation": activation_token' in source
+
+
+
+def test_sync_client_includes_supabase_publishable_key():
+    source = (ROOT / "sync_client.py").read_text(encoding="utf-8")
+    assert '"apikey": SUPABASE_PUBLISHABLE_KEY' in source

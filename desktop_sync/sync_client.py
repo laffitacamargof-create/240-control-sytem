@@ -20,6 +20,7 @@ from writer_guard import access_lock_present, legacy_process_running, new_writer
 
 APP_NAME = "ControlSystem240"
 APP_VERSION = "0.1.0"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cs240_public_client_key"
 
 
 def app_version() -> str:
@@ -135,6 +136,7 @@ def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> 
             data=stream,
             headers={
                 "Authorization": "Bearer " + token,
+                "apikey": SUPABASE_PUBLISHABLE_KEY,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
                 "X-CS240-Install-Activation": activation_token,
