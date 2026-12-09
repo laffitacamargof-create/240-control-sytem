@@ -419,7 +419,17 @@ jobs:
                 await page.locator('#settingsButton').click();
                 await page.keyboard.press('Escape');
                 assert(!(await page.locator('#settingsScreen').evaluate(el=>el.classList.contains('open'))),size.name+': Escape did not close settings');
-                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',close:'button+Escape',home:'next to logout'}));
+                await page.locator('#modulePanel').evaluate(el=>el.style.display='block');
+                await page.locator('#homePanel').evaluate(el=>el.style.display='none');
+                await page.locator('#salesChartPanel').evaluate(el=>el.style.display='block');
+                await page.locator('#salesChart').evaluate(el=>{el.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320"><rect width="640" height="320" fill="#ffffff"/><path d="M40 260 L180 180 L320 210 L460 90 L600 120" fill="none" stroke="#2563eb" stroke-width="5"/><text x="40" y="30" font-size="20">Prueba de ventas</text></svg>'});
+                const [pdfDownload] = await Promise.all([page.waitForEvent('download'),page.locator('#salesChartPdf').click()]);
+                assert(pdfDownload.suggestedFilename()==='informe-ventas-240.pdf',size.name+': PDF filename is incorrect');
+                const pdfPath=await pdfDownload.path();
+                const pdfBytes=require('node:fs').readFileSync(pdfPath);
+                const pdfText=pdfBytes.toString('latin1');
+                assert(pdfText.startsWith('%PDF-1.4') && pdfText.includes('%%EOF'),size.name+': downloaded PDF is invalid');
+                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',pdf:'downloaded',home:'next to logout'}));
                 await page.close();
               }
               assert(failures.length===0,'Uncaught browser errors: '+failures.join(' | '));
