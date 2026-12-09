@@ -98,38 +98,75 @@ class Onboarding:
         if p:self.cab.set(p)
 
     def verify(self):
+        license_key = self.license.get().strip()
+        platform_username = self.username.get().strip()
+        platform_password = self.password.get()
+        if not license_key:
+            messagebox.showerror("Verificación del servidor", "Introduce la licencia general.")
+            return
+        if not platform_username or not platform_password:
+            messagebox.showerror("Verificación del servidor", "Introduce el usuario y la contraseña de plataforma.")
+            return
+
         self.auth_status.configure(text="Consultando servidor…")
         self.finish.configure(state="disabled")
+
         def worker():
             try:
-                license_key=self.license.get().strip()
-                if not license_key: raise RuntimeError("Introduce la licencia general.")
-                # License activation is performed server-side. The key and platform password are never persisted.
-                r=requests.post(EDGE_ACTIVATE,headers={"apikey":SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json"},
-                    json={"license":license_key,"client_hash":hashlib.sha256((os.environ.get("COMPUTERNAME","")+"|"+os.environ.get("USERNAME","")).encode()).hexdigest()},timeout=(15,45))
-                if not r.ok: raise RuntimeError(f"El servidor rechazó la licencia (HTTP {r.status_code}).")
-                activation=r.json().get("activation_token")
-                if not activation: raise RuntimeError("El servidor no devolvió una activación válida.")
-                session=api("/api/platform/login","POST",payload={"username":self.username.get().strip(),"password":self.password.get()})
-                access=session.get("access_token")
-                if not access: raise RuntimeError("El servidor no concedió una sesión administrativa.")
-                overview=api("/api/platform/overview",token=access)
-                chains=overview.get("chains",[])
-                self.session={"token":access,"activation_token":activation}
-                self.chains=chains
+                # License activation is performed server-side. The key and platform
+                # password are held only for this request and are never persisted.
+                response = requests.post(
+                    EDGE_ACTIVATE,
+                    headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"},
+                    json={
+                        "license": license_key,
+                        "client_hash": hashlib.sha256(
+                            (os.environ.get("COMPUTERNAME", "") + "|" + os.environ.get("USERNAME", "")).encode()
+                        ).hexdigest()
+                    },
+                    timeout=(15, 45)
+                )
+                if not response.ok:
+                    raise RuntimeError(f"El servidor rechazó la licencia (HTTP {response.status_code}).")
+                activation = response.json().get("activation_token")
+                if not activation:
+                    raise RuntimeError("El servidor no devolvió una activación válida.")
+
+                session = api("/api/platform/login", "POST", payload={
+                    "username": platform_username,
+                    "password": platform_password
+                })
+                access = session.get("access_token")
+                if not access:
+                    raise RuntimeError("El servidor no concedió una sesión administrativa.")
+                overview = api("/api/platform/overview", token=access)
+                chains = overview.get("chains", [])
+                self.session = {"token": access, "activation_token": activation}
+                self.chains = chains
+
                 def done():
-                    self.chain_combo["values"]=[f'{x.get("name")} — {x.get("code")} [{x.get("id")}]' for x in chains]
+                    self.chain_combo["values"] = [
+                        f'{x.get("name")} — {x.get("code")} [{x.get("id")}]' for x in chains
+                    ]
                     if chains:
-                        self.chain_combo.current(0); self.chain_id.set(str(chains[0]["id"]))
+                        self.chain_combo.current(0)
+                        self.chain_id.set(str(chains[0]["id"]))
                     self.password.set("")
                     self.license.set("")
                     self.auth_status.configure(text="Acceso verificado por el servidor")
                     self.status.set("Sesión autorizada. Selecciona una cadena o crea una nueva.")
                     self._mode()
-                self.root.after(0,done)
-            except Exception as e:
-                self.root.after(0,lambda: (self.auth_status.configure(text="Verificación fallida"),self.status.set(str(e)),messagebox.showerror("Verificación del servidor",str(e))))
-        threading.Thread(target=worker,daemon=True).start()
+
+                self.root.after(0, done)
+            except Exception as exc:
+                def failed():
+                    self.auth_status.configure(text="Verificación fallida")
+                    self.status.set(str(exc))
+                    messagebox.showerror("Verificación del servidor", str(exc))
+                    self.finish.configure(state="normal")
+                self.root.after(0, failed)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def complete(self):
         try:

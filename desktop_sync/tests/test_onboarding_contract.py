@@ -43,3 +43,13 @@ def test_platform_api_requests_include_supabase_publishable_key():
     source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
     api_helper = source[source.index("def api("):source.index("\nclass Onboarding")]
     assert '"apikey":SUPABASE_PUBLISHABLE_KEY' in api_helper
+
+
+
+def test_verification_worker_does_not_read_tk_variables_from_background_thread():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    verify = source[source.index("    def verify(self):"):source.index("    def complete(self):")]
+    worker = verify[verify.index("        def worker():"):]
+    assert "self.license.get()" not in worker
+    assert "self.username.get()" not in worker
+    assert "self.password.get()" not in worker
