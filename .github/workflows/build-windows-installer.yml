@@ -93,7 +93,8 @@ payload = {
 }
 encrypted = win32crypt.CryptProtectData(json.dumps(payload).encode("utf-8"), "ControlSystem240", None, None, None, 0)
 (root / "sync-config.dpapi").write_bytes(encrypted)
-'@ | python -
+'@ | Set-Content -Path (Join-Path $env:TEMP "cs240-smoke-config.py") -Encoding UTF8
+          python (Join-Path $env:TEMP "cs240-smoke-config.py")
           $setup = (Resolve-Path "dist/setup/ControlSystem240-Setup.exe").Path
           Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
           $root = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
