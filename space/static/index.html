@@ -392,7 +392,7 @@ tr:hover td{background:#f1f6ff}
   <label>Hasta <input id="salesChartTo" type="date" style="min-width:145px"></label>
   <button class="btn" id="salesChartSelectAll" type="button">Seleccionar todos</button>
   <button class="btn" id="salesChartClear" type="button">Limpiar selección</button>
-  <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button>
+  <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button><button class="btn" id="salesChartPdf" type="button">Descargar PDF</button>
  </div>
  <div style="margin:10px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
   <input id="salesChartSearch" placeholder="Buscar departamento, familia o producto…" style="max-width:340px">
@@ -1782,4 +1782,94 @@ startAutomaticRestore();
 })();
 </script>
 
+
+<script>
+(()=>{
+ const button=document.getElementById('salesChartPdf');
+ if(!button)return;
+ button.addEventListener('click',async()=>{
+  const chart=document.getElementById('salesChart');
+  const svg=chart&&chart.querySelector('svg');
+  if(!svg){alert('Genera primero la gráfica de ventas para descargar el informe.');return}
+  const oldText=button.textContent;
+  button.disabled=true;button.textContent='Generando PDF…';
+  let svgUrl='';
+  try{
+   const bounds=svg.getBoundingClientRect();
+   const width=Math.max(640,Math.round(bounds.width||900));
+   const height=Math.max(360,Math.round(bounds.height||420));
+   const clone=svg.cloneNode(true);
+   clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+   clone.setAttribute('width',String(width));
+   clone.setAttribute('height',String(height));
+   const sourceNodes=[svg,...svg.querySelectorAll('*')];
+   const cloneNodes=[clone,...clone.querySelectorAll('*')];
+   sourceNodes.forEach((node,index)=>{
+    const target=cloneNodes[index];if(!target)return;
+    const style=getComputedStyle(node);
+    const props=['fill','stroke','stroke-width','font-family','font-size','font-weight','text-anchor','opacity'];
+    target.setAttribute('style',props.map(key=>key+':'+style.getPropertyValue(key)).join(';'));
+   });
+   const serialized=new XMLSerializer().serializeToString(clone);
+   const svgBlob=new Blob([serialized],{type:'image/svg+xml;charset=utf-8'});
+   svgUrl=URL.createObjectURL(svgBlob);
+   const image=new Image();
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=svgUrl});
+   const canvas=document.createElement('canvas');
+   canvas.width=1200;canvas.height=Math.max(420,Math.round(1200*height/width));
+   const context=canvas.getContext('2d');
+   if(!context)throw new Error('El navegador no pudo preparar la gráfica.');
+   context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
+   context.drawImage(image,0,0,canvas.width,canvas.height);
+   URL.revokeObjectURL(svgUrl);svgUrl='';
+   const jpgBase64=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
+   const binary=atob(jpgBase64),jpg=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)jpg[i]=binary.charCodeAt(i);
+   const clean=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/[\\()]/g,'\\</body>');
+   const dimension=document.getElementById('salesChartDimension');
+   const selected=[...document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked')].map(input=>{
+    const label=input.closest('label');return (label?label.textContent:input.value).trim().replace(/\s+/g,' ');
+   }).slice(0,10);
+   const lines=[
+    'Dimension: '+(dimension?.selectedOptions?.[0]?.textContent||'Ventas'),
+    'Periodo: '+(document.getElementById('salesChartFrom')?.value||'Inicio')+' a '+(document.getElementById('salesChartTo')?.value||'Hoy'),
+    'Elementos: '+(selected.join(', ')||'Sin seleccion explicita')
+   ];
+   const topText=(document.getElementById('salesChartTop')?.innerText||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,5);
+   for(const line of topText)lines.push(line);
+   const ops=['BT /F1 17 Tf 40 800 Td (Informe de ventas - 240 Control System) Tj ET'];
+   let textY=774;
+   for(const line of lines){
+    const value=clean(line).slice(0,105);
+    ops.push('BT /F1 9 Tf 40 '+textY+' Td ('+value+') Tj ET');
+    textY-=15;
+   }
+   const imageHeight=Math.min(420,Math.max(220,515*canvas.height/canvas.width));
+   const imageY=Math.max(285, textY-20-imageHeight);
+   ops.push('q 515 0 0 '+imageHeight+' 40 '+imageY+' cm /Im0 Do Q');
+   ops.push('BT /F1 8 Tf 40 35 Td (Generado desde los datos originales del negocio.) Tj ET');
+   const content=new TextEncoder().encode(ops.join('\n'));
+   const chunks=[];let position=0;const offsets=[0];
+   const push=value=>{const bytes=typeof value==='string'?new TextEncoder().encode(value):value;chunks.push(bytes);position+=bytes.length};
+   const object=(number,parts)=>{offsets[number]=position;push(number+' 0 obj\n');for(const part of parts)push(part);push('\nendobj\n')};
+   push('%PDF-1.4\n');
+   object(1,['<< /Type /Catalog /Pages 2 0 R >>']);
+   object(2,['<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
+   object(3,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> /XObject << /Im0 5 0 R >> >> /Contents 6 0 R >>']);
+   object(4,['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']);
+   object(5,['<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
+   object(6,['<< /Length '+content.length+' >>\nstream\n',content,'\nendstream']);
+   const xref=position;push('xref\n0 7\n0000000000 65535 f \n');
+   for(let i=1;i<=6;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+   push('trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+   const pdfBytes=new Uint8Array(position);let cursor=0;for(const chunk of chunks){pdfBytes.set(chunk,cursor);cursor+=chunk.length}
+   const pdfBlob=new Blob([pdfBytes],{type:'application/pdf'});
+   const downloadUrl=URL.createObjectURL(pdfBlob),link=document.createElement('a');
+   link.href=downloadUrl;link.download='informe-ventas-240.pdf';document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(downloadUrl),1500);
+  }catch(error){alert('No se pudo generar el PDF: '+error.message)}
+  finally{if(svgUrl)URL.revokeObjectURL(svgUrl);button.disabled=false;button.textContent=oldText}
+ });
+})();
+</script>
 </body></html>
