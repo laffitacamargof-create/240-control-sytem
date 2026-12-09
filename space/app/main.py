@@ -477,7 +477,7 @@ async def require_original_user(request: Request, call_next):
         control_plane_exact = {
             "/api/auth/login", "/api/auth/select-business", "/api/auth/logout",
             "/api/platform/login", "/api/platform/password", "/api/platform/logout",
-            "/api/desktop/sync-token", "/api/desktop/sync", "/mcp",
+            "/api/desktop/sync-token", "/api/desktop/sync", "/api/desktop/provision/chains", "/api/desktop/provision/business", "/mcp",
             "/api/admin/users", "/api/admin/ai-tokens",
             "/api/exchange-rates/trigger",
         }
@@ -537,6 +537,14 @@ async def require_original_user(request: Request, call_next):
             return JSONResponse({"detail":"Sesión administrativa inválida o expirada."}, status_code=401)
         request.state.platform_token = bearer
         request.state.platform_admin = platform_access
+        return await call_next(request)
+
+    # Installer provisioning is authorized only by the cloud-verified, short-lived license activation.
+    if path.startswith("/api/desktop/provision/"):
+        activation_token = request.headers.get("x-cs240-install-activation", "").strip()
+        if not activation_token:
+            return JSONResponse({"detail":"Se requiere la licencia de instalación verificada."}, status_code=401)
+        request.state.desktop_install_activation = activation_token
         return await call_next(request)
 
     # Desktop sync credentials are scoped to exactly one business and cannot be used as web sessions.
@@ -875,6 +883,46 @@ def platform_change_password(payload: PlatformPasswordIn, request: Request):
 @app.post("/api/platform/logout")
 def platform_logout(request: Request):
     return _platform_call(request, "cs240_platform_logout")
+
+@app.get("/api/desktop/provision/chains")
+def desktop_provision_list_chains(request: Request):
+    activation = getattr(request.state, "desktop_install_activation", "")
+    result = supabase_rpc("cs240_desktop_list_chains", {"p_activation_token": activation})
+    if result.get("error"):
+        raise HTTPException(403, "La licencia no permite consultar cadenas.")
+    return result
+
+
+@app.post("/api/desktop/provision/chains")
+def desktop_provision_create_chain(payload: dict, request: Request):
+    activation = getattr(request.state, "desktop_install_activation", "")
+    result = supabase_rpc("cs240_desktop_create_chain", {
+        "p_activation_token": activation,
+        "p_name": str(payload.get("name", "")),
+        "p_password": str(payload.get("password", "")),
+    })
+    if result.get("error"):
+        raise HTTPException(400, str(result.get("error")))
+    return result
+
+
+@app.post("/api/desktop/provision/business")
+def desktop_provision_create_business(payload: dict, request: Request):
+    activation = getattr(request.state, "desktop_install_activation", "")
+    try:
+        chain_id = str(uuid.UUID(str(payload.get("chain_id", ""))))
+    except ValueError as exc:
+        raise HTTPException(400, "Selecciona una cadena válida.") from exc
+    result = supabase_rpc("cs240_desktop_create_business", {
+        "p_activation_token": activation,
+        "p_chain_id": chain_id,
+        "p_name": str(payload.get("name", "")),
+        "p_local_password": str(payload.get("local_password", "")),
+    })
+    if result.get("error"):
+        raise HTTPException(400, str(result.get("error")))
+    return result
+
 
 @app.post("/api/desktop/sync-token")
 def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
