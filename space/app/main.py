@@ -2385,6 +2385,8 @@ def admin_list_ai_tokens(request: Request):
         raise HTTPException(503, "No se pudieron consultar las autorizaciones de IA.") from exc
     if result.get("error"):
         raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
+    if result.get("success") is not True:
+        raise HTTPException(409, "La conexión no existe, ya estaba revocada o pertenece a otro negocio.")
     return result
 
 @app.delete("/api/admin/ai-tokens/{token_id}")
