@@ -62,3 +62,16 @@ def test_failed_platform_login_can_retry_without_redeeming_the_general_license_a
     assert "pending_activation = self.pending_activation" in verify
     assert "activation = pending_activation" in verify
     assert "self.pending_activation = activation" in verify
+
+
+
+def test_edge_function_api_paths_keep_the_required_leading_slash():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    api_helper = source[source.index("def api("):source.index("\nclass Onboarding")]
+    assert 'api_path = path if path.startswith("/") else "/" + path' in api_helper
+
+
+
+def test_sync_client_uses_header_forwarded_by_cs240_api_edge_function():
+    source = (ROOT / "sync_client.py").read_text(encoding="utf-8")
+    assert '"X-CS240-Install-Activation": activation_token' in source

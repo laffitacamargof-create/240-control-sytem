@@ -466,7 +466,11 @@ async def require_original_user(request: Request, call_next):
     if path == "/api/desktop/sync":
         if not bearer:
             return JSONResponse({"detail":"Se requiere el token de sincronización del escritorio."}, status_code=401)
-        activation_token = request.headers.get("x-cs240-activation", "").strip()
+        activation_token = (
+            request.headers.get("x-cs240-install-activation")
+            or request.headers.get("x-cs240-activation")
+            or ""
+        ).strip()
         if not activation_token:
             return JSONResponse({"detail":"Falta el comprobante de activación de esta instalación."}, status_code=401)
         try:

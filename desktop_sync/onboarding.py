@@ -19,7 +19,8 @@ def password_hash(value: str, salt: bytes | None = None):
 def api(path, method="GET", token=None, payload=None):
     headers = {"Accept":"application/json", "apikey":SUPABASE_PUBLISHABLE_KEY}
     if token: headers["Authorization"] = "Bearer " + token
-    response = requests.request(method, API_BASE + path.lstrip("/"), headers=headers,
+    api_path = path if path.startswith("/") else "/" + path
+    response = requests.request(method, API_BASE + api_path, headers=headers,
                                  json=payload, timeout=(15, 45))
     if not response.ok:
         try: detail = response.json().get("detail", response.text)

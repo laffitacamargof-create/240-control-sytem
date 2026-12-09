@@ -137,7 +137,7 @@ def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> 
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/octet-stream",
                 "X-Content-SHA256": sha256_file(snapshot),
-                "X-CS240-Activation": activation_token,
+                "X-CS240-Install-Activation": activation_token,
             },
             timeout=(20, 900),
         )
