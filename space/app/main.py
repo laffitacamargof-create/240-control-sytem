@@ -477,7 +477,7 @@ async def require_original_user(request: Request, call_next):
         control_plane_exact = {
             "/api/auth/login", "/api/auth/select-business", "/api/auth/logout",
             "/api/platform/login", "/api/platform/password", "/api/platform/logout",
-            "/api/desktop/sync-token", "/api/desktop/sync", "/api/desktop/provision/chains", "/api/desktop/provision/business", "/api/desktop/provision/recover-password", "/mcp",
+            "/api/desktop/sync-token", "/api/desktop/sync", "/api/desktop/provision/chains", "/api/desktop/provision/chains/verify", "/api/desktop/provision/business", "/api/desktop/provision/recover-password", "/mcp",
             "/api/admin/users", "/api/admin/ai-tokens",
             "/api/exchange-rates/trigger",
         }
@@ -903,6 +903,25 @@ def desktop_provision_create_chain(payload: dict, request: Request):
     })
     if result.get("error"):
         raise HTTPException(400, str(result.get("error")))
+    return result
+
+
+@app.post("/api/desktop/provision/chains/verify")
+def desktop_provision_verify_chain(payload: dict, request: Request):
+    activation = getattr(request.state, "desktop_install_activation", "")
+    try:
+        chain_id = str(uuid.UUID(str(payload.get("chain_id", ""))))
+    except ValueError as exc:
+        raise HTTPException(400, "Selecciona una cadena válida.") from exc
+    result = supabase_rpc("cs240_desktop_verify_chain", {
+        "p_activation_token": activation,
+        "p_chain_id": chain_id,
+        "p_password": str(payload.get("password", "")),
+    })
+    if result.get("error"):
+        raise HTTPException(403, "La contraseña no corresponde a la cadena seleccionada.")
+    if result.get("success") is not True:
+        raise HTTPException(403, "No se pudo verificar la cadena.")
     return result
 
 
