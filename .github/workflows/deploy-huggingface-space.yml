@@ -136,6 +136,7 @@ jobs:
           CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
           CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
         run: |
+          python -m pip install --quiet huggingface_hub
           python - <<'PY'
           import csv, gzip, io, json, os, re, sqlite3, subprocess, tempfile
           from collections import Counter
