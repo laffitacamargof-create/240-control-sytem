@@ -81,6 +81,26 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch, tmp_p
         assert daily_chart.status_code == 200, daily_chart.text
         chart_rows = daily_chart.json()
         assert chart_rows and all(len(str(row["Periodo"])) == 10 for row in chart_rows)
+
+        product_chart = client.get(
+            "/api/original/sales/series?group_by=product&limit=100000", headers=headers
+        )
+        assert product_chart.status_code == 200, product_chart.text
+        product_rows = product_chart.json()
+        assert product_rows and all(row.get("SerieId") for row in product_rows)
+        chosen_product = str(product_rows[0]["SerieId"])
+        filtered_product = client.get(
+            "/api/original/sales/series?group_by=product&recipe_ids=" + chosen_product,
+            headers=headers
+        )
+        assert filtered_product.status_code == 200, filtered_product.text
+        assert filtered_product.json()
+        assert {str(row["SerieId"]) for row in filtered_product.json()} == {chosen_product}
+
+        assert client.get("/api/original/sales/series?group_by=unknown", headers=headers).status_code == 400
+        assert client.get("/api/original/sales/series?group_by=product&date_from=not-a-date", headers=headers).status_code == 400
+        assert client.get("/api/original/sales/series?group_by=product&date_from=2026-12-31&date_to=2026-01-01", headers=headers).status_code == 400
+
         departments = departments_response.json()
         selected = [int(row["id"]) for row in departments]
         query = "&".join("department_ids=" + str(value) for value in selected)
