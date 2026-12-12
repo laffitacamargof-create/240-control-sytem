@@ -383,3 +383,35 @@ def test_installer_provisioning_rejects_missing_license_before_rpc(monkeypatch, 
         response = client.get("/api/desktop/provision/chains")
     assert response.status_code == 401
     assert calls == []
+
+
+def test_installer_chain_verification_requires_correct_password_and_activation(monkeypatch, tmp_path):
+    chain_id = str(uuid.uuid4())
+    calls = []
+
+    def fake_rpc(name, payload, session_token=None):
+        calls.append((name, payload))
+        assert name == "cs240_desktop_verify_chain"
+        assert payload["p_activation_token"] == "verified-install-license"
+        assert payload["p_chain_id"] == chain_id
+        assert payload["p_password"] == "chain-password"
+        return {"success": True, "chain_id": chain_id, "chain_name": "Cadena Norte"}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    with TestClient(main.app) as client:
+        denied = client.post(
+            "/api/desktop/provision/chains/verify",
+            json={"chain_id": chain_id, "password": "chain-password"}
+        )
+        assert denied.status_code == 401
+        assert calls == []
+
+        verified = client.post(
+            "/api/desktop/provision/chains/verify",
+            headers={"X-CS240-Install-Activation": "verified-install-license"},
+            json={"chain_id": chain_id, "password": "chain-password"}
+        )
+
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["success"] is True
+    assert len(calls) == 1
