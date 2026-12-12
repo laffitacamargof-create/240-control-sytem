@@ -131,10 +131,10 @@ jobs:
 
       - name: Audit sales dates in the original CAB and tenant snapshot
         env:
-          HF_TOKEN: \${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CS240_DATA_REPO_ID: francilaffita1027/240-control-system-data
           CS240_DEMO_BUSINESS_ID: 35f740e3-5d3e-49db-b26e-0fa7ca84b8c0
-          CS240_ACCESS_DB: \${{ runner.temp }}/private-data/data.CAB
+          CS240_ACCESS_DB: ${{ runner.temp }}/private-data/data.CAB
         run: |
           python - <<'PY'
           import csv, gzip, io, json, os, re, sqlite3, subprocess, tempfile
