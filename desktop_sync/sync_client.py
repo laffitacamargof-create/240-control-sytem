@@ -210,10 +210,11 @@ def setup(args) -> None:
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo: {cab}")
     save_config(config)
-    print("Alta de cadena y negocio completada. Token de sincronización guardado cifrado con DPAPI.")
-    print(f"Base vigilada: {cab}")
-    print("La primera sincronización comenzará automáticamente al iniciar el agente.")
-    print("OptimaVentas conserva el control de escritura de data.CAB.")
+    if sys.stdout is not None:
+        print("Alta de cadena y negocio completada. Token de sincronización guardado cifrado con DPAPI.")
+        print(f"Base vigilada: {cab}")
+        print("La primera sincronización comenzará automáticamente al iniciar el agente.")
+        print("OptimaVentas conserva el control de escritura de data.CAB.")
 
 
 def change_cab(args) -> None:
@@ -289,7 +290,8 @@ def main() -> int:
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
     if args.version:
-        print(app_version())
+        if sys.stdout is not None:
+            print(app_version())
         return 0
     log_path = config_path().parent / "sync.log"
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.FileHandler(log_path, encoding="utf-8")])
