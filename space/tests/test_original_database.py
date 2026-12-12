@@ -121,15 +121,9 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch, tmp_p
         sensitive = client.get("/api/legacy/tables/Usuarios", headers=headers)
         assert sensitive.status_code == 403
 
-        first = client.get("/api/v1/tables/Productos?offset=0&limit=100", headers=headers)
-        second = client.get("/api/v1/tables/Productos?offset=100&limit=100", headers=headers)
-        assert first.status_code == second.status_code == 200
-        page1, page2 = first.json(), second.json()
-        assert page1["total"] == 187
-        assert len(page1["rows"]) == 100
-        assert len(page2["rows"]) == 87
-        assert page1["has_more"] is True
-        assert page2["has_more"] is False
+        # The /api/v1 namespace is reserved for explicitly scoped AI clients, not browser sessions.
+        assert client.get("/api/v1/tables/Productos?offset=0&limit=100", headers=headers).status_code == 401
+        assert client.get("/api/v1/tables/Productos?offset=100&limit=100", headers=headers).status_code == 401
 
         # Business records are immutable through web/API writes, including valid payloads.
         assert client.post("/api/original/receipts", headers=headers, json={}).status_code == 403
