@@ -304,7 +304,7 @@ def test_owner_can_issue_and_revoke_sync_token_before_first_cab_upload(monkeypat
         "cs240_get_web_session_context", "cs240_issue_desktop_sync_token",
         "cs240_get_web_session_context", "cs240_revoke_desktop_sync_token"
     ]
-    assert all(call[2] == "supabase-owner-session" for call in calls)
+    assert [call[2] for call in calls] == [web_token, "supabase-owner-session", web_token, "supabase-owner-session"]
     assert not (tmp_path / "tenant-data" / "businesses" / business_id / "controlsystem240.sqlite3").exists()
     main._REQUEST_DB_PATH.set(None)
 
