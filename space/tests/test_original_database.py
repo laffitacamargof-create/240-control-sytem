@@ -40,6 +40,12 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch, tmp_p
             )
         )
 
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, session_token=None: {
+        "valid": True, "user_id": "cab-owner", "username": "cab_owner",
+        "admin": True, "selected_business_id": business_id
+    } if name == "cs240_get_web_session_context" and session_token == web_token
+      else (_ for _ in ()).throw(AssertionError(f"Unexpected RPC: {name}")))
+
     headers = {"Authorization": "Bearer " + web_token}
     with TestClient(main.app) as client:
         status = client.get("/api/legacy/status", headers=headers)
@@ -186,6 +192,19 @@ def test_access_snapshot_is_isolated_between_two_businesses(monkeypatch, tmp_pat
                     1, "2999-01-01T00:00:00+00:00", "supabase-" + user_id, business_id
                 )
             )
+
+    def fake_session_context(name, payload, session_token=None):
+        if name == "cs240_get_web_session_context":
+            contexts = {
+                token_a: {"valid": True, "user_id": "owner-a", "username": "owner-a",
+                          "admin": True, "selected_business_id": business_a},
+                token_b: {"valid": True, "user_id": "owner-b", "username": "owner-b",
+                          "admin": True, "selected_business_id": business_b},
+            }
+            return contexts.get(session_token, {"valid": False})
+        raise AssertionError(f"Unexpected RPC: {name}")
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_session_context)
 
     with TestClient(main.app) as client:
         response_a = client.get(
