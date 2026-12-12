@@ -292,7 +292,7 @@ def main() -> int:
         print(app_version())
         return 0
     log_path = config_path().parent / "sync.log"
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.StreamHandler(), logging.FileHandler(log_path, encoding="utf-8")])
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.FileHandler(log_path, encoding="utf-8")])
     try:
         if args.setup:
             setup(args)
