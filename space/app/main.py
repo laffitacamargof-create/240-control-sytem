@@ -589,52 +589,62 @@ async def require_original_user(request: Request, call_next):
     if protected and os.getenv("CS240_AUTH_REQUIRED", "1") == "1":
         header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
         token = header[7:].strip() if header.lower().startswith("bearer ") else ""
-        token_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
-        user = None
-        if token_hash:
-            with db() as c:
-                user = c.execute(
-                    "SELECT user_id,username,admin,expires_at,supabase_token,selected_business_id FROM web_sessions WHERE token_hash=?",
-                    (token_hash,)
-                ).fetchone()
-        if not user or user["expires_at"] <= datetime.now(timezone.utc).isoformat():
-            # External AI clients use a separate business-scoped token issued by the owner.
-            if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
-                try:
-                    ai_hash = hashlib.sha256(token.encode()).hexdigest()
-                    ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash})
-                except Exception:
-                    ai_access = {"valid": False}
-                if not ai_access.get("valid"):
-                    return JSONResponse({"detail":"Sesión o autorización de IA no válida o expirada."}, status_code=401)
-                request.state.ai_access = {
-                    "token_hash": ai_hash,
-                    "token_id": ai_access.get("token_id"),
-                    "business_id": ai_access.get("business_id"),
-                    "scopes": ai_access.get("scopes") or [],
-                    "label": ai_access.get("label", "AI client")
-                }
-                request.state.current_user = {
-                    "id": "ai:" + str(ai_access.get("token_id")),
-                    "username": ai_access.get("label", "AI client"),
-                    "admin": False,
-                    "selected_business_id": ai_access.get("business_id")
-                }
-                request.state.supabase_token = None
-                _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
-            else:
-                return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
-        else:
-            request.state.current_user = {
-                "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
-                "selected_business_id": user["selected_business_id"]
+
+        # AI integrations keep their own scoped token validation.
+        if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
+            try:
+                ai_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
+                ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash}) if token else {"valid": False}
+            except Exception:
+                ai_access = {"valid": False}
+            if not ai_access.get("valid"):
+                return JSONResponse({"detail":"Sesión o autorización de IA no válida o expirada."}, status_code=401)
+            request.state.ai_access = {
+                "token_hash": ai_hash,
+                "token_id": ai_access.get("token_id"),
+                "business_id": ai_access.get("business_id"),
+                "scopes": ai_access.get("scopes") or [],
+                "label": ai_access.get("label", "AI client")
             }
-            request.state.supabase_token = user["supabase_token"]
+            request.state.current_user = {
+                "id": "ai:" + str(ai_access.get("token_id")),
+                "username": ai_access.get("label", "AI client"),
+                "admin": False,
+                "selected_business_id": ai_access.get("business_id")
+            }
+            request.state.supabase_token = None
+            _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
+        else:
+            if not token:
+                return JSONResponse({"detail":"Se requiere una sesión válida. Inicie sesión nuevamente."}, status_code=401)
+            # The authoritative web session lives in Supabase. Do not depend on
+            # web_sessions in worker-local SQLite, which can differ after restarts
+            # or when consecutive requests reach different Space workers.
+            try:
+                remote_session = supabase_rpc("cs240_get_web_session_context", {}, token)
+            except Exception:
+                return JSONResponse({"detail":"No se pudo validar la sesión con el servidor. Compruebe la conexión e inténtelo de nuevo."}, status_code=503)
+            if not remote_session or not remote_session.get("valid"):
+                return JSONResponse({"detail":"La sesión ha caducado o ya no es válida. Inicie sesión nuevamente."}, status_code=401)
+
+            user = {
+                "user_id": remote_session.get("user_id"),
+                "username": remote_session.get("username"),
+                "admin": bool(remote_session.get("admin")),
+                "selected_business_id": remote_session.get("selected_business_id"),
+            }
+            request.state.current_user = {
+                "id": user["user_id"],
+                "username": user["username"],
+                "admin": user["admin"],
+                "selected_business_id": user["selected_business_id"],
+            }
+            request.state.supabase_token = token
             if user["selected_business_id"]:
                 _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
                 if request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
                     try:
-                        tenant_ready = ensure_business_database_loaded(str(user["selected_business_id"]), user["supabase_token"])
+                        tenant_ready = ensure_business_database_loaded(str(user["selected_business_id"]), token)
                         if not tenant_ready:
                             return JSONResponse({"detail":"Los datos de este negocio aún no están restaurados. La aplicación seguirá intentando recuperarlos automáticamente."}, status_code=503)
                     except Exception:
