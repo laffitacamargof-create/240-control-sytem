@@ -500,32 +500,78 @@ async def require_original_user(request: Request, call_next):
                     (token_hash,)
                 ).fetchone()
         if not user or user["expires_at"] <= datetime.now(timezone.utc).isoformat():
-            # External AI clients use a separate business-scoped token issued by the owner.
-            if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
+            # The local web_sessions table is only a short-lived cache. Hugging
+            # Face Spaces can restart and discard /tmp, so revalidate the
+            # original business session against Supabase before rejecting it.
+            # The RPC returns the business bound to this token; never trust a
+            # business ID supplied by the browser when restoring the session.
+            recovered_user = None
+            if token:
                 try:
-                    ai_hash = hashlib.sha256(token.encode()).hexdigest()
-                    ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash})
+                    context = supabase_rpc("cs240_get_context_settings", {}, token)
+                    business_id = str(context.get("business_id") or "")
+                    if not context.get("error") and business_id:
+                        business_id = str(uuid.UUID(business_id))
+                        recovered_user = {
+                            "user_id": "supabase:" + token_hash[:16],
+                            "username": "Cuenta de negocio",
+                            "admin": int(bool(context.get("can_manage_business"))),
+                            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                            "supabase_token": token,
+                            "selected_business_id": business_id
+                        }
+                        with db() as c:
+                            c.execute(
+                                "INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id) VALUES(?,?,?,?,?,?,?)",
+                                (token_hash, recovered_user["user_id"], recovered_user["username"],
+                                 recovered_user["admin"], recovered_user["expires_at"], token, business_id)
+                            )
                 except Exception:
-                    ai_access = {"valid": False}
-                if not ai_access.get("valid"):
-                    return JSONResponse({"detail":"Sesión o autorización de IA no válida o expirada."}, status_code=401)
-                request.state.ai_access = {
-                    "token_hash": ai_hash,
-                    "token_id": ai_access.get("token_id"),
-                    "business_id": ai_access.get("business_id"),
-                    "scopes": ai_access.get("scopes") or [],
-                    "label": ai_access.get("label", "AI client")
-                }
-                request.state.current_user = {
-                    "id": "ai:" + str(ai_access.get("token_id")),
-                    "username": ai_access.get("label", "AI client"),
-                    "admin": False,
-                    "selected_business_id": ai_access.get("business_id")
-                }
-                request.state.supabase_token = None
-                _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
+                    recovered_user = None
+            if recovered_user:
+                user = recovered_user
             else:
-                return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
+                # External AI clients use a separate business-scoped token issued by the owner.
+                if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
+                    try:
+                        ai_hash = hashlib.sha256(token.encode()).hexdigest()
+                        ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash})
+                    except Exception:
+                        ai_access = {"valid": False}
+                    if not ai_access.get("valid"):
+                        return JSONResponse({"detail":"Sesión o autorización de IA no válida o expirada."}, status_code=401)
+                    request.state.ai_access = {
+                        "token_hash": ai_hash,
+                        "token_id": ai_access.get("token_id"),
+                        "business_id": ai_access.get("business_id"),
+                        "scopes": ai_access.get("scopes") or [],
+                        "label": ai_access.get("label", "AI client")
+                    }
+                    request.state.current_user = {
+                        "id": "ai:" + str(ai_access.get("token_id")),
+                        "username": ai_access.get("label", "AI client"),
+                        "admin": False,
+                        "selected_business_id": ai_access.get("business_id")
+                    }
+                    request.state.supabase_token = None
+                    _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
+                else:
+                    return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
+        if user:
+            request.state.current_user = {
+                "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
+                "selected_business_id": user["selected_business_id"]
+            }
+            request.state.supabase_token = user["supabase_token"]
+            if user["selected_business_id"]:
+                _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
+            elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
+                return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
+        else:
+            pass
+        # The recovery branch above already sets request.state for AI clients.
+        if user is None:
+            return await call_next(request)
         else:
             request.state.current_user = {
                 "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
