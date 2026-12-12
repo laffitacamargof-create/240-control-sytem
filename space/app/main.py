@@ -557,18 +557,6 @@ async def require_original_user(request: Request, call_next):
                     _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
                 else:
                     return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
-        if user:
-            request.state.current_user = {
-                "id": user["user_id"], "username": user["username"], "admin": bool(user["admin"]),
-                "selected_business_id": user["selected_business_id"]
-            }
-            request.state.supabase_token = user["supabase_token"]
-            if user["selected_business_id"]:
-                _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
-            elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
-                return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
-        else:
-            pass
         # The recovery branch above already sets request.state for AI clients.
         if user is None:
             return await call_next(request)
