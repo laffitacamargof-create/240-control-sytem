@@ -908,6 +908,7 @@ def desktop_provision_create_chain(payload: dict, request: Request):
 
 @app.post("/api/desktop/provision/chains/verify")
 def desktop_provision_verify_chain(payload: dict, request: Request):
+    """Verify an existing chain credential before creating a business in it."""
     activation = getattr(request.state, "desktop_install_activation", "")
     try:
         chain_id = str(uuid.UUID(str(payload.get("chain_id", ""))))
