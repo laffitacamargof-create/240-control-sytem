@@ -116,7 +116,7 @@ def run_setup_wizard(license_endpoint, activate_license):
     ttk.Button(cab_box, text="Examinar…", command=browse_cab).grid(row=2, column=1, padx=(8, 0), pady=(8, 0))
     ttk.Label(
         cab_box,
-        text="Si no existe data.CAB, se crea una copia local desde una plantilla válida de OptimaVentas. No se genera un archivo Access vacío sin tablas.",
+        text="Si no existe data.CAB, se crea una copia local desde una plantilla válida de OptimaVentas. No se crea un archivo Access vacío sin tablas.",
         style="Hint.TLabel", wraplength=660
     ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
     cab_box.columnconfigure(0, weight=1)
