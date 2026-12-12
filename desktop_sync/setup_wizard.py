@@ -1,109 +1,279 @@
-"""Interactive, license-only Windows onboarding wizard for 240 Control System."""
+"""Visible, single-window Windows onboarding for Control System 240."""
 from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
 import requests
 
 PROVISION_BASE = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path="
 
+
 def _request(path, activation, method="GET", payload=None):
     response = requests.request(
-        method, PROVISION_BASE + path,
-        json=payload,
-        headers={"X-CS240-Install-Activation": activation, "Content-Type":"application/json"},
+        method, PROVISION_BASE + path, json=payload,
+        headers={"X-CS240-Install-Activation": activation,
+                 "Content-Type": "application/json"},
         timeout=(10, 45),
     )
     try:
-        data=response.json()
+        data = response.json()
     except ValueError:
-        data={}
+        data = {}
     if not response.ok:
-        raise RuntimeError(data.get("detail") or data.get("error") or f"Error del servidor ({response.status_code}).")
+        raise RuntimeError(
+            data.get("detail") or data.get("error")
+            or f"Error del servidor ({response.status_code})."
+        )
     if data.get("error"):
         raise RuntimeError(data["error"])
     return data
 
-def _choose_chain(root, chains, activation):
-    import tkinter as tk
-    from tkinter import simpledialog, messagebox
-    result={"chain":None}
-    win=tk.Toplevel(root); win.title("240 Control System — Cadena"); win.geometry("560x430"); win.transient(root); win.grab_set()
-    tk.Label(win,text="Selecciona la cadena del negocio",font=("Segoe UI",14,"bold")).pack(pady=(16,8))
-    tk.Label(win,text="Busca en las cadenas existentes o crea una nueva. Son operaciones separadas.").pack(pady=(0,10))
-    search=tk.StringVar()
-    tk.Entry(win,textvariable=search).pack(fill="x",padx=18)
-    frame=tk.Frame(win); frame.pack(fill="both",expand=True,padx=18,pady=10)
-    listing=tk.Listbox(frame, font=("Segoe UI",11), activestyle="dotbox")
-    scroll=tk.Scrollbar(frame,orient="vertical",command=listing.yview); listing.configure(yscrollcommand=scroll.set)
-    listing.pack(side="left",fill="both",expand=True); scroll.pack(side="right",fill="y")
-    visible=[]
-    def refresh(*_):
-        listing.delete(0,"end"); visible.clear()
-        term=search.get().strip().casefold()
-        for chain in chains:
-            if term in chain.get("name","").casefold():
-                visible.append(chain); listing.insert("end",f'{chain.get("name")}  ·  {chain.get("business_count",0)} negocios')
-    search.trace_add("write",refresh); refresh()
-    def choose():
-        selection=listing.curselection()
-        if not selection:
-            messagebox.showwarning("Cadena","Selecciona una cadena de la lista.",parent=win); return
-        result["chain"]=visible[selection[0]]; win.destroy()
-    def create():
-        name=simpledialog.askstring("Crear cadena","Nombre de la nueva cadena:",parent=win)
-        if not name or len(name.strip())<2:return
-        password=simpledialog.askstring("Contraseña de la cadena","Contraseña que protegerá esta cadena:",show="*",parent=win)
-        if not password:return
-        try:
-            data=_request("/api/desktop/provision/chains",activation,"POST",{"name":name.strip(),"password":password})
-            result["chain"]={"id":data["chain_id"],"name":data["chain_name"],"code":data.get("chain_code")}
-            win.destroy()
-        except Exception as exc: messagebox.showerror("No se pudo crear la cadena",str(exc),parent=win)
-    actions=tk.Frame(win); actions.pack(fill="x",padx=18,pady=(0,16))
-    tk.Button(actions,text="Usar cadena seleccionada",command=choose).pack(side="left")
-    tk.Button(actions,text="Crear nueva cadena",command=create).pack(side="right")
-    win.protocol("WM_DELETE_WINDOW",lambda:win.destroy()); root.wait_window(win)
-    return result["chain"]
+
+def _safe_folder(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._ -]+", "_", value).strip(" .")
+    return cleaned[:80] or "Negocio"
+
 
 def run_setup_wizard(license_endpoint, activate_license):
+    """Run a visible wizard; provision the cloud tenant only after local CAB is ready."""
     import tkinter as tk
-    from tkinter import simpledialog, messagebox, filedialog
-    root=tk.Tk(); root.withdraw()
+    from tkinter import ttk, filedialog, messagebox
+
+    state = {"activation": None, "chains": [], "result": None}
+    root = tk.Tk()
+    root.title("240 Control System — Configuración inicial")
+    root.geometry("760x720")
+    root.minsize(680, 650)
+    root.configure(bg="#f4f6f8")
+
+    style = ttk.Style(root)
     try:
-        license_value=simpledialog.askstring("Activar 240 Control System","Introduce la licencia general de instalación:",show="*",parent=root)
-        if not license_value or not license_value.strip(): raise RuntimeError("Debes introducir la licencia general.")
-        activation=activate_license(license_value.strip(),license_endpoint)
-        license_value=None
-        messagebox.showinfo("Licencia verificada","La licencia fue verificada por el servidor.",parent=root)
+        style.theme_use("vista")
+    except tk.TclError:
+        pass
+    style.configure("Title.TLabel", font=("Segoe UI", 19, "bold"))
+    style.configure("Section.TLabel", font=("Segoe UI", 11, "bold"))
+    style.configure("Hint.TLabel", foreground="#526170")
+    style.configure("Action.TButton", font=("Segoe UI", 10, "bold"), padding=8)
 
-        response=_request("/api/desktop/provision/chains",activation)
-        chains=response.get("chains",[])
-        chain=_choose_chain(root,chains,activation)
-        if not chain: raise RuntimeError("No se seleccionó ni creó una cadena.")
+    outer = ttk.Frame(root, padding=22)
+    outer.pack(fill="both", expand=True)
+    ttk.Label(outer, text="Configurar Control System 240",
+              style="Title.TLabel").pack(anchor="w")
+    ttk.Label(
+        outer,
+        text="La configuración se vincula automáticamente al negocio y a su espacio privado en la nube.",
+        style="Hint.TLabel", wraplength=690
+    ).pack(anchor="w", pady=(4, 16))
 
-        business_name=simpledialog.askstring("Crear negocio","Nombre del negocio:",parent=root)
-        if not business_name or len(business_name.strip())<2: raise RuntimeError("Debes introducir el nombre del negocio.")
-        local_password=simpledialog.askstring("Contraseña local del negocio","Contraseña local para acceder a este negocio:",show="*",parent=root)
-        if not local_password: raise RuntimeError("Debes introducir la contraseña local del negocio.")
+    license_box = ttk.LabelFrame(outer, text="1. Licencia general de instalación", padding=12)
+    license_box.pack(fill="x", pady=6)
+    license_var = tk.StringVar()
+    license_entry = ttk.Entry(license_box, textvariable=license_var, show="*", width=48)
+    license_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+    license_button = ttk.Button(license_box, text="Verificar licencia")
+    license_button.pack(side="right")
+    license_status = ttk.Label(license_box, text="Pendiente de verificación", style="Hint.TLabel")
+    license_status.pack(anchor="w", pady=(8, 0))
 
-        cab=filedialog.askopenfilename(parent=root,title="Selecciona el data.CAB original de OptimaVentas",
-            filetypes=[("Base Access","*.CAB *.mdb"),("Todos los archivos","*.*")])
-        if not cab: raise RuntimeError("No seleccionaste el data.CAB.")
-        created=_request("/api/desktop/provision/business",activation,"POST",{
-            "chain_id":chain["id"],"name":business_name.strip(),"local_password":local_password
-        })
-        if not created.get("success") or not created.get("sync_token"):
-            raise RuntimeError("El servidor no creó el negocio y su sincronización automática.")
-        messagebox.showinfo("Negocio creado",
-            f'Negocio: {created.get("business_name",business_name)}\nCadena: {created.get("chain_name",chain.get("name"))}\n\nEl servidor creó la ramificación privada y vinculó la sincronización. Se iniciará la primera carga de data.CAB.',
-            parent=root)
-        return {
-            "cab":cab,
-            "endpoint":"https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync",
-            "token":created["sync_token"],
-            "activation_token":activation,
-            "last_sha256":"",
-            "business_id":created["business_id"],
-            "chain_id":created["chain_id"],
-            "business_name":created.get("business_name",business_name.strip()),
-        }
-    finally:
-        root.destroy()
+    details = ttk.LabelFrame(outer, text="2. Datos del negocio", padding=12)
+    details.pack(fill="x", pady=6)
+    business_var = tk.StringVar()
+    password_var = tk.StringVar()
+    ttk.Label(details, text="Nombre del negocio").grid(row=0, column=0, sticky="w")
+    ttk.Entry(details, textvariable=business_var, width=36).grid(row=1, column=0, sticky="ew", padx=(0, 14), pady=(3, 8))
+    ttk.Label(details, text="Contraseña local (mínimo 8 caracteres)").grid(row=0, column=1, sticky="w")
+    ttk.Entry(details, textvariable=password_var, show="*", width=32).grid(row=1, column=1, sticky="ew", pady=(3, 8))
+    details.columnconfigure(0, weight=1)
+    details.columnconfigure(1, weight=1)
+
+    cab_box = ttk.LabelFrame(outer, text="3. Base de datos local data.CAB", padding=12)
+    cab_box.pack(fill="x", pady=6)
+    cab_mode = tk.StringVar(value="existing")
+    cab_path = tk.StringVar()
+    ttk.Radiobutton(cab_box, text="Ya tengo data.CAB", variable=cab_mode,
+                    value="existing").grid(row=0, column=0, sticky="w")
+    ttk.Radiobutton(cab_box, text="Crear data.CAB desde una plantilla válida",
+                    variable=cab_mode, value="template").grid(row=1, column=0, sticky="w", pady=(5, 0))
+    ttk.Entry(cab_box, textvariable=cab_path).grid(row=2, column=0, sticky="ew", pady=(8, 0))
+    def browse_cab():
+        title = "Selecciona data.CAB" if cab_mode.get() == "existing" else "Selecciona la plantilla Access de OptimaVentas"
+        chosen = filedialog.askopenfilename(
+            parent=root, title=title,
+            filetypes=[("Bases Access", "*.CAB *.mdb *.accdb"), ("Todos los archivos", "*.*")]
+        )
+        if chosen:
+            cab_path.set(chosen)
+    ttk.Button(cab_box, text="Examinar…", command=browse_cab).grid(row=2, column=1, padx=(8, 0), pady=(8, 0))
+    ttk.Label(
+        cab_box,
+        text="Si no existe data.CAB, se crea una copia local desde una plantilla válida de OptimaVentas. No se genera un archivo Access vacío sin tablas.",
+        style="Hint.TLabel", wraplength=660
+    ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+    cab_box.columnconfigure(0, weight=1)
+
+    chain_box = ttk.LabelFrame(outer, text="4. Cadena empresarial", padding=12)
+    chain_box.pack(fill="x", pady=6)
+    chain_mode = tk.StringVar(value="existing")
+    chain_combo = ttk.Combobox(chain_box, state="readonly", width=42)
+    chain_combo.grid(row=1, column=0, sticky="ew", pady=(5, 5))
+    chain_password_var = tk.StringVar()
+    ttk.Radiobutton(chain_box, text="Añadir el negocio a una cadena existente",
+                    variable=chain_mode, value="existing").grid(row=0, column=0, sticky="w")
+    ttk.Radiobutton(chain_box, text="Crear una cadena nueva",
+                    variable=chain_mode, value="new").grid(row=0, column=1, sticky="w", padx=(16, 0))
+    ttk.Label(chain_box, text="Contraseña de la cadena").grid(row=2, column=0, sticky="w")
+    ttk.Entry(chain_box, textvariable=chain_password_var, show="*").grid(row=3, column=0, sticky="ew", pady=(3, 0))
+    chain_name_var = tk.StringVar()
+    ttk.Label(chain_box, text="Nombre de la nueva cadena").grid(row=2, column=1, sticky="w", padx=(16, 0))
+    ttk.Entry(chain_box, textvariable=chain_name_var).grid(row=3, column=1, sticky="ew", padx=(16, 0), pady=(3, 0))
+    chain_box.columnconfigure(0, weight=1)
+    chain_box.columnconfigure(1, weight=1)
+
+    status = ttk.Label(outer, text="Primero verifica la licencia general.", style="Hint.TLabel",
+                       wraplength=690)
+    status.pack(anchor="w", pady=(12, 8))
+    finish_button = ttk.Button(outer, text="Vincular negocio y activar sincronización",
+                               style="Action.TButton", state="disabled")
+    finish_button.pack(anchor="e")
+
+    def verify_license():
+        value = license_var.get().strip()
+        if not value:
+            messagebox.showwarning("Licencia", "Introduce la licencia general.", parent=root)
+            return
+        license_button.configure(state="disabled")
+        license_status.configure(text="Verificando con Supabase…")
+        root.update_idletasks()
+        try:
+            token = activate_license(value, license_endpoint)
+            state["activation"] = token
+            data = _request("/api/desktop/provision/chains", token)
+            state["chains"] = data.get("chains", [])
+            chain_combo["values"] = [
+                f'{item.get("name", "Cadena")} — {item.get("business_count", 0)} negocios'
+                for item in state["chains"]
+            ]
+            if state["chains"]:
+                chain_combo.current(0)
+            else:
+                chain_mode.set("new")
+            license_var.set("")
+            license_status.configure(text="Licencia verificada. Conexión con Supabase establecida.")
+            status.configure(text="Completa los datos del negocio, prepara data.CAB y selecciona o crea una cadena.")
+            finish_button.configure(state="normal")
+        except Exception as exc:
+            license_status.configure(text="No se pudo verificar la licencia.")
+            messagebox.showerror("Error de licencia", str(exc), parent=root)
+        finally:
+            license_button.configure(state="normal")
+
+    def finish():
+        if not state["activation"]:
+            messagebox.showwarning("Instalación", "Verifica primero la licencia general.", parent=root)
+            return
+        name = business_var.get().strip()
+        local_password = password_var.get()
+        if len(name) < 2:
+            messagebox.showwarning("Negocio", "Escribe el nombre del negocio.", parent=root)
+            return
+        if len(local_password) < 8:
+            messagebox.showwarning("Contraseña", "La contraseña local debe tener al menos 8 caracteres.", parent=root)
+            return
+
+        selected = Path(cab_path.get()).expanduser() if cab_path.get().strip() else None
+        if selected is None or not selected.is_file():
+            messagebox.showwarning("data.CAB", "Selecciona un archivo Access existente o una plantilla válida.", parent=root)
+            return
+        if selected.stat().st_size < 1024:
+            messagebox.showerror("data.CAB", "El archivo seleccionado está vacío o es demasiado pequeño.", parent=root)
+            return
+
+        try:
+            if cab_mode.get() == "template":
+                destination = (Path.home() / "Documents" / "ControlSystem240" /
+                               _safe_folder(name) / "data.CAB")
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if destination.exists():
+                    if not messagebox.askyesno(
+                        "Reemplazar plantilla local",
+                        f"Ya existe {destination}. ¿Quieres reemplazarla con la plantilla seleccionada?",
+                        parent=root
+                    ):
+                        return
+                shutil.copy2(selected, destination)
+                selected = destination
+            elif selected.name.lower() not in {"data.cab", "data.mdb", "data.accdb"}:
+                if not messagebox.askyesno(
+                    "Confirmar archivo",
+                    "El archivo no se llama data.CAB. ¿Quieres usarlo como base local de este negocio?",
+                    parent=root
+                ):
+                    return
+
+            activation = state["activation"]
+            if chain_mode.get() == "new":
+                chain_name = chain_name_var.get().strip()
+                chain_password = chain_password_var.get()
+                if len(chain_name) < 2 or len(chain_password) < 8:
+                    raise RuntimeError("La nueva cadena necesita un nombre y una contraseña de al menos 8 caracteres.")
+                chain_data = _request(
+                    "/api/desktop/provision/chains", activation, "POST",
+                    {"name": chain_name, "password": chain_password}
+                )
+                chain = {"id": chain_data["chain_id"], "name": chain_data["chain_name"]}
+            else:
+                index = chain_combo.current()
+                if index < 0 or index >= len(state["chains"]):
+                    raise RuntimeError("Selecciona una cadena existente o crea una nueva.")
+                chain = state["chains"][index]
+                if len(chain_password_var.get()) < 8:
+                    raise RuntimeError("Introduce la contraseña de la cadena.")
+                _request(
+                    "/api/desktop/provision/chains/verify", activation, "POST",
+                    {"chain_id": chain["id"], "password": chain_password_var.get()}
+                )
+
+            status.configure(text="Cadena verificada. Registrando el negocio y creando su espacio privado…")
+            root.update_idletasks()
+            created = _request(
+                "/api/desktop/provision/business", activation, "POST",
+                {"chain_id": chain["id"], "name": name,
+                 "local_password": local_password}
+            )
+            if not created.get("success") or not created.get("sync_token"):
+                raise RuntimeError("El servidor no confirmó el negocio ni emitió el token de sincronización.")
+            state["result"] = {
+                "cab": str(selected.resolve()),
+                "endpoint": "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync",
+                "token": created["sync_token"],
+                "activation_token": activation,
+                "last_sha256": "",
+                "business_id": created["business_id"],
+                "chain_id": created["chain_id"],
+                "business_name": created.get("business_name", name),
+                "chain_name": created.get("chain_name", chain.get("name", "")),
+            }
+            messagebox.showinfo(
+                "Configuración completada",
+                "Negocio vinculado correctamente.\n\n"
+                f"Negocio: {state['result']['business_name']}\n"
+                f"Cadena: {state['result']['chain_name']}\n"
+                f"Base local: {selected}\n"
+                f"Destino privado: businesses/{created['business_id']}/data.CAB\n\n"
+                "La sincronización automática se iniciará al finalizar la instalación.",
+                parent=root
+            )
+            root.destroy()
+        except Exception as exc:
+            status.configure(text="No se completó el alta. No se guardó la configuración local.")
+            messagebox.showerror("No se pudo completar la instalación", str(exc), parent=root)
+
+    license_button.configure(command=verify_license)
+    finish_button.configure(command=finish)
+    root.protocol("WM_DELETE_WINDOW", root.destroy)
+    root.mainloop()
+    if not state["result"]:
+        raise RuntimeError("La instalación fue cancelada antes de completar el alta del negocio.")
+    return state["result"]
