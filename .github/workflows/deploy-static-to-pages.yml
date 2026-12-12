@@ -26,7 +26,7 @@ jobs:
       - name: Checkout the Pages-approved branch
         uses: actions/checkout@v4
         with:
-          ref: rebuild/sistema-ventas-web-api
+          ref: integration/240-control-system-release-2026-12-09
           fetch-depth: 1
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -53,7 +53,7 @@ jobs:
           html.write_text(source.replace(marker, replacement, 1), encoding="utf-8")
           (root / "build.json").write_text(json.dumps({
               "project": "240 Control System",
-              "branch": "rebuild/sistema-ventas-web-api",
+              "branch": "integration/240-control-system-release-2026-12-09",
               "commit": os.environ["BUILD_SHA"],
               "build": os.environ["BUILD_NUMBER"]
           }, ensure_ascii=False, indent=2), encoding="utf-8")
