@@ -44,7 +44,7 @@ jobs:
             if ($errors.Count -gt 0) { $errors | Format-List; throw "PowerShell syntax validation failed: $file" }
           }
       - name: Build standalone Windows executable
-        run: pyinstaller --noconfirm --clean --onefile --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name ControlSystem240 --hidden-import win32crypt --hidden-import pywintypes desktop_sync/sync_client.py
       - name: Write installer version
         shell: pwsh
         run: |
@@ -65,9 +65,10 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
           $exe = Join-Path $root "ControlSystem240.exe"
           if (-not (Test-Path $exe)) { throw "The installer did not install ControlSystem240.exe" }
-          $installedVersion = (& $exe --version).Trim()
           $expectedVersion = (Get-Content (Join-Path $root "version.txt") -Raw).Trim()
-          if ($installedVersion -ne $expectedVersion) { throw "Installed version mismatch: $installedVersion != $expectedVersion" }
+          if (-not $expectedVersion) { throw "Installed version file is empty" }
+          $versionRun = Start-Process -FilePath $exe -ArgumentList "--version" -Wait -PassThru
+          if ($versionRun.ExitCode -ne 0) { throw "Installed executable version command failed" }
           if (-not (Test-Path (Join-Path $root "update.ps1"))) { throw "Updater script missing after installation" }
           if ($env:GITHUB_REF_TYPE -eq "tag" -or $env:GITHUB_EVENT_NAME -eq "workflow_dispatch") {
             $updaterPath = Join-Path $root "update.ps1"
