@@ -270,6 +270,10 @@ def test_owner_can_issue_and_revoke_sync_token_before_first_cab_upload(monkeypat
 
     def fake_rpc(name, payload, session_token=None):
         calls.append((name, payload, session_token))
+        if name == "cs240_get_web_session_context":
+            assert session_token == web_token
+            return {"valid": True, "user_id": "owner-1", "username": "owner",
+                    "admin": True, "selected_business_id": business_id}
         if name == "cs240_issue_desktop_sync_token":
             return {"success": True, "token_id": str(uuid.uuid4()), "sync_token": "x" * 64}
         if name == "cs240_revoke_desktop_sync_token":
