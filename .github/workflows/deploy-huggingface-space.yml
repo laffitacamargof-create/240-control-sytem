@@ -96,7 +96,7 @@ jobs:
           checks = {
               "sales chart selector": 'id="salesChartDimension"' in html,
               "multi-select checkboxes": 'type="checkbox"' in html and 'id="salesChartChoices"' in html,
-              "department family product options": all(x in html for x in ('value="department"', 'value="family"', 'value="product"')),
+              "department and product options": all(x in html for x in ('value="department"', 'value="product"')) and 'value="family"' not in html,
               "Y axis is units sold": "Cantidad vendida (unidades)" in html,
               "X axis is days": "Días del período" in html,
               "new sales-series endpoint": "original/sales/series" in html,
