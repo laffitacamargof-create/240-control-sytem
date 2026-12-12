@@ -96,7 +96,7 @@ def run_setup_wizard(license_endpoint, activate_license):
     cab_box.pack(fill="x", pady=6)
     cab_mode = tk.StringVar(value="existing")
     cab_path = tk.StringVar()
-    candidates = [Path(r"C:\\OptimaVentas\\data.CAB"), Path(r"C:\\SistemaVentas\\data.CAB"), Path.cwd() / "data.CAB", Path.home() / "Documents" / "OptimaVentas" / "data.CAB"]
+    candidates = [Path("C:/OptimaVentas/data.CAB"), Path("C:/SistemaVentas/data.CAB"), Path.cwd() / "data.CAB", Path.home() / "Documents" / "OptimaVentas" / "data.CAB"]
     detected = next((item for item in candidates if item.is_file()), None)
     if detected:
         cab_path.set(str(detected))
