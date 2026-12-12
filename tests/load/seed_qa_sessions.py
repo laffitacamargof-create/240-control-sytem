@@ -14,7 +14,7 @@ db_path = data_dir / "controlsystem240.sqlite3"
 expires_at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
 
 with sqlite3.connect(db_path) as connection:
-    for user_number in range(1, 41):
+    for user_number in range(1, 121):
         token = f"qa-session-{user_number}"
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         connection.execute(
@@ -29,4 +29,4 @@ with sqlite3.connect(db_path) as connection:
                 f"qa-supabase-session-{user_number}",
             ),
         )
-print(f"Seeded 40 isolated QA sessions in {db_path}")
+print(f"Seeded 120 isolated QA sessions in {db_path}")
