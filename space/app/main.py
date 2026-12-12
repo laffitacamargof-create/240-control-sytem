@@ -532,7 +532,7 @@ async def require_original_user(request: Request, call_next):
                 user = recovered_user
             else:
                 # External AI clients use a separate business-scoped token issued by the owner.
-                if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
+                if token and (request.url.path == "/mcp" or request.url.path.startswith("/api/v1/")):
                     try:
                         ai_hash = hashlib.sha256(token.encode()).hexdigest()
                         ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash})
