@@ -45,6 +45,10 @@ def run_setup_wizard(license_endpoint, activate_license):
     root.title("240 Control System — Configuración inicial")
     root.geometry("760x720")
     root.minsize(680, 650)
+    try:
+        root.state("zoomed")
+    except tk.TclError:
+        pass
     root.configure(bg="#f4f6f8")
 
     style = ttk.Style(root)
@@ -92,6 +96,10 @@ def run_setup_wizard(license_endpoint, activate_license):
     cab_box.pack(fill="x", pady=6)
     cab_mode = tk.StringVar(value="existing")
     cab_path = tk.StringVar()
+    candidates = [Path(r"C:\\OptimaVentas\\data.CAB"), Path(r"C:\\SistemaVentas\\data.CAB"), Path.cwd() / "data.CAB", Path.home() / "Documents" / "OptimaVentas" / "data.CAB"]
+    detected = next((item for item in candidates if item.is_file()), None)
+    if detected:
+        cab_path.set(str(detected))
     ttk.Radiobutton(cab_box, text="Ya tengo data.CAB", variable=cab_mode,
                     value="existing").grid(row=0, column=0, sticky="w")
     ttk.Radiobutton(cab_box, text="Crear data.CAB desde una plantilla válida",
@@ -189,6 +197,11 @@ def run_setup_wizard(license_endpoint, activate_license):
         if selected.stat().st_size < 1024:
             messagebox.showerror("data.CAB", "El archivo seleccionado está vacío o es demasiado pequeño.", parent=root)
             return
+        with selected.open("rb") as source_file:
+            signature = source_file.read(8)
+        if signature != bytes.fromhex("D0CF11E0A1B11AE1"):
+            messagebox.showerror("data.CAB", "El archivo no tiene la firma de una base Access/Jet válida. Selecciona el data.CAB original o una plantilla Access válida.", parent=root)
+            return
 
         try:
             if cab_mode.get() == "template":
@@ -275,5 +288,6 @@ def run_setup_wizard(license_endpoint, activate_license):
     root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.mainloop()
     if not state["result"]:
+        messagebox.showwarning("Instalación cancelada", "No se creó ni vinculó ningún negocio. Vuelve a ejecutar el instalador para continuar.")
         raise RuntimeError("La instalación fue cancelada antes de completar el alta del negocio.")
     return state["result"]
