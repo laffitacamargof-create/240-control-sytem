@@ -29,8 +29,17 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
     if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
         return []
     product_join = "LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)" if _has(c,"CartasTecnicas") else ""
-    product_filter = " AND CAST(x.IdCartaTecnica AS INTEGER)=?" if product_id not in (None, 0) else (" AND CAST(r.Codigo AS INTEGER)=?" if code not in (None,0) and product_join else "")
-    params = [product_id] if product_id not in (None,0) else ([code] if code not in (None,0) and product_join else [])
+    # El codigo del filtro puede ser de producto (2) o de carta tecnica
+    # (438703): ambos identifican la misma venta en la interfaz.
+    code_match = ("(CAST(r.Codigo AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
+                  "WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) "
+                  "AND CAST(cd.Codigo AS INTEGER)=?))") if _has(c,"CartasTecnicas_Detalle") else "CAST(r.Codigo AS INTEGER)=?"
+    product_filter = " AND CAST(x.IdCartaTecnica AS INTEGER)=?" if product_id not in (None, 0) else (" AND "+code_match if code not in (None,0) and product_join else "")
+    params = [product_id] if product_id not in (None,0) else (([code,code] if _has(c,"CartasTecnicas_Detalle") else [code]) if code not in (None,0) and product_join else [])
+    code_exists = ("(CAST(sr.Codigo AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
+                   "WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(sx.IdCartaTecnica AS INTEGER) "
+                   "AND CAST(cd.Codigo AS INTEGER)=?))") if _has(c,"CartasTecnicas_Detalle") else "CAST(sr.Codigo AS INTEGER)=?"
+    code_exists_params = [code,code,code] if _has(c,"CartasTecnicas_Detalle") else [code,code]
     rows=c.execute("""WITH sale_amounts AS (
         SELECT x.IdVenta,SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe
         FROM legacy__Ventas_Detalle x """ + product_join + """
@@ -58,10 +67,10 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
           SELECT 1 FROM legacy__Ventas_Detalle sx
           JOIN legacy__CartasTecnicas sr ON CAST(sr.IdCartaTecnica AS INTEGER)=CAST(sx.IdCartaTecnica AS INTEGER)
           WHERE CAST(sx.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-            AND CAST(sr.Codigo AS INTEGER)=?
+            AND """ + code_exists + """
         ))
       GROUP BY v.Fecha,d.Departamento
-      ORDER BY v.Fecha DESC,Departamento""", params + [department_id,department_id,product_id,product_id,code,code]).fetchall()
+      ORDER BY v.Fecha DESC,Departamento""", params + [department_id,department_id,product_id,product_id] + code_exists_params).fetchall()
     grouped={}
     for r in rows:
         iso=_normalize_legacy_date(r["FechaRaw"])
@@ -141,7 +150,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
 
     recipe_dept = _column(recipe_cols, "Departamento", "IdDpto", "IdDepartamento")
     header_dept = _column(header_cols, "Departamento", "IdDpto", "IdDepartamento")
-    family_id = _column(recipe_cols, "IdFamilia", "FamiliaId")
+    family_id = _column(recipe_cols, "IdFamilia", "FamiliaId", "Familia")
     family_name = _column(family_cols, "Familia", "Nombre")
     dept_id = _column(dept_cols, "IdDpto", "IdDepartamento")
     dept_name = _column(dept_cols, "Departamento", "Nombre")
@@ -151,7 +160,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     ]
     dept_expr = "NULL"
     if recipe_dept and header_dept:
-        dept_expr = f"COALESCE(NULLIF(CAST(r.{_quoted(recipe_dept)} AS TEXT),''),CAST(v.{_quoted(header_dept)} AS TEXT))"
+        dept_expr = f"COALESCE(NULLIF(CAST(v.{_quoted(header_dept)} AS TEXT),''),CAST(r.{_quoted(recipe_dept)} AS TEXT))"
     elif recipe_dept:
         dept_expr = f"r.{_quoted(recipe_dept)}"
     elif header_dept:
@@ -173,12 +182,19 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
         where.append(f"CAST({dept_expr} AS INTEGER)=?")
         params.append(int(department_id))
     if code is not None:
-        where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
-        params.append(int(code))
+        if _has(c, "CartasTecnicas_Detalle"):
+            where.append(f"(CAST(r.{_quoted(recipe_code)} AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER)=?))")
+            params.extend([int(code), int(code)])
+        else:
+            where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
+            params.append(int(code))
+    product_codes_expr = ("(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd "
+        f"WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER))") if _has(c, "CartasTecnicas_Detalle") else "NULL"
     sql = f"""SELECT v.Fecha AS FechaRaw,
       {department_expr} AS Departamento,
       {family_expr} AS Familia,
       r.{_quoted(recipe_code)} AS Codigo,
+      {product_codes_expr} AS CodigosProducto,
       r.{_quoted(recipe_name)} AS Nombre,
       SUM(CAST(x.{_quoted(quantity_col)} AS REAL)) AS Cantidad,
       SUM(CAST(x.{_quoted(quantity_col)} AS REAL)*CAST(x.{_quoted(price_col)} AS REAL)) AS Importe,
@@ -194,7 +210,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     for row in rows:
         if not _date_in_range(row["FechaRaw"],date_from,date_to): continue
         key=(row["Departamento"],row["Familia"],row["Codigo"],row["Nombre"])
-        item=grouped.setdefault(key,{"Departamento":row["Departamento"],"Familia":row["Familia"],"Codigo":row["Codigo"],"Nombre":row["Nombre"],"Cantidad":0.0,"Importe":0.0,"Ventas":0,"PrecioMaximo":0.0})
+        item=grouped.setdefault(key,{"Departamento":row["Departamento"],"Familia":row["Familia"],"Codigo":row["Codigo"],"CodigosProducto":row["CodigosProducto"],"Nombre":row["Nombre"],"Cantidad":0.0,"Importe":0.0,"Ventas":0,"PrecioMaximo":0.0})
         item["Cantidad"]+=float(row["Cantidad"] or 0); item["Importe"]+=float(row["Importe"] or 0); item["Ventas"]+=int(row["Ventas"] or 0)
         item["PrecioMaximo"]=max(item["PrecioMaximo"],float(row["PrecioMaximo"] or 0))
     out=list(grouped.values())
@@ -264,7 +280,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     recipe_dept = _column(recipe_cols, "Departamento", "IdDpto", "IdDepartamento")
     header_dept = _column(header_cols, "Departamento", "IdDpto", "IdDepartamento")
     if recipe_dept and header_dept:
-        dept_key = f"COALESCE(NULLIF(CAST(r.{_quoted(recipe_dept)} AS TEXT),''),CAST(v.{_quoted(header_dept)} AS TEXT))"
+        dept_key = f"COALESCE(NULLIF(CAST(v.{_quoted(header_dept)} AS TEXT),''),CAST(r.{_quoted(recipe_dept)} AS TEXT))"
     elif recipe_dept:
         dept_key = f"r.{_quoted(recipe_dept)}"
     elif header_dept:
@@ -284,7 +300,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     else:
         dept_label = f"CAST({dept_key} AS TEXT)"
 
-    family_id_col = _column(recipe_cols, "IdFamilia", "FamiliaId")
+    family_id_col = _column(recipe_cols, "IdFamilia", "FamiliaId", "Familia")
     family_name_col = _column(family_cols, "Familia", "Nombre")
     if family_id_col and _has(c, "Familias"):
         joins.append(f'LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{_quoted(family_id_col)} AS TEXT)')
@@ -323,11 +339,19 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         params.extend(selected_recipe_ids)
     elif selected_codes:
         placeholders = ",".join("?" for _ in selected_codes)
-        where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders})")
-        params.extend(selected_codes)
+        if _has(c, "CartasTecnicas_Detalle"):
+            where.append(f"(CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders}) OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER) IN ({placeholders})))")
+            params.extend(selected_codes); params.extend(selected_codes)
+        else:
+            where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders})")
+            params.extend(selected_codes)
     elif code is not None:
-        where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
-        params.append(int(code))
+        if _has(c, "CartasTecnicas_Detalle"):
+            where.append(f"(CAST(r.{_quoted(recipe_code)} AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER)=?))")
+            params.extend([int(code), int(code)])
+        else:
+            where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
+            params.append(int(code))
     if selected_families:
         if family_id_col:
             family_filter_expr = f"CAST(r.{_quoted(family_id_col)} AS TEXT)"
@@ -393,9 +417,9 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
     family_cols = _columns(c, "Familias")
     recipe_id = _column(recipe_cols, "IdCartaTecnica")
     recipe_dept = _column(recipe_cols, "Departamento", "IdDpto", "IdDepartamento")
-    family_id = _column(recipe_cols, "IdFamilia", "FamiliaId")
+    family_id = _column(recipe_cols, "IdFamilia", "FamiliaId", "Familia")
     family_name = _column(family_cols, "Familia", "Nombre")
-    dept_expr = f"COALESCE(NULLIF(CAST(r.{_quoted(recipe_dept)} AS TEXT),''),CAST(v.Departamento AS TEXT))" if recipe_dept else "v.Departamento"
+    dept_expr = f"COALESCE(NULLIF(CAST(v.Departamento AS TEXT),''),CAST(r.{_quoted(recipe_dept)} AS TEXT))" if recipe_dept else "v.Departamento"
     joins = """FROM legacy__Ventas v
       JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
@@ -415,11 +439,18 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
         where.append("CAST(x.IdCartaTecnica AS INTEGER)=?")
         params.append(int(product_id))
     if code is not None:
-        where.append("CAST(r.Codigo AS INTEGER)=?")
-        params.append(int(code))
+        if _has(c, "CartasTecnicas_Detalle"):
+            where.append("(CAST(r.Codigo AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.IdCartaTecnica AS INTEGER) AND CAST(cd.Codigo AS INTEGER)=?))")
+            params.extend([int(code), int(code)])
+        else:
+            where.append("CAST(r.Codigo AS INTEGER)=?")
+            params.append(int(code))
+    product_codes_expr = ("(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd "
+        "WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.IdCartaTecnica AS INTEGER))") if _has(c, "CartasTecnicas_Detalle") else "NULL"
     sql = f"""SELECT v.IdVenta AS IdVenta,v.Fecha AS Fecha,
       d.Departamento AS Departamento,{family_expr} AS Familia,
-      r.IdCartaTecnica AS IdCartaTecnica,r.Codigo AS Codigo,r.Nombre AS Nombre,
+      r.IdCartaTecnica AS IdCartaTecnica,r.Codigo AS Codigo,
+      {product_codes_expr} AS CodigosProducto,r.Nombre AS Nombre,
       x.Cantidad AS Cantidad,x.PVenta AS Precio,
       CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,
       v.Departamento AS IdDepartamento
@@ -434,10 +465,21 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
         if year is not None and iso[:4]!=str(year): continue
         if month is not None and int(iso[5:7])!=int(month): continue
         row["Fecha"]=iso; out.append(row)
-    out.sort(key=lambda x:(x["Fecha"],int(x.get("IdVenta") or 0)),reverse=True)
+    out.sort(key=lambda x:(x["Fecha"],int(x.get("IdVenta") or 0),-int(float(x.get("Codigo") or 0))),reverse=True)
     return out[max(0,int(offset)):max(0,int(offset))+max(1,min(int(limit),100000))]
 def inventory_value(c, department_id=None, code=None):
-    return calculate_stock(c, department=department_id, code=code)
+    rows = calculate_stock(c, department=department_id, code=code)
+    seen = {}
+    for row in rows:
+        key = (row.get("department_id"), row.get("code"))
+        if key in seen:
+            continue
+        clean = dict(row)
+        for field in ("stock", "stock_value", "unit_cost", "stock_min"):
+            value = float(clean.get(field) or 0)
+            clean[field] = value + 0.0 if value == 0 else value
+        seen[key] = clean
+    return sorted(seen.values(), key=lambda r: (int(r.get("department_id") or 0), int(r.get("code") or 0)))
 
 def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=None):
     events=[]
@@ -497,5 +539,6 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     events.sort(key=lambda e:(str(e["Fecha"] or ""),int(e["Documento"] or 0),e["Tipo"]))
     balance=0.0
     for event in events:
-        balance+=event["Cantidad"];event["Saldo"]=balance
+        event["Cantidad"]=event["Cantidad"]+0.0 if event["Cantidad"]==0 else event["Cantidad"]
+        balance+=event["Cantidad"];event["Saldo"]=balance+0.0 if balance==0 else balance
     return events

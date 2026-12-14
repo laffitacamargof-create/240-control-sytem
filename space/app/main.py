@@ -825,6 +825,8 @@ def _account_call(request: Request, action: str, params: dict | None = None):
         raise HTTPException(403, "Solo el dueño o administrador de la cadena puede hacer este cambio.")
     if error == "current_password_invalid":
         raise HTTPException(403, "La contraseña actual de la cadena no es correcta.")
+    if error in ("business_not_found", "chain_not_found"):
+        raise HTTPException(404, "No se encontró tu cadena o negocio activo.")
     if error == "invalid_name":
         raise HTTPException(400, "Escribe un nombre válido (2 a 120 caracteres).")
     if error == "password_policy":
@@ -2597,12 +2599,15 @@ def _filter_report_rows(rows, q):
     query = str(q or "").strip().casefold()
     if not query:
         return rows
-    code_fields = ("code", "Código", "Codigo")
+    code_fields = ("code", "Código", "Codigo", "CodigosProducto")
     name_fields = ("name", "Producto", "Nombre", "product", "producto", "Productos")
     out = []
     for row in rows:
         if query.isdigit():
-            codes = [str(row[f]).strip() for f in code_fields if row.get(f) not in (None, "")]
+            codes = []
+            for f in code_fields:
+                if row.get(f) in (None, ""): continue
+                codes.extend(part.strip() for part in str(row[f]).split(","))
             if codes:
                 if query in codes: out.append(row)
                 continue
@@ -2635,11 +2640,13 @@ def _original_report_page(report_type: str, year: int | None = None,
     else:
         result = original_report(
             report_type, year=year, month=month, department_id=department_id,
-            code=code, date_from=date_from, date_to=date_to, limit=20 if report_type=='top-ventas' else 100000
+            code=code, date_from=date_from, date_to=date_to, limit=100000
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
         result = _filter_report_rows(result, q)
+        if report_type == "top-ventas":
+            result = result[:20]
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
     return {
