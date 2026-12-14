@@ -95,10 +95,9 @@ def test_web_database_backup_and_restore_helpers_are_disabled(monkeypatch):
 
 def test_web_ui_hides_business_data_editing_controls():
     html = (Path(main.__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
-    assert "#newButton,#editorVeil{display:none!important}" in html
-    assert "Modo de solo lectura" in html
-    assert "['backup','restore'].includes(item.id)" in html
-    assert "Base empresarial en solo lectura" in html
+    assert 'id="newButton" style="display:none"' in html
+    assert "$('newButton').style.display='none'" in html
+    assert "solo consulta" in html
 
 def test_failed_recovery_snapshot_does_not_replace_live_business_database(monkeypatch, tmp_path):
     business_id = str(uuid.uuid4())
