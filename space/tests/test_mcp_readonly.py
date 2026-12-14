@@ -172,3 +172,54 @@ def test_new_business_waits_for_its_own_cab_instead_of_cloning_demo(monkeypatch,
     assert result["data_source"] == "awaiting_desktop_sync"
     assert main.LEGACY_IMPORT_STATUS["reason"] == "awaiting_desktop_sync"
     main._REQUEST_DB_PATH.set(None)
+
+
+def test_mcp_revoked_ai_token_is_rejected_not_unscoped(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "session.sqlite3")
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, token=None: (
+        {"error": "invalid"} if name == "cs240_get_context_settings" else {"valid": False}
+    ))
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/mcp",
+            headers={"Authorization": "Bearer revoked-token"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                  "params": {"name": "get_dashboard", "arguments": {}}}
+        )
+        assert response.status_code == 401
+
+
+def test_mcp_ai_token_reads_its_business_database(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "control.sqlite3")
+    business_db = tmp_path / "businesses" / "business-1" / "controlsystem240.sqlite3"
+    business_db.parent.mkdir(parents=True)
+    import sqlite3
+    con = sqlite3.connect(business_db)
+    con.execute("CREATE TABLE legacy__Productos (Codigo TEXT, Nombre TEXT, Activo TEXT)")
+    con.execute("CREATE TABLE legacy__Ventas (IdVenta TEXT)")
+    con.execute("CREATE TABLE legacy__Ventas_Detalle (IdVenta TEXT, Cantidad TEXT, PVenta TEXT)")
+    con.execute("INSERT INTO legacy__Productos VALUES('1','ACEITE','1')")
+    con.commit(); con.close()
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, token=None: (
+        {"error": "invalid"} if name == "cs240_get_context_settings" else
+        {"valid": True, "token_id": "t1", "business_id": "business-1",
+         "scopes": ["read:dashboard", "read:catalog"], "label": "Muse"}
+        if name == "cs240_validate_ai_token" else {"success": True}
+    ))
+    monkeypatch.setattr(main, "calculate_stock", lambda c: [{"stock": 3.5}])
+    monkeypatch.setattr(main, "list_original_products", lambda c: [{"active": True}])
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/mcp",
+            headers={"Authorization": "Bearer valid-token"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                  "params": {"name": "get_dashboard", "arguments": {}}}
+        )
+        assert response.status_code == 200
+        data = response.json()["result"]["structuredContent"]
+        assert data["products"] == 1
+        assert data["source"] == "data.CAB"
+    main._REQUEST_DB_PATH.set(None)

@@ -456,12 +456,40 @@ class PlatformBusinessCreateIn(BaseModel):
     owner_password: str = Field(min_length=12, max_length=128)
 
 
+
+def _ensure_business_db_loaded(business_id: str):
+    """AI/MCP requests must read the token's business database, never the
+    default empty demo DB. Load it from the business CAB/snapshot if the
+    per-business cache has no legacy tables yet (e.g. after a restart)."""
+    db_path = DATA_DIR / "businesses" / str(business_id) / "controlsystem240.sqlite3"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    _REQUEST_DB_PATH.set(db_path)
+    try:
+        with db() as connection:
+            has_legacy = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'"
+            ).fetchone()
+        if has_legacy:
+            return db_path
+        init_db()
+        cab_path = _download_business_cab(str(business_id))
+        if cab_path is not None:
+            with db() as connection:
+                import_access(cab_path, connection)
+        else:
+            from app.enterprise_extensions import restore_business_database_from_hf
+            restore_business_database_from_hf(str(business_id), db_path)
+    except Exception:
+        pass
+    return db_path
+
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
     # Never inherit a business database chosen by an earlier request.
     _REQUEST_DB_PATH.set(None)
     protected = (
-        (request.url.path.startswith("/api/") and request.url.path not in {
+        request.url.path == "/mcp"
+        or (request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/auth/login", "/api/platform/login",
             "/api/desktop/onboard", "/api/desktop/onboard/chains"
         })
@@ -598,7 +626,7 @@ async def require_original_user(request: Request, call_next):
                         "selected_business_id": ai_access.get("business_id")
                     }
                     request.state.supabase_token = None
-                    _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
+                    await asyncio.to_thread(_ensure_business_db_loaded, str(ai_access["business_id"]))
                 else:
                     return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
         # The recovery branch above already sets request.state for AI clients.
@@ -2703,6 +2731,16 @@ async def mcp_endpoint(request: Request):
                             "username": ai_access["label"], "admin": False,
                             "selected_business_id": validated.get("business_id")
                         }
+                        _ensure_business_db_loaded(str(validated.get("business_id")))
+                # A revoked/expired/unknown AI token must never fall through
+                # to an unscoped tool call against the default database.
+                if (os.getenv("CS240_AUTH_REQUIRED", "1") == "1"
+                        and not getattr(request.state, "ai_access", None)
+                        and not (current_user and not str(current_user.get("id", "")).startswith("ai:"))):
+                    return JSONResponse({
+                        "jsonrpc": "2.0", "id": request_id,
+                        "error": {"code": -32001, "message": "Sesión o autorización de IA no válida o expirada."}
+                    }, status_code=401)
             result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
             structured_result = result if isinstance(result, dict) else {"items": result}
             ai_access = getattr(request.state, "ai_access", None)
