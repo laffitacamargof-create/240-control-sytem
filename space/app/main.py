@@ -2582,8 +2582,7 @@ def admin_list_ai_tokens(request: Request):
         raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
     return result
 
-@app.delete("/api/admin/ai-tokens/{token_id}")
-def admin_revoke_ai_token(token_id: str, request: Request):
+def _revoke_ai_token(token_id: str, request: Request):
     session_token = getattr(request.state, "supabase_token", None)
     if not session_token:
         raise HTTPException(401, "Se requiere una sesión administrativa.")
@@ -2596,6 +2595,16 @@ def admin_revoke_ai_token(token_id: str, request: Request):
     if result.get("success") is not True:
         raise HTTPException(409, "La conexión no existe, ya estaba revocada o pertenece a otro negocio.")
     return result
+
+@app.delete("/api/admin/ai-tokens/{token_id}")
+def admin_revoke_ai_token(token_id: str, request: Request):
+    return _revoke_ai_token(token_id, request)
+
+@app.post("/api/admin/ai-tokens/{token_id}/revoke")
+def admin_revoke_ai_token_post(token_id: str, request: Request):
+    """Revocación por POST: algunos clientes/pasarelas móviles tratan mal
+    DELETE; la interfaz usa esta ruta y DELETE queda por compatibilidad."""
+    return _revoke_ai_token(token_id, request)
 
 @app.get("/api/v1/catalog")
 def api_v1_catalog(request: Request):
