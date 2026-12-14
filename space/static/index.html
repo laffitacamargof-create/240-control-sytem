@@ -323,8 +323,10 @@ tr:hover td{background:#f1f6ff}
   <section class="settings-section"><div class="settings-section-title"><span>01</span><div><h2>Interfaz y apariencia</h2><p>Personaliza la presentación de este espacio de trabajo.</p></div></div>
    <div class="settings-fields"><label for="themeSelect">Tema de interfaz</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
    <label class="settings-check"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label></div></section>
-  <section class="settings-section"><div class="settings-section-title"><span>02</span><div><h2>Conector de IA · Servicios externos MCP</h2><p>Crea claves API de solo consulta para asistentes externos. La IA ve los mismos datos que el usuario, no puede escribir ni sobreescribir, y cada clave se puede revocar.</p></div></div>
+  <section class="settings-section"><div class="settings-section-title"><span>02</span><div><h2>Conectores de IA · Servicios externos MCP</h2><p>Crea claves API de solo consulta para asistentes externos. La IA ve los mismos datos que el usuario, no puede escribir ni sobreescribir, y cada clave se puede revocar.</p></div></div>
    <div class="settings-action-row"><div><strong>Claves API de IA</strong><p>Permisos de lectura por área, vencimiento y revocación independiente por conexión.</p></div><button class="settings-action primary" type="button" onclick="closeSettings();document.getElementById('cs240AiConnectLink').click()">Abrir conector de IA</button></div></section>
+  <section class="settings-section"><div class="settings-section-title"><span>03</span><div><h2>Administrador de cuentas, cadenas y negocios</h2><p>La web es solo de consulta: las cadenas y negocios se crean automáticamente desde el instalador de escritorio, sin editar registros aquí.</p></div></div>
+   <div class="settings-action-row"><div><strong>Escritorio y sincronización</strong><p>El sincronizador local sube y reemplaza la data de cada negocio automáticamente cuando cambia su data.CAB.</p></div></div></section>
  </div></section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -648,7 +650,7 @@ async function openModule(id){
  }catch(e){if(seq!==loadSeq)return;
   $('moduleTitle').textContent=localItem?localItem.name:'No se pudo abrir el módulo';
   $('moduleInfo').textContent=e.message;if(e.network)scheduleRetry(()=>openModule(id));
-  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Se reintentará automáticamente. <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>';
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Se reintentará automáticamente. <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Inicio</button></div>';
  }
 }
 function renderTable(columns,rows,total){
@@ -932,7 +934,7 @@ async function loadTable(){
   if(e.network)scheduleRetry(()=>loadTable());
   const hasVisibleData=$('tableArea').querySelector('table');
   if(hasVisibleData){$('moduleInfo').textContent='Sin conexión: se mantiene la última actualización visible'+(lastDataUpdate?' de las '+fmtUpdateTime(lastDataUpdate):'')+'. Reintentando automáticamente…';return}
-  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':' Se reintentará automáticamente.')+' <button class="btn primary" type="button" onclick="refreshCurrent()">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>'}
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':' Se reintentará automáticamente.')+' <button class="btn primary" type="button" onclick="refreshCurrent()">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Inicio</button></div>'}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
