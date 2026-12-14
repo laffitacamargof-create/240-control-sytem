@@ -359,7 +359,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar por producto (código o nombre)…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" style="display:none" aria-hidden="true" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
 <div id="reportFilterBar" class="toolbar2" style="display:none">
 <label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
 <label>Código <input id="reportCode" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
@@ -375,9 +375,8 @@ tr:hover td{background:#f1f6ff}
  <div class="toolbar2" style="align-items:end;gap:10px">
   <label>Ver ventas por
    <select id="salesChartDimension" style="min-width:165px">
+    <option value="product" selected>Producto</option>
     <option value="department">Departamento</option>
-    <option value="family">Familia</option>
-    <option value="product">Producto</option>
    </select>
   </label>
   <label>Desde <input id="salesChartFrom" type="date" style="min-width:145px"></label>
@@ -387,7 +386,7 @@ tr:hover td{background:#f1f6ff}
   <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button><button class="btn" id="salesChartPdf" type="button">Descargar PDF</button>
  </div>
  <div style="margin:10px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-  <input id="salesChartSearch" placeholder="Buscar departamento, familia o producto…" style="max-width:340px">
+  <input id="salesChartSearch" placeholder="Buscar por producto (código o nombre)…" style="max-width:340px">
   <span class="muted" id="salesChartSelectionInfo">Selecciona uno o varios elementos.</span>
  </div>
  <div id="salesChartChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:10px;background:#f8fafc"></div>
@@ -430,6 +429,15 @@ function updatePager(){
  prev.style.opacity=prev.disabled?.45:1;next.style.opacity=next.disabled?.45:1;
 }
 function searchTable(){offset=0;loadTable()}
+// La búsqueda es por productos (código o nombre), no por tablas ni familias:
+// si la fila tiene campos de producto se filtra solo por ellos.
+function matchesProduct(row,q){
+ if(!q)return true;
+ const fields=['code','name','Código','Codigo','Producto','Nombre','product','producto'];
+ const values=fields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').map(f=>String(row[f]).toLocaleLowerCase());
+ if(values.length)return values.some(v=>v.includes(q));
+ return Object.values(row||{}).some(v=>String(v??'').toLocaleLowerCase().includes(q));
+}
 async function showBusinessPicker(businesses){
  $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
  const box=$('businessChoices');box.innerHTML='';
@@ -510,7 +518,7 @@ async function openModule(id){
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
   const masterIds=['departamentos','familias','unidades','red-cajas','razones-gastos'];
   const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
-  $('tableSelect').style.display=special?'none':'';
+  $('tableSelect').style.display='none'; // La búsqueda es por productos, no por tablas.
   $('tableSelect').disabled=!opts.length;
   // Solo consulta: no creation/editing options anywhere in the web UI.
   $('newButton').style.display='none';
@@ -745,7 +753,7 @@ async function loadTable(){
     }else{
       rows=rows.map(r=>({'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value}));
     }
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const total=rows.length;renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
   }
   if(currentModule.id==='productos'){
@@ -754,28 +762,28 @@ async function loadTable(){
   }
   if(currentTable==='__sales'){
     let rows=await api('original/sales?limit=500');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     renderDocumentTable('sales',rows,['IdVenta','Fecha','DepartamentoNombre','Importe','Extracciones','TOTAL','Cliente','Cajero','Inventariada']);return;
   }
   if(currentTable==='__receipts'){
     let rows=await api('original/receipts?limit=500');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     renderDocumentTable('receipts',rows,['IdRecepcion','Fecha','DepartamentoNombre','Proveedor','Lineas','Inventariada']);return;
   }
   if(currentTable==='__recipes'){
     let rows=await api('original/recipes');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     renderRecipeTable(rows);return;
   }
   if(currentTable.startsWith('__master-')){
     const type=currentTable.slice(9);
     let rows=await api('original/master/'+type);
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     renderMasterTable(type,rows);return;
   }
   if(currentTable==='__users'){
     const rows=await api('admin/users');
-    const filtered=q?rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q))):rows;
+    const filtered=q?rows.filter(r=>matchesProduct(r,q)):rows;
     renderUserTable(filtered);return;
   }
   if(currentTable==='__backup'||currentTable==='__restore'){
@@ -806,31 +814,31 @@ async function loadTable(){
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=1000');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     renderPOSTable(rows);return;
   }
   if(currentTable==='__expenses'){
     let rows=await api('original/expenses?limit=1000');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const mapped=rows.map(r=>({'No.':r.IdGastos,'Fecha':r.Fecha,'Razón':r.RazonNombre,'Importe':r.Monto,'Observaciones':r.Observaciones,'Automático':String(r.Auto).toLowerCase()==='true'?'Sí':'No'}));
     renderTable(Object.keys(mapped[0]||{'Información':'Sin gastos'}),mapped.slice(offset,offset+pageSize),mapped.length);return;
   }
   if(currentTable==='__elaborations'){
     let rows=await api('original/elaborations?limit=500');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     renderDocumentTable('elaboraciones',rows,['IdEH','Fecha','Producto','DepartamentoNombre','Cantidad','Lineas','Inventariada']);return;
   }
   if(currentTable.startsWith('__recipe-')){
     const type=currentTable.slice(9);
     let rows=await api('original/recipe-docs/'+type+'?limit=500');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const idField=type==='cuentas-casa'?'IdCuentaCasa':'IdMermaCT';
     renderDocumentTable(type,rows,[idField,'Fecha','DepartamentoNombre','Lineas','Inventariada']);return;
   }
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
     const type=currentTable.slice(2);
     let rows=await api('original/stock-docs/'+type+'?limit=500');
-    if(q)rows=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+    if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
       ['IdMerma','Fecha','DepartamentoNombre','Lineas','Inventariada'];
@@ -1159,11 +1167,10 @@ function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&'
 const salesChartCatalogCache={};
 function salesChartDimensionConfig(dimension){
  if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento'};
- if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia'};
  return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto vendido'};
 }
 async function loadSalesCatalogs(){
- const dimension=$('salesChartDimension')?.value||'department';
+ const dimension=$('salesChartDimension')?.value||'product';
  const config=salesChartDimensionConfig(dimension);
  if(!salesChartCatalogCache[dimension]){
   const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
@@ -1196,7 +1203,7 @@ function filterSalesChartChoices(){
 }
 function updateSalesChartSelectionInfo(){
  const total=document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked').length;
- const dimension=$('salesChartDimension')?.value||'department';
+ const dimension=$('salesChartDimension')?.value||'product';
  const label=salesChartDimensionConfig(dimension).label.toLocaleLowerCase();
  $('salesChartSelectionInfo').textContent=total?total+' '+label+(total===1?' seleccionado':'s seleccionados'):'Selecciona uno o varios elementos.';
 }
@@ -1252,7 +1259,7 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
  return svg;
 }
 async function loadSalesChart(){
- const dimension=$('salesChartDimension')?.value||'department';
+ const dimension=$('salesChartDimension')?.value||'product';
  const config=salesChartDimensionConfig(dimension);
  const selected=[...document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked')].map(input=>input.value);
  const dateFrom=$('salesChartFrom').value||'';
