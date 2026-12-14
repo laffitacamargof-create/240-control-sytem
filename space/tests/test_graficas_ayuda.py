@@ -40,3 +40,25 @@ def test_help_explains_everything():
                  'Reportes','Arqueo CUP','Conector de IA','sin caducidad','Revocar',
                  'Si se cae la conexión','última actualización','Problemas frecuentes'):
         assert text in HTML, text
+
+def test_chart_rigorous_mobile_cases():
+    # 12 selected series need 12 colours and 12 ranking rows.
+    assert "#15803d','#7c2d12" in HTML
+    assert 'slice(0,SALES_CHART_MAX_SERIES)' in HTML
+    assert 'slice(0,10)' not in HTML.split('const ranking=')[1].split(';')[0]
+    # Duplicate series/day rows are aggregated before choosing the Y scale,
+    # including negative quantities instead of clipping them.
+    assert 'const aggregated=Object.values(values)' in HTML
+    assert 'const minValue=Math.min(0,...aggregated)' in HTML
+    assert 'const maxValue=Math.max(1,...aggregated)' in HTML
+    # Date changes wait for the explicit Mostrar gráfica button.
+    assert "addEventListener('change',salesChartDateChanged)" in HTML
+    assert "salesChartFrom')?.addEventListener('change',loadSalesChart)" not in HTML
+    assert "salesChartTo')?.addEventListener('change',loadSalesChart)" not in HTML
+    # Search ignores accents and catalog races/business switches cannot
+    # leave the previous business or dimension on screen.
+    assert "normalize('NFD')" in HTML
+    assert 'salesChartCatalogSeq' in HTML
+    assert 'salesChartCatalogCache={};salesChartCatalogSeq++' in HTML
+    # On narrow phones the SVG keeps readable labels with horizontal scroll.
+    assert 'overflow-x:auto' in HTML and 'min-width:640px' in HTML
