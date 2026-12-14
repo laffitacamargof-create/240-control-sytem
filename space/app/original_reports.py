@@ -80,8 +80,8 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
             AND CAST(d.Codigo AS INTEGER)=?'''
         for r in c.execute(sql,(code,)):
             if int(float(r["Departamento"] or 0))==department_id:
-                events.append({"date":r["Fecha"],"document":r["Documento"],"type":label,
-                    "quantity":sign*float(r["Cantidad"] or 0),"unit_cost":float(r["Costo"] or 0)})
+                events.append({"Fecha":r["Fecha"],"Documento":r["Documento"],"Tipo":label,
+                    "Cantidad":sign*float(r["Cantidad"] or 0),"Costo unitario":float(r["Costo"] or 0)})
     append("Recepciones","IdRecepcion","Recepciones_Detalle","IdRecepcion","Departamento",1,"Recepción")
     append("Salidas","IdSalida","Salidas_Detalle","IdSalida","Departamento",-1,"Salida")
     append("Mermas","IdMerma","Mermas_Detalle","IdMerma","Departamento",-1,"Merma")
@@ -92,9 +92,9 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
           WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
             AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
             if int(float(r["Origen"] or 0))==department_id:
-                events.append({"date":r["Fecha"],"document":r["IdTransferencia"],"type":"Transferencia enviada","quantity":-float(r["Cantidad"] or 0),"unit_cost":float(r["PCosto"] or 0)})
+                events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia enviada","Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":float(r["PCosto"] or 0)})
             if int(float(r["Departamento"] or 0))==department_id:
-                events.append({"date":r["Fecha"],"document":r["IdTransferencia"],"type":"Transferencia recibida","quantity":float(r["Cantidad"] or 0),"unit_cost":float(r["PCosto"] or 0)})
+                events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia recibida","Cantidad":float(r["Cantidad"] or 0),"Costo unitario":float(r["PCosto"] or 0)})
     def recipe_events(header_table, header_id, detail_table, detail_fk, code_table, dept_field, label):
         if not all(_has(c,t) for t in (header_table,detail_table,code_table)): return
         sql=f'''SELECT h.Fecha,h.{header_id} AS Documento,cc.Codigo,cc.Cantidad*dd.Cantidad AS Cantidad,
@@ -106,8 +106,8 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
             AND CAST(cc.Codigo AS INTEGER)=?'''
         for r in c.execute(sql,(code,)):
             if int(float(r["Departamento"] or 0))==department_id:
-                events.append({"date":r["Fecha"],"document":r["Documento"],"type":label,
-                    "quantity":-float(r["Cantidad"] or 0),"unit_cost":0.0})
+                events.append({"Fecha":r["Fecha"],"Documento":r["Documento"],"Tipo":label,
+                    "Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":0.0})
     recipe_events("Ventas","IdVenta","Ventas_Detalle","IdVenta","Ventas_Detalle_Codigos","Departamento","Venta")
     recipe_events("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","IdCuentaCasa","CuentasCasa_Detalle_Codigos","Departamento","Cuenta casa")
     recipe_events("MermasCT","IdMermaCT","MermasCT_Detalle","IdMermaCT","MermasCT_Detalle_Codigos","Departamento","Merma carta técnica")
@@ -117,15 +117,15 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
           ON CAST(d.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)
           WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes') AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
             if int(float(r["Departamento"] or 0))==department_id:
-                events.append({"date":r["Fecha"],"document":r["IdEH"],"type":"Consumo elaboración","quantity":-float(r["Cantidad"] or 0),"unit_cost":0.0})
+                events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Consumo elaboración","Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":0.0})
     if _has(c,"Elaboraciones_Hechas"):
         for r in c.execute('''SELECT Fecha,IdEH,Cantidad FROM legacy__Elaboraciones_Hechas
           WHERE lower(COALESCE(Inventariada,'')) IN ('true','1','-1','yes') AND CAST(Codigo AS INTEGER)=? AND CAST(Departamento AS INTEGER)=?''',(code,department_id)):
-            events.append({"date":r["Fecha"],"document":r["IdEH"],"type":"Producto elaborado","quantity":float(r["Cantidad"] or 0),"unit_cost":0.0})
-    if date_from: events=[e for e in events if str(e["date"] or "")[:10]>=str(date_from)]
-    if date_to: events=[e for e in events if str(e["date"] or "")[:10]<=str(date_to)]
-    events.sort(key=lambda e:(str(e["date"] or ""),int(e["document"] or 0),e["type"]))
+            events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Producto elaborado","Cantidad":float(r["Cantidad"] or 0),"Costo unitario":0.0})
+    if date_from: events=[e for e in events if str(e["Fecha"] or "")[:10]>=str(date_from)]
+    if date_to: events=[e for e in events if str(e["Fecha"] or "")[:10]<=str(date_to)]
+    events.sort(key=lambda e:(str(e["Fecha"] or ""),int(e["Documento"] or 0),e["Tipo"]))
     balance=0.0
     for event in events:
-        balance+=event["quantity"];event["balance"]=balance
+        balance+=event["Cantidad"];event["Saldo"]=balance
     return events

@@ -1340,7 +1340,7 @@ def original_products(q: str = "", active: bool | None = None):
         rows = list_original_products(c)
     if q:
         term=q.casefold()
-        rows=[r for r in rows if term in str(r["name"] or "").casefold() or term in str(r["code"])]
+        rows=[r for r in rows if (str(r["code"]).strip()==term if term.isdigit() else term in str(r["name"] or "").casefold())]
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
@@ -2060,7 +2060,10 @@ def original_receipts(limit: int = 100):
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Recepciones'").fetchone():
             return []
         rows=c.execute('''SELECT r.*,d.Departamento AS DepartamentoNombre,
-          (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas
+          (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas,
+          (SELECT GROUP_CONCAT(DISTINCT p.Nombre) FROM legacy__Recepciones_Detalle x
+             LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+             WHERE x.IdRecepcion=r.IdRecepcion) AS Productos
           FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
           ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2529,7 +2532,7 @@ def _original_report_page(report_type: str, year: int | None = None,
         # its truncated length as `total`, disabling the Next button at row 100.
         result = original_report(
             report_type, year, month, department_id, code,
-            100000
+            20 if report_type=='top-ventas' else 100000
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
