@@ -461,7 +461,8 @@ async def require_original_user(request: Request, call_next):
     _REQUEST_DB_PATH.set(None)
     protected = (
         (request.url.path.startswith("/api/") and request.url.path not in {
-            "/api/health", "/api/auth/login", "/api/platform/login"
+            "/api/health", "/api/auth/login", "/api/platform/login",
+            "/api/desktop/onboard", "/api/desktop/onboard/chains"
         })
     )
     # Browser and mobile clients are read-only for original business data.
@@ -490,6 +491,18 @@ async def require_original_user(request: Request, call_next):
             return JSONResponse({"detail":"Sesión administrativa inválida o expirada."}, status_code=401)
         request.state.platform_token = bearer
         request.state.platform_admin = platform_access
+        return await call_next(request)
+
+    # Alta automatica del sincronizador: autoriza la licencia general
+    # (token de activacion), sin sesion de plataforma.
+    if path in {"/api/desktop/onboard", "/api/desktop/onboard/chains"}:
+        activation_token = (
+            request.headers.get("x-cs240-install-activation")
+            or request.headers.get("x-cs240-activation") or ""
+        ).strip()
+        if len(activation_token) < 32:
+            return JSONResponse({"detail":"Falta la activación de la licencia general."}, status_code=401)
+        request.state.desktop_install_activation = activation_token
         return await call_next(request)
 
     # Desktop sync credentials are scoped to exactly one business and cannot be used as web sessions.
