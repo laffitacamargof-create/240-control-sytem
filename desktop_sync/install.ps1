@@ -16,7 +16,10 @@ Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Se
 Start-ScheduledTask -TaskName $TaskName
 $Updater = Join-Path $InstallRoot "update.ps1"
 $UpdateAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $Updater + '"')
-$UpdateTrigger = New-ScheduledTaskTrigger -Daily -At 3:15am
-Register-ScheduledTask -TaskName "240 Control System - Actualizaciones" -Action $UpdateAction -Trigger $UpdateTrigger -Principal $Principal -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)) -Description "Busca actualizaciones oficiales de Control System 240." -Force | Out-Null
+$UpdateLogonTrigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$UpdateDailyTrigger = New-ScheduledTaskTrigger -Daily -At 3:15am
+$UpdatePeriodicTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(6) -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)
+Register-ScheduledTask -TaskName "240 Control System - Actualizaciones" -Action $UpdateAction -Trigger @($UpdateLogonTrigger, $UpdateDailyTrigger, $UpdatePeriodicTrigger) -Principal $Principal -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)) -Description "Busca actualizaciones oficiales de Control System 240." -Force | Out-Null
+Start-ScheduledTask -TaskName "240 Control System - Actualizaciones"
 Write-Host "Instalación completada. Sincronización al iniciar sesión y actualizaciones diarias."
 Write-Host "El programa no escribe ni reemplaza data.CAB."
