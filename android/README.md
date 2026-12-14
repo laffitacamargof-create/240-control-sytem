@@ -17,3 +17,6 @@ gráficas en Ventas, Ajustes, conector de IA y Ayuda.
   la web.
 - Compilación: `gradle assembleDebug` (la CI `build-android-apk.yml`
   publica el APK en la release `android-beta-v1.0.3`).
+
+
+Notificaciones: la app pide permiso y avisa en el teléfono de cada actualización del negocio, productos en stock mínimo y productos agotados, comprobando el servidor periódicamente con la sesión del usuario.

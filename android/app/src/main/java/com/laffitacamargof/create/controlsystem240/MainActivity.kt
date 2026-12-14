@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -125,6 +126,13 @@ class MainActivity : Activity() {
             }
         }
 
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 240)
+        }
+        BusinessNotifications.schedule(this)
         loadInterface()
         checkInterfaceUpdate(force = true)
     }
@@ -215,6 +223,12 @@ class MainActivity : Activity() {
                     conn.readTimeout = 40_000
                     conn.instanceFollowRedirects = false
                     val headers = JSONObject(headersJson.ifBlank { "{}" })
+                    BusinessNotifications.rememberAuth(
+                        this@MainActivity,
+                        headers.optString("Authorization").ifBlank {
+                            headers.optString("authorization")
+                        }
+                    )
                     val keys = headers.keys()
                     while (keys.hasNext()) {
                         val k = keys.next()
@@ -231,6 +245,7 @@ class MainActivity : Activity() {
                     conn.headerFields.forEach { (k, v) ->
                         if (k != null && v.isNotEmpty()) respHeaders.put(k, v.joinToString(","))
                     }
+                    BusinessNotifications.processResponse(this@MainActivity, url, status, bytes)
                     val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     runOnUiThread {
                         webView.evaluateJavascript(
