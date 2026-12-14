@@ -1,5 +1,14 @@
+"""Alta del sincronizador por pantallas separadas.
+
+1. SOLO licencia general (sin usuario ni contrasena de plataforma).
+2. Crear negocio: nombre, cuenta local, contrasena local + confirmar y
+   seleccion de data.CAB. La cuenta local se queda en este equipo.
+3. Cadena: escoger una existente o crearla. El servidor crea el negocio
+   dentro de esa cadena y emite su token automaticamente.
+La sincronizacion posterior es automatica (tarea programada), no manual.
+"""
 from __future__ import annotations
-import hashlib, json, os, secrets, string, threading, uuid, sys
+import hashlib, os, secrets, threading, uuid, sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -11,261 +20,389 @@ SUPABASE_URL = "https://mpejkdzuofwsbdjitonr.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d"
 EDGE_ACTIVATE = SUPABASE_URL + "/functions/v1/cs240-desktop-activate"
 
+
 def password_hash(value: str, salt: bytes | None = None):
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), salt, 310000)
     return salt.hex(), digest.hex()
 
-def api(path, method="GET", token=None, payload=None):
-    headers = {"Accept":"application/json", "apikey":SUPABASE_PUBLISHABLE_KEY}
-    if token: headers["Authorization"] = "Bearer " + token
+
+def api(path, method="GET", activation_token=None, payload=None):
+    headers = {"Accept": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY}
+    if activation_token:
+        headers["X-CS240-Install-Activation"] = activation_token
     api_path = path if path.startswith("/") else "/" + path
     response = requests.request(method, API_BASE + api_path, headers=headers,
-                                 json=payload, timeout=(15, 45))
+                                json=payload, timeout=(15, 45))
     if not response.ok:
-        try: detail = response.json().get("detail", response.text)
-        except Exception: detail = response.text
+        try:
+            detail = response.json().get("detail", response.text)
+        except Exception:
+            detail = response.text
         raise RuntimeError(f"Servidor HTTP {response.status_code}: {str(detail)[:260]}")
     return response.json()
+
+
+def activate_license(license_key: str):
+    response = requests.post(
+        EDGE_ACTIVATE,
+        headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"},
+        json={"license": license_key,
+              "client_hash": hashlib.sha256(
+                  (os.environ.get("COMPUTERNAME", "") + "|" +
+                   os.environ.get("USERNAME", "")).encode()).hexdigest()},
+        timeout=(15, 45))
+    if not response.ok:
+        raise RuntimeError(f"El servidor rechazó la licencia (HTTP {response.status_code}).")
+    data = response.json()
+    if not data.get("activation_token"):
+        raise RuntimeError("El servidor no devolvió una activación válida.")
+    return data["activation_token"], data.get("expires_at")
+
 
 class Onboarding:
     def __init__(self, root):
         self.root = root
-        root.title("240 Control System — Configuración previa")
-        root.geometry("760x760")
-        root.minsize(700, 680)
+        root.title("240 Control System — Alta del sincronizador")
+        root.geometry("720x620")
+        root.minsize(660, 560)
         root.configure(bg="#f2f5f8")
-        self.session = None
-        self.pending_activation = sync_client.load_pending_activation()
         self.completed = False
+        self.activation_token = sync_client.load_pending_activation()
         self.chains = []
-        self.mode = tk.StringVar(value="existing")
-        self.license = tk.StringVar()
-        self.username = tk.StringVar()
-        self.password = tk.StringVar()
-        self.chain_id = tk.StringVar()
-        self.chain_choice = tk.StringVar()
         self.chain_options = {}
-        self.chain_name = tk.StringVar()
+        self.license = tk.StringVar()
         self.business_name = tk.StringVar()
-        self.business_code = tk.StringVar()
-        self.cab = tk.StringVar()
+        self.local_account = tk.StringVar()
         self.local_password = tk.StringVar()
         self.local_confirm = tk.StringVar()
-        self.status = tk.StringVar(value="Primero valida tu acceso con el servidor.")
-        self._ui()
+        self.cab = tk.StringVar()
+        self.mode = tk.StringVar(value="existing")
+        self.chain_search = tk.StringVar()
+        self.chain_choice = tk.StringVar()
+        self.chain_id = tk.StringVar()
+        self.chain_name = tk.StringVar()
+        self.status = tk.StringVar(value="")
+        self.step = 0
+        self._build()
+        self._show(0)
 
-    def _ui(self):
-        outer=ttk.Frame(self.root,padding=18); outer.pack(fill="both",expand=True)
-        ttk.Label(outer,text="240 CONTROL SYSTEM",font=("Segoe UI",19,"bold")).pack(anchor="w")
-        ttk.Label(outer,text="Asistente de alta · La contraseña de plataforma solo se verifica en el servidor.",wraplength=700).pack(anchor="w",pady=(2,12))
-        auth=ttk.LabelFrame(outer,text="1. Licencia y acceso a la plataforma",padding=10); auth.pack(fill="x",pady=5)
-        self._entry(auth,"Licencia general",self.license,0,True)
-        self._entry(auth,"Usuario de plataforma",self.username,1)
-        self._entry(auth,"Contraseña de plataforma",self.password,2,True)
-        ttk.Button(auth,text="Verificar con el servidor",command=self.verify).grid(row=3,column=1,sticky="w",pady=8)
-        self.auth_status=ttk.Label(auth,text="Sin verificar"); self.auth_status.grid(row=3,column=2,sticky="w")
-        area=ttk.LabelFrame(outer,text="2. Cadena y negocio",padding=10); area.pack(fill="x",pady=5)
-        ttk.Radiobutton(area,text="Incorporar a una cadena existente",variable=self.mode,value="existing",command=self._mode).grid(row=0,column=0,sticky="w")
-        ttk.Radiobutton(area,text="Crear una cadena nueva",variable=self.mode,value="new",command=self._mode).grid(row=0,column=1,sticky="w")
-        ttk.Label(area,text="Cadena existente").grid(row=1,column=0,sticky="w",pady=5)
-        self.chain_combo=ttk.Combobox(area,textvariable=self.chain_choice,state="readonly",width=48)
-        self.chain_combo.grid(row=1,column=1,sticky="ew",pady=5)
-        self.chain_combo.bind("<<ComboboxSelected>>", self._select_chain)
-        self._entry(area,"Nombre de la nueva cadena",self.chain_name,2)
-        self._entry(area,"Nombre del negocio",self.business_name,3)
-        self._entry(area,"Código del negocio",self.business_code,4)
-        area.columnconfigure(1,weight=1)
-        data=ttk.LabelFrame(outer,text="3. Archivo local",padding=10); data.pack(fill="x",pady=5)
-        self._entry(data,"Archivo data.CAB",self.cab,0)
-        ttk.Button(data,text="Examinar…",command=self.browse).grid(row=0,column=2,padx=5)
-        local=ttk.LabelFrame(outer,text="4. Contraseña local del administrador",padding=10); local.pack(fill="x",pady=5)
-        self._entry(local,"Nueva contraseña local",self.local_password,0,True)
-        self._entry(local,"Confirmar contraseña local",self.local_confirm,1,True)
-        ttk.Label(local,text="Esta contraseña protege el administrador de este Windows. No se envía al servidor.").grid(row=2,column=0,columnspan=3,sticky="w",pady=5)
-        ttk.Label(outer,textvariable=self.status,wraplength=700).pack(fill="x",pady=10)
-        self.finish=ttk.Button(outer,text="Completar verificación y preparar instalación",command=self.complete,state="disabled")
-        self.finish.pack(anchor="e")
-        self._mode()
+    def _build(self):
+        outer = ttk.Frame(self.root, padding=18)
+        outer.pack(fill="both", expand=True)
+        ttk.Label(outer, text="240 CONTROL SYSTEM",
+                  font=("Segoe UI", 19, "bold")).pack(anchor="w")
+        self.step_label = ttk.Label(outer, text="", foreground="#526579")
+        self.step_label.pack(anchor="w", pady=(2, 12))
+        self.screens = [self._screen_license(outer),
+                        self._screen_business(outer),
+                        self._screen_chain(outer)]
+        ttk.Label(outer, textvariable=self.status, wraplength=680).pack(fill="x", pady=10)
+        nav = ttk.Frame(outer)
+        nav.pack(fill="x", side="bottom")
+        self.back_button = ttk.Button(nav, text="Atrás", command=self.back)
+        self.back_button.pack(side="left")
+        self.next_button = ttk.Button(nav, text="Continuar", command=self.next)
+        self.next_button.pack(side="right")
 
-    def _entry(self,parent,label,var,row,secret=False):
-        ttk.Label(parent,text=label).grid(row=row,column=0,sticky="w",pady=4)
-        ttk.Entry(parent,textvariable=var,show="*" if secret else "").grid(row=row,column=1,sticky="ew",padx=8,pady=4)
-        parent.columnconfigure(1,weight=1)
+    def _entry(self, parent, label, var, row, secret=False):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=6)
+        entry = ttk.Entry(parent, textvariable=var, show="*" if secret else "")
+        entry.grid(row=row, column=1, sticky="ew", padx=8, pady=6)
+        parent.columnconfigure(1, weight=1)
+        return entry
+
+    def _show(self, step):
+        self.step = step
+        titles = ["Pantalla 1 de 3 · Licencia general",
+                  "Pantalla 2 de 3 · Crear negocio",
+                  "Pantalla 3 de 3 · Cadena"]
+        self.step_label.configure(text=titles[step])
+        for i, screen in enumerate(self.screens):
+            screen.pack(fill="both", expand=True) if i == step else screen.pack_forget()
+        self.back_button.configure(state="normal" if step > 0 else "disabled")
+        self.next_button.configure(
+            text="Crear negocio y sincronizar automáticamente" if step == 2 else "Continuar",
+            state="normal")
+
+    def _screen_license(self, outer):
+        frame = ttk.Frame(outer)
+        ttk.Label(frame, text="Licencia general",
+                  font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, wraplength=680, text=(
+            "Introduce la licencia general. Es lo único que se pide en esta "
+            "pantalla: no hace falta usuario ni contraseña de plataforma. "
+            "La licencia se verifica en el servidor y no se guarda en este equipo.")
+        ).pack(anchor="w", pady=(0, 14))
+        box = ttk.Frame(frame)
+        box.pack(fill="x")
+        self._entry(box, "Licencia general", self.license, 0, secret=True)
+        if self.activation_token:
+            ttk.Label(frame, wraplength=680, foreground="#17466f", text=(
+                "Ya hay una activación válida recuperada en este equipo; "
+                "puedes continuar sin escribir la licencia otra vez.")
+            ).pack(anchor="w", pady=(14, 0))
+        return frame
+
+    def _screen_business(self, outer):
+        frame = ttk.Frame(outer)
+        ttk.Label(frame, text="Crear negocio",
+                  font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, wraplength=680, text=(
+            "La cuenta local solo sirve para abrir el sincronizador en este "
+            "Windows si hay que cambiar algo. Se queda en este equipo: no se "
+            "envía ni se valida en el servidor.")
+        ).pack(anchor="w", pady=(0, 14))
+        box = ttk.Frame(frame)
+        box.pack(fill="x")
+        self._entry(box, "Nombre del negocio", self.business_name, 0)
+        self._entry(box, "Nombre de la cuenta local", self.local_account, 1)
+        self._entry(box, "Contraseña local", self.local_password, 2, secret=True)
+        self._entry(box, "Confirmar contraseña local", self.local_confirm, 3, secret=True)
+        self._entry(box, "Archivo data.CAB", self.cab, 4)
+        ttk.Button(box, text="Examinar…", command=self.browse).grid(row=4, column=2, padx=5)
+        ttk.Label(frame, wraplength=680, foreground="#17466f", text=(
+            "Al terminar el alta, la sincronización de esta base será "
+            "automática: no hay que pulsar ningún botón para sincronizar.")
+        ).pack(anchor="w", pady=(14, 0))
+        return frame
+
+    def _screen_chain(self, outer):
+        frame = ttk.Frame(outer)
+        ttk.Label(frame, text="Cadena",
+                  font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, wraplength=680, text=(
+            "Si tu cadena ya existe, búscala entre las que aparecen y escoge "
+            "la tuya. Si no existe, créala aquí. El negocio se añadirá "
+            "automáticamente a esa cadena y su token se emitirá solo.")
+        ).pack(anchor="w", pady=(0, 14))
+        ttk.Radiobutton(frame, text="Escoger una cadena existente",
+                        variable=self.mode, value="existing",
+                        command=self._mode).pack(anchor="w")
+        box = ttk.Frame(frame)
+        box.pack(fill="x", padx=(22, 0))
+        self._entry(box, "Buscar cadena", self.chain_search, 0)
+        self.chain_search.trace_add("write", lambda *_: self._filter_chains())
+        ttk.Label(box, text="Cadenas").grid(row=1, column=0, sticky="nw", pady=6)
+        self.chain_list = tk.Listbox(box, height=8, exportselection=False)
+        self.chain_list.grid(row=1, column=1, sticky="ew", padx=8, pady=6)
+        self.chain_list.bind("<<ListboxSelect>>", self._select_chain)
+        box.columnconfigure(1, weight=1)
+        ttk.Radiobutton(frame, text="Crear una cadena nueva",
+                        variable=self.mode, value="new",
+                        command=self._mode).pack(anchor="w", pady=(10, 0))
+        box2 = ttk.Frame(frame)
+        box2.pack(fill="x", padx=(22, 0))
+        self.chain_name_entry = self._entry(
+            box2, "Nombre de la nueva cadena", self.chain_name, 0)
+        return frame
 
     def _mode(self):
-        new=self.mode.get()=="new"
-        self.chain_combo.configure(state="disabled" if new else ("readonly" if self.chains else "disabled"))
-        self.finish.configure(state="normal" if self.session else "disabled")
+        new = self.mode.get() == "new"
+        self.chain_list.configure(state="disabled" if new else "normal")
+        self.chain_name_entry.configure(state="normal" if new else "disabled")
+
+    def _filter_chains(self):
+        query = self.chain_search.get().strip().lower()
+        self.chain_list.delete(0, "end")
+        self.chain_options = {}
+        for chain in self.chains:
+            label = f'{chain.get("name")} — {chain.get("code")}'
+            if query and query not in label.lower():
+                continue
+            self.chain_options[label] = str(chain.get("id"))
+            self.chain_list.insert("end", label)
+        if self.chain_list.size():
+            self.chain_list.selection_set(0)
+            self._select_chain()
+        else:
+            self.chain_choice.set("")
+            self.chain_id.set("")
+            if not self.chains:
+                self.mode.set("new")
+        self._mode()
 
     def _select_chain(self, _event=None):
-        selected = self.chain_choice.get()
-        self.chain_id.set(self.chain_options.get(selected, ""))
+        selection = self.chain_list.curselection()
+        if not selection:
+            return
+        label = self.chain_list.get(selection[0])
+        self.chain_choice.set(label)
+        self.chain_id.set(self.chain_options.get(label, ""))
 
     def browse(self):
-        p=filedialog.askopenfilename(title="Seleccionar data.CAB",filetypes=[("Base de datos Access","*.CAB;*.mdb"),("Todos","*.*")])
-        if p:self.cab.set(p)
+        path = filedialog.askopenfilename(
+            title="Seleccionar data.CAB",
+            filetypes=[("Base de datos Access", "*.CAB;*.mdb"), ("Todos", "*.*")])
+        if path:
+            self.cab.set(path)
 
-    def verify(self):
+    def back(self):
+        if self.step > 0:
+            self.status.set("")
+            self._show(self.step - 1)
+
+    def next(self):
+        if self.step == 0:
+            self.verify_license()
+        elif self.step == 1:
+            if self._validate_business():
+                self.status.set("")
+                self._show(2)
+        else:
+            self.complete()
+
+    def verify_license(self):
         license_key = self.license.get().strip()
-        platform_username = self.username.get().strip()
-        platform_password = self.password.get()
-        pending_activation = self.pending_activation
+        pending_activation = self.activation_token
         if not pending_activation and not license_key:
-            messagebox.showerror("Verificación del servidor", "Introduce la licencia general.")
+            messagebox.showerror("Licencia general", "Introduce la licencia general.")
             return
-        if pending_activation:
-            self.status.set("Recuperada una activación pendiente protegida con DPAPI; se reutilizará para evitar duplicar el negocio.")
-        if not platform_username or not platform_password:
-            messagebox.showerror("Verificación del servidor", "Introduce el usuario y la contraseña de plataforma.")
-            return
-
-        self.auth_status.configure(text="Consultando servidor…")
-        self.finish.configure(state="disabled")
+        self.next_button.configure(state="disabled")
+        self.status.set("Verificando la licencia con el servidor…")
 
         def worker():
             try:
-                # License activation is performed server-side. The key and platform
-                # password are held only for this request and are never persisted.
                 activation = pending_activation
                 if not activation:
-                    response = requests.post(
-                        EDGE_ACTIVATE,
-                        headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json"},
-                        json={
-                            "license": license_key,
-                            "client_hash": hashlib.sha256(
-                                (os.environ.get("COMPUTERNAME", "") + "|" + os.environ.get("USERNAME", "")).encode()
-                            ).hexdigest()
-                        },
-                        timeout=(15, 45)
-                    )
-                    if not response.ok:
-                        raise RuntimeError(f"El servidor rechazó la licencia (HTTP {response.status_code}).")
-                    activation_data = response.json()
-                    activation = activation_data.get("activation_token")
-                    if not activation:
-                        raise RuntimeError("El servidor no devolvió una activación válida.")
-                    sync_client.save_pending_activation(activation, activation_data.get("expires_at"))
-                    self.pending_activation = activation
-
-                session = api("/api/platform/login", "POST", payload={
-                    "username": platform_username,
-                    "password": platform_password
-                })
-                access = session.get("access_token")
-                if not access:
-                    raise RuntimeError("El servidor no concedió una sesión administrativa.")
-                overview = api("/api/platform/overview", token=access)
-                chains = overview.get("chains", [])
-                self.session = {"token": access, "activation_token": activation}
-                self.chains = chains
+                    activation, expires_at = activate_license(license_key)
+                    sync_client.save_pending_activation(activation, expires_at)
+                chains = api("/api/desktop/onboard/chains",
+                             activation_token=activation).get("chains", [])
 
                 def done():
-                    self.chain_options = {
-                        f'{x.get("name")} — {x.get("code")} [{x.get("id")}]': str(x.get("id"))
-                        for x in chains if x.get("id")
-                    }
-                    self.chain_combo["values"] = list(self.chain_options)
-                    if self.chain_combo["values"]:
-                        self.chain_combo.current(0)
-                        self._select_chain()
-                    else:
-                        self.chain_choice.set("")
-                        self.chain_id.set("")
-                    self.password.set("")
+                    self.activation_token = activation
+                    self.chains = chains
                     self.license.set("")
-                    self.auth_status.configure(text="Acceso verificado por el servidor")
-                    self.status.set("Sesión autorizada. Selecciona una cadena o crea una nueva.")
-                    self._mode()
+                    self._filter_chains()
+                    self.status.set(
+                        "Licencia verificada." if chains else
+                        "Licencia verificada. Todavía no hay cadenas: crearás la primera.")
+                    self._show(1)
 
                 self.root.after(0, done)
             except Exception as exc:
-                error_message = str(exc)
-                def failed(message=error_message):
-                    self.auth_status.configure(text="Verificación fallida")
+                message = str(exc)
+
+                def failed(message=message):
                     self.status.set(message)
-                    messagebox.showerror("Verificación del servidor", message)
-                    self.finish.configure(state="disabled")
+                    messagebox.showerror("Licencia general", message)
+                    self.next_button.configure(state="normal")
+
                 self.root.after(0, failed)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def complete(self):
+    def _validate_business(self) -> bool:
         try:
-            if not self.session:
-                raise RuntimeError("Primero verifica la licencia y el acceso en el servidor.")
-            cab = Path(self.cab.get().strip()).expanduser().resolve()
-            if not cab.is_file() or cab.suffix.lower() not in {".cab", ".mdb"}:
-                raise RuntimeError("Selecciona un data.CAB válido.")
-            if len(self.business_name.get().strip()) < 2 or len(self.business_code.get().strip()) < 3:
-                raise RuntimeError("Completa nombre y código del negocio.")
+            if len(self.business_name.get().strip()) < 2:
+                raise RuntimeError("Escribe el nombre del negocio.")
+            if len(self.local_account.get().strip()) < 2:
+                raise RuntimeError("Escribe el nombre de la cuenta local.")
             local_password = self.local_password.get()
             if len(local_password) < 10 or local_password != self.local_confirm.get():
-                raise RuntimeError("La contraseña local debe tener al menos 10 caracteres y ambas entradas deben coincidir.")
-            if self.mode.get() == "new" and len(self.chain_name.get().strip()) < 2:
-                raise RuntimeError("Escribe el nombre de la cadena nueva.")
-            if self.mode.get() == "existing" and not self.chain_id.get().strip():
-                raise RuntimeError("Selecciona una cadena existente.")
+                raise RuntimeError(
+                    "La contraseña local debe tener al menos 10 caracteres "
+                    "y ambas entradas deben coincidir.")
+            cab = Path(self.cab.get().strip()).expanduser()
+            if not cab.is_file() or cab.suffix.lower() not in {".cab", ".mdb"}:
+                raise RuntimeError("Selecciona un archivo data.CAB válido.")
+            return True
+        except Exception as exc:
+            messagebox.showerror("Crear negocio", str(exc))
+            return False
 
-            chain_summary = self.chain_choice.get().strip() if self.mode.get() == "existing" else self.chain_name.get().strip() + " (nueva)"
-            summary = (
-                "Revisa los datos antes de registrar el negocio en la nube.\n\n"
-                f"Acceso de plataforma: verificado por el servidor\n"
-                f"Cadena: {chain_summary}\n"
-                f"Negocio: {self.business_name.get().strip()}\n"
-                f"Código: {self.business_code.get().strip().upper()}\n"
-                f"Archivo local: {cab}\n"
-                "Administrador local: contraseña configurada; no se envía al servidor.\n\n"
-                "Al continuar, el servidor vinculará la instalación y emitirá el token de sincronización."
-            )
-            if not messagebox.askokcancel("Confirmar alta de 240 Control System", summary):
+    def complete(self):
+        business_name = self.business_name.get().strip()
+        local_account = self.local_account.get().strip()
+        local_password = self.local_password.get()
+        cab = Path(self.cab.get().strip()).expanduser().resolve()
+        mode = self.mode.get()
+        chain_id = self.chain_id.get().strip()
+        chain_name = self.chain_name.get().strip()
+        chain_summary = self.chain_choice.get().strip()
+        activation = self.activation_token
+        try:
+            if not activation:
+                raise RuntimeError("Primero verifica la licencia general.")
+            if not self._validate_business():
+                self._show(1)
                 return
+            if mode == "new" and len(chain_name) < 2:
+                raise RuntimeError("Escribe el nombre de la cadena nueva.")
+            if mode == "existing" and not chain_id:
+                raise RuntimeError("Escoge tu cadena de la lista o crea una nueva.")
+        except Exception as exc:
+            messagebox.showerror("Cadena", str(exc))
+            return
+        summary = (
+            "Revisa los datos antes de crear el negocio.\n\n"
+            f"Negocio: {business_name}\n"
+            f"Cuenta local: {local_account} (solo en este equipo)\n"
+            f"Archivo data.CAB: {cab}\n"
+            f"Cadena: {chain_summary if mode == 'existing' else chain_name + ' (nueva)'}\n\n"
+            "Al continuar, el servidor creará el negocio dentro de esa cadena, "
+            "emitirá su token automáticamente y la sincronización de esta base "
+            "empezará sola al terminar la instalación.")
+        if not messagebox.askokcancel("Confirmar alta de 240 Control System", summary):
+            return
+        self.next_button.configure(state="disabled")
+        self.status.set("Creando el negocio en su cadena…")
 
-            # One server-side transaction creates/reuses the chain and business,
-            # binds the activation and issues the sync token. No tenant credentials
-            # are invented and neither the platform password nor license is persisted.
-            result = api("/api/platform/desktop-onboard", "POST", self.session["token"], {
-                "mode": self.mode.get(),
-                "chain_id": self.chain_id.get().strip() if self.mode.get() == "existing" else None,
-                "chain_name": self.chain_name.get().strip() if self.mode.get() == "new" else "",
-                "business_name": self.business_name.get().strip(),
-                "business_code": self.business_code.get().strip(),
-                "activation_token": self.session["activation_token"],
-                "label": "240Sync " + self.business_name.get().strip()
-            })
-            if result.get("error") or not result.get("business_id") or not result.get("sync_token"):
-                raise RuntimeError("El servidor no confirmó el alta y la vinculación completa.")
+        def worker():
+            try:
+                result = api("/api/desktop/onboard", "POST", activation, {
+                    "mode": mode,
+                    "chain_id": chain_id if mode == "existing" else None,
+                    "chain_name": chain_name if mode == "new" else "",
+                    "business_name": business_name,
+                    "business_code": "",
+                    "label": "240Sync " + business_name,
+                })
+                if result.get("error") or not result.get("business_id") or not result.get("sync_token"):
+                    raise RuntimeError("El servidor no confirmó el alta completa.")
+                salt, digest = password_hash(local_password)
+                sync_client.save_config({
+                    "cab": str(cab),
+                    "endpoint": sync_client.DEFAULT_ENDPOINT,
+                    "token": result["sync_token"],
+                    "activation_token": activation,
+                    "last_sha256": "",
+                    "manager_account_name": local_account,
+                    "manager_password_salt": salt,
+                    "manager_password_hash": digest,
+                    "business_id": str(result["business_id"]),
+                    "business_name": str(result.get("business_name") or business_name),
+                    "chain_id": str(result["chain_id"]),
+                    "chain_name": str(result.get("chain_name") or chain_name),
+                })
+                sync_client.clear_pending_activation()
 
-            salt, digest = password_hash(local_password)
-            config = {
-                "cab": str(cab),
-                "endpoint": sync_client.DEFAULT_ENDPOINT,
-                "token": result["sync_token"],
-                "activation_token": self.session["activation_token"],
-                "last_sha256": "",
-                "manager_password_salt": salt,
-                "manager_password_hash": digest,
-                "business_id": str(result["business_id"]),
-                "chain_id": str(result["chain_id"])
-            }
-            sync_client.save_config(config)
-            sync_client.clear_pending_activation()
-            self.password.set("")
-            self.license.set("")
-            self.local_password.set("")
-            self.local_confirm.set("")
-            self.session = None
-            self.pending_activation = None
-            self.status.set("Alta remota confirmada. No se generaron credenciales adicionales.")
-            messagebox.showinfo(
-                "240 Control System",
-                "El servidor verificó la licencia y la sesión de plataforma, creó o seleccionó la cadena, registró el negocio, vinculó esta instalación y emitió el token de sincronización.\n\nNo se creó una cuenta ni una contraseña de negocio: no se inventan credenciales ni se duplica la contraseña de plataforma. Los usuarios del negocio se configuran por separado desde la plataforma.\n\nLa configuración local quedó protegida con DPAPI. Ya puedes pulsar Instalar."
-            )
-            self.completed = True
-            self.root.destroy()
-        except Exception as e:
-            messagebox.showerror("No se pudo preparar la instalación", str(e))
+                def done():
+                    self.license.set("")
+                    self.local_password.set("")
+                    self.local_confirm.set("")
+                    self.completed = True
+                    messagebox.showinfo(
+                        "240 Control System",
+                        "Negocio creado en su cadena y token emitido automáticamente.\n\n"
+                        "La cuenta local quedó solo en este equipo. Al terminar la "
+                        "instalación, la sincronización de tu data.CAB empezará sola.")
+                    self.root.destroy()
+
+                self.root.after(0, done)
+            except Exception as exc:
+                message = str(exc)
+
+                def failed(message=message):
+                    self.status.set(message)
+                    messagebox.showerror("No se pudo completar el alta", message)
+                    self.next_button.configure(state="normal")
+
+                self.root.after(0, failed)
+
+        threading.Thread(target=worker, daemon=True).start()
+
 
 def validate_existing_configuration():
     config = sync_client.load_config()
@@ -290,13 +427,18 @@ def main():
         except Exception as exc:
             print("Configuración local no válida:", str(exc))
             return 2
-    root=tk.Tk()
-    try: ttk.Style().theme_use("vista")
-    except tk.TclError: pass
+    root = tk.Tk()
+    try:
+        ttk.Style().theme_use("vista")
+    except tk.TclError:
+        pass
     app = Onboarding(root)
     root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.mainloop()
     if not app.completed:
         raise SystemExit(2)
+    return 0
 
-if __name__=="__main__": raise SystemExit(main())
+
+if __name__ == "__main__":
+    raise SystemExit(main())

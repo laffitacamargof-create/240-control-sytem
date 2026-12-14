@@ -8,7 +8,6 @@ import subprocess
 import threading
 import webbrowser
 from pathlib import Path
-from types import SimpleNamespace
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, simpledialog
 
@@ -49,7 +48,17 @@ class DesktopManager:
         if not salt or not expected:
             messagebox.showerror("240 Control System", "Este equipo no tiene contraseña local configurada. Reinstala o contacta al administrador.")
             return False
-        value = simpledialog.askstring("Acceso protegido", "Contraseña local del administrador:", show="*", parent=self.root)
+        # Cuenta local creada en el alta: solo existe en este equipo y
+        # nunca se valida en el servidor. Configuraciones antiguas sin
+        # nombre de cuenta siguen entrando solo con la contraseña.
+        account = str(self.old_config.get("manager_account_name") or "").strip()
+        if account:
+            entered = simpledialog.askstring(
+                "Acceso protegido", "Nombre de la cuenta local:", parent=self.root)
+            if entered is None or entered.strip().casefold() != account.casefold():
+                messagebox.showerror("240 Control System", "Cuenta local incorrecta.")
+                return False
+        value = simpledialog.askstring("Acceso protegido", "Contraseña local:", show="*", parent=self.root)
         if value is None:
             return False
         actual = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), bytes.fromhex(salt), 310000).hex()
@@ -84,8 +93,7 @@ class DesktopManager:
         row.pack(fill="x")
         self.save_button = ttk.Button(row, text="Guardar configuración segura", command=self.save)
         self.save_button.pack(side="left", padx=(0, 8))
-        self.sync_button = ttk.Button(row, text="Sincronizar ahora", command=self.sync_now)
-        self.sync_button.pack(side="left", padx=8)
+        ttk.Label(row, text="La sincronización es automática.").pack(side="left", padx=8)
         ttk.Button(row, text="Abrir plataforma web", command=lambda: webbrowser.open(WEB_URL)).pack(side="left", padx=8)
         ttk.Button(row, text="Abrir OptimaVentas", command=self.open_original).pack(side="left", padx=8)
         ttk.Button(row, text="Ver registro", command=self.show_log).pack(side="left", padx=8)
@@ -135,6 +143,9 @@ class DesktopManager:
             "endpoint": endpoint,
             "token": self.old_config.get("token"),
             "activation_token": self.old_config.get("activation_token"),
+            "manager_account_name": self.old_config.get("manager_account_name"),
+            "business_name": self.old_config.get("business_name"),
+            "chain_name": self.old_config.get("chain_name"),
             "manager_password_salt": self.old_config.get("manager_password_salt"),
             "manager_password_hash": self.old_config.get("manager_password_hash"),
             "business_id": self.old_config.get("business_id"),
@@ -149,30 +160,6 @@ class DesktopManager:
             messagebox.showinfo("240 Control System", "Configuración guardada de forma segura.")
         except Exception as exc:
             messagebox.showerror("240 Control System", str(exc))
-
-    def sync_now(self):
-        if not self.old_config.get("cab"):
-            messagebox.showwarning("240 Control System", "Guarda primero la configuración.")
-            return
-        self.sync_button.configure(state="disabled")
-        self.status.set("Sincronizando. No cierres OptimaVentas mientras se crea la copia estable…")
-        def worker():
-            try:
-                sync_client.run(SimpleNamespace(once=True, interval=sync_client.POLL_SECONDS))
-                self.root.after(0, self._sync_finished)
-            except Exception as exc:
-                self.root.after(0, lambda: self._sync_failed(str(exc)))
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _sync_finished(self):
-        self.sync_button.configure(state="normal")
-        self.status.set("Comprobación finalizada. Abre el registro para confirmar el resultado del servidor.")
-        self.show_log()
-
-    def _sync_failed(self, message):
-        self.sync_button.configure(state="normal")
-        self.status.set("La sincronización no pudo completarse.")
-        messagebox.showerror("240 Control System", message)
 
     def show_log(self):
         path = sync_client.config_path().parent / "sync.log"

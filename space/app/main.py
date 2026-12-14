@@ -439,6 +439,15 @@ class PlatformDesktopOnboardIn(BaseModel):
     activation_token: str = Field(min_length=32, max_length=256)
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
+class DesktopOnboardIn(BaseModel):
+    mode: str = Field(min_length=3, max_length=8)
+    chain_id: uuid.UUID | None = None
+    chain_name: str = Field(default="", max_length=120)
+    business_name: str = Field(min_length=2, max_length=120)
+    # El codigo lo genera el servidor si viene vacio: el alta no lo pide.
+    business_code: str = Field(default="", max_length=40)
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
 class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
@@ -453,7 +462,10 @@ async def require_original_user(request: Request, call_next):
     _REQUEST_DB_PATH.set(None)
     protected = (
         (request.url.path.startswith("/api/") and request.url.path not in {
-            "/api/health", "/api/auth/login", "/api/platform/login"
+            "/api/health", "/api/auth/login", "/api/platform/login",
+            # Alta del sincronizador: la autoriza la licencia general
+            # (token de activacion), sin sesion de plataforma.
+            "/api/desktop/onboard", "/api/desktop/onboard/chains"
         })
     )
     # Browser and mobile clients are read-only for original business data.
@@ -975,6 +987,61 @@ def platform_change_password(payload: PlatformPasswordIn, request: Request):
 @app.post("/api/platform/logout")
 def platform_logout(request: Request):
     return _platform_call(request, "cs240_platform_logout")
+
+def _desktop_activation(request: Request) -> str:
+    activation = (
+        request.headers.get("x-cs240-install-activation")
+        or request.headers.get("x-cs240-activation")
+        or ""
+    ).strip()
+    if len(activation) < 32:
+        raise HTTPException(401, "Falta la activación de la licencia general.")
+    return activation
+
+@app.get("/api/desktop/onboard/chains")
+def desktop_onboard_chains(request: Request):
+    """Cadenas existentes para escoger en el alta; autoriza la licencia."""
+    activation = _desktop_activation(request)
+    try:
+        result = supabase_rpc("cs240_desktop_list_chains", {
+            "p_activation_token": activation,
+        })
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo consultar las cadenas.") from exc
+    if result.get("error"):
+        raise HTTPException(403, "Licencia o activación no válida.")
+    return result
+
+@app.post("/api/desktop/onboard")
+def desktop_onboard(payload: DesktopOnboardIn, request: Request):
+    """Crea el negocio en la cadena escogida o nueva y emite su token.
+
+    Solo autoriza la licencia general (token de activacion): no se pide
+    usuario ni contrasena de plataforma, y la cuenta local del equipo
+    nunca llega al servidor.
+    """
+    activation = _desktop_activation(request)
+    if payload.mode not in {"existing", "new"}:
+        raise HTTPException(400, "Modo de alta no válido.")
+    if payload.mode == "existing" and payload.chain_id is None:
+        raise HTTPException(400, "Escoge la cadena existente.")
+    if payload.mode == "new" and len(payload.chain_name.strip()) < 2:
+        raise HTTPException(400, "Escribe el nombre de la cadena nueva.")
+    try:
+        result = supabase_rpc("cs240_desktop_onboard_license", {
+            "p_activation_token": activation,
+            "p_mode": payload.mode,
+            "p_chain_id": str(payload.chain_id) if payload.chain_id else None,
+            "p_chain_name": payload.chain_name.strip(),
+            "p_business_name": payload.business_name.strip(),
+            "p_business_code": payload.business_code.strip(),
+            "p_label": payload.label,
+        })
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo completar el alta en el servidor.") from exc
+    if result.get("error"):
+        raise HTTPException(403, "No se pudo crear el negocio: " + str(result["error"]))
+    return result
 
 @app.post("/api/desktop/sync-token")
 def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):

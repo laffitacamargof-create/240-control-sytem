@@ -2,88 +2,108 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parent
 
 
-def test_onboarding_uses_single_server_transaction_and_no_generated_owner_password():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    complete = source[source.index("    def complete(self):"):source.index("\ndef main():")]
-    assert 'api("/api/platform/desktop-onboard"' in complete
-    assert '"activation_token": self.session["activation_token"]' in complete
-    assert "owner_user" not in complete
-    assert "owner_pass" not in complete
-    assert "secrets.token_urlsafe" not in complete
-    assert "secrets.token_hex" not in complete
-    assert "login_username" not in complete
-    assert "business_login_username" not in source
+def _source(name="onboarding.py"):
+    return (ROOT / name).read_text(encoding="utf-8")
 
 
-def test_onboarding_never_persists_platform_password_or_license():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    complete = source[source.index("    def complete(self):"):source.index("\ndef main():")]
-    assert 'self.password.set("")' in source
+def test_onboarding_is_three_separate_screens():
+    source = _source()
+    assert "Pantalla 1 de 3 · Licencia general" in source
+    assert "Pantalla 2 de 3 · Crear negocio" in source
+    assert "Pantalla 3 de 3 · Cadena" in source
+    assert "_screen_license" in source
+    assert "_screen_business" in source
+    assert "_screen_chain" in source
+
+
+def test_screen1_asks_only_general_license():
+    source = _source()
+    screen = source[source.index("def _screen_license"):source.index("def _screen_business")]
+    assert '"Licencia general"' in screen
+    assert "Usuario de plataforma" not in source
+    assert "Contraseña de plataforma" not in source
+    assert "/api/platform/login" not in source
+    assert "platform" not in source.lower().replace("plataforma", "")
+
+
+def test_screen2_business_local_account_and_cab():
+    source = _source()
+    screen = source[source.index("def _screen_business"):source.index("def _screen_chain")]
+    for label in ('"Nombre del negocio"', '"Nombre de la cuenta local"',
+                  '"Contraseña local"', '"Confirmar contraseña local"',
+                  '"Archivo data.CAB"'):
+        assert label in screen
+    assert "Código del negocio" not in source
+    # La cuenta local se guarda solo en la configuracion local cifrada.
+    assert '"manager_account_name": local_account' in source
+    complete = source[source.index("def complete(self):"):]
+    payload = complete[complete.index('api("/api/desktop/onboard"'):complete.index("})", complete.index('api("/api/desktop/onboard"'))]
+    assert "local_account" not in payload
+    assert "local_password" not in payload
+
+
+def test_screen3_chain_search_or_create_and_automatic_token():
+    source = _source()
+    screen = source[source.index("def _screen_chain"):source.index("def _mode")]
+    assert '"Buscar cadena"' in screen
+    assert "Escoger una cadena existente" in screen
+    assert "Crear una cadena nueva" in screen
+    assert 'api("/api/desktop/onboard/chains"' in source
+    assert 'api("/api/desktop/onboard", "POST", activation' in source
+    assert '"business_code": ""' in source  # lo genera el servidor
+    assert "sincronizar automáticamente" in source
+
+
+def test_onboarding_never_persists_license_or_local_password():
+    source = _source()
     assert 'self.license.set("")' in source
+    assert 'self.local_password.set("")' in source
     assert '"manager_password_hash": digest' in source
-    assert "sync_client.clear_pending_activation()" in complete
-    assert "owner_user" not in source
-    assert "owner_pass" not in source
+    assert "sync_client.clear_pending_activation()" in source
 
+
+def test_verification_worker_does_not_read_tk_variables_from_background_thread():
+    source = _source()
+    verify = source[source.index("def verify_license(self):"):source.index("def _validate_business")]
+    worker = verify[verify.index("def worker():"):]
+    assert "self.license.get()" not in worker
+    complete = source[source.index("def complete(self):"):]
+    worker = complete[complete.index("def worker():"):]
+    assert ".get()" not in worker
+
+
+def test_failed_attempt_can_retry_without_redeeming_license_again():
+    source = _source()
+    assert "pending_activation = self.activation_token" in source
+    assert "activation = pending_activation" in source
+    assert "save_pending_activation" in source
+
+
+def test_api_requests_include_publishable_key_and_activation_header():
+    source = _source()
+    api_helper = source[source.index("def api("):source.index("\n\ndef activate_license")]
+    assert '"apikey": SUPABASE_PUBLISHABLE_KEY' in api_helper
+    assert 'headers["X-CS240-Install-Activation"] = activation_token' in api_helper
+    assert 'api_path = path if path.startswith("/") else "/" + path' in api_helper
+
+
+def test_sync_client_uses_header_forwarded_by_cs240_api_edge_function():
+    source = _source("sync_client.py")
+    assert '"X-CS240-Install-Activation": activation_token' in source
+    assert '"apikey": SUPABASE_PUBLISHABLE_KEY' in source
 
 
 def test_onboarding_uses_exponential_retry_with_a_hard_cap():
     import sys
     sys.path.insert(0, str(ROOT))
     from sync_client import next_retry_delay
-
     assert next_retry_delay(30, 30) == 60
     assert next_retry_delay(60, 30) == 120
     assert next_retry_delay(900, 30) == 900
     assert next_retry_delay(5, 30) == 30
-
-
-
-def test_platform_api_requests_include_supabase_publishable_key():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    api_helper = source[source.index("def api("):source.index("\nclass Onboarding")]
-    assert '"apikey":SUPABASE_PUBLISHABLE_KEY' in api_helper
-
-
-
-def test_verification_worker_does_not_read_tk_variables_from_background_thread():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    verify = source[source.index("    def verify(self):"):source.index("    def complete(self):")]
-    worker = verify[verify.index("        def worker():"):]
-    assert "self.license.get()" not in worker
-    assert "self.username.get()" not in worker
-    assert "self.password.get()" not in worker
-
-
-
-def test_failed_platform_login_can_retry_without_redeeming_the_general_license_again():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    verify = source[source.index("    def verify(self):"):source.index("    def complete(self):")]
-    assert "pending_activation = self.pending_activation" in verify
-    assert "activation = pending_activation" in verify
-    assert "self.pending_activation = activation" in verify
-
-
-
-def test_edge_function_api_paths_keep_the_required_leading_slash():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    api_helper = source[source.index("def api("):source.index("\nclass Onboarding")]
-    assert 'api_path = path if path.startswith("/") else "/" + path' in api_helper
-
-
-
-def test_sync_client_uses_header_forwarded_by_cs240_api_edge_function():
-    source = (ROOT / "sync_client.py").read_text(encoding="utf-8")
-    assert '"X-CS240-Install-Activation": activation_token' in source
-
-
-
-def test_sync_client_includes_supabase_publishable_key():
-    source = (ROOT / "sync_client.py").read_text(encoding="utf-8")
-    assert '"apikey": SUPABASE_PUBLISHABLE_KEY' in source
-
 
 
 def test_pending_activation_is_saved_encrypted_and_reused_until_expiry(tmp_path, monkeypatch):
@@ -91,54 +111,77 @@ def test_pending_activation_is_saved_encrypted_and_reused_until_expiry(tmp_path,
     sys.path.insert(0, str(ROOT))
     import sync_client
     from datetime import datetime, timedelta, timezone
-
     config_file = tmp_path / "sync-config.dpapi"
     monkeypatch.setattr(sync_client, "config_path", lambda: config_file)
     monkeypatch.setattr(sync_client, "protect", lambda data: b"encrypted:" + data)
     monkeypatch.setattr(sync_client, "unprotect", lambda data: data.removeprefix(b"encrypted:"))
-
     token = "a" * 64
     expiry = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
     sync_client.save_pending_activation(token, expiry)
     pending_path = tmp_path / "pending-activation.dpapi"
     assert pending_path.read_bytes().startswith(b"encrypted:")
     assert sync_client.load_pending_activation() == token
-
     sync_client.clear_pending_activation()
     assert sync_client.load_pending_activation() is None
-
     expired = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     sync_client.save_pending_activation(token, expired)
     assert sync_client.load_pending_activation() is None
 
 
 def test_existing_chain_selection_sends_uuid_not_display_label():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    assert "textvariable=self.chain_choice" in source
-    assert 'self.chain_combo.bind("<<ComboboxSelected>>", self._select_chain)' in source
-    assert 'self.chain_id.set(self.chain_options.get(selected, ""))' in source
-    assert '"chain_id": self.chain_id.get().strip() if self.mode.get() == "existing" else None' in source
+    source = _source()
+    assert "self.chain_list.bind(\"<<ListboxSelect>>\", self._select_chain)" in source
+    assert 'self.chain_id.set(self.chain_options.get(selected, ""))' not in source
+    assert 'self.chain_id.set(self.chain_options.get(label, ""))' in source
+    assert '"chain_id": chain_id if mode == "existing" else None' in source
 
 
-def test_onboarding_shows_summary_before_remote_business_creation():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    complete = source[source.index("    def complete(self):"):source.index("\ndef main():")]
+def test_summary_before_remote_business_creation():
+    source = _source()
+    complete = source[source.index("def complete(self):"):]
     assert "messagebox.askokcancel" in complete
-    assert r"\\n" not in complete
-    assert "Cadena: {chain_summary}" in complete
-    assert "Archivo local: {cab}" in complete
-    assert complete.index("messagebox.askokcancel") < complete.index('api("/api/platform/desktop-onboard"')
+    assert "Cadena: {chain_summary" in complete
+    assert complete.index("messagebox.askokcancel") < complete.index('api("/api/desktop/onboard"')
 
 
 def test_silent_install_uses_full_dpapi_configuration_validation():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    installer = (ROOT / "ControlSystem240.iss").read_text(encoding="utf-8")
+    source = _source()
+    installer = _source("installer.c")
     assert "--validate-config" in source
     assert "validate_existing_configuration()" in source
     assert 'uuid.UUID(str(config.get("business_id") or ""))' in source
     assert "--validate-config" in installer
 
 
-def test_onboarding_propagates_silent_config_validation_exit_code():
-    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
-    assert 'if __name__=="__main__": raise SystemExit(main())' in source
+def test_installer_is_native_x64_and_keeps_silent_flags():
+    installer = _source("installer.c")
+    for flag in ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/uninstall"):
+        assert flag in installer
+    assert "unins000.exe" in installer
+    workflow = (REPO / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
+    assert "innosetup" not in workflow.lower()
+    assert "ControlSystem240.iss" not in workflow
+    assert 'architecture: "x64"' in workflow
+    assert "build-installer.ps1" in workflow
+    assert "0x8664" in workflow
+    assert "ControlSystem240-Portable-x64.zip" in workflow
+
+
+def test_manager_uses_local_account_and_automatic_sync_only():
+    manager = _source("manager.py")
+    assert "manager_account_name" in manager
+    assert "Nombre de la cuenta local" in manager
+    assert "Sincronizar ahora" not in manager
+    assert "La sincronización es automática" in manager
+
+
+def test_backend_onboard_endpoints_authorize_by_license_only():
+    main = (REPO / "space/app/main.py").read_text(encoding="utf-8")
+    assert '@app.get("/api/desktop/onboard/chains")' in main
+    assert '@app.post("/api/desktop/onboard")' in main
+    assert "cs240_desktop_list_chains" in main
+    assert "cs240_desktop_onboard_license" in main
+    migration = (REPO / "supabase/migrations/20261214090000_cs240_desktop_onboard_license_only.sql").read_text(encoding="utf-8")
+    assert "cs240_desktop_onboard_license" in migration
+    assert "platform_admin" not in migration
+    assert "p_business_code := 'B-'" in migration

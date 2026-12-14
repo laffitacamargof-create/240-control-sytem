@@ -1,19 +1,21 @@
 # 240 Control System — Instalador de escritorio para Windows
 
-**Versión del paquete de escritorio: 0.1.2 (beta).** Instalador, desinstalador y comprobación de actualizador validados automáticamente en Windows CI. La publicación oficial se adjunta como Release de GitHub. Esta compilación incorpora ejecución oculta en segundo plano, reconfiguración guiada y accesos directos para sincronizar y actualizar.
+**Versión del paquete de escritorio: 0.3.3 (beta).** Instalador nativo Windows de 64 bits de principio a fin (`installer.c`, compilado con MSVC en Windows CI y con MinGW para probarlo en Wine 64), desinstalador y comprobación de actualizador validados automáticamente en Windows CI. El instalador Inno Setup anterior se retiró porque su cargador es siempre de 32 bits. También se publica `ControlSystem240-Portable-x64.zip`. La publicación oficial se adjunta como Release de GitHub.
 
 El instalador incluye dos componentes: un sincronizador en segundo plano y **ControlSystem240Manager**, una interfaz Windows para configurar la base, guardar credenciales cifradas, ejecutar sincronizaciones manuales, consultar el registro y abrir OptimaVentas. El sincronizador complementa OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
 ## Instalación
 
 1. Descarga `ControlSystem240-Setup.exe` desde la sección **Releases** del repositorio.
-2. Ejecuta el instalador. No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
-3. En el asistente de configuración, selecciona el `data.CAB` real de OptimaVentas. Introduce también la licencia general; se guarda cifrada con DPAPI en el perfil del usuario y nunca se muestra en los registros.
-4. Desde la aplicación web, entra en el negocio correcto, pulsa **Vincular escritorio** y genera un token. Pégalo en el cuadro que abre el instalador. El token se cifra con Windows DPAPI y queda vinculado a esa cuenta de Windows.
-5. El instalador registra dos tareas del Programador de tareas y deja accesos directos en el menú Inicio:
+2. Ejecuta el instalador (64 bits). No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
+3. El alta va por pantallas separadas:
+   - **Pantalla 1 · Licencia general:** solo la licencia. No se pide usuario ni contraseña de plataforma. La licencia se verifica en el servidor y no se guarda.
+   - **Pantalla 2 · Crear negocio:** nombre del negocio, nombre de la cuenta local, contraseña local y su confirmación, y selección del archivo `data.CAB`. La cuenta local solo abre el sincronizador en este Windows si hay que cambiar algo; se queda local y nunca se valida en el servidor.
+   - **Pantalla 3 · Cadena:** si tu cadena ya existe, búscala entre las que aparecen y escoge la tuya; si no existe, créala ahí. El negocio se añade automáticamente a esa cadena y su token de sincronización se emite solo: no hay que buscar ningún token.
+4. Al terminar la instalación se registran dos tareas del Programador de tareas y la sincronización de la base seleccionada empieza **automáticamente** (no hay botón de sincronizar):
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
-- En el menú Inicio y el escritorio queda **Administrador de escritorio**, desde donde puedes guardar la configuración, sincronizar ahora, consultar el registro y abrir la aplicación original. También quedan accesos para **Reconfigurar sincronización**, **Sincronizar ahora** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
+- En el menú Inicio y el escritorio queda **Administrador de escritorio** (se abre con la cuenta local), desde donde puedes guardar la configuración, consultar el registro y abrir la aplicación original. También quedan accesos para **Reconfigurar sincronización** y **Buscar actualizaciones**. El agente programado se ejecuta oculto y escribe su diagnóstico en el archivo de registro.
 
 ## Seguridad y comportamiento
 
@@ -21,6 +23,7 @@ El instalador incluye dos componentes: un sincronizador en segundo plano y **Con
 - El sincronizador exige acceso exclusivo, ausencia de archivos de bloqueo Jet/ACE, 15 segundos de estabilidad y una copia temporal verificada mediante SHA-256.
 - Si OptimaVentas está abierto, el archivo cambia, la red falla o el servidor rechaza la carga, no borra datos y vuelve a intentarlo.
 - El token se cifra con DPAPI en el perfil Windows; no se comparte entre usuarios ni equipos.
+- La cuenta local y su contraseña solo existen en este equipo (hash local cifrado con DPAPI); nunca se envían ni se validan en el servidor.
 - El actualizador solo descarga el instalador adjunto a una Release oficial de este repositorio. Si GitHub publica el digest SHA-256 del activo, lo comprueba antes de ejecutarlo.
 - El registro del actualizador se guarda en `%LOCALAPPDATA%\ControlSystem240\updater.log`.
 
@@ -41,7 +44,7 @@ El cliente exige una licencia en su configuración local y la transmite por HTTP
 
 ## Administrador de escritorio
 
-El ejecutable `ControlSystem240Manager.exe` ofrece una interfaz gráfica para seleccionar `data.CAB`, guardar endpoint, token y licencia, lanzar una sincronización puntual, revisar `sync.log` y abrir `OptimaVentas.exe` si se configura su ruta. Los secretos se guardan cifrados con DPAPI. La interfaz no modifica la base Access ni sustituye la lógica de OptimaVentas.
+El ejecutable `ControlSystem240Manager.exe` ofrece una interfaz gráfica para seleccionar `data.CAB`, guardar endpoint y rutas, revisar `sync.log` y abrir `OptimaVentas.exe` si se configura su ruta. Los secretos se guardan cifrados con DPAPI. La interfaz no modifica la base Access ni sustituye la lógica de OptimaVentas.
 
 ## Secretos necesarios para activar funciones protegidas
 
