@@ -13,7 +13,7 @@ def test_product_code_exact():
 def test_receipts_include_product_names():
     assert 'GROUP_CONCAT(DISTINCT p.Nombre)' in MAIN and 'AS Productos' in MAIN
 def test_top_sales_capped_20():
-    assert "20 if report_type=='top-ventas' else 100000" in MAIN
+    assert 'result = result[:20]' in MAIN
 def test_submayor_spanish_headers():
     assert '"Saldo"' in REPORTS and '"Costo unitario"' in REPORTS and '"balance"' not in REPORTS
 def test_dates_not_truncated():

@@ -56,9 +56,15 @@ def test_catalog_is_read_only_no_delete_or_import_modules():
 
 
 def test_session_report_page_endpoint(tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "original_report",
-                        lambda *a, **k: [{"Fecha": "2026-08-10", "Importe": 1},
-                                         {"Fecha": "2026-09-01", "Importe": 2}])
+    # Date filtering is delegated to original_report (sales_period); the
+    # mock honours date_from/date_to like the real backend does.
+    def _fake_report(*a, **k):
+        rows = [{"Fecha": "2026-08-10", "Importe": 1},
+                {"Fecha": "2026-09-01", "Importe": 2}]
+        return [r for r in rows
+                if (not k.get("date_from") or r["Fecha"] >= k["date_from"])
+                and (not k.get("date_to") or r["Fecha"] <= k["date_to"])]
+    monkeypatch.setattr(main, "original_report", _fake_report)
     with _client(tmp_path, monkeypatch) as client:
         r = client.get("/api/original/reports/ventas-periodo/page",
                        params={"date_from": "2026-08-01", "date_to": "2026-08-31"})
@@ -76,7 +82,7 @@ def test_families_and_sales_series(tmp_path, monkeypatch):
         assert series.status_code == 200
         rows = series.json()
         # Only the inventory-posted sale counts; family name, not just id.
-        assert rows == [{"Periodo": "2026-08-10", "SerieId": "3",
+        assert rows == [{"Periodo": "2026-08-10", "SerieId": 3,
                          "Serie": "Bebidas", "Cantidad": 4.0}]
 
 

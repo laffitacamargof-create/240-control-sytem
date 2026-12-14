@@ -199,7 +199,7 @@ def test_revoke_post_route_and_visible_confirmation(monkeypatch):
     assert result["success"] is True
     assert calls == [("cs240_revoke_ai_token", {"p_token_id": "grant-1"}, "owner-session-token")]
 
-    routes = {(route.path, tuple(sorted(route.methods or []))) for route in main.app.routes}
+    routes = {(route.path, tuple(sorted(getattr(route, "methods", None) or []))) for route in main.app.routes}
     assert ("/api/admin/ai-tokens/{token_id}/revoke", ("POST",)) in routes
     assert ("/api/admin/ai-tokens/{token_id}", ("DELETE",)) in routes
 

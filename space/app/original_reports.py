@@ -402,7 +402,9 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         )[:safe_limit]
     }
     result = [
-        {"Periodo": period, "SerieId": series_id, "Serie": series_name, "Cantidad": amount}
+        {"Periodo": period,
+         "SerieId": int(series_id) if str(series_id).lstrip("-").isdigit() else series_id,
+         "Serie": series_name, "Cantidad": amount}
         for (period, series_id, series_name), amount in daily.items()
         if (series_id, series_name) in chosen
     ]
@@ -465,7 +467,12 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
         if year is not None and iso[:4]!=str(year): continue
         if month is not None and int(iso[5:7])!=int(month): continue
         row["Fecha"]=iso; out.append(row)
-    out.sort(key=lambda x:(x["Fecha"],int(x.get("IdVenta") or 0),-int(float(x.get("Codigo") or 0))),reverse=True)
+    def _code_key(value):
+        try:
+            return -int(float(value or 0))
+        except (TypeError, ValueError):
+            return 0
+    out.sort(key=lambda x:(x["Fecha"],int(float(x.get("IdVenta") or 0)),_code_key(x.get("Codigo"))),reverse=True)
     return out[max(0,int(offset)):max(0,int(offset))+max(1,min(int(limit),100000))]
 def inventory_value(c, department_id=None, code=None):
     rows = calculate_stock(c, department=department_id, code=code)

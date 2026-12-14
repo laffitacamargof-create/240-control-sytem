@@ -2061,7 +2061,11 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas'").fetchone():
             return []
-        rows=c.execute('''SELECT v.*,d.Departamento AS DepartamentoNombre,
+        codes_expr = ("(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__Ventas_Detalle x "
+             "LEFT JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) "
+             "WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER))") if c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
+        rows=c.execute(f'''SELECT v.*,d.Departamento AS DepartamentoNombre,
           COALESCE((SELECT SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL))
             FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Importe,
           COALESCE((SELECT SUM(CAST(e.Cantidad AS REAL))
@@ -2069,9 +2073,7 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
           (SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__Ventas_Detalle x
              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
              WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Productos,
-          (SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__Ventas_Detalle x
-             LEFT JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-             WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS CodigosProducto
+          {codes_expr} AS CodigosProducto
           FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
           ORDER BY CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
