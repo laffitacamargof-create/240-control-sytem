@@ -12,7 +12,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger
+from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger, general_report
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
@@ -1399,6 +1399,12 @@ def dashboard():
         s=c.execute("SELECT COUNT(*) n,COALESCE(SUM(total),0) total FROM sales").fetchone()
         stock=c.execute("SELECT COALESCE(SUM(stock),0) n FROM products WHERE active=1").fetchone()["n"]
     return {"products":pc,"sales_count":s["n"],"sales_total":round(s["total"],2),"stock_units":stock,"source":"demo"}
+
+@app.get("/api/general-report")
+def general_report_endpoint(date: str | None = None):
+    """Reporte general de hoy calculado en servidor para app y notificaciones."""
+    with db() as c:
+        return general_report(c, date)
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_ROOT / "static"

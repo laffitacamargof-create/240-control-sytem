@@ -31,6 +31,7 @@ object BusinessNotifications {
     private const val KEY_AUTH = "auth_header"
     private const val KEY_FINGERPRINT = "business_fingerprint"
     private const val KEY_ALERT_STATE = "stock_alert_state"
+    private const val KEY_REPORT_FINGERPRINT = "general_report_fingerprint"
     private const val GATEWAY =
         "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api"
     private const val CHANNEL_UPDATES = "business_updates"
@@ -73,6 +74,8 @@ object BusinessNotifications {
                     processDashboard(context, JSONObject(String(body, Charsets.UTF_8)))
                 path.contains("/api/original/stock") ->
                     processStock(context, JSONArray(String(body, Charsets.UTF_8)))
+                path.contains("/api/general-report") ->
+                    processGeneralReport(context, JSONObject(String(body, Charsets.UTF_8)))
             }
         } catch (_: Exception) {
             // Una respuesta inesperada nunca rompe la consulta del usuario.
@@ -83,9 +86,11 @@ object BusinessNotifications {
     fun checkNow(context: Context) {
         val auth = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_AUTH, null) ?: return
-        fetch(context, "/api/dashboard", auth)?.let { processDashboard(context, JSONObject(it)) }
-        fetch(context, "/api/original/stock?active_only=true", auth)?.let {
-            processStock(context, JSONArray(it))
+        // Mini informe general calculado en servidor: si cambió algo del
+        // negocio, la notificación resume lo sucedido hoy; el detalle se
+        // consulta en la app cosa por cosa.
+        fetch(context, "/api/general-report", auth)?.let {
+            processGeneralReport(context, JSONObject(it))
         }
     }
 
@@ -116,6 +121,45 @@ object BusinessNotifications {
             notify(
                 context, CHANNEL_UPDATES, ID_UPDATE,
                 "Negocio actualizado", summary
+            )
+        }
+    }
+
+    private fun processGeneralReport(context: Context, report: JSONObject) {
+        val fingerprint = report.optString("fingerprint")
+        if (fingerprint.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previous = prefs.getString(KEY_REPORT_FINGERPRINT, null)
+        prefs.edit().putString(KEY_REPORT_FINGERPRINT, fingerprint).apply()
+        val today = report.optJSONObject("today") ?: JSONObject()
+        val sales = today.optJSONObject("sales") ?: JSONObject()
+        val detailed = today.optJSONObject("sales_detailed") ?: JSONObject()
+        val purchases = today.optJSONObject("purchases") ?: JSONObject()
+        val outputs = today.optJSONObject("outputs") ?: JSONObject()
+        val inventory = report.optJSONObject("inventory") ?: JSONObject()
+        val mini = listOf(
+            "Hoy: ventas ${sales.opt("Documentos")} por ${sales.opt("Importe")} " +
+                "(${detailed.opt("lines")} líneas, ${detailed.opt("units")} uds.)",
+            "Compras ${purchases.opt("Documentos")} por ${purchases.opt("Importe")} · " +
+                "Salidas ${outputs.opt("Documentos")} por ${outputs.opt("Valor")}",
+            "Movimientos nuevos ${today.opt("new_movements")} · " +
+                "Existencias ${inventory.opt("units")} uds.",
+            "Stock mínimo ${inventory.opt("low_stock_count")} · " +
+                "Agotados ${inventory.opt("out_of_stock_count")}",
+            "Abre la app para ver el detalle cosa por cosa."
+        ).joinToString("\n")
+        if (previous != null && previous != fingerprint) {
+            notify(context, CHANNEL_UPDATES, ID_UPDATE, "Negocio actualizado · mini informe", mini)
+        }
+        // Alertas de existencias también desde el informe del servidor.
+        val low = inventory.optJSONArray("low_stock") ?: JSONArray()
+        val out = inventory.optJSONArray("out_of_stock") ?: JSONArray()
+        if (previous == null && (low.length() > 0 || out.length() > 0)) {
+            notify(
+                context, CHANNEL_STOCK, ID_STOCK, "Alerta de existencias",
+                "Stock mínimo ${inventory.opt("low_stock_count")} · " +
+                    "Agotados ${inventory.opt("out_of_stock_count")}\n" +
+                    "Abre la app para ver el detalle cosa por cosa."
             )
         }
     }
