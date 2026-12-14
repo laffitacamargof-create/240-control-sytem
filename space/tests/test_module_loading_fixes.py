@@ -79,3 +79,12 @@ def test_settings_screen_has_no_admin_or_editing_controls():
                   "Abrir administrador", "Restablecer configuración",
                   "Conectores de IA", "Administración de cuentas"):
         assert label not in settings
+
+
+def test_search_is_by_products_not_tables_or_families():
+    html = _html()
+    assert "Buscar por producto (código o nombre)" in html
+    assert "Buscar en la tabla" not in html
+    assert 'value="family"' not in html
+    assert "matchesProduct" in html
+    assert '<option value="product" selected>Producto</option>' in html
