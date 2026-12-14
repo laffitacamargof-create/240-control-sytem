@@ -1,7 +1,6 @@
 """Navigation model derived from the original OptimaVentas Form1 menu and forms."""
 MODULE_GROUPS = [
  {"name":"Archivo","items":[
-  {"id":"usuarios","name":"Usuarios","form":"Cajeros","tables":["Usuarios"]},
   {"id":"backup","name":"Salvar base de datos","form":"Form1","tables":[]},
   {"id":"restore","name":"Restaurar base de datos","form":"Form1","tables":[]},
   {"id":"exit","name":"Salir","form":"Form1","tables":[]}
@@ -13,7 +12,8 @@ MODULE_GROUPS = [
   {"id":"productos","name":"Productos","form":"Productos","tables":["Productos"]},
   {"id":"unidades","name":"Unidades de medida","form":"UM","tables":["UM"]},
   {"id":"cartas-tecnicas","name":"Cartas técnicas","form":"CartasTecnicas","tables":["CartasTecnicas","CartasTecnicas_Detalle","CartasTecnicas_Asociadas"]},
-  {"id":"razones-gastos","name":"Razones de gastos","form":"RazonGastos","tables":["RazonGastos"]}
+  {"id":"razones-gastos","name":"Razones de gastos","form":"RazonGastos","tables":["RazonGastos"]},
+  {"id":"usuarios","name":"Usuarios","form":"Cajeros","tables":["Usuarios"]}
  ]},
  {"name":"Movimientos","items":[
   {"id":"recepciones","name":"Recepciones","form":"Recepciones","tables":["Recepciones","Recepciones_Detalle"]},

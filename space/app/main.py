@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess, hmac
+import asyncio, os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess, hmac
 from pathlib import Path
 from threading import Lock
 from datetime import datetime, timezone, timedelta
@@ -77,7 +77,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @contextmanager
 def db():
-    con = sqlite3.connect(active_db_path())
+    con = sqlite3.connect(active_db_path(), timeout=5)
     con.row_factory = sqlite3.Row
     try:
         yield con
@@ -94,7 +94,7 @@ def control_db():
     cache file. Looking them up through db() made valid sessions vanish
     whenever a request context pointed at a business database."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB_PATH)
+    con = sqlite3.connect(DB_PATH, timeout=5)
     con.row_factory = sqlite3.Row
     try:
         con.execute("""CREATE TABLE IF NOT EXISTS web_sessions(
@@ -148,7 +148,7 @@ def supabase_rpc(function_name: str, payload: dict, session_token: str | None = 
         headers["x-cs240-session"] = session_token
     response = httpx.post(
         f"{SUPABASE_URL}/rest/v1/rpc/{function_name}",
-        headers=headers, json=payload, timeout=45.0
+        headers=headers, json=payload, timeout=20.0
     )
     response.raise_for_status()
     return response.json()
@@ -533,7 +533,7 @@ async def require_original_user(request: Request, call_next):
                     and not path.startswith("/api/platform/")
                     and path != "/api/desktop/sync"):
                 try:
-                    if not ensure_business_database_loaded(demo_id):
+                    if not await asyncio.to_thread(ensure_business_database_loaded, demo_id):
                         return JSONResponse({"detail":"Los datos de demostración aún se están restaurando."}, status_code=503)
                 except Exception:
                     return JSONResponse({"detail":"No se pudo restaurar la base de demostración. Se reintentará."}, status_code=503)
@@ -552,7 +552,7 @@ async def require_original_user(request: Request, call_next):
         if not bearer:
             return JSONResponse({"detail":"Se requiere una sesión de administración."}, status_code=401)
         try:
-            platform_access = supabase_rpc("cs240_platform_validate_session", {"p_token": bearer})
+            platform_access = await asyncio.to_thread(supabase_rpc, "cs240_platform_validate_session", {"p_token": bearer})
         except Exception:
             return JSONResponse({"detail":"No se pudo validar la sesión administrativa."}, status_code=503)
         if not platform_access.get("success"):
@@ -577,7 +577,7 @@ async def require_original_user(request: Request, call_next):
         if not activation_token:
             return JSONResponse({"detail":"Se requiere la activación de licencia de esta instalación."}, status_code=401)
         try:
-            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {
+            sync_access = await asyncio.to_thread(supabase_rpc, "cs240_validate_desktop_sync_token", {
                 "p_token": bearer,
                 "p_activation_token": activation_token,
             })
@@ -600,7 +600,7 @@ async def require_original_user(request: Request, call_next):
         if request.url.path == "/mcp" or request.url.path.startswith("/api/v1/"):
             try:
                 ai_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
-                ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash}) if token else {"valid": False}
+                ai_access = await asyncio.to_thread(supabase_rpc, "cs240_validate_ai_token", {"p_token_hash": ai_hash}) if token else {"valid": False}
             except Exception:
                 ai_access = {"valid": False}
             if not ai_access.get("valid"):
@@ -628,7 +628,7 @@ async def require_original_user(request: Request, call_next):
             # differ between Space workers/restarts, causing the business picker to
             # lose the session immediately after a successful login.
             try:
-                remote_session = supabase_rpc("cs240_get_web_session_context", {}, token)
+                remote_session = await asyncio.to_thread(supabase_rpc, "cs240_get_web_session_context", {}, token)
             except Exception:
                 return JSONResponse({"detail":"No se pudo validar la sesión con el servidor. Compruebe la conexión e inténtelo de nuevo."}, status_code=503)
             if not remote_session or not remote_session.get("valid"):
@@ -1225,7 +1225,10 @@ def module_detail(module_id: str):
         module["available_tables"] = []
         module["pending_tables"] = []
         return module
-    available = {t["name"] for t in legacy_tables()}
+    with db() as c:
+        available = {row[0].removeprefix("legacy__") for row in c.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+        )} - {"Usuarios", "Config"}
     module["available_tables"] = [t for t in module["tables"] if t in available]
     module["pending_tables"] = [t for t in module["tables"] if t not in available]
     return module

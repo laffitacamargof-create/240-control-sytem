@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="cs240-build" content="20261214-2"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta charset="utf-8"><meta name="cs240-build" content="20261207-5"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173b5b"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -202,10 +202,6 @@ tr:hover td{background:#f1f6ff}
  .loginhead.login-brand{padding:17px 18px;min-height:76px}
  .login-brand img{width:46px;height:46px}
 }
-/* Tenant business data is strictly read-only in the web interface. */
-#newButton,#editorVeil{display:none!important}
-#tableArea button.actionbtn:not([onclick*="openDocumentDetail"]){display:none!important}
-.readonly-notice{margin:0 0 12px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-size:13px}
 </style><!-- 240 Control System: MCP JSON-RPC, business-scoped AI access tokens, paginated read API and selectable themes. -->
 <style>/* Temas extendidos 240 Control System: paletas completas de interfaz */
 :root[data-theme="midnight"]{color-scheme:dark;--ink:#e7edf7;--muted:#9aabc2;--line:#2c3d55;--surface:#172438;--soft:#1d2e45;--blue:#53b9ff;background:#0d1726;color:#e7edf7}
@@ -306,31 +302,26 @@ tr:hover td{background:#f1f6ff}
 .sales-chart-ranking{display:grid;gap:6px}.sales-chart-rank{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 11px;border:1px solid #e3eaf2;border-radius:8px;background:#fbfcfe;font-size:12px}.sales-chart-rank.winner{border-color:#a9c6ee;background:#eff6ff}
 .rank-number{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#e8eef6;color:#52677f;font-weight:800}.winner .rank-number{background:#245fc5;color:white}.rank-name{overflow-wrap:anywhere}.sales-chart-rank strong{white-space:nowrap;color:#244d70}.sales-chart-rank small{font-weight:500;color:#718096}
 @media(max-width:760px){.settings-launch{margin-left:auto;padding:8px 11px}.settings-screen-head{gap:12px;padding:13px}.settings-screen-head h1{font-size:19px}.settings-screen-body{padding:13px 10px 30px;gap:11px}.settings-section{padding:16px;border-radius:12px}.settings-fields{grid-template-columns:1fr;gap:8px}.settings-fields .settings-check{grid-column:1}.settings-action-row{align-items:flex-start;flex-direction:column}.settings-action-row .settings-action{width:100%}.settings-downloads{display:grid}.settings-download{width:100%}.sales-chart-rank{grid-template-columns:26px minmax(0,1fr)}.sales-chart-rank strong{grid-column:2}}
-</style></head>
+</style><style>
+.account-label{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0}.account-label .user{margin-left:0}.account-lock{width:17px;height:17px;object-fit:contain;flex:none;display:block}.settings-launch{margin-left:0}.home-launch{display:none;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #ffffff55;border-radius:9px;background:#ffffff18;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap}.home-launch:hover{background:#ffffff30}
+@media(max-width:760px){.account-label .user{display:none}.account-lock{width:18px;height:18px}.home-launch{padding:8px 10px}}
+</style>
+</head>
 <body><div class="app">
 <header class="titlebar">
 <span class="brand" style="display:flex;align-items:center;gap:10px"><img class="brand-mark" src="./icon.svg" alt="" width="38" height="38" style="object-fit:contain;display:block">240 CONTROL SYSTEM</span>
-<span class="build">Gestión comercial · Edición web</span><span class="user" id="userLabel">Sesión de trabajo</span>
-<button class="pwaInstall" id="installPwa" type="button">Instalar app</button>
+<span class="build">Gestión comercial · Edición web</span><span class="account-label"><img class="account-lock" src="./icon.svg" alt="" width="17" height="17" aria-hidden="true"><span class="user" id="userLabel">Sesión de trabajo</span></span>
 
 <button class="settings-launch" id="settingsButton" type="button" onclick="openSettings()">Ajustes</button>
+<button class="home-launch" id="homeButton" type="button" onclick="showHome()">Inicio</button>
 <button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
 </header>
 <section id="settingsScreen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
- <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><img class="settings-lock" src="./icon.svg" alt="Candado 240 Control System"><div><h1 id="settingsTitle">Ajustes</h1><p>Configuración del sistema y conexiones</p></div></header>
+ <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><img class="settings-lock" src="./icon.svg" alt="Candado 240 Control System"><div><h1 id="settingsTitle">Ajustes</h1><p>Presentación de esta edición de solo consulta</p></div></header>
  <div class="settings-screen-body">
   <section class="settings-section"><div class="settings-section-title"><span>01</span><div><h2>Interfaz y apariencia</h2><p>Personaliza la presentación de este espacio de trabajo.</p></div></div>
    <div class="settings-fields"><label for="themeSelect">Tema de interfaz</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
-   <label class="settings-check"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label><label for="settingsScope">Ámbito de configuración</label><select id="settingsScope" class="theme-select"><option value="business">Este negocio · navegador actual</option><option value="chain" disabled>Toda la cadena · no disponible</option></select>
-   <button type="button" id="resetBusinessSettings" class="settings-action">Restablecer configuración visual</button><button type="button" id="customUiButton" class="settings-action" style="display:none">Personalizar interfaz del negocio</button></div></section>
-  <section class="settings-section"><div class="settings-section-title"><span>02</span><div><h2>Conectores de IA</h2><p>Gestiona autorizaciones, permisos y tokens de asistentes externos.</p></div></div>
-   <div class="settings-action-row"><div><strong>Conector de IA</strong><p>Crear, consultar y revocar conexiones para el negocio activo.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240AiConnectLink').click()">Abrir conector de IA</button></div></section>
-  <section class="settings-section"><div class="settings-section-title"><span>03</span><div><h2>Escritorio y sincronización</h2><p>Vincula el cliente Windows y administra el token de sincronización.</p></div></div>
-   <div class="settings-action-row"><div><strong>Vincular equipo de escritorio</strong><p>Genera un token para el sincronizador del negocio seleccionado.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240DesktopLink').click()">Configurar sincronización</button></div>
-   <div class="settings-downloads"><a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/desktop-v0.1.2/ControlSystem240-Setup.exe" target="_blank" rel="noopener">Descargar instalador para Windows</a><a class="settings-download" href="https://github.com/laffitacamargof-create/240-control-sytem/releases/download/android-beta-v1.0.0/app-debug.apk" target="_blank" rel="noopener">Descargar APK Android (beta)</a></div>
-   <p class="settings-note">La sincronización de data.CAB se realiza desde el cliente Windows. Los temas y preferencias visuales se guardan actualmente en este navegador y no se sincronizan con el escritorio.</p></section>
-  <section class="settings-section"><div class="settings-section-title"><span>04</span><div><h2>Administración de cuentas</h2><p>Administración de cadenas, negocios y usuarios de plataforma.</p></div></div>
-   <div class="settings-action-row"><div><strong>Administrador de cuentas, cadenas y negocios</strong><p>Acceso sujeto a las credenciales y permisos de plataforma.</p></div><button type="button" class="settings-action primary" onclick="closeSettings();document.getElementById('cs240PlatformLauncher').click()">Abrir administrador</button></div></section>
+   <label class="settings-check"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label></div></section>
  </div></section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -368,8 +359,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="readonly-notice">Modo de solo lectura: la web permite consultar e informar, pero no editar ni registrar datos empresariales. Las actualizaciones se reciben exclusivamente mediante el sincronizador local.</div>
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button><button class="btn" onclick="showHome()">Volver</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
 <div id="reportFilterBar" class="toolbar2" style="display:none">
 <label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
 <label>Código <input id="reportCode" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
@@ -386,6 +376,7 @@ tr:hover td{background:#f1f6ff}
   <label>Ver ventas por
    <select id="salesChartDimension" style="min-width:165px">
     <option value="department">Departamento</option>
+    <option value="family">Familia</option>
     <option value="product">Producto</option>
    </select>
   </label>
@@ -393,10 +384,10 @@ tr:hover td{background:#f1f6ff}
   <label>Hasta <input id="salesChartTo" type="date" style="min-width:145px"></label>
   <button class="btn" id="salesChartSelectAll" type="button">Seleccionar todos</button>
   <button class="btn" id="salesChartClear" type="button">Limpiar selección</button>
-  <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button>
+  <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button><button class="btn" id="salesChartPdf" type="button">Descargar PDF</button>
  </div>
  <div style="margin:10px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-  <input id="salesChartSearch" placeholder="Buscar producto…" style="max-width:340px">
+  <input id="salesChartSearch" placeholder="Buscar departamento, familia o producto…" style="max-width:340px">
   <span class="muted" id="salesChartSelectionInfo">Selecciona uno o varios elementos.</span>
  </div>
  <div id="salesChartChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:10px;background:#f8fafc"></div>
@@ -411,7 +402,7 @@ tr:hover td{background:#f1f6ff}
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
-<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>240 CONTROL SYSTEM · Control de Acceso</span></div><form class="loginbody" id="loginForm"><div class="muted">Para abrir una cadena, introduzca el nombre de la cadena y su contraseña. Para entrar directamente a un negocio, use el nombre del negocio y su contraseña local.</div><label for="loginUser">Nombre de cadena o negocio</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><button type="button" class="btn" id="recoverLocalPassword">Olvidé la contraseña local</button><div class="loginerror" id="loginError"></div></form></div></div>
+<div class="loginveil" id="loginVeil"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>240 CONTROL SYSTEM · Control de Acceso</span></div><form class="loginbody" id="loginForm"><div class="muted">Introduzca el usuario y la contraseña de su cuenta.</div><label for="loginUser">Usuario</label><input id="loginUser" autocomplete="username" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><button type="submit">Acceder al sistema</button><div class="loginerror" id="loginError"></div></form></div></div>
 <div class="loginveil" id="businessVeil" style="display:none"><div class="loginbox"><div class="loginhead login-brand"><img src="./icon.svg" alt="Candado 240 Control System"><span>Seleccione el negocio</span></div><div class="loginbody"><p class="muted">Esta cuenta tiene acceso a los siguientes negocios. Seleccione el espacio de trabajo que desea abrir.</p><div id="businessChoices"></div><div class="loginerror" id="businessError"></div><button type="button" onclick="logout()">Cerrar sesión</button></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -420,34 +411,8 @@ let authToken=localStorage.getItem('cs240_access_token')||sessionStorage.getItem
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
-const SUPABASE_PUBLIC_KEY='sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d';
-async function gatewayFetch(path,options={}){const headers={...(options.headers||{}),apikey:SUPABASE_PUBLIC_KEY};return fetch(apiUrl(path),{...options,headers})}
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
-const READONLY_CONTROL_EXACT=new Set(['auth/select-business','auth/logout','desktop/sync-token','admin/users','admin/ai-tokens','business/interface','exchange-rates/trigger']);
-function canWriteControlPlane(path){
- const p=String(path||'').replace(/^\/+|\/+$/g,'');
- return READONLY_CONTROL_EXACT.has(p) ||
-  p.startsWith('desktop/sync-token/') ||
-  p.startsWith('admin/users/') ||
-  p.startsWith('admin/ai-tokens/') ||
-  p.startsWith('business/interface/rollback/') ||
-  p.startsWith('integrations/clients');
-}
-async function api(path,options={}){
- const method=String(options.method||'GET').toUpperCase();
- if(!['GET','HEAD','OPTIONS'].includes(method)&&!canWriteControlPlane(path))
-  throw new Error('Base empresarial en solo lectura. Los datos solo se actualizan reemplazando la base completa desde el sincronizador local.');
- const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
- const r=await gatewayFetch(path,{...options,headers});
- if(!r.ok){
-  let payload={};try{payload=await r.json()}catch(e){payload={detail:await r.text()}}
-  const error=new Error(payload.detail||payload.message||payload.error||('Error HTTP '+r.status));
-  error.status=r.status;
-  if(r.status===401){authToken='';localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token')}
-  throw error;
- }
- return r.json()
-}
+async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),25000);let r;try{r=await fetch(apiUrl(path),{...options,headers,signal:options.signal||controller.signal})}catch(e){if(e&&e.name==='AbortError')throw new Error('El servidor tardó demasiado en responder. Pulsa Reintentar.');throw e}finally{clearTimeout(timer)}if(!r.ok){let msg='Error '+r.status;try{const b=await r.json();msg=b.detail||b.message||msg}catch(_){}const e=new Error(msg);e.status=r.status;throw e}return r.json()}
 function fmtValue(col,v){
  if(v===null||v===undefined||v==='')return '';
  const c=String(col||'');
@@ -474,18 +439,12 @@ async function showBusinessPicker(businesses){
 async function chooseBusiness(id){
  $('businessError').textContent='Abriendo negocio…';
  try{const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');$('businessVeil').style.display='none';await init()}
- catch(e){
-  if(e.status===401){
-   $('businessVeil').style.display='none';$('loginVeil').style.display='flex';
-   $('loginError').textContent=e.message+' Introduce de nuevo tus credenciales.';
-   $('businessError').textContent='';
-  }else{$('businessError').textContent=e.message}
- }
+ catch(e){$('businessError').textContent=e.message}
 }
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(auth.user&&auth.user.admin)$('customUiButton').style.display='inline-block';if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
   $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
@@ -509,21 +468,21 @@ async function init(){
     }
    }
   }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
-  modules=modules
-   .map(group=>({...group,items:(group.items||[]).filter(item=>!['backup','restore'].includes(item.id))}))
-   .filter(group=>group.items.length&&String(group.name||'').trim().toLocaleLowerCase()!=='archivo');
+  modules=modules.filter(group=>String(group.name||'').trim().toLocaleLowerCase()!=='archivo');
   renderMenus();
   $('settingsButton').style.display='inline-flex';
   const count=legacy.table_count||0;
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
-  $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+' opciones').join(' · ');
+  $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+(g.items.length===1?' opción':' opciones')).join(' · ');
  }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
 }
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
 }
 function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
+document.querySelectorAll('details.menu').forEach(menu=>{menu.addEventListener('toggle',()=>{if(menu.open)document.querySelectorAll('details.menu').forEach(other=>{if(other!==menu)other.open=false})})});
+document.addEventListener('click',event=>{if(!event.target.closest('details.menu'))document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false)});
 function applyReportFilters(){
  reportFilters={department_id:$('reportDepartment').value?Number($('reportDepartment').value):null,
   code:$('reportCode').value?Number($('reportCode').value):null,
@@ -538,14 +497,15 @@ async function openModule(id){
  // Show the module immediately and clear the previous module's table,
  // count, pagination and search text so stale data is never readable
  // under the new heading, even if the request then fails.
- loadSeq++;offset=0;totalRows=0;currentTable=null;
+ const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;
+ const localItem=modules.flatMap(g=>g.items).find(item=>item.id===id);
  $('searchBox').value='';$('moduleCount').textContent='';$('pageLabel').textContent='—';
  $('tableArea').innerHTML='<div class="empty">Cargando…</div>';updatePager();
  $('homePanel').style.display='none';$('modulePanel').style.display='block';$('homeButton').style.display='inline-flex';
- $('moduleTitle').textContent='Cargando…';$('moduleInfo').textContent='';
+ $('moduleTitle').textContent=localItem?localItem.name:'Cargando…';$('moduleForm').textContent=localItem?'Formulario original: '+localItem.form:'';$('moduleInfo').textContent='Cargando…';
  try{
-  const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;applySectionTheme();$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
-  $('homePanel').style.display='none';$('modulePanel').style.display='block';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
+  const m=await api('modules/'+encodeURIComponent(id));if(seq!==loadSeq)return;currentModule=m;currentTable=null;offset=0;applySectionTheme();$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
+  $('homePanel').style.display='none';$('modulePanel').style.display='block';$('homeButton').style.display='inline-flex';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
   const opts=m.available_tables||[];$('tableSelect').innerHTML=opts.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
   const reportIds=['ipv','compras-periodo','ventas-periodo','ventas-periodo-detallado','salidas-periodo','top-ventas','submayor'];
   const masterIds=['departamentos','familias','unidades','red-cajas','razones-gastos'];
@@ -559,7 +519,7 @@ async function openModule(id){
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
     loadTable();
   }else if(id==='ventas'){
-    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Las gráficas permiten seleccionar departamentos o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
+    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Las gráficas permiten seleccionar departamentos, familias o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
   }else if(id==='recepciones'){
     currentTable='__receipts';$('moduleInfo').textContent='Consulta de recepciones originales (solo lectura).';loadTable();
   }else if(['salidas','mermas','transferencias'].includes(id)){
@@ -600,10 +560,10 @@ async function openModule(id){
     $('tableArea').innerHTML='<div class="empty">No hay una tabla disponible para este módulo.</div>';
     $('moduleCount').textContent=(m.pending_tables||[]).join(', ')||'Sin tabla asociada';
   }
- }catch(e){
-  $('moduleTitle').textContent='No se pudo abrir el módulo';
+ }catch(e){if(seq!==loadSeq)return;
+  $('moduleTitle').textContent=localItem?localItem.name:'No se pudo abrir el módulo';
   $('moduleInfo').textContent=e.message;
-  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Pulsa Actualizar para reintentar o elige otra opción del menú.</div>';
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>';
  }
 }
 function renderTable(columns,rows,total){
@@ -880,7 +840,7 @@ async function loadTable(){
   const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
   renderTable(d.columns,d.rows,d.total);
  }catch(e){if(seq!==loadSeq)return;
-  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':'')+'</div>'}
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':'')+' <button class="btn primary" type="button" onclick="refreshCurrent()">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>'}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
@@ -1189,33 +1149,8 @@ async function postDocument(type,id){
 }
 function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalRows,1))return;offset=next;loadTable()}
 function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
-function showHome(){currentModule=null;applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';currentTable=null}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await gatewayFetch('auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
-$('recoverLocalPassword').addEventListener('click',async()=>{
-  const businessName=$('loginUser').value.trim();
-  if(!businessName){$('loginError').textContent='Escribe primero el nombre exacto del negocio.';return}
-  const license=window.prompt('Introduce la licencia general para recuperar la contraseña local:');
-  if(!license)return;
-  const newPassword=window.prompt('Introduce la nueva contraseña local del negocio (mínimo 8 caracteres):');
-  if(!newPassword||newPassword.length<8){$('loginError').textContent='La nueva contraseña debe tener al menos 8 caracteres.';return}
-  $('loginError').textContent='Verificando licencia general…';
-  try{
-   const activationResponse=await fetch(API_GATEWAY+'?path='+encodeURIComponent('/api/desktop/license/activate'),{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({license})
-   });
-   const activation=await activationResponse.json();
-   if(!activationResponse.ok||!activation.success||!activation.activation_token)throw new Error(activation.detail||'La licencia general no fue aceptada.');
-   $('loginError').textContent='Actualizando la contraseña local…';
-   const recoveryResponse=await gatewayFetch('desktop/provision/recover-password',{
-    method:'POST',
-    headers:{'Content-Type':'application/json','X-CS240-Install-Activation':activation.activation_token},
-    body:JSON.stringify({business_name:businessName,new_password:newPassword})
-   });
-   const recovery=await recoveryResponse.json();
-   if(!recoveryResponse.ok||!recovery.success)throw new Error(recovery.detail||'No se pudo recuperar la contraseña local.');
-   $('loginError').textContent='Contraseña local actualizada. Ya puedes iniciar sesión con el nombre del negocio y la nueva contraseña.';
-  }catch(error){$('loginError').textContent=error.message}
-});
+function showHome(){loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
@@ -1224,6 +1159,7 @@ function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&'
 const salesChartCatalogCache={};
 function salesChartDimensionConfig(dimension){
  if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento'};
+ if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia'};
  return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto vendido'};
 }
 async function loadSalesCatalogs(){
@@ -1231,7 +1167,7 @@ async function loadSalesCatalogs(){
  const config=salesChartDimensionConfig(dimension);
  if(!salesChartCatalogCache[dimension]){
   const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
-  const response=await gatewayFetch(config.endpoint,{headers,cache:'no-store'});
+  const response=await fetch(apiUrl(config.endpoint),{headers,cache:'no-store'});
   if(!response.ok)throw new Error('No disponible: no se pudo cargar el catálogo de '+config.label.toLowerCase()+'.');
   const rows=await response.json();
   salesChartCatalogCache[dimension]=rows.map(row=>{
@@ -1336,7 +1272,7 @@ async function loadSalesChart(){
   if(dateFrom)params.set('date_from',dateFrom);
   if(dateTo)params.set('date_to',dateTo);
   const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
-  const response=await gatewayFetch('original/sales/series?'+params.toString(),{headers,cache:'no-store'});
+  const response=await fetch(apiUrl('original/sales/series?'+params.toString()),{headers,cache:'no-store'});
   if(!response.ok){let message='HTTP '+response.status;try{const body=await response.json();message=body.detail||message}catch(_){}throw new Error(message)}
   const payload=await response.json();
   const rows=Array.isArray(payload)?payload:(Array.isArray(payload.items)?payload.items:(Array.isArray(payload.rows)?payload.rows:[]));
@@ -1388,21 +1324,6 @@ $('resetBusinessSettings')?.addEventListener('click',()=>{
 });
 try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
 
-let deferredPwaPrompt=null;
-const installPwaButton=$('installPwa');
-window.addEventListener('beforeinstallprompt',event=>{
- event.preventDefault();deferredPwaPrompt=event;
- if(installPwaButton)installPwaButton.style.display='inline-block';
-});
-if(installPwaButton)installPwaButton.addEventListener('click',async()=>{
- if(!deferredPwaPrompt)return;
- deferredPwaPrompt.prompt();
- try{await deferredPwaPrompt.userChoice}catch(e){}
- deferredPwaPrompt=null;installPwaButton.style.display='none';
-});
-window.addEventListener('appinstalled',()=>{
- deferredPwaPrompt=null;if(installPwaButton)installPwaButton.style.display='none';
-});
 if('serviceWorker' in navigator){
  window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{}));
 }
@@ -1420,7 +1341,7 @@ async function checkAutomaticRestore(){
   // The Supabase gateway adds its private HF token, then forwards this user
   // credential to the tenant middleware. That middleware restores only the
   // selected business from its own verified snapshot when data is missing.
-  const response=await gatewayFetch('legacy/status',{method:'GET',headers,cache:'no-store',signal:controller.signal});
+  const response=await fetch(apiUrl('legacy/status'),{method:'GET',headers,cache:'no-store',signal:controller.signal});
   if(response.status===401){
    $('connection').textContent='La sesión caducó. Inicia sesión para reanudar la recuperación automática.';
    return;
@@ -1516,7 +1437,7 @@ startAutomaticRestore();
   const headers={...(opts.headers||{})};
   if(token)headers.Authorization='Bearer '+token;
   if(opts.body)headers['Content-Type']='application/json';
-  const response=await gatewayFetch('platform/'+path,{...opts,headers});
+  const response=await fetch(apiUrl('platform/'+path),{...opts,headers});
   let data={};try{data=await response.json()}catch(e){}
   if(!response.ok||data.error)throw new Error(data.detail||data.error||('HTTP '+response.status));
   if(data.audit_persisted===false)msg('Operación completada, pero la auditoría no pudo persistirse. Revisa el almacenamiento privado.');
@@ -1562,14 +1483,14 @@ startAutomaticRestore();
   const old=token;token='';sessionStorage.removeItem('cs240_platform_admin_token');
   $('cs240PcApp').hidden=true;$('cs240PcLogin').hidden=false;
   if(notify)msg('Sesión administrativa cerrada.');
-  if(old)gatewayFetch('platform/logout',{method:'POST',headers:{Authorization:'Bearer '+old}}).catch(()=>{});
+  if(old)fetch(apiUrl('platform/logout'),{method:'POST',headers:{Authorization:'Bearer '+old}}).catch(()=>{});
  }
  $('cs240PlatformLauncher').addEventListener('click',()=>{root.style.display='block';if(token){$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;load()}});
  $('cs240PcClose').addEventListener('click',()=>root.style.display='none');
  $('cs240PcLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();msg('Validando credenciales…');
   try{
-   const r=await gatewayFetch('platform/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
+   const r=await fetch(apiUrl('platform/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('cs240PcUser').value.trim(),password:$('cs240PcPass').value})});
    const d=await r.json();if(!r.ok||!d.access_token)throw new Error(d.detail||'Acceso denegado');
    token=d.access_token;sessionStorage.setItem('cs240_platform_admin_token',token);
    $('cs240PcPass').value='';$('cs240PcLogin').hidden=true;$('cs240PcApp').hidden=false;await load();
@@ -1739,7 +1660,7 @@ startAutomaticRestore();
    status(d.mode==='custom'?'Interfaz personalizada cargada.':'No hay una configuración personalizada activa; se usa la interfaz estándar.');
   }catch(e){status('No se pudo cargar: '+e.message)}
  }
- $('customUiButton').addEventListener('click',()=>{root.style.display='flex';load()});
+ $('customUiButton')?.addEventListener('click',()=>{root.style.display='flex';load()});
  $('cs240UiClose').addEventListener('click',()=>{root.style.display='none'});
  $('cs240UiLoad').addEventListener('click',load);
  $('cs240UiSave').addEventListener('click',async()=>{
@@ -1893,13 +1814,101 @@ startAutomaticRestore();
   const b=e.target.closest('[data-ai-revoke]');if(!b)return;
   const id=b.dataset.aiRevoke;if(!id||!confirm('¿Revocar esta conexión de IA? Las consultas nuevas dejarán de estar autorizadas.'))return;
   b.disabled=true;
-  try{
-   const result=await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});
-   if(result?.success!==true)throw new Error('El servidor no confirmó la revocación. La conexión puede estar ya revocada o no pertenecer al negocio activo.');
-   status('Autorización revocada.');await loadTokens();
-  }catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
+  try{await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});status('Autorización revocada.');await loadTokens()}
+  catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
  });
 })();
 </script>
 
+
+<script>
+(()=>{
+ const button=document.getElementById('salesChartPdf');
+ if(!button)return;
+ button.addEventListener('click',async()=>{
+  const chart=document.getElementById('salesChart');
+  const svg=chart&&chart.querySelector('svg');
+  if(!svg){alert('Genera primero la gráfica de ventas para descargar el informe.');return}
+  const oldText=button.textContent;
+  button.disabled=true;button.textContent='Generando PDF…';
+  let svgUrl='';
+  try{
+   const bounds=svg.getBoundingClientRect();
+   const width=Math.max(640,Math.round(bounds.width||900));
+   const height=Math.max(360,Math.round(bounds.height||420));
+   const clone=svg.cloneNode(true);
+   clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+   clone.setAttribute('width',String(width));
+   clone.setAttribute('height',String(height));
+   const sourceNodes=[svg,...svg.querySelectorAll('*')];
+   const cloneNodes=[clone,...clone.querySelectorAll('*')];
+   sourceNodes.forEach((node,index)=>{
+    const target=cloneNodes[index];if(!target)return;
+    const style=getComputedStyle(node);
+    const props=['fill','stroke','stroke-width','font-family','font-size','font-weight','text-anchor','opacity'];
+    target.setAttribute('style',props.map(key=>key+':'+style.getPropertyValue(key)).join(';'));
+   });
+   const serialized=new XMLSerializer().serializeToString(clone);
+   const svgBlob=new Blob([serialized],{type:'image/svg+xml;charset=utf-8'});
+   svgUrl=URL.createObjectURL(svgBlob);
+   const image=new Image();
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=svgUrl});
+   const canvas=document.createElement('canvas');
+   canvas.width=1200;canvas.height=Math.max(420,Math.round(1200*height/width));
+   const context=canvas.getContext('2d');
+   if(!context)throw new Error('El navegador no pudo preparar la gráfica.');
+   context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
+   context.drawImage(image,0,0,canvas.width,canvas.height);
+   URL.revokeObjectURL(svgUrl);svgUrl='';
+   const jpgBase64=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
+   const binary=atob(jpgBase64),jpg=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)jpg[i]=binary.charCodeAt(i);
+   const clean=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/[\\()]/g,character=>'\\'+character);
+   const dimension=document.getElementById('salesChartDimension');
+   const selected=[...document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked')].map(input=>{
+    const label=input.closest('label');return (label?label.textContent:input.value).trim().replace(/\s+/g,' ');
+   }).slice(0,10);
+   const lines=[
+    'Dimension: '+(dimension?.selectedOptions?.[0]?.textContent||'Ventas'),
+    'Periodo: '+(document.getElementById('salesChartFrom')?.value||'Inicio')+' a '+(document.getElementById('salesChartTo')?.value||'Hoy'),
+    'Elementos: '+(selected.join(', ')||'Sin seleccion explicita')
+   ];
+   const topText=(document.getElementById('salesChartTop')?.innerText||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,5);
+   for(const line of topText)lines.push(line);
+   const ops=['BT /F1 17 Tf 40 800 Td (Informe de ventas - 240 Control System) Tj ET'];
+   let textY=774;
+   for(const line of lines){
+    const value=clean(line).slice(0,105);
+    ops.push('BT /F1 9 Tf 40 '+textY+' Td ('+value+') Tj ET');
+    textY-=15;
+   }
+   const imageHeight=Math.min(420,Math.max(220,515*canvas.height/canvas.width));
+   const imageY=Math.max(285, textY-20-imageHeight);
+   ops.push('q 515 0 0 '+imageHeight+' 40 '+imageY+' cm /Im0 Do Q');
+   ops.push('BT /F1 8 Tf 40 35 Td (Generado desde los datos originales del negocio.) Tj ET');
+   const content=new TextEncoder().encode(ops.join('\n'));
+   const chunks=[];let position=0;const offsets=[0];
+   const push=value=>{const bytes=typeof value==='string'?new TextEncoder().encode(value):value;chunks.push(bytes);position+=bytes.length};
+   const object=(number,parts)=>{offsets[number]=position;push(number+' 0 obj\n');for(const part of parts)push(part);push('\nendobj\n')};
+   push('%PDF-1.4\n');
+   object(1,['<< /Type /Catalog /Pages 2 0 R >>']);
+   object(2,['<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
+   object(3,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> /XObject << /Im0 5 0 R >> >> /Contents 6 0 R >>']);
+   object(4,['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']);
+   object(5,['<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
+   object(6,['<< /Length '+content.length+' >>\nstream\n',content,'\nendstream']);
+   const xref=position;push('xref\n0 7\n0000000000 65535 f \n');
+   for(let i=1;i<=6;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+   push('trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+   const pdfBytes=new Uint8Array(position);let cursor=0;for(const chunk of chunks){pdfBytes.set(chunk,cursor);cursor+=chunk.length}
+   const pdfBlob=new Blob([pdfBytes],{type:'application/pdf'});
+   const downloadUrl=URL.createObjectURL(pdfBlob),link=document.createElement('a');
+   link.href=downloadUrl;link.download='informe-ventas-240.pdf';document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(downloadUrl),1500);
+  }catch(error){alert('No se pudo generar el PDF: '+error.message)}
+  finally{if(svgUrl)URL.revokeObjectURL(svgUrl);button.disabled=false;button.textContent=oldText}
+ });
+})();
+</script>
+<!-- 240 Control System release: 2026-12-09 mobile UI, read-only data and sales PDF; verified build -->
 </body></html>
