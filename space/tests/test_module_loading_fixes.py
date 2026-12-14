@@ -75,9 +75,12 @@ def test_frontend_menus_close_each_other_and_singular_option():
 def test_settings_screen_has_no_admin_or_editing_controls():
     html = _html()
     settings = html.split('id="settingsScreen"', 1)[1].split("</section>\n<nav", 1)[0]
-    for label in ("Abrir conector", "Configurar sincronización",
+    # The read-only AI connector belongs in Settings (Franci, 2026-12-14);
+    # sync/admin/editing controls must stay out of the consultation UI.
+    assert "Abrir conector de IA" in settings
+    for label in ("Configurar sincronización",
                   "Abrir administrador", "Restablecer configuración",
-                  "Conectores de IA", "Administración de cuentas"):
+                  "Administración de cuentas"):
         assert label not in settings
 
 

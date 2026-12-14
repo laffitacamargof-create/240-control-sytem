@@ -76,12 +76,14 @@ def test_demo_report_pagination_keeps_full_total_on_first_and_later_pages(monkey
     monkeypatch.setattr(main, "DB_PATH", database)
     main._REQUEST_DB_PATH.set(None)
 
-    first = main._original_report_page("top-ventas", offset=0, limit=100)
-    second = main._original_report_page("top-ventas", offset=100, limit=100)
+    # Top ventas is a ranking capped at 20 (Build 26 review); pagination
+    # totals must still reflect the capped list across pages.
+    first = main._original_report_page("top-ventas", offset=0, limit=10)
+    second = main._original_report_page("top-ventas", offset=10, limit=10)
 
-    assert first["total"] == 150
-    assert len(first["rows"]) == 100
+    assert first["total"] == 20
+    assert len(first["rows"]) == 10
     assert first["has_more"] is True
-    assert second["total"] == 150
-    assert len(second["rows"]) == 50
+    assert second["total"] == 20
+    assert len(second["rows"]) == 10
     assert second["has_more"] is False

@@ -297,7 +297,8 @@ tr:hover td{background:#f1f6ff}
 .settings-action-row{display:flex;justify-content:space-between;align-items:center;gap:18px;padding-top:17px}.settings-action-row strong{font-size:13px;color:#2b4057}.settings-action-row p{font-size:12px;color:#718096;margin:5px 0 0;line-height:1.5}
 .settings-action{border:1px solid #d7e2ee;border-radius:9px;background:#f7faff;color:#31516f;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.settings-action.primary{background:#245fc5;border-color:#245fc5;color:white;white-space:nowrap}
 .settings-downloads{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.settings-download{width:auto;display:inline-flex}.settings-note{font-size:11px;line-height:1.6;color:#718096;margin:14px 0 0}
-#cs240DesktopLink,#cs240AiConnectLink,#cs240PlatformLauncher{display:none!important}
+#cs240DesktopLink,#cs240PlatformLauncher{display:none!important}
+:root[data-theme="dark"] .settings-screen,:root[data-theme="midnight"] .settings-screen,:root[data-theme="forest"] .settings-screen{background:#101923;color:#e5edf6}:root[data-theme="dark"] .settings-section,:root[data-theme="midnight"] .settings-section,:root[data-theme="forest"] .settings-section{background:#1b2a3b;color:#e5edf6;border-color:#40546a}:root[data-theme="blue"] .settings-screen{background:#eaf2ff}:root[data-theme="green"] .settings-screen,:root[data-theme="emerald"] .settings-screen{background:#eaf7f0}:root[data-theme="arctic"] .settings-screen{background:#edf4ff}:root[data-theme="sandstone"] .settings-screen{background:#f7efe2}:root[data-theme="aurora"] .settings-screen{background:#f0eaff}
 .sales-chart-top{margin:14px 0}.sales-chart-top-head{display:flex;justify-content:space-between;align-items:center;color:#334b65;font-size:12px;margin-bottom:8px}.sales-chart-top-head span{color:#718096}
 .sales-chart-ranking{display:grid;gap:6px}.sales-chart-rank{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 11px;border:1px solid #e3eaf2;border-radius:8px;background:#fbfcfe;font-size:12px}.sales-chart-rank.winner{border-color:#a9c6ee;background:#eff6ff}
 .rank-number{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#e8eef6;color:#52677f;font-weight:800}.winner .rank-number{background:#245fc5;color:white}.rank-name{overflow-wrap:anywhere}.sales-chart-rank strong{white-space:nowrap;color:#244d70}.sales-chart-rank small{font-weight:500;color:#718096}
@@ -317,11 +318,13 @@ tr:hover td{background:#f1f6ff}
 <button class="logout" id="logoutButton" onclick="logout()">Cerrar sesión</button>
 </header>
 <section id="settingsScreen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
- <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><img class="settings-lock" src="./icon.svg" alt="Candado 240 Control System"><div><h1 id="settingsTitle">Ajustes</h1><p>Presentación de esta edición de solo consulta</p></div></header>
+ <header class="settings-screen-head"><button class="settings-back" type="button" onclick="closeSettings()">← Volver</button><img class="settings-lock" src="./icon.svg" alt="Candado 240 Control System"><div><h1 id="settingsTitle">Ajustes</h1><p>Presentación y conector de IA de solo consulta</p></div></header>
  <div class="settings-screen-body">
   <section class="settings-section"><div class="settings-section-title"><span>01</span><div><h2>Interfaz y apariencia</h2><p>Personaliza la presentación de este espacio de trabajo.</p></div></div>
    <div class="settings-fields"><label for="themeSelect">Tema de interfaz</label><select id="themeSelect" class="theme-select" onchange="setTheme(this.value)"><option value="original">Clásico</option><option value="midnight">Midnight Nexus · Oscuro</option><option value="arctic">Arctic Glass</option><option value="emerald">Emerald Enterprise</option><option value="sandstone">Sandstone</option><option value="aurora">Aurora</option><option value="forest">Forest Minimal</option><option value="dark">Oscuro clásico</option><option value="blue">Azul clásico</option><option value="green">Verde clásico</option></select>
    <label class="settings-check"><input id="themeCurrentOnly" type="checkbox"> Aplicar solo a esta sección</label></div></section>
+  <section class="settings-section"><div class="settings-section-title"><span>02</span><div><h2>Conector de IA · Servicios externos MCP</h2><p>Crea claves API de solo consulta para asistentes externos. La IA ve los mismos datos que el usuario, no puede escribir ni sobreescribir, y cada clave se puede revocar.</p></div></div>
+   <div class="settings-action-row"><div><strong>Claves API de IA</strong><p>Permisos de lectura por área, vencimiento y revocación independiente por conexión.</p></div><button class="settings-action primary" type="button" onclick="closeSettings();document.getElementById('cs240AiConnectLink').click()">Abrir conector de IA</button></div></section>
  </div></section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -433,8 +436,13 @@ function searchTable(){offset=0;loadTable()}
 // si la fila tiene campos de producto se filtra solo por ellos.
 function matchesProduct(row,q){
  if(!q)return true;
- const fields=['code','name','Código','Codigo','Producto','Nombre','product','producto'];
- const values=fields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').map(f=>String(row[f]).toLocaleLowerCase());
+ const codeFields=['code','Código','Codigo'];
+ const nameFields=['name','Producto','Nombre','product','producto','Productos'];
+ if(/^\d+$/.test(q)){
+  const codes=codeFields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').map(f=>String(row[f]).trim());
+  if(codes.length)return codes.some(v=>v===q);
+ }
+ const values=nameFields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').map(f=>String(row[f]).toLocaleLowerCase());
  if(values.length)return values.some(v=>v.includes(q));
  return Object.values(row||{}).some(v=>String(v??'').toLocaleLowerCase().includes(q));
 }
@@ -469,7 +477,7 @@ async function init(){
     const order=Array.isArray(config.layout)?new Map(config.layout.filter(x=>x&&typeof x.id==='string').map((x,i)=>[x.id,Number.isFinite(Number(x.position))?Number(x.position):i])):new Map();
     if(enabled.length||order.size){
      modules=menu.map(group=>{
-      let items=group.items.filter(item=>!enabled.length||enabled.includes(item.id));
+      let items=group.items.filter(item=>!enabled.length||enabled.includes(item.id)||item.id==='usuarios');
       if(order.size)items=items.slice().sort((a,b)=>(order.has(a.id)?order.get(a.id):1e9)-(order.has(b.id)?order.get(b.id):1e9));
       return {...group,items};
      }).filter(group=>group.items.length);
@@ -523,11 +531,13 @@ async function openModule(id){
   // Solo consulta: no creation/editing options anywhere in the web UI.
   $('newButton').style.display='none';
   if(m.virtual_view==='stock'){
-    currentTable='__stock';
+    currentTable='__stock';$('reportFilterBar').style.display='flex';
+    $('reportDepartment').value=reportFilters.department_id||'';$('reportCode').value=reportFilters.code||'';
+    $('reportFrom').value='';$('reportTo').value='';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
     loadTable();
   }else if(id==='ventas'){
-    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Las gráficas permiten seleccionar departamentos, familias o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
+    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Las gráficas permiten seleccionar departamentos o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
   }else if(id==='recepciones'){
     currentTable='__receipts';$('moduleInfo').textContent='Consulta de recepciones originales (solo lectura).';loadTable();
   }else if(['salidas','mermas','transferencias'].includes(id)){
@@ -584,20 +594,20 @@ function renderTable(columns,rows,total){
 function renderDocumentTable(type,rows,columns){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
- if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';return}
+ if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';updatePager();return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   return '<tr>'+columns.map(c=>'<td>'+esc(fmtValue(c,r[c]))+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\''+type+'\','+Number(id)+')">Ver detalle</button></td></tr>';
  }).join('');
- $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 function renderRecipeTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' cartas técnicas';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
- if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';updatePager();return}
  const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 function addRecipeComponent(initial={}){
  const box=$('eRecipeComponents');if(!box)return;
@@ -636,11 +646,11 @@ function renderMasterTable(type,rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM','razones-gastos':'IdRazon','red-cajas':'IdCaja'}[type];
  const page=rows.slice(offset,offset+pageSize);
- if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay registros.</div>';return}
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay registros.</div>';updatePager();return}
  const cols=Object.keys(page[0]);
  const body=page.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+
   '</tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 async function editMaster(type,id){
  try{
@@ -670,9 +680,9 @@ function renderUserTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' usuarios';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
- if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay usuarios.</div>';return}
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay usuarios.</div>';updatePager();return}
  const body=page.map(r=>'<tr><td>'+esc(r.user_id)+'</td><td>'+esc(r.username)+'</td><td>'+esc(r.role)+'</td><td>'+(r.admin?'Sí':'No')+'</td><td>'+(r.active?'Activo':'Inactivo')+'</td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>ID</th><th>Usuario</th><th>Rol</th><th>Administrador</th><th>Estado</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr><th>ID</th><th>Usuario</th><th>Rol</th><th>Administrador</th><th>Estado</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 async function editUser(id){
  try{
@@ -694,9 +704,9 @@ function renderPOSTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' vales';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
- if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay vales POS.</div>';return}
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay vales POS.</div>';updatePager();return}
  const body=page.map(r=>'<tr><td>'+esc(r.IdVenta)+'</td><td>'+esc(r.Fecha)+'</td><td>'+esc(r.Importe)+'</td><td>'+esc(r.TotalEfectivo)+'</td><td>'+esc(r.TotalTransferencia)+'</td><td>'+esc(r.EfectivoDevuelto)+'</td><td>'+esc(r.TransferenciaDevuelta)+'</td><td>'+esc(r.Lineas)+'</td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Vale</th><th>Fecha</th><th>Importe</th><th>Efectivo</th><th>Transferencia</th><th>Devuelto efectivo</th><th>Devuelto transfer.</th><th>Líneas</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr><th>Vale</th><th>Fecha</th><th>Importe</th><th>Efectivo</th><th>Transferencia</th><th>Devuelto efectivo</th><th>Devuelto transfer.</th><th>Líneas</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 async function openPosReturn(id){
  try{
@@ -713,12 +723,12 @@ function renderProductTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
- if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';return}
+ if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';updatePager();return}
  const body=page.map(r=>'<tr>'+
   '<td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.family)+'</td>'+
   '<td>'+esc(r.stock_total)+'</td><td>'+esc(r.stock_min)+'</td><td>'+esc(r.unit_cost)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
   '</tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th></tr></thead><tbody>'+body+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 async function editProduct(code){
  try{
@@ -746,6 +756,8 @@ async function loadTable(){
  try{
   if(currentModule.virtual_view==='stock'){
     let rows=await api('original/stock?active_only=true');
+    if(reportFilters.department_id)rows=rows.filter(r=>Number(r.department_id)===Number(reportFilters.department_id));
+    if(reportFilters.code)rows=rows.filter(r=>Number(r.code)===Number(reportFilters.code));
     if(currentModule.id==='stock-productos'){
       const grouped=new Map();
       for(const r of rows){const k=r.code;const x=grouped.get(k)||{Código:k,Producto:r.name,Unidad:r.unit,Familia:r.family,Existencia:0,StockMin:r.stock_min,Costo:r.unit_cost,Valor:0};x.Existencia+=r.stock;x.Valor+=r.stock_value;grouped.set(k,x)}
@@ -753,6 +765,8 @@ async function loadTable(){
     }else{
       rows=rows.map(r=>({'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value}));
     }
+    if(reportFilters.department_id)rows=rows.filter(r=>Number(r.department_id??r.DepartamentoId)===Number(reportFilters.department_id)||String(r.department||r.Departamento||'')===String(reportFilters.department_id));
+    if(reportFilters.code)rows=rows.filter(r=>Number(r.code??r.Código)===Number(reportFilters.code));
     if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const total=rows.length;renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
   }
@@ -1142,7 +1156,7 @@ async function openDocumentDetail(type,id){
   const summary=Object.entries(header).map(([k,v])=>'<div><strong>'+esc(k)+'</strong><br>'+esc(fmtValue(k,v))+'</div>').join('');
   const cols=Object.keys(items[0]||{Información:'Sin líneas de detalle'});
   const rows=items.map(row=>'<tr>'+cols.map(k=>'<td>'+esc(fmtValue(k,row[k]))+'</td>').join('')+'</tr>').join('');
-  editorType='document-detail';$('editorTitle').textContent='Detalle · '+type+' #'+id;
+  editorType='document-detail';$('editorTitle').textContent='Detalle · '+({sales:'Venta',receipts:'Recepción',elaboraciones:'Elaboración','cuentas-casa':'Cuenta casa','mermas-ct':'Merma de carta técnica',salidas:'Salida',mermas:'Merma',transferencias:'Transferencia'}[type]||type)+' #'+id;
   if($('editorSave'))$('editorSave').style.display='none';
   $('editorBody').innerHTML='<div class="wide" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+summary+'</div>'+
     '<div class="wide" style="overflow:auto"><table><thead><tr>'+cols.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
@@ -1156,7 +1170,7 @@ async function postDocument(type,id){
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
 function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalRows,1))return;offset=next;loadTable()}
-function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
+function refreshCurrent(){$('searchBox').value='';offset=0;if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
 function showHome(){loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
@@ -1173,20 +1187,17 @@ async function loadSalesCatalogs(){
  const dimension=$('salesChartDimension')?.value||'product';
  const config=salesChartDimensionConfig(dimension);
  if(!salesChartCatalogCache[dimension]){
-  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
-  const response=await fetch(apiUrl(config.endpoint),{headers,cache:'no-store'});
-  if(!response.ok)throw new Error('No disponible: no se pudo cargar el catálogo de '+config.label.toLowerCase()+'.');
-  const rows=await response.json();
+  const rows=await api(config.endpoint);
   salesChartCatalogCache[dimension]=rows.map(row=>{
-   if(dimension==='product'){const id=row.IdCartaTecnica??row.id;const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(id??''),name:String(code??'')+' · '+String(name??'')};}
-   return {id:String(row.id),name:String(row.name)};
+   if(dimension==='product'){const id=row.IdCartaTecnica??row.id;const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(id??''),name:String(name??''),search:(String(code??'')+' '+String(name??'')).toLocaleLowerCase()};}
+   return {id:String(row.id),name:String(row.name),search:String(row.name).toLocaleLowerCase()};
   }).filter(row=>row.id&&row.name);
  }
  const choices=$('salesChartChoices');
  const items=salesChartCatalogCache[dimension]||[];
  choices.innerHTML=items.map((item,index)=>{
   const id='salesChartChoice_'+dimension+'_'+index;
-  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" checked style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
+  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.search||item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" checked style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
  }).join('')||'<span class="muted">No hay elementos disponibles en este catálogo.</span>';
  filterSalesChartChoices();
  updateSalesChartSelectionInfo();
@@ -1275,13 +1286,11 @@ async function loadSalesChart(){
  $('salesChart').innerHTML='<p class="muted">Calculando cantidades vendidas…</p>';
  try{
   const params=new URLSearchParams({group_by:dimension,limit:'100000'});
-  selected.forEach(value=>params.append(config.parameter,value));
+  const totalChoices=document.querySelectorAll('#salesChartChoices input[type="checkbox"]').length;
+  if(selected.length<totalChoices)selected.forEach(value=>params.append(config.parameter,value));
   if(dateFrom)params.set('date_from',dateFrom);
   if(dateTo)params.set('date_to',dateTo);
-  const headers={};if(authToken)headers.Authorization='Bearer '+authToken;
-  const response=await fetch(apiUrl('original/sales/series?'+params.toString()),{headers,cache:'no-store'});
-  if(!response.ok){let message='HTTP '+response.status;try{const body=await response.json();message=body.detail||message}catch(_){}throw new Error(message)}
-  const payload=await response.json();
+  const payload=await api('original/sales/series?'+params.toString());
   const rows=Array.isArray(payload)?payload:(Array.isArray(payload.items)?payload.items:(Array.isArray(payload.rows)?payload.rows:[]));
   if(!rows.length){$('salesChartTop').innerHTML='';$('salesChart').innerHTML='<p class="muted">No hay ventas inventariadas para los filtros seleccionados. Comprueba el período y el estado de las ventas.</p>';$('salesChartSubtitle').textContent=config.label+' · Sin registros en el período';updateSalesChartSelectionInfo();return;}
   const totals=new Map();
@@ -1293,11 +1302,11 @@ async function loadSalesChart(){
   updateSalesChartSelectionInfo();
  }catch(error){
   $('salesChartTop').innerHTML='';
-  $('salesChart').innerHTML='<p class="muted">No se pudo generar la gráfica: '+chartEscape(error?.message||String(error))+'</p>';
+  $('salesChart').innerHTML='<p class="muted">No se pudo generar la gráfica: '+chartEscape(error?.message||String(error))+' <button class="btn primary" type="button" onclick="loadSalesChart()">Reintentar</button></p>';
   console.error('Sales chart unavailable',error);
  }
 }
-$('salesChartDimension')?.addEventListener('change',()=>loadSalesCatalogs().catch(error=>{$('salesChartChoices').textContent='No disponible: no se pudo cargar el catálogo seleccionado.';$('salesChart').textContent='La gráfica no está disponible en este momento.';console.error(error)}));
+$('salesChartDimension')?.addEventListener('change',()=>{const s=$('salesChartSearch');if(s)s.value='';loadSalesCatalogs().catch(error=>{$('salesChartChoices').textContent='No disponible: no se pudo cargar el catálogo seleccionado.';$('salesChart').textContent='La gráfica no está disponible en este momento.';console.error(error)})});
 $('salesChartSearch')?.addEventListener('input',filterSalesChartChoices);
 $('salesChartSelectAll')?.addEventListener('click',()=>{setSalesChartSelection(true);loadSalesChart()});
 $('salesChartClear')?.addEventListener('click',()=>{setSalesChartSelection(false);loadSalesChart()});
@@ -1360,7 +1369,7 @@ async function checkAutomaticRestore(){
   }
   const status=await response.json();
   if(!status.available||!status.imported){
-   $('connection').textContent='Base de datos no restablecida. Recuperación automática en curso…';
+   $('connection').textContent='Base de datos aún no cargada. Recuperación automática en curso…';
    $('moduleInfo').textContent='El sistema volverá a intentar recuperar los datos sin intervención manual.';
    lastAutoRestoreFingerprint='missing';
    return;
@@ -1368,7 +1377,7 @@ async function checkAutomaticRestore(){
   const fingerprint=status.database_fingerprint||status.sha256||status.imported_at||'ready';
   const changed=lastAutoRestoreFingerprint!==null&&lastAutoRestoreFingerprint!==fingerprint;
   lastAutoRestoreFingerprint=fingerprint;
-  $('connection').textContent='Servidor conectado · base de datos restablecida ('+status.table_count+' tablas)';
+  $('connection').textContent='Servidor conectado · base de datos cargada ('+status.table_count+' tablas)';
   if(changed){
    $('moduleInfo').textContent='Se detectaron cambios en la base de datos. Actualizando la vista…';
    void refreshCurrent();
@@ -1699,7 +1708,7 @@ startAutomaticRestore();
 
 
 <style>
-#cs240AiConnectLink{position:fixed;right:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#173b5b;color:#fff;font-weight:700;box-shadow:0 8px 26px #10243b33;cursor:pointer}
+#cs240AiConnectLink{display:none;position:fixed;right:18px;bottom:18px;z-index:90;border:1px solid #b9cce0;border-radius:999px;padding:12px 16px;background:#173b5b;color:#fff;font-weight:700;box-shadow:0 8px 26px #10243b33;cursor:pointer}
 #cs240AiConnectBox{display:none;position:fixed;inset:0;z-index:120;background:#0e263dcc;align-items:center;justify-content:center;padding:14px}
 #cs240AiConnectBox .ai-shell{background:#fff;width:min(760px,100%);max-height:92vh;overflow:auto;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 18px 50px #10243b44;color:#172536}
 #cs240AiConnectBox .ai-head{position:sticky;top:0;background:#173b5b;color:white;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;z-index:1}
@@ -1784,7 +1793,7 @@ startAutomaticRestore();
    const rows=data.tokens||data.items||data.ai_tokens||[];
    if(!Array.isArray(rows)||!rows.length){$('cs240AiTokens').textContent='Todavía no hay conexiones de IA autorizadas.';return}
    $('cs240AiTokens').innerHTML=rows.map(item=>{
-    const id=item.id||item.token_id||'';
+    const id=item.id||item.token_id||item.grant_id||'';
     const revoked=Boolean(item.revoked||item.revoked_at||item.status==='revoked');
     const scopes=Array.isArray(item.scopes)?item.scopes.join(', '):String(item.scopes||'');
     return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · Vence: '+esc(item.expires_at||'sin dato')+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
@@ -1821,7 +1830,7 @@ startAutomaticRestore();
   const b=e.target.closest('[data-ai-revoke]');if(!b)return;
   const id=b.dataset.aiRevoke;if(!id||!confirm('¿Revocar esta conexión de IA? Las consultas nuevas dejarán de estar autorizadas.'))return;
   b.disabled=true;
-  try{await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});status('Autorización revocada.');await loadTokens()}
+  try{const r=await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});if(!r||r.success!==true)throw new Error('El servidor no confirmó la revocación.');status('Autorización revocada.');await loadTokens()}
   catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
  });
 })();

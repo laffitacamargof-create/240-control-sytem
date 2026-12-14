@@ -1338,7 +1338,7 @@ def original_products(q: str = "", active: bool | None = None):
         rows = list_original_products(c)
     if q:
         term=q.casefold()
-        rows=[r for r in rows if term in str(r["name"] or "").casefold() or term in str(r["code"])]
+        rows=[r for r in rows if (str(r["code"])==term if term.isdigit() else term in str(r["name"] or "").casefold())]
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
@@ -1734,7 +1734,8 @@ def original_elaborations(limit: int = 100):
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Elaboraciones_Hechas'").fetchone():
             return []
         rows=c.execute('''SELECT h.*,p.Nombre AS Producto,d.Departamento AS DepartamentoNombre,
-          (SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Lineas
+          (SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Lineas,
+          (SELECT group_concat(COALESCE(pr.Producto,'')||' '||COALESCE(pr.Codigo,''),' | ') FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pr ON CAST(pr.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Productos
           FROM legacy__Elaboraciones_Hechas h
           LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(h.Codigo AS TEXT)
           LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
@@ -1789,7 +1790,8 @@ def original_recipe_docs(doc_type: str, limit: int = 100):
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
             return []
         rows=c.execute(f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
-          (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas
+          (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas,
+          (SELECT group_concat(COALESCE(ct.Nombre,'')||' '||COALESCE(ct.Codigo,''),' | ') FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas ct ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Productos
           FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
           ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -1848,14 +1850,16 @@ def original_stock_docs(doc_type: str, limit: int = 100):
             return []
         if doc_type=="transferencias":
             sql='''SELECT h.*,o.Departamento AS OrigenNombre,d.Departamento AS DestinoNombre,
-              (SELECT COUNT(*) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS Lineas
+              (SELECT COUNT(*) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS Lineas,
+              (SELECT group_concat(COALESCE(pr.Producto,'')||' '||COALESCE(pr.Codigo,''),' | ') FROM legacy__Transferencias_Detalle x LEFT JOIN legacy__Productos pr ON CAST(pr.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER) WHERE x.IdTransferencia=h.IdTransferencia) AS Productos
               FROM legacy__Transferencias h
               LEFT JOIN legacy__Departamentos o ON CAST(o.IdDpto AS TEXT)=CAST(h.Origen AS TEXT)
               LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               ORDER BY CAST(h.IdTransferencia AS INTEGER) DESC LIMIT ?'''
         else:
             sql=f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
-              (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas
+              (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas,
+              (SELECT group_concat(COALESCE(pr.Producto,'')||' '||COALESCE(pr.Codigo,''),' | ') FROM legacy__{table}_Detalle x LEFT JOIN legacy__Productos pr ON CAST(pr.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER) WHERE x.{id_col}=h.{id_col}) AS Productos
               FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''
@@ -1973,7 +1977,8 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
           COALESCE((SELECT SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL))
             FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Importe,
           COALESCE((SELECT SUM(CAST(e.Cantidad AS REAL))
-            FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones
+            FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones,
+          (SELECT group_concat(COALESCE(ct.Nombre,'')||' '||COALESCE(ct.Codigo,''),' | ') FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas ct ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Productos
           FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
           ORDER BY CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2058,7 +2063,8 @@ def original_receipts(limit: int = 100):
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Recepciones'").fetchone():
             return []
         rows=c.execute('''SELECT r.*,d.Departamento AS DepartamentoNombre,
-          (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas
+          (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas,
+          (SELECT group_concat(COALESCE(pr.Producto,'')||' '||COALESCE(pr.Codigo,''),' | ') FROM legacy__Recepciones_Detalle x LEFT JOIN legacy__Productos pr ON CAST(pr.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER) WHERE x.IdRecepcion=r.IdRecepcion) AS Productos
           FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
           ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2529,6 +2535,8 @@ def _original_report_page(report_type: str, year: int | None = None,
             report_type, year, month, department_id, code,
             100000
         )
+        if report_type == "top-ventas" and isinstance(result, list):
+            result = result[:20]
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
         if date_from or date_to:
