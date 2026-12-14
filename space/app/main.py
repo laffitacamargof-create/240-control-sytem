@@ -483,11 +483,21 @@ def _ensure_business_db_loaded(business_id: str):
         if cab_path is not None:
             with db() as connection:
                 import_access(cab_path, connection)
-        else:
+        with db() as connection:
+            has_legacy = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'"
+            ).fetchone()
+        if not has_legacy:
             from app.enterprise_extensions import restore_business_database_from_hf
             restore_business_database_from_hf(str(business_id), db_path)
     except Exception:
-        pass
+        # Un segundo intento por snapshot evita servir Error 500 tras un
+        # reinicio del Space con la caché del negocio vacía.
+        try:
+            from app.enterprise_extensions import restore_business_database_from_hf
+            restore_business_database_from_hf(str(business_id), db_path)
+        except Exception:
+            pass
     return db_path
 
 @app.middleware("http")
@@ -650,6 +660,11 @@ async def require_original_user(request: Request, call_next):
             request.state.supabase_token = user["supabase_token"]
             if user["selected_business_id"]:
                 _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(user["selected_business_id"]) / "controlsystem240.sqlite3")
+                # Tras un reinicio la caché puede estar vacía aunque la
+                # sesión siga válida: cargar la base del negocio antes de
+                # consultar módulos/reportes (antes: Error 500 en 29/30).
+                if request.url.path.startswith(("/api/dashboard", "/api/modules", "/api/original/", "/api/general-report", "/api/legacy/")):
+                    await asyncio.to_thread(_ensure_business_db_loaded, str(user["selected_business_id"]))
             elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
                 return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
@@ -775,8 +790,13 @@ def auth_me(request: Request):
     return {"authenticated": True, "user": user, "business_selected": bool(user.get("selected_business_id")), "selected_business_id": user.get("selected_business_id")}
 
 def _settings_session_token(request: Request) -> str:
-    header = request.headers.get("authorization", "")
-    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    # La pasarela puede reenviar la sesión en x-cs240-user-authorization y
+    # reservar Authorization para otro fin; el middleware ya validó la
+    # sesión y guardó el token correcto en request.state.
+    token = str(getattr(request.state, "supabase_token", "") or "").strip()
+    if not token:
+        header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
+        token = header[7:].strip() if header.lower().startswith("bearer ") else ""
     if not token:
         raise HTTPException(401, "Sesión requerida.")
     return token
@@ -2665,8 +2685,18 @@ def _original_report_page(report_type: str, year: int | None = None,
         result = result[:20]
     total = len(result)
     page = result[safe_offset:safe_offset + safe_limit]
+    # Totales del conjunto filtrado completo (no solo de la página):
+    # dinero y cantidad al final de Ventas detallado/Existencias/IPV/Stock.
+    totals = {}
+    fields = {"ventas-periodo-detallado": ("Cantidad", "Importe"),
+              "existencias": ("stock", "stock_value"),
+              "ipv": ("stock", "stock_value"),
+              "stock-productos": ("stock", "stock_value")}.get(report_type, ())
+    for field in fields:
+        totals[field] = round(sum(float(row.get(field) or 0) for row in result), 4)
     return {"rows": page, "total": total, "offset": safe_offset,
-        "limit": safe_limit, "has_more": safe_offset + len(page) < total}
+        "limit": safe_limit, "has_more": safe_offset + len(page) < total,
+        "totals": totals}
 
 
 @app.get("/api/original/reports/{report_type}/page")
