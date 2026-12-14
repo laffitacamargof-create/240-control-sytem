@@ -1,4 +1,4 @@
-"""Build 43: fechas legacy dd/mm, codigo producto/carta, departamento del
+"""Build 43/46: fechas legacy mm/dd, codigo producto/carta, departamento del
 documento, grafica 3 dimensiones, IPV sin duplicados ni -0, Ayuda/CSS."""
 import sqlite3, pathlib
 from app.original_reports import (sales_period, top_sales, sales_detail,
@@ -32,20 +32,20 @@ def db():
     ''')
     return c
 
-def test_legacy_dates_dd_mm_first():
-    assert _normalize_legacy_date('08/11/26') == '2026-11-08'
+def test_legacy_dates_mm_dd_first():
+    assert _normalize_legacy_date('08/11/26') == '2026-08-11'
     assert _normalize_legacy_date('08/23/26') == '2026-08-23'
     assert _normalize_legacy_date('13/08/26') == '2026-08-13'
-    assert _normalize_legacy_date('2026-11-08') == '2026-11-08'
+    assert _normalize_legacy_date('2026-08-11') == '2026-08-11'
     assert _normalize_legacy_date('') is None
     assert _normalize_legacy_date('sin fecha') is None
 
 def test_sales_period_product_code_and_dates():
     c = db()
-    rows = sales_period(c, department_id=1, code=2, date_from='2026-11-01', date_to='2026-11-30')
-    assert len(rows) == 1 and rows[0]['Periodo'] == '2026-11' and rows[0]['Importe'] == 70
+    rows = sales_period(c, department_id=1, code=2, date_from='2026-08-01', date_to='2026-08-31')
+    assert len(rows) == 1 and rows[0]['Periodo'] == '2026-08' and rows[0]['Importe'] == 90
     assert sales_period(c, department_id=2, code=2) == []
-    rows = sales_period(c, code=438703, date_from='2026-08-01', date_to='2026-08-31')
+    rows = sales_period(c, code=438703, date_from='2026-08-23', date_to='2026-08-23')
     assert len(rows) == 1 and rows[0]['Importe'] == 20
     assert sales_period(c, code=999999) == []
 
@@ -54,14 +54,14 @@ def test_top_detail_chart_dimensions():
     top = top_sales(c, department_id=1, code=2)
     assert len(top) == 1 and top[0]['Cantidad'] == 9 and top[0]['CodigosProducto'] == '2'
     assert top[0]['Departamento'] == 'PISO DE VENTA 1'
-    det = sales_detail(c, department_id=1, code=2, date_from='2026-11-01')
-    assert len(det) == 1 and det[0]['Fecha'] == '2026-11-08'
+    det = sales_detail(c, department_id=1, code=2, date_from='2026-08-01', date_to='2026-08-11')
+    assert len(det) == 1 and det[0]['Fecha'] == '2026-08-11'
     for group, kw in [('product', {'recipe_ids':[10]}), ('family', {'family_ids':['1']}),
                       ('department', {'department_ids':[1]})]:
-        rows = sales_quantity_timeseries(c, group_by=group, date_from='2026-11-01', date_to='2026-11-30', **kw)
-        assert rows and {r['Periodo'] for r in rows} == {'2026-11-08'}, (group, rows)
+        rows = sales_quantity_timeseries(c, group_by=group, date_from='2026-08-01', date_to='2026-08-11', **kw)
+        assert rows and {r['Periodo'] for r in rows} == {'2026-08-11'}, (group, rows)
     rows = sales_quantity_timeseries(c, group_by='product', codes=[2])
-    assert {r['Periodo'] for r in rows} == {'2026-08-23','2026-11-08'}
+    assert {r['Periodo'] for r in rows} == {'2026-08-23','2026-08-11'}
 
 def test_inventory_no_duplicates_no_negative_zero():
     c = db()

@@ -12,7 +12,7 @@ def _normalize_legacy_date(value):
     try: return datetime.fromisoformat(raw.replace("Z","+00:00")).date().isoformat()
     except ValueError: pass
     part=raw.split()[0]
-    for fmt in ("%Y-%m-%d","%Y/%m/%d","%d/%m/%Y","%d/%m/%y","%m/%d/%Y","%m/%d/%y"):
+    for fmt in ("%Y-%m-%d","%Y/%m/%d","%m/%d/%Y","%m/%d/%y","%d/%m/%Y","%d/%m/%y"):
         try: return datetime.strptime(part,fmt).date().isoformat()
         except ValueError: continue
     return None
@@ -215,11 +215,11 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
         item["PrecioMaximo"]=max(item["PrecioMaximo"],float(row["PrecioMaximo"] or 0))
     out=list(grouped.values())
     for item in out: item["PrecioPromedio"]=item["Importe"]/item["Cantidad"] if item["Cantidad"] else 0.0
-    out.sort(key=lambda x:(-x["Cantidad"],-x["Importe"],str(x["Departamento"] or ""),str(x["Familia"] or ""),str(x["Nombre"] or "").casefold()))
+    out.sort(key=lambda x:(-x["Importe"],-x["Cantidad"],str(x["Departamento"] or ""),str(x["Familia"] or ""),str(x["Nombre"] or "").casefold()))
     return out[:max(1,min(int(limit),100000))]
 
 def _normalize_legacy_date(value):
-    """Return an ISO date for ISO, Access dd/mm/yy and Access timestamp values."""
+    """Return ISO for ISO and Access mm/dd/yy values (dd/mm fallback)."""
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -234,8 +234,8 @@ def _normalize_legacy_date(value):
     except ValueError:
         pass
     date_part = raw.split()[0]
-    for fmt in ("%d/%m/%Y", "%d/%m/%y", "%Y-%m-%d", "%Y/%m/%d",
-                "%m/%d/%Y", "%m/%d/%y"):
+    for fmt in ("%m/%d/%Y", "%m/%d/%y", "%Y-%m-%d", "%Y/%m/%d",
+                "%d/%m/%Y", "%d/%m/%y"):
         try:
             return datetime.strptime(date_part, fmt).date().isoformat()
         except ValueError:
