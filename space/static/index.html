@@ -405,7 +405,7 @@ tr:hover td{background:#f1f6ff}
   <label>Desde <input id="salesChartFrom" type="date" style="min-width:145px"></label>
   <label>Hasta <input id="salesChartTo" type="date" style="min-width:145px"></label>
   <button class="btn" id="salesChartClear" type="button">Limpiar selección</button>
-  <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button><button class="btn" id="salesChartPdf" type="button">Descargar PDF</button>
+  <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button>
  </div>
  <div style="margin:10px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
   <input id="salesChartSearch" placeholder="Buscar por producto (código o nombre)…" style="max-width:340px">
@@ -586,10 +586,10 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
-    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro y con <strong>Descargar PDF</strong> guardas el informe de la gráfica (si aún no la mostraste, se genera primero con tu selección).</p>
+    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
-    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>Administrador de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`}
@@ -672,10 +672,10 @@ async function openModule(id){
     <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto.</p>
-    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro y con <strong>Descargar PDF</strong> guardas el informe de la gráfica (si aún no la mostraste, se genera primero con tu selección).</p>
+    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el buscador superior también filtra por producto dentro del reporte. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
-    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>Administrador de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows.  En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows.  En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página se queda mostrando la <strong>última actualización</strong>, avisa que está sin conexión y sigue reintentando sola; cuando la red vuelve, se actualiza sin perder tu sesión. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`;
@@ -1964,95 +1964,5 @@ startAutomaticRestore();
 </script>
 
 
-<script>
-(()=>{
- const button=document.getElementById('salesChartPdf');
- if(!button)return;
- button.addEventListener('click',async()=>{
-  const chart=document.getElementById('salesChart');
-  let svg=chart&&chart.querySelector('svg');
-  if(!svg&&typeof loadSalesChart==='function'){await loadSalesChart();svg=chart&&chart.querySelector('svg')}
-  if(!svg){alert('Marca al menos un elemento y pulsa «Mostrar gráfica» para descargar el PDF.');return}
-  const oldText=button.textContent;
-  button.disabled=true;button.textContent='Generando PDF…';
-  let svgUrl='';
-  try{
-   const bounds=svg.getBoundingClientRect();
-   const width=Math.max(640,Math.round(bounds.width||900));
-   const height=Math.max(360,Math.round(bounds.height||420));
-   const clone=svg.cloneNode(true);
-   clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
-   clone.setAttribute('width',String(width));
-   clone.setAttribute('height',String(height));
-   const sourceNodes=[svg,...svg.querySelectorAll('*')];
-   const cloneNodes=[clone,...clone.querySelectorAll('*')];
-   sourceNodes.forEach((node,index)=>{
-    const target=cloneNodes[index];if(!target)return;
-    const style=getComputedStyle(node);
-    const props=['fill','stroke','stroke-width','font-family','font-size','font-weight','text-anchor','opacity'];
-    target.setAttribute('style',props.map(key=>key+':'+style.getPropertyValue(key)).join(';'));
-   });
-   const serialized=new XMLSerializer().serializeToString(clone);
-   const svgBlob=new Blob([serialized],{type:'image/svg+xml;charset=utf-8'});
-   svgUrl=URL.createObjectURL(svgBlob);
-   const image=new Image();
-   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=svgUrl});
-   const canvas=document.createElement('canvas');
-   canvas.width=1200;canvas.height=Math.max(420,Math.round(1200*height/width));
-   const context=canvas.getContext('2d');
-   if(!context)throw new Error('El navegador no pudo preparar la gráfica.');
-   context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
-   context.drawImage(image,0,0,canvas.width,canvas.height);
-   URL.revokeObjectURL(svgUrl);svgUrl='';
-   const jpgBase64=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
-   const binary=atob(jpgBase64),jpg=new Uint8Array(binary.length);
-   for(let i=0;i<binary.length;i++)jpg[i]=binary.charCodeAt(i);
-   const clean=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/[\\()]/g,character=>'\\'+character);
-   const dimension=document.getElementById('salesChartDimension');
-   const selected=[...document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked')].map(input=>{
-    const label=input.closest('label');return (label?label.textContent:input.value).trim().replace(/\s+/g,' ');
-   }).slice(0,10);
-   const lines=[
-    'Dimension: '+(dimension?.selectedOptions?.[0]?.textContent||'Ventas'),
-    'Periodo: '+(document.getElementById('salesChartFrom')?.value||'Inicio')+' a '+(document.getElementById('salesChartTo')?.value||'Hoy'),
-    'Elementos: '+(selected.join(', ')||'Sin seleccion explicita')
-   ];
-   const topText=(document.getElementById('salesChartTop')?.innerText||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,5);
-   for(const line of topText)lines.push(line);
-   const ops=['BT /F1 17 Tf 40 800 Td (Informe de ventas - 240 Control System) Tj ET'];
-   let textY=774;
-   for(const line of lines){
-    const value=clean(line).slice(0,105);
-    ops.push('BT /F1 9 Tf 40 '+textY+' Td ('+value+') Tj ET');
-    textY-=15;
-   }
-   const imageHeight=Math.min(420,Math.max(220,515*canvas.height/canvas.width));
-   const imageY=Math.max(285, textY-20-imageHeight);
-   ops.push('q 515 0 0 '+imageHeight+' 40 '+imageY+' cm /Im0 Do Q');
-   ops.push('BT /F1 8 Tf 40 35 Td (Generado desde los datos originales del negocio.) Tj ET');
-   const content=new TextEncoder().encode(ops.join('\n'));
-   const chunks=[];let position=0;const offsets=[0];
-   const push=value=>{const bytes=typeof value==='string'?new TextEncoder().encode(value):value;chunks.push(bytes);position+=bytes.length};
-   const object=(number,parts)=>{offsets[number]=position;push(number+' 0 obj\n');for(const part of parts)push(part);push('\nendobj\n')};
-   push('%PDF-1.4\n');
-   object(1,['<< /Type /Catalog /Pages 2 0 R >>']);
-   object(2,['<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
-   object(3,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> /XObject << /Im0 5 0 R >> >> /Contents 6 0 R >>']);
-   object(4,['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']);
-   object(5,['<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
-   object(6,['<< /Length '+content.length+' >>\nstream\n',content,'\nendstream']);
-   const xref=position;push('xref\n0 7\n0000000000 65535 f \n');
-   for(let i=1;i<=6;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
-   push('trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
-   const pdfBytes=new Uint8Array(position);let cursor=0;for(const chunk of chunks){pdfBytes.set(chunk,cursor);cursor+=chunk.length}
-   const pdfBlob=new Blob([pdfBytes],{type:'application/pdf'});
-   const downloadUrl=URL.createObjectURL(pdfBlob),link=document.createElement('a');
-   link.href=downloadUrl;link.download='informe-ventas-240.pdf';document.body.appendChild(link);link.click();link.remove();
-   setTimeout(()=>URL.revokeObjectURL(downloadUrl),1500);
-  }catch(error){alert('No se pudo generar el PDF: '+error.message)}
-  finally{if(svgUrl)URL.revokeObjectURL(svgUrl);button.disabled=false;button.textContent=oldText}
- });
-})();
-</script>
-<!-- 240 Control System release: 2026-12-09 mobile UI, read-only data and sales PDF; verified build -->
+<!-- 240 Control System release: 2026-12-09 mobile UI, read-only data; verified build -->
 </body></html>

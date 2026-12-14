@@ -1,4 +1,4 @@
-"""Build46: despliegue HF, fechas Access mm/dd, buscadores y PDF."""
+"""Build46: despliegue HF, fechas Access mm/dd, buscadores sin PDF."""
 import pathlib, sqlite3
 from app.original_reports import _normalize_legacy_date, purchases_period, sales_period, sales_quantity_timeseries, top_sales
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -18,8 +18,8 @@ def test_family_option_does_not_block_hf_deploy_validation():
     assert "return v==='familia'?'family':v" in HTML
     assert 'group_by:dimension' in HTML
 
-def test_pdf_generates_chart_first_and_search_fields_exist():
-    assert 'await loadSalesChart()' in HTML
+def test_no_pdf_option_and_search_fields_exist():
+    assert 'salesChartPdf' not in HTML and 'Descargar PDF' not in HTML
     assert "'CodigosProducto'" in HTML
     assert MAIN.count('AS Productos')>=2 and MAIN.count('AS CodigosProducto')>=2
     assert '@app.get("/api/account")' in MAIN

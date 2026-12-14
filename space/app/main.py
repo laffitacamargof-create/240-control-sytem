@@ -14,7 +14,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger
+from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger, general_report
 from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
@@ -1608,6 +1608,13 @@ def original_sales_quantity_series(
             )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/general-report")
+def general_report_endpoint(date: str | None = None):
+    """Reporte general de hoy calculado en servidor para app y notificaciones."""
+    with db() as c:
+        return general_report(c, date)
 
 
 @app.get("/api/original/reports/{report_type}")

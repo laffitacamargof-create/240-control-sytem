@@ -542,3 +542,120 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         event["Cantidad"]=event["Cantidad"]+0.0 if event["Cantidad"]==0 else event["Cantidad"]
         balance+=event["Cantidad"];event["Saldo"]=balance+0.0 if balance==0 else balance
     return events
+
+def general_report(c, report_date=None):
+    """Reporte general calculado en servidor para web/app/notificaciones.
+
+    Resume hoy y el estado actual: ventas y detalle, compras, salidas,
+    movimientos, existencias, stock mínimo/agotados y las nueve opciones
+    de Reportes. La app solo muestra y notifica este resultado.
+    """
+    import hashlib, json
+    from datetime import datetime, timezone
+    try:
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo("America/Havana")).date().isoformat()
+    except Exception:
+        today = datetime.now(timezone.utc).date().isoformat()
+    day = str(report_date or today)[:10]
+
+    def total(rows, *fields):
+        out = {}
+        for field in fields:
+            out[field] = round(sum(float(r.get(field) or 0) for r in rows), 2)
+        return out
+
+    sales = sales_period(c, date_from=day, date_to=day)
+    purchases = purchases_period(c, date_from=day, date_to=day)
+    detailed = sales_detail(c, date_from=day, date_to=day, limit=100000)
+    top_today = top_sales(c, limit=5, date_from=day, date_to=day)
+    top_all = top_sales(c, limit=5)
+    stock_rows = [r for r in calculate_stock(c) if r.get("active")]
+    grouped = {}
+    for row in stock_rows:
+        item = grouped.setdefault(str(row.get("code")), {
+            "code": row.get("code"), "name": row.get("name"),
+            "stock": 0.0, "stock_min": float(row.get("stock_min") or 0),
+            "value": 0.0,
+        })
+        item["stock"] += float(row.get("stock") or 0)
+        item["value"] += float(row.get("stock_value") or 0)
+    products = list(grouped.values())
+    out = [p for p in products if p["stock"] <= 0]
+    low = [p for p in products if p["stock"] > 0 and p["stock_min"] > 0 and p["stock"] <= p["stock_min"]]
+
+    movement_tables = {
+        "Recepciones": "Recepciones", "Ventas": "Ventas",
+        "Salidas": "Salidas", "Transferencias": "Transferencias",
+        "Elaboraciones": "Elaboraciones_Hechas", "POS": "POS",
+        "Otros gastos": "OtrosGastos",
+    }
+    movements = {}
+    for label, table in movement_tables.items():
+        if not _has(c, table):
+            movements[label] = {"today": 0, "total": 0}
+            continue
+        columns = _columns(c, table)
+        date_col = _column(columns, "Fecha", "FechaDocumento", "CreatedAt", "created_at")
+        rows = c.execute(f'SELECT * FROM legacy__{table}').fetchall()
+        movements[label] = {
+            "today": sum(1 for r in rows if date_col and _normalize_legacy_date(r[date_col]) == day),
+            "total": len(rows),
+        }
+
+    # Salidas de hoy con la misma lógica del reporte salidas-periodo.
+    outputs = []
+    if _has(c, "Salidas") and _has(c, "Salidas_Detalle"):
+        rows = c.execute('''SELECT h.Fecha AS FechaRaw, COUNT(DISTINCT h.IdSalida) AS Documentos,
+          SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
+          SUM(CAST(x.Cantidad AS REAL)) AS Unidades
+          FROM legacy__Salidas h LEFT JOIN legacy__Salidas_Detalle x
+          ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
+          WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
+          GROUP BY h.Fecha''').fetchall()
+        outputs = [dict(r) for r in rows if _normalize_legacy_date(r["FechaRaw"]) == day]
+
+    inventory = {
+        "rows": len(stock_rows), "products": len(products),
+        "units": round(sum(p["stock"] for p in products), 3),
+        "value": round(sum(p["value"] for p in products), 2),
+        "low_stock": sorted(low, key=lambda p: (p["stock"], str(p["name"])))[:20],
+        "low_stock_count": len(low),
+        "out_of_stock": sorted(out, key=lambda p: str(p["name"]))[:20],
+        "out_of_stock_count": len(out),
+    }
+    result = {
+        "date": day,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "today": {
+            "sales": {**total(sales, "Documentos", "Importe", "Extracciones"), "rows": sales},
+            "sales_detailed": {
+                "lines": len(detailed),
+                "units": round(sum(float(r.get("Cantidad") or 0) for r in detailed), 3),
+                "amount": round(sum(float(r.get("Importe") or 0) for r in detailed), 2),
+                "top": top_today,
+            },
+            "purchases": {**total(purchases, "Documentos", "Importe", "Unidades"), "rows": purchases},
+            "outputs": {**total(outputs, "Documentos", "Valor", "Unidades"), "rows": outputs},
+            "movements": movements,
+            "new_movements": sum(v["today"] for v in movements.values()),
+        },
+        "inventory": inventory,
+        "reports": {
+            "existencias": {"rows": inventory["rows"], "units": inventory["units"], "value": inventory["value"]},
+            "ipv": {"rows": inventory["rows"], "value": inventory["value"]},
+            "compras-periodo": total(purchases, "Documentos", "Importe", "Unidades"),
+            "ventas-periodo": total(sales, "Documentos", "Importe", "Extracciones"),
+            "ventas-periodo-detallado": {"lines": len(detailed)},
+            "salidas-periodo": total(outputs, "Documentos", "Valor", "Unidades"),
+            "stock-productos": {"products": inventory["products"], "units": inventory["units"]},
+            "top-ventas": {"today": top_today, "overall": top_all},
+            "submayor": {"requires": "código de producto y departamento",
+                         "alert_products": len(low) + len(out)},
+        },
+    }
+    fingerprint_source = {k: v for k, v in result.items() if k != "generated_at"}
+    result["fingerprint"] = hashlib.sha256(
+        json.dumps(fingerprint_source, sort_keys=True, default=str).encode()
+    ).hexdigest()
+    return result
