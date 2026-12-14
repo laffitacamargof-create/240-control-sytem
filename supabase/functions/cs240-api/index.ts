@@ -105,6 +105,7 @@ Deno.serve(async (req: Request) => {
         p_business_name: String(payload?.business_name ?? "").trim(),
         p_business_code: String(payload?.business_code ?? "").trim(),
         p_label: String(payload?.label ?? "240Sync desktop"),
+        p_chain_password: String(payload?.chain_password ?? ""),
       };
     }
     try {

@@ -42,7 +42,8 @@ create or replace function public.cs240_desktop_onboard_license(
   p_chain_name text,
   p_business_name text,
   p_business_code text,
-  p_label text default '240Sync desktop'
+  p_label text default '240Sync desktop',
+  p_chain_password text default ''
 ) returns jsonb
 language plpgsql
 security definer
@@ -98,11 +99,20 @@ begin
       if length(trim(coalesce(p_chain_name, ''))) < 2 then
         return jsonb_build_object('error', 'invalid_chain_name');
       end if;
-      insert into public.cs240_chains(code, name, login_username, active)
+      -- Rama del arbol: la cadena tiene nombre y su contrasena de acceso.
+      if p_chain_password is null or length(p_chain_password) < 8 then
+        return jsonb_build_object('error', 'invalid_chain_password');
+      end if;
+      if exists (select 1 from public.cs240_chains
+                 where active = true and lower(name) = lower(trim(p_chain_name))) then
+        return jsonb_build_object('error', 'chain_name_already_exists');
+      end if;
+      insert into public.cs240_chains(code, name, login_username, password_hash, active)
       values (
         'CH-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
         trim(p_chain_name),
-        null,
+        lower(trim(p_chain_name)),
+        extensions.crypt(p_chain_password, extensions.gen_salt('bf', 12)),
         true
       ) returning * into v_chain;
     elsif p_mode = 'existing' then
@@ -114,6 +124,10 @@ begin
       where id = p_chain_id and active = true;
       if not found then
         return jsonb_build_object('error', 'chain_not_found');
+      end if;
+      if v_chain.password_hash is not null and
+         extensions.crypt(coalesce(p_chain_password, ''), v_chain.password_hash) is distinct from v_chain.password_hash then
+        return jsonb_build_object('error', 'chain_password_invalid');
       end if;
     else
       return jsonb_build_object('error', 'invalid_onboarding_mode');
@@ -200,6 +214,6 @@ $function$;
 revoke all on function public.cs240_desktop_list_chains(text) from public;
 grant execute on function public.cs240_desktop_list_chains(text)
   to anon, authenticated, service_role;
-revoke all on function public.cs240_desktop_onboard_license(text,text,uuid,text,text,text,text) from public;
-grant execute on function public.cs240_desktop_onboard_license(text,text,uuid,text,text,text,text)
+revoke all on function public.cs240_desktop_onboard_license(text,text,uuid,text,text,text,text,text) from public;
+grant execute on function public.cs240_desktop_onboard_license(text,text,uuid,text,text,text,text,text)
   to anon, authenticated, service_role;
