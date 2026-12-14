@@ -1,7 +1,7 @@
 const BASE = new URL("./", self.registration.scope).pathname;
 const FALLBACK_ORIGIN = "https://laffitacamargof-create.github.io";
 const FALLBACK_BASE = "https://laffitacamargof-create.github.io/240-control-sytem/";
-const CACHE = "240-control-system-shell-ui-navigation-chart-lock-v15";
+const CACHE = "240-control-system-shell-offline-v16";
 const SHELL = [BASE, BASE + "index.html", BASE + "manifest.webmanifest", BASE + "icon.svg"];
 
 function githubPagesFallback(requestUrl) {
@@ -31,12 +31,18 @@ self.addEventListener("fetch", event => {
   if (url.pathname.includes("/api/") || url.pathname.includes("/functions/v1/")) return;
 
   if (request.mode === "navigate") {
+    // Cuba: if the network hangs, serve the cached shell quickly instead
+    // of a blank screen; the app then shows its last data and retries.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     event.respondWith(
-      fetch(request).then(response => {
+      fetch(request, { signal: controller.signal }).then(response => {
+        clearTimeout(timer);
         if (!response.ok) throw new Error("Primary app host returned HTTP " + response.status);
-        caches.open(CACHE).then(cache => cache.put(BASE, response.clone()));
+        const copy = response.clone(); caches.open(CACHE).then(cache => { cache.put(BASE, copy.clone()); cache.put(BASE + "index.html", copy); });
         return response;
       }).catch(() => {
+        clearTimeout(timer);
         if (self.location.origin !== FALLBACK_ORIGIN) {
           return Response.redirect(githubPagesFallback(request.url), 302);
         }
@@ -47,6 +53,12 @@ self.addEventListener("fetch", event => {
   }
 
   if (SHELL.includes(url.pathname)) {
-    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
+    event.respondWith(caches.match(request).then(cached => {
+      const network = fetch(request).then(response => {
+        if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
+        return response;
+      }).catch(() => cached);
+      return cached || network;
+    }));
   }
 });
