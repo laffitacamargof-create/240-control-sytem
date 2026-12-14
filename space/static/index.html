@@ -414,56 +414,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
-// Persistencia ante caída de conexión (Cuba): la última actualización de
-// datos de solo lectura queda en el navegador; si la red cae se sigue
-// mostrando esa copia, con estado visible y reintento automático, sin
-// perder sesión ni pantalla. Nunca se cachean escrituras ni administración.
-const DATA_CACHE_PREFIX='cs240_data_cache_v1:';
-let lastDataUpdate=0,offlineStale=false,retryTimer=null,retryDelay=3000,retryAction=null;
-function cacheablePath(p){p=String(p).replace(/^\/+/,'');return !p.startsWith('admin/')&&!p.startsWith('platform/')&&p!=='auth/login'&&p!=='auth/logout'}
-function readDataCache(path){try{const raw=localStorage.getItem(DATA_CACHE_PREFIX+path);if(!raw)return null;const v=JSON.parse(raw);return v&&'data' in v?v:null}catch(_){return null}}
-function writeDataCache(path,data){try{const raw=JSON.stringify({t:Date.now(),data});if(raw.length>600000)return;localStorage.setItem(DATA_CACHE_PREFIX+path,raw)}catch(_){try{clearDataCache();localStorage.setItem(DATA_CACHE_PREFIX+path,JSON.stringify({t:Date.now(),data}))}catch(__){}}}
-function clearDataCache(){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(DATA_CACHE_PREFIX))localStorage.removeItem(k)}}catch(_){}}
-function fmtUpdateTime(t){return t?new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):''}
-function setConnectionStatus(){const el=$('connection');if(!el)return;if(offlineStale||!navigator.onLine){el.textContent='Sin conexión · mostrando la última actualización'+(lastDataUpdate?' de las '+fmtUpdateTime(lastDataUpdate):'')+' · reintentando automáticamente…'}else if(lastDataUpdate){el.textContent='Servidor conectado · actualizado '+fmtUpdateTime(lastDataUpdate)}}
-function scheduleRetry(action){if(action)retryAction=action;if(retryTimer)return;const wait=retryDelay;retryDelay=Math.min(retryDelay*2,60000);retryTimer=setTimeout(()=>{retryTimer=null;const a=retryAction||(()=>currentModule?loadTable():init());Promise.resolve().then(a).catch(()=>scheduleRetry(a))},wait)}
-function retryNow(){retryDelay=3000;if(retryTimer){clearTimeout(retryTimer);retryTimer=null}if(offlineStale)scheduleRetry()}
-function markFresh(){lastDataUpdate=Date.now();if(offlineStale){offlineStale=false;retryDelay=3000;setConnectionStatus()}}
-function markStale(t){if(t&&t>lastDataUpdate)lastDataUpdate=t;offlineStale=true;setConnectionStatus();scheduleRetry()}
-window.addEventListener('offline',()=>{offlineStale=true;setConnectionStatus();scheduleRetry()});
-window.addEventListener('online',()=>{retryNow();if(typeof checkAutomaticRestore==='function')checkAutomaticRestore()});
-async function api(path,options={}){
- const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;
- const method=String(options.method||'GET').toUpperCase();
- const cacheable=method==='GET'&&cacheablePath(path);
- const cached=cacheable?readDataCache(path):null;
- const controller=new AbortController();
- // Con copia local no se espera 25 s a ciegas: a los 8 s se muestra la
- // última actualización y el reintento sigue en segundo plano.
- const timer=setTimeout(()=>controller.abort(),options.timeoutMs||(cached?8000:25000));
- let r;
- try{r=await fetch(apiUrl(path),{...options,headers,signal:options.signal||controller.signal})}
- catch(e){
-  clearTimeout(timer);
-  if(options.signal&&options.signal.aborted)throw e;
-  const err=new Error(e&&e.name==='AbortError'?'El servidor tardó demasiado en responder.':'Sin conexión con el servidor.');
-  err.network=true;
-  if(cached){markStale(cached.t);return cached.data}
-  offlineStale=true;setConnectionStatus();scheduleRetry();
-  throw err;
- }
- clearTimeout(timer);
- if(!r.ok){
-  let msg='Error '+r.status;try{const b=await r.json();msg=b.detail||b.message||msg}catch(_){}
-  if(r.status===401)clearDataCache();
-  if(cached&&[502,503,504].includes(r.status)){markStale(cached.t);return cached.data}
-  const e=new Error(msg);e.status=r.status;throw e;
- }
- const data=await r.json();
- if(cacheable)writeDataCache(path,data);
- markFresh();
- return data;
-}
+async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),25000);let r;try{r=await fetch(apiUrl(path),{...options,headers,signal:options.signal||controller.signal})}catch(e){if(e&&e.name==='AbortError')throw new Error('El servidor tardó demasiado en responder. Pulsa Reintentar.');throw e}finally{clearTimeout(timer)}if(!r.ok){let msg='Error '+r.status;try{const b=await r.json();msg=b.detail||b.message||msg}catch(_){}const e=new Error(msg);e.status=r.status;throw e}return r.json()}
 function fmtValue(col,v){
  if(v===null||v===undefined||v==='')return '';
  const c=String(col||'');
@@ -509,9 +460,9 @@ async function chooseBusiness(id){
 async function init(){
  try{
   const health=await api('health');
-  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}if(e.network&&authToken){$('loginVeil').style.display='none';offlineStale=true;setConnectionStatus();scheduleRetry(()=>init());return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
+  try{const auth=await api('auth/me');if(auth.user){$('userLabel').textContent=auth.user.username+(auth.user.admin?' · Administrador':'');$('logoutButton').style.display='inline-block'};if(!auth.business_selected){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);$('connection').textContent='Seleccione un negocio';return}$('businessVeil').style.display='none';$('loginVeil').style.display='none'}catch(e){if(e.message.includes('409')){const listed=await api('auth/businesses');await showBusinessPicker(listed.businesses);return}$('loginVeil').style.display='flex';$('connection').textContent='Autenticación requerida';return}
   const [dash,legacy,menu]=await Promise.all([api('dashboard'),api('legacy/status'),api('modules')]);
-  setConnectionStatus();if(!offlineStale)$('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
+  $('connection').textContent='Servidor conectado';$('footerVersion').textContent='API '+health.version;
   $('products').textContent=dash.products;$('sales').textContent=dash.sales_count;$('total').textContent=money(dash.sales_total);$('stock').textContent=money(dash.stock_units);
   modules=menu;
   try{
@@ -540,7 +491,7 @@ async function init(){
   if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');$('footerDb').textContent='Base original: cargada ('+count+' tablas)';}
   else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';$('footerDb').textContent='Base original: pendiente de conexión';}
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+(g.items.length===1?' opción':' opciones')).join(' · ');
- }catch(e){if(e.network){offlineStale=true;setConnectionStatus();if(authToken)$('loginVeil').style.display='none';scheduleRetry(()=>init())}else{$('connection').textContent='Error de conexión: '+e.message}if(!modules.length)$('legacyStatus').textContent=e.message}
+ }catch(e){$('connection').textContent='Error de conexión: '+e.message;$('legacyStatus').textContent=e.message}
 }
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
@@ -557,7 +508,6 @@ function applyReportFilters(){
 }
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
 async function openModule(id){
- retryAction=()=>openModule(id);
  document.querySelectorAll('details[open]').forEach(reader=>{reader.open=false});
  if($('settingsScreen')?.classList.contains('open'))closeSettings();
  // Show the module immediately and clear the previous module's table,
@@ -630,8 +580,8 @@ async function openModule(id){
   }
  }catch(e){if(seq!==loadSeq)return;
   $('moduleTitle').textContent=localItem?localItem.name:'No se pudo abrir el módulo';
-  $('moduleInfo').textContent=e.message;if(e.network)scheduleRetry(()=>openModule(id));
-  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Se reintentará automáticamente. <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>';
+  $('moduleInfo').textContent=e.message;
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>';
  }
 }
 function renderTable(columns,rows,total){
@@ -912,10 +862,7 @@ async function loadTable(){
   const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
   renderTable(d.columns,d.rows,d.total);
  }catch(e){if(seq!==loadSeq)return;
-  if(e.network)scheduleRetry(()=>loadTable());
-  const hasVisibleData=$('tableArea').querySelector('table');
-  if(hasVisibleData){$('moduleInfo').textContent='Sin conexión: se mantiene la última actualización visible'+(lastDataUpdate?' de las '+fmtUpdateTime(lastDataUpdate):'')+'. Reintentando automáticamente…';return}
-  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':' Se reintentará automáticamente.')+' <button class="btn primary" type="button" onclick="refreshCurrent()">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>'}
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':'')+' <button class="btn primary" type="button" onclick="refreshCurrent()">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>'}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
@@ -1224,9 +1171,9 @@ async function postDocument(type,id){
 }
 function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalRows,1))return;offset=next;loadTable()}
 function refreshCurrent(){$('searchBox').value='';offset=0;if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
-function showHome(){retryAction=()=>init();loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
+function showHome(){loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
-async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';clearDataCache();localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
+async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
 const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b','#475569','#c2410c'];
@@ -1430,7 +1377,7 @@ async function checkAutomaticRestore(){
   const fingerprint=status.database_fingerprint||status.sha256||status.imported_at||'ready';
   const changed=lastAutoRestoreFingerprint!==null&&lastAutoRestoreFingerprint!==fingerprint;
   lastAutoRestoreFingerprint=fingerprint;
-  if(offlineStale){retryNow()}else{$('connection').textContent='Servidor conectado · base de datos cargada ('+status.table_count+' tablas)'}
+  $('connection').textContent='Servidor conectado · base de datos cargada ('+status.table_count+' tablas)';
   if(changed){
    $('moduleInfo').textContent='Se detectaron cambios en la base de datos. Actualizando la vista…';
    void refreshCurrent();
@@ -1786,12 +1733,12 @@ startAutomaticRestore();
  <div class="ai-shell">
   <div class="ai-head"><strong>Conectar una IA a 240 Control System</strong><button id="cs240AiClose" type="button">Cerrar</button></div>
   <div class="ai-body">
-   <p class="muted">Autoriza asistentes de IA externos para consultar exclusivamente el negocio que tienes abierto. Cada conexión tiene permisos, vencimiento y revocación independientes. No permite modificar ventas, inventario ni data.CAB.</p>
+   <p class="muted">Autoriza asistentes de IA externos para consultar exclusivamente el negocio que tienes abierto. Cada conexión tiene permisos y revocación independientes; puede vencer a los 7, 30, 60 o 90 días o quedarse sin caducidad hasta que la revoques manualmente. No permite modificar ventas, inventario ni data.CAB.</p>
    <div class="ai-card">
     <label for="cs240AiLabel">Nombre de la conexión</label>
     <input id="cs240AiLabel" maxlength="80" value="Asistente IA del negocio" autocomplete="off">
     <label for="cs240AiExpiry" style="margin-top:10px">Duración de la autorización</label>
-    <select id="cs240AiExpiry"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select>
+    <select id="cs240AiExpiry"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="permanent">Sin caducidad (permanente, revocable manualmente)</option></select><p class="muted" style="margin:7px 0 0">Sin caducidad pasa de los 90 días y sigue activa hasta que pulses Revocar. Sigue siendo solo de consulta.</p>
    </div>
    <div><strong>Permisos de lectura</strong><p class="muted">Selecciona solo la información que este asistente necesita. Puedes revocar el acceso en cualquier momento.</p>
     <div class="ai-scopes">
@@ -1849,7 +1796,7 @@ startAutomaticRestore();
     const id=item.id||item.token_id||item.grant_id||'';
     const revoked=Boolean(item.revoked||item.revoked_at||item.status==='revoked');
     const scopes=Array.isArray(item.scopes)?item.scopes.join(', '):String(item.scopes||'');
-    return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · Vence: '+esc(item.expires_at||'sin dato')+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
+    return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · '+(item.permanent||!item.expires_at?'Sin caducidad':'Vence: '+esc(item.expires_at))+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
    }).join('');
   }catch(e){$('cs240AiTokens').textContent='No se pudieron cargar las conexiones: '+e.message}
  }
@@ -1864,7 +1811,7 @@ startAutomaticRestore();
   if(!scopes.length){status('Selecciona al menos un permiso.');return}
   $('cs240AiIssue').disabled=true;status('Creando autorización…');
   try{
-   const d=await api('admin/ai-tokens',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,scopes,expires_days:Number($('cs240AiExpiry').value)})});
+   const d=await api('admin/ai-tokens',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,scopes,permanent:$('cs240AiExpiry').value==='permanent',expires_days:$('cs240AiExpiry').value==='permanent'?30:Number($('cs240AiExpiry').value)})});
    if(!d.token)throw new Error('El servidor no devolvió el token de autorización.');
    activeToken=d.token;
    $('cs240AiToken').textContent=d.token;

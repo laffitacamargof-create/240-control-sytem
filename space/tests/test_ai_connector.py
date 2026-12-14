@@ -147,3 +147,35 @@ def test_revoke_reports_when_grant_was_not_revoked(monkeypatch):
 
     assert error.value.status_code == 409
     assert "no existe" in error.value.detail
+
+
+def test_owner_can_issue_permanent_read_only_ai_grant(monkeypatch):
+    calls = []
+
+    def fake_rpc(name, payload, session_token):
+        calls.append((name, payload, session_token))
+        return {"success": True, "token_id": "ai-grant-permanent", "expires_at": None, "permanent": True}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    result = main.admin_issue_ai_token(
+        main.AiTokenCreateIn(
+            label="IA permanente",
+            scopes=["read:dashboard", "read:catalog"],
+            permanent=True,
+        ),
+        _owner_request(),
+    )
+
+    assert result["token"].startswith("240ai_")
+    assert calls[0][0] == "cs240_issue_ai_token"
+    assert calls[0][1]["p_expires_at"] is None
+    assert calls[0][1]["p_scopes"] == ["read:dashboard", "read:catalog"]
+
+
+def test_ai_connector_ui_offers_permanent_revokable_option():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'value="permanent">Sin caducidad (permanente, revocable manualmente)' in html
+    assert "permanent:$('cs240AiExpiry').value==='permanent'" in html
+    assert "'Sin caducidad'" in html
