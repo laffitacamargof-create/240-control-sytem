@@ -409,6 +409,13 @@ class LoginIn(BaseModel):
 class SettingsPayload(BaseModel):
     config: dict = Field(default_factory=dict)
 
+class AccountNameIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+class AccountPasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
 class PlatformNameIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
 
@@ -862,6 +869,58 @@ def save_chain_settings(payload: SettingsPayload, request: Request):
     if result.get("error"):
         raise HTTPException(400, "Configuración de cadena no válida.")
     return result
+
+
+def _account_call(request: Request, action: str, params: dict | None = None):
+    """Administrar cuenta: nombre de cadena/negocio y contraseña de cadena.
+
+    La sesión web autoriza en Supabase (cs240_manage_account); solo el
+    dueño/admin, y para la cadena la cuenta principal, puede cambiar datos.
+    La data de ventas sigue siendo solo de consulta."""
+    token = _settings_session_token(request)
+    try:
+        result = supabase_rpc("cs240_manage_account", {"p_action": action, **(params or {})}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo contactar el servicio de cuentas.") from exc
+    if not isinstance(result, dict):
+        raise HTTPException(503, "Respuesta no válida del servicio de cuentas.")
+    error = result.get("error")
+    if error == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if error == "forbidden":
+        raise HTTPException(403, "Solo el dueño o administrador de la cadena puede hacer este cambio.")
+    if error == "current_password_invalid":
+        raise HTTPException(403, "La contraseña actual de la cadena no es correcta.")
+    if error == "invalid_name":
+        raise HTTPException(400, "Escribe un nombre válido (2 a 120 caracteres).")
+    if error == "password_policy":
+        raise HTTPException(400, "La nueva contraseña debe tener entre 10 y 128 caracteres.")
+    if error:
+        raise HTTPException(400, "No se pudo completar el cambio en tu cuenta.")
+    return result
+
+
+@app.get("/api/account")
+def get_account(request: Request):
+    return _account_call(request, "get")
+
+
+@app.post("/api/account/rename-chain")
+def rename_account_chain(payload: AccountNameIn, request: Request):
+    return _account_call(request, "rename_chain", {"p_name": payload.name.strip()})
+
+
+@app.post("/api/account/rename-business")
+def rename_account_business(payload: AccountNameIn, request: Request):
+    return _account_call(request, "rename_business", {"p_name": payload.name.strip()})
+
+
+@app.post("/api/account/change-chain-password")
+def change_account_chain_password(payload: AccountPasswordIn, request: Request):
+    return _account_call(request, "change_chain_password", {
+        "p_current_password": payload.current_password,
+        "p_new_password": payload.new_password,
+    })
 
 
 @app.post("/api/auth/logout")
