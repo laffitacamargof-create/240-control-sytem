@@ -671,7 +671,9 @@ async def require_original_user(request: Request, call_next):
                 tenant_independent_exact = {
                     "/api/auth/me", "/api/auth/businesses", "/api/auth/select-business",
                     "/api/auth/logout", "/api/desktop/sync-token",
-                    "/api/admin/users", "/api/admin/ai-tokens",
+                    "/api/admin/users", "/api/admin/ai-tokens", "/api/account",
+                    "/api/account/rename-chain", "/api/account/rename-business",
+                    "/api/account/change-chain-password", "/api/settings/context",
                 }
                 tenant_independent_prefixes = (
                     "/api/desktop/sync-token/", "/api/admin/users/",
@@ -683,7 +685,7 @@ async def require_original_user(request: Request, call_next):
                 )
                 if not tenant_independent:
                     try:
-                        tenant_ready = ensure_business_database_loaded(selected_business_id, token)
+                        tenant_ready = await asyncio.to_thread(ensure_business_database_loaded, selected_business_id, token)
                         if not tenant_ready:
                             return JSONResponse({"detail":"Los datos de este negocio aún no están restaurados. La aplicación seguirá intentando recuperarlos automáticamente."}, status_code=503)
                     except Exception:
@@ -798,6 +800,9 @@ def auth_me(request: Request):
     return {"authenticated": True, "user": user, "business_selected": bool(user.get("selected_business_id")), "selected_business_id": user.get("selected_business_id")}
 
 def _account_session_token(request: Request) -> str:
+    token = str(getattr(request.state, "supabase_token", "") or "").strip()
+    if token:
+        return token
     header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
     token = header[7:].strip() if header.lower().startswith("bearer ") else ""
     if not token:
@@ -2663,6 +2668,7 @@ def _original_report_page(report_type: str, year: int | None = None,
             all_rows = _filter_report_rows(all_rows, q)
             total = len(all_rows)
             page = all_rows[safe_offset:safe_offset + safe_limit]
+            result = all_rows
     else:
         result = original_report(
             report_type, year=year, month=month, department_id=department_id,
@@ -2675,9 +2681,17 @@ def _original_report_page(report_type: str, year: int | None = None,
             result = result[:20]
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
+    totals = {}
+    fields = {"ventas-periodo-detallado": ("Cantidad", "Importe"),
+              "existencias": ("stock", "stock_value"),
+              "ipv": ("stock", "stock_value"),
+              "stock-productos": ("stock", "stock_value")}.get(report_type, ())
+    for field in fields:
+        totals[field] = round(sum(float(row.get(field) or 0) for row in result), 4)
     return {
         "rows": page, "total": total, "offset": safe_offset,
-        "limit": safe_limit, "has_more": safe_offset + len(page) < total
+        "limit": safe_limit, "has_more": safe_offset + len(page) < total,
+        "totals": totals
     }
 
 @app.get("/api/original/reports/{report_type}/page")

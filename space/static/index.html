@@ -492,7 +492,7 @@ function fmtValue(col,v){
    const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1];
    const u=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(u)return u[2].padStart(2,'0')+'/'+u[1].padStart(2,'0')+'/'+(u[3].length===2?'20'+u[3]:u[3])}
  if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))){
-   const n=Number(v);if(Number.isFinite(n))return (n===0?0:n).toLocaleString('es-ES',{maximumFractionDigits:4})}
+   const n=Number(v);if(Number.isFinite(n)){const money=/importe|valor|total|precio|costo|monto/i.test(c);return (n===0?0:n).toLocaleString('es-ES',money?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:4})}}
  return v;
 }
 function updatePager(){
@@ -588,7 +588,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro.</p>
-    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos.</p>
+    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. Al final de <strong>Ventas por período detallado</strong>, <strong>Existencias</strong>, <strong>IPV</strong> y <strong>Stock de productos</strong> aparece la fila <strong>TOTAL</strong> con la cantidad de mercancía y el monto de dinero del conjunto filtrado completo, no solo de la página visible. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
@@ -603,7 +603,7 @@ async function openModule(id){
  // under the new heading, even if the request then fails.
  const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;reportFilters={};$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
  const localItem=modules.flatMap(g=>g.items).find(item=>item.id===id);
- $('searchBox').value='';$('searchBox').placeholder='Buscar por producto (código o nombre)…';$('moduleCount').textContent='';$('pageLabel').textContent='—';
+ $('searchBox').value='';$('searchBox').placeholder=({departamentos:'Buscar departamento…',familias:'Buscar familia…',unidades:'Buscar unidad de medida…','red-cajas':'Buscar caja…','razones-gastos':'Buscar razón de gasto…',usuarios:'Buscar usuario…',sobre:'Buscar en la ayuda…'}[id]||'Buscar por producto (código o nombre)…');$('moduleCount').textContent='';$('pageLabel').textContent='—';
  $('tableArea').innerHTML='<div class="empty">Cargando…</div>';updatePager();
  $('homePanel').style.display='none';$('modulePanel').style.display='block';$('homeButton').style.display='inline-flex';
  $('moduleTitle').textContent=localItem?localItem.name:'Cargando…';$('moduleForm').textContent=localItem?'Formulario original: '+localItem.form:'';$('moduleInfo').textContent='Cargando…';
@@ -694,11 +694,12 @@ async function openModule(id){
 }
 const COLUMN_LABELS={IdVenta:'Venta',IdRecepcion:'Recepción',IdSalida:'Salida',IdMerma:'Merma',IdTransferencia:'Transferencia',IdCuentaCasa:'Cuenta casa',IdMermaCT:'Merma CT',IdEH:'Elaboración',IdCartaTecnica:'Carta técnica',IdDepartamento:'Departamento',DepartamentoNombre:'Departamento',OrigenNombre:'Origen',DestinoNombre:'Destino',Lineas:'Líneas',TOTAL:'Total',Codigo:'Código',PVenta:'Precio',PCosto:'Costo',DATE:'Fecha',DOCUMENT:'Documento',TYPE:'Tipo',QUANTITY:'Cantidad',UNIT_COST:'Costo unitario',BALANCE:'Saldo',department_id:'Departamento',department:'Departamento',code:'Código',name:'Producto',stock:'Existencia',unit_cost:'Costo',stock_value:'Valor',PrecioPromedio:'Precio promedio',PrecioMaximo:'Precio máximo',CodigosProducto:'Códigos de producto',IdCartaTecnica:'Carta técnica',Familia:'Familia',Cantidad:'Cantidad',Importe:'Importe',Precio:'Precio',Ventas:'Ventas',Periodo:'Período',Documentos:'Documentos',Extracciones:'Extracciones',Unidades:'Unidades',Valor:'Valor'};
 function columnLabel(c){return COLUMN_LABELS[c]||c}
-function renderTable(columns,rows,total){
+function renderTable(columns,rows,total,totals=null){
  totalRows=total;$('moduleCount').textContent=totalRows+(totalRows===1?' registro':' registros');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';updatePager();return}
- $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ const foot=totals&&Object.keys(totals).length?'<tfoot><tr>'+columns.map((c,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[c]!==undefined?fmtValue(c,totals[c]):''))+'</strong></td>').join('')+'</tr></tfoot>':'';
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody>'+foot+'</table>';
  updatePager();
 }
 function renderDocumentTable(type,rows,columns){
@@ -877,7 +878,7 @@ async function loadTable(){
       rows=rows.map(r=>({'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value}));
     }
     if(q)rows=rows.filter(r=>matchesProduct(r,q));
-    const total=rows.length;renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
+    const total=rows.length;const totals={Existencia:rows.reduce((a,r)=>a+(Number(r.Existencia)||0),0),Valor:rows.reduce((a,r)=>a+(Number(r.Valor)||0),0)};renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total,totals);return;
   }
   if(currentModule.id==='productos'){
     const all=await api('original/products?q='+encodeURIComponent($('searchBox').value||''));
@@ -934,7 +935,7 @@ async function loadTable(){
       if(type==='ipv'||type==='stock-productos'||type==='existencias'){return {'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value,'Activo':r.active?'Sí':'No'}}
       return x;
     });
-    renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
+    const rt=result.totals||{};const totals=type==='ventas-periodo-detallado'?{Cantidad:rt.Cantidad,Importe:rt.Importe}:['ipv','existencias','stock-productos'].includes(type)?{Existencia:rt.stock,Valor:rt.stock_value}:null;renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length,totals);return;
   }
   if(currentTable==='__pos'){
     let rows=await api('original/pos?limit=1000');
