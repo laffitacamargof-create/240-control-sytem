@@ -170,6 +170,18 @@ begin
     where id = v_activation.id;
   end if;
 
+  -- Acceso web de la rama: nombre y contrasena de la cadena, adjunto a
+  -- este negocio para la logica de sesion/seleccion existente. La cuenta
+  -- local del sincronizador nunca llega al servidor.
+  if v_chain.login_username is not null and v_chain.password_hash is not null
+     and not exists (select 1 from cs240_private.user_credentials
+                     where lower(username) = lower(v_chain.login_username) and active = true) then
+    insert into cs240_private.user_credentials(
+      business_id, user_id, username, password_hash, admin, role, active)
+    values (v_business.id, gen_random_uuid()::text, v_chain.login_username,
+            v_chain.password_hash, true, 'owner', true);
+  end if;
+
   -- Revoke only the token issued for this activation on a retry.
   if v_activation.sync_token_id is not null then
     update cs240_private.desktop_sync_tokens
