@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import os
+import subprocess
 import sys
 import time
 import tempfile
@@ -33,6 +34,35 @@ def app_version() -> str:
         return value or APP_VERSION
     except OSError:
         return APP_VERSION
+
+
+UPDATE_CHECK_SECONDS = 6 * 60 * 60
+
+
+def maybe_launch_updater() -> None:
+    """Ask the server for a newer synchronizer and self-update silently.
+
+    Runs detached and throttled inside update.ps1 (mutex + 6 h minimum
+    interval), so the user never installs updates by hand. Any failure is
+    logged and synchronization continues with the current version.
+    """
+    if os.name != "nt":
+        return
+    base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+    updater = base / "update.ps1"
+    if not updater.is_file():
+        return
+    try:
+        subprocess.Popen(
+            [
+                "powershell.exe", "-NoProfile", "-WindowStyle", "Hidden",
+                "-ExecutionPolicy", "Bypass", "-File", str(updater),
+            ],
+            creationflags=0x08000000,  # CREATE_NO_WINDOW
+            close_fds=True,
+        )
+    except Exception:
+        logging.exception("No se pudo lanzar la comprobacion de actualizaciones.")
 
 
 DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
@@ -230,7 +260,11 @@ def run(args) -> None:
     base_interval = max(10, min(900, int(args.interval)))
     retry_delay = base_interval
     logging.info("Vigilando %s", cab)
+    last_update_check = None
     while True:
+        if last_update_check is None or time.monotonic() - last_update_check >= UPDATE_CHECK_SECONDS:
+            last_update_check = time.monotonic()
+            maybe_launch_updater()
         snapshot = None
         failed = False
         try:
