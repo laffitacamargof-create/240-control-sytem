@@ -72,10 +72,63 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+
+  // Alta automatica del sincronizador, directa contra Supabase: la licencia
+  // general (token de activacion) autoriza listar cadenas y la transaccion
+  // atomica que crea cadena/negocio/token. Generico y reutilizable para
+  // cualquier alta futura, sin migraciones por usuario.
+  const cleanPath = path.split("?")[0];
+  const isOnboardChains = cleanPath === "/api/desktop/onboard/chains" && method === "GET";
+  const isOnboard = cleanPath === "/api/desktop/onboard" && method === "POST";
+  if (isOnboardChains || isOnboard) {
+    const activation = req.headers.get("X-CS240-Install-Activation") ?? "";
+    if (activation.length < 32) return json({ detail: "Falta la activación de la licencia general." }, 401);
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (!serviceRoleKey || !supabaseUrl) return json({ detail: "El servicio de alta no está configurado." }, 503);
+    let rpcBody: Record<string, unknown> = { p_activation_token: activation };
+    let rpcName = "cs240_desktop_list_chains";
+    if (isOnboard) {
+      let payload: Record<string, unknown>;
+      try { payload = await req.json(); }
+      catch { return json({ detail: "Solicitud de alta no válida." }, 400); }
+      const mode = String(payload?.mode ?? "");
+      if (mode !== "existing" && mode !== "new") return json({ detail: "Modo de alta no válido." }, 400);
+      if (mode === "existing" && !payload?.chain_id) return json({ detail: "Escoge la cadena existente." }, 400);
+      if (mode === "new" && String(payload?.chain_name ?? "").trim().length < 2) return json({ detail: "Escribe el nombre de la cadena nueva." }, 400);
+      rpcName = "cs240_desktop_onboard_license";
+      rpcBody = {
+        p_activation_token: activation,
+        p_mode: mode,
+        p_chain_id: payload?.chain_id ?? null,
+        p_chain_name: String(payload?.chain_name ?? "").trim(),
+        p_business_name: String(payload?.business_name ?? "").trim(),
+        p_business_code: String(payload?.business_code ?? "").trim(),
+        p_label: String(payload?.label ?? "240Sync desktop"),
+      };
+    }
+    try {
+      const rpc = await fetch(supabaseUrl + "/rest/v1/rpc/" + rpcName, {
+        method: "POST",
+        headers: {
+          "apikey": serviceRoleKey,
+          "Authorization": "Bearer " + serviceRoleKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(rpcBody),
+      });
+      if (!rpc.ok) return json({ detail: "No se pudo completar el alta en el servidor." }, 502);
+      const result = await rpc.json();
+      if (result?.error) return json({ detail: "Licencia o activación no válida." }, 403);
+      return json(result, 200);
+    } catch {
+      return json({ detail: "No se pudo conectar con el servicio de alta." }, 502);
+    }
+  }
+
   const hfToken = Deno.env.get("HF_SPACE_TOKEN");
   if (!hfToken) return json({ detail: "Falta configurar el secreto HF_SPACE_TOKEN en Supabase." }, 503);
 
-  const cleanPath = path.split("?")[0];
   const isLogin = ["/api/auth/login","/api/platform/login"].includes(cleanPath) && method === "POST";
   const isInstallerProvisioning = [
     "/api/desktop/provision/chains",
