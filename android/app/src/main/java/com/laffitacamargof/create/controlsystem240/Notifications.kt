@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import org.json.JSONArray
@@ -32,6 +33,8 @@ object BusinessNotifications {
     private const val KEY_FINGERPRINT = "business_fingerprint"
     private const val KEY_ALERT_STATE = "stock_alert_state"
     private const val KEY_REPORT_FINGERPRINT = "general_report_fingerprint"
+    private const val KEY_REPORT_STOCK_STATE = "general_report_stock_state"
+    private const val KEY_NEXT_CHECK = "next_check_ms"
     private const val GATEWAY =
         "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api"
     private const val CHANNEL_UPDATES = "business_updates"
@@ -47,8 +50,18 @@ object BusinessNotifications {
         schedule(context)
     }
 
-    fun schedule(context: Context) {
+    fun clearAuth(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(KEY_AUTH).apply()
+    }
+
+    fun schedule(context: Context, force: Boolean = false) {
         createChannels(context)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val next = prefs.getLong(KEY_NEXT_CHECK, 0L)
+        if (!force && next > now) return
+        prefs.edit().putLong(KEY_NEXT_CHECK, now + CHECK_INTERVAL_MS).apply()
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, NotificationReceiver::class.java)
             .setAction("com.laffitacamargof.create.controlsystem240.CHECK_BUSINESS")
@@ -89,12 +102,15 @@ object BusinessNotifications {
         // Mini informe general calculado en servidor: si cambió algo del
         // negocio, la notificación resume lo sucedido hoy; el detalle se
         // consulta en la app cosa por cosa.
-        fetch(context, "/api/general-report", auth)?.let {
-            processGeneralReport(context, JSONObject(it))
+        val result = fetch(context, "/api/general-report", auth)
+        if (result?.first == 401) {
+            clearAuth(context)
+            return
         }
+        result?.second?.let { processGeneralReport(context, JSONObject(it)) }
     }
 
-    private fun fetch(context: Context, path: String, auth: String): String? {
+    private fun fetch(context: Context, path: String, auth: String): Pair<Int, String?>? {
         return try {
             val encoded = java.net.URLEncoder.encode(path, "UTF-8")
             val conn = URL("$GATEWAY?path=$encoded").openConnection() as HttpURLConnection
@@ -103,8 +119,9 @@ object BusinessNotifications {
             conn.instanceFollowRedirects = false
             conn.setRequestProperty("Authorization", auth)
             conn.setRequestProperty("Origin", "https://laffitacamargof-create.github.io")
-            if (conn.responseCode != 200) return null
-            conn.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+            val status = conn.responseCode
+            if (status != 200) return status to null
+            status to conn.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
         } catch (_: Exception) {
             null // Sin conexión: se reintenta en la próxima comprobación.
         }
@@ -117,12 +134,9 @@ object BusinessNotifications {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previous = prefs.getString(KEY_FINGERPRINT, null)
         prefs.edit().putString(KEY_FINGERPRINT, fingerprint).apply()
-        if (previous != null && previous != fingerprint) {
-            notify(
-                context, CHANNEL_UPDATES, ID_UPDATE,
-                "Negocio actualizado", summary
-            )
-        }
+        // El aviso con mini informe sale de general-report; dashboard solo
+        // deja la foto base para no duplicar notificaciones.
+        @Suppress("UNUSED_VARIABLE") val changed = previous != null && previous != fingerprint
     }
 
     private fun processGeneralReport(context: Context, report: JSONObject) {
@@ -137,57 +151,90 @@ object BusinessNotifications {
         val purchases = today.optJSONObject("purchases") ?: JSONObject()
         val outputs = today.optJSONObject("outputs") ?: JSONObject()
         val inventory = report.optJSONObject("inventory") ?: JSONObject()
-        val mini = listOf(
+        val movements = today.optJSONObject("movements") ?: JSONObject()
+        val movementText = movements.keys().asSequence().mapNotNull { label ->
+            val count = movements.optJSONObject(label)?.optInt("today", 0) ?: 0
+            if (count > 0) "$label $count" else null
+        }.joinToString(", ")
+        val top = detailed.optJSONArray("top")?.optJSONObject(0)
+        val miniLines = mutableListOf(
             "Hoy: ventas ${sales.opt("Documentos")} por ${sales.opt("Importe")} " +
                 "(${detailed.opt("lines")} líneas, ${detailed.opt("units")} uds.)",
             "Compras ${purchases.opt("Documentos")} por ${purchases.opt("Importe")} · " +
                 "Salidas ${outputs.opt("Documentos")} por ${outputs.opt("Valor")}",
-            "Movimientos nuevos ${today.opt("new_movements")} · " +
-                "Existencias ${inventory.opt("units")} uds.",
-            "Stock mínimo ${inventory.opt("low_stock_count")} · " +
-                "Agotados ${inventory.opt("out_of_stock_count")}",
-            "Abre la app para ver el detalle cosa por cosa."
-        ).joinToString("\n")
+            "Movimientos nuevos ${today.opt("new_movements")}" +
+                if (movementText.isBlank()) "" else ": $movementText",
+            "Existencias ${inventory.opt("units")} uds. · " +
+                "Stock mínimo ${inventory.opt("low_stock_count")} · " +
+                "Agotados ${inventory.opt("out_of_stock_count")}"
+        )
+        if (top != null) {
+            miniLines += "Más vendido hoy: ${top.opt("Nombre")} " +
+                "(${top.opt("Cantidad")} uds., ${top.opt("Importe")})"
+        }
+        miniLines += "Abre la app para ver el detalle cosa por cosa."
+        val mini = miniLines.joinToString("\n")
         if (previous != null && previous != fingerprint) {
             notify(context, CHANNEL_UPDATES, ID_UPDATE, "Negocio actualizado · mini informe", mini)
         }
-        // Alertas de existencias también desde el informe del servidor.
-        val low = inventory.optJSONArray("low_stock") ?: JSONArray()
-        val out = inventory.optJSONArray("out_of_stock") ?: JSONArray()
-        if (previous == null && (low.length() > 0 || out.length() > 0)) {
+        // Alertas por transición: avisa la primera foto y cada producto
+        // que entra nuevo en stock mínimo o agotado, sin repetir estados.
+        fun codes(array: JSONArray): Set<String> =
+            (0 until array.length()).mapNotNull {
+                array.optJSONObject(it)?.opt("code")?.toString()
+            }.toSet()
+        val lowCodes = codes(inventory.optJSONArray("low_stock") ?: JSONArray())
+        val outCodes = codes(inventory.optJSONArray("out_of_stock") ?: JSONArray())
+        val previousStockRaw = prefs.getString(KEY_REPORT_STOCK_STATE, null)
+        val previousStock = if (previousStockRaw == null) null else JSONObject(previousStockRaw)
+        fun previousCodes(key: String): Set<String> {
+            val array = previousStock?.optJSONArray(key) ?: return emptySet()
+            return (0 until array.length()).map { array.optString(it) }.toSet()
+        }
+        val newLow = if (previousStock == null) lowCodes else lowCodes - previousCodes("low") - previousCodes("out")
+        val newOut = if (previousStock == null) outCodes else outCodes - previousCodes("out")
+        prefs.edit().putString(
+            KEY_REPORT_STOCK_STATE,
+            JSONObject()
+                .put("low", JSONArray(lowCodes.toList()))
+                .put("out", JSONArray(outCodes.toList()))
+                .toString()
+        ).apply()
+        if (newLow.isNotEmpty() || newOut.isNotEmpty()) {
             notify(
                 context, CHANNEL_STOCK, ID_STOCK, "Alerta de existencias",
-                "Stock mínimo ${inventory.opt("low_stock_count")} · " +
-                    "Agotados ${inventory.opt("out_of_stock_count")}\n" +
+                "Nuevos en stock mínimo ${newLow.size} · Nuevos agotados ${newOut.size}\n" +
+                    "Total stock mínimo ${inventory.opt("low_stock_count")} · " +
+                    "Total agotados ${inventory.opt("out_of_stock_count")}\n" +
                     "Abre la app para ver el detalle cosa por cosa."
             )
         }
     }
 
     private fun processStock(context: Context, rows: JSONArray) {
-        data class Product(val name: String, var stock: Double, val minimum: Double)
-        val grouped = linkedMapOf<String, Product>()
+        // Estado por producto y departamento: un departamento agotado no
+        // queda enmascarado por existencias en otro departamento.
+        val current = linkedMapOf<String, String>()
+        val labels = linkedMapOf<String, String>()
+        fun rank(state: String) = when (state) { "out" -> 2; "low" -> 1; else -> 0 }
         for (i in 0 until rows.length()) {
             val row = rows.optJSONObject(i) ?: continue
             val code = row.optString("code")
             if (code.isBlank()) continue
-            val product = grouped.getOrPut(code) {
-                Product(row.optString("name", code), 0.0, row.optDouble("stock_min", 0.0))
-            }
-            product.stock += row.optDouble("stock", 0.0)
-        }
-        val current = linkedMapOf<String, String>()
-        val out = mutableListOf<String>()
-        val low = mutableListOf<String>()
-        for ((code, product) in grouped) {
+            val stock = row.optDouble("stock", 0.0)
+            val minimum = row.optDouble("stock_min", 0.0)
             val state = when {
-                product.stock <= 0.0 -> "out"
-                product.minimum > 0.0 && product.stock <= product.minimum -> "low"
+                stock <= 0.0 -> "out"
+                minimum > 0.0 && stock <= minimum -> "low"
                 else -> "ok"
             }
-            current[code] = state
-            if (state == "out") out += "${product.name} ($code)"
-            if (state == "low") low += "${product.name} ($code): ${trim(product.stock)} / mínimo ${trim(product.minimum)}"
+            if (rank(state) >= rank(current[code] ?: "ok")) {
+                current[code] = state
+                val department = row.optString("department_name")
+                    .ifBlank { row.optString("department") }
+                labels[code] = row.optString("name", code) + " ($code)" +
+                    if (department.isBlank()) "" else " · $department"
+            }
         }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previousRaw = prefs.getString(KEY_ALERT_STATE, null)
@@ -197,14 +244,13 @@ object BusinessNotifications {
             obj.keys().forEach { previous[it] = obj.optString(it) }
         }
         prefs.edit().putString(KEY_ALERT_STATE, JSONObject(current as Map<*, *>).toString()).apply()
-
-        // Primera foto: resumen inicial. Después, solo cambios de estado
-        // para no repetir el mismo aviso en cada comprobación.
-        val newOut = out.filter { previousRaw == null || previous[it.substringAfterLast('(').trimEnd(')')] != "out" }
-        val newLow = low.filter {
-            val code = it.substringAfterLast('(').substringBefore(')')
-            previousRaw == null || (previous[code] != "low" && previous[code] != "out")
-        }
+        val newOut = current.filter { (code, state) ->
+            state == "out" && (previousRaw == null || previous[code] != "out")
+        }.keys.map { labels[it] ?: it }
+        val newLow = current.filter { (code, state) ->
+            state == "low" && (previousRaw == null ||
+                (previous[code] != "low" && previous[code] != "out"))
+        }.keys.map { labels[it] ?: it }
         if (newOut.isEmpty() && newLow.isEmpty()) return
         val parts = mutableListOf<String>()
         if (newOut.isNotEmpty()) parts += "Agotados (${newOut.size}): ${newOut.take(5).joinToString(", ")}"
@@ -240,6 +286,10 @@ object BusinessNotifications {
     }
 
     private fun notify(context: Context, channel: String, id: Int, title: String, text: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
         createChannels(context)
         val open = PendingIntent.getActivity(
             context, id,
@@ -269,7 +319,7 @@ class NotificationReceiver : BroadcastReceiver() {
         val pending = goAsync()
         thread {
             try {
-                BusinessNotifications.schedule(context)
+                BusinessNotifications.schedule(context, force = true)
                 BusinessNotifications.checkNow(context)
             } finally {
                 pending.finish()

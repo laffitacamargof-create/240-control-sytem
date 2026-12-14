@@ -2,17 +2,17 @@ package com.laffitacamargof.create.controlsystem240
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.print.PrintAttributes
-import android.print.PrintManager
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -22,7 +22,9 @@ import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
@@ -50,6 +52,13 @@ class MainActivity : Activity() {
     private val io = Executors.newCachedThreadPool()
     private var currentInterfaceHash: String = ""
     private var lastUpdateCheckMs: Long = 0L
+    private val updateHandler = Handler(Looper.getMainLooper())
+    private val periodicUpdateCheck = object : Runnable {
+        override fun run() {
+            checkInterfaceUpdate(force = true)
+            updateHandler.postDelayed(this, UPDATE_CHECK_PERIOD_MS)
+        }
+    }
 
     companion object {
         private const val APP_ORIGIN = "https://appassets.androidplatform.net/"
@@ -58,15 +67,30 @@ class MainActivity : Activity() {
         private const val GATEWAY_PREFIX =
             "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api"
         private const val MAX_INTERFACE_BYTES = 4_000_000
-        private const val UPDATE_CHECK_MIN_INTERVAL_MS = 60L * 60L * 1000L
+        private const val UPDATE_CHECK_MIN_INTERVAL_MS = 5L * 60L * 1000L
+        private const val UPDATE_CHECK_PERIOD_MS = 30L * 60L * 1000L
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createWebView()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 240)
+        }
+        BusinessNotifications.schedule(this)
+        loadInterface()
+        checkInterfaceUpdate(force = true)
+        updateHandler.postDelayed(periodicUpdateCheck, UPDATE_CHECK_PERIOD_MS)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebView() {
         webView = WebView(this)
         setContentView(webView)
-
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.databaseEnabled = true
@@ -82,7 +106,6 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         webView.addJavascriptInterface(ApiBridge(), "AndroidApi")
-        webView.addJavascriptInterface(ReportPrintBridge(), "AndroidPrint")
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -117,6 +140,23 @@ class MainActivity : Activity() {
                 }
                 return null
             }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail
+            ): Boolean {
+                // Un fallo del motor WebView no deja la app en blanco:
+                // se recrea la vista y se vuelve a la última interfaz.
+                view.destroy()
+                createWebView()
+                loadInterface()
+                Toast.makeText(
+                    this@MainActivity,
+                    "La vista se recuperó. Se mantiene la última actualización.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return true
+            }
         }
         webView.setDownloadListener { url, _, _, _, _ ->
             try {
@@ -125,16 +165,6 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "No se pudo abrir la descarga.", Toast.LENGTH_LONG).show()
             }
         }
-
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 240)
-        }
-        BusinessNotifications.schedule(this)
-        loadInterface()
-        checkInterfaceUpdate(force = true)
     }
 
     override fun onResume() {
@@ -192,7 +222,12 @@ class MainActivity : Activity() {
                 val html = String(bytes, Charsets.UTF_8)
                 if (!looksLikeInterface(html)) return@execute
                 if (sha256(html) == currentInterfaceHash) return@execute
-                interfaceFile().writeText(html, Charsets.UTF_8)
+                val tmp = File(filesDir, "interface.html.tmp")
+                tmp.writeText(html, Charsets.UTF_8)
+                if (!tmp.renameTo(interfaceFile())) {
+                    interfaceFile().writeText(html, Charsets.UTF_8)
+                    tmp.delete()
+                }
                 runOnUiThread {
                     Toast.makeText(
                         this,
@@ -211,24 +246,49 @@ class MainActivity : Activity() {
      * Puente de acciones: la interfaz pide, el servidor ejecuta y devuelve
      * los datos. Solo se aceptan llamadas a la pasarela oficial.
      */
+    private fun validatedApiPath(method: String, url: String): String {
+        val uri = URI(url)
+        require(uri.scheme == "https") { "Destino no permitido" }
+        require(uri.host == "mpejkdzuofwsbdjitonr.supabase.co") { "Destino no permitido" }
+        require(uri.path == "/functions/v1/cs240-api") { "Destino no permitido" }
+        val query = uri.rawQuery ?: ""
+        val encodedPath = query.split("&").firstOrNull { it.startsWith("path=") }
+            ?.substringAfter("path=") ?: throw IllegalArgumentException("Destino no permitido")
+        val apiPath = URLDecoder.decode(encodedPath, "UTF-8")
+        require(apiPath.startsWith("/api/") || apiPath == "/mcp") { "Destino no permitido" }
+        val verb = method.uppercase()
+        require(verb in setOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")) {
+            "Método no permitido"
+        }
+        if (verb !in setOf("GET", "HEAD")) {
+            // Solo consulta de datos del negocio. Las escrituras permitidas
+            // son cuenta, administrador, conector IA y sincronizador.
+            val denied = listOf(
+                "/api/original/", "/api/products", "/api/sales",
+                "/api/admin/users", "/api/admin/database"
+            )
+            require(denied.none { apiPath == it || apiPath.startsWith(it) }) {
+                "La aplicación es solo de consulta para los datos del negocio"
+            }
+        }
+        return apiPath
+    }
+
     private inner class ApiBridge {
         @JavascriptInterface
         fun request(id: Int, method: String, url: String, headersJson: String, body: String) {
             io.execute {
                 try {
-                    require(url.startsWith(GATEWAY_PREFIX)) { "Destino no permitido" }
+                    val apiPath = validatedApiPath(method, url)
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.requestMethod = method.uppercase()
                     conn.connectTimeout = 20_000
                     conn.readTimeout = 40_000
                     conn.instanceFollowRedirects = false
                     val headers = JSONObject(headersJson.ifBlank { "{}" })
-                    BusinessNotifications.rememberAuth(
-                        this@MainActivity,
-                        headers.optString("Authorization").ifBlank {
-                            headers.optString("authorization")
-                        }
-                    )
+                    val authHeader = headers.optString("Authorization").ifBlank {
+                        headers.optString("authorization")
+                    }
                     val keys = headers.keys()
                     while (keys.hasNext()) {
                         val k = keys.next()
@@ -244,6 +304,11 @@ class MainActivity : Activity() {
                     val respHeaders = JSONObject()
                     conn.headerFields.forEach { (k, v) ->
                         if (k != null && v.isNotEmpty()) respHeaders.put(k, v.joinToString(","))
+                    }
+                    if (apiPath == "/api/auth/logout" || status == 401) {
+                        BusinessNotifications.clearAuth(this@MainActivity)
+                    } else if (status == 200 && !apiPath.startsWith("/api/platform/")) {
+                        BusinessNotifications.rememberAuth(this@MainActivity, authHeader)
                     }
                     BusinessNotifications.processResponse(this@MainActivity, url, status, bytes)
                     val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -327,52 +392,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private inner class ReportPrintBridge {
-        @JavascriptInterface
-        fun printHtml(html: String) {
-            if (html.length > 8_000_000) {
-                runOnUiThread {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "El informe es demasiado grande para imprimir.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-                return
-            }
-            runOnUiThread {
-                val printView = WebView(this@MainActivity)
-                printView.settings.javaScriptEnabled = false
-                printView.settings.domStorageEnabled = false
-                printView.webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView, url: String) {
-                        try {
-                            val manager =
-                                getSystemService(Context.PRINT_SERVICE) as PrintManager
-                            val adapter =
-                                view.createPrintDocumentAdapter("240-Control-System-Informe")
-                            val attributes = PrintAttributes.Builder()
-                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                                .setResolution(
-                                    PrintAttributes.Resolution("pdf", "PDF", 300, 300)
-                                )
-                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                                .build()
-                            manager.print("240 Control System - Informe", adapter, attributes)
-                        } catch (error: Exception) {
-                            Toast.makeText(
-                                this@MainActivity,
-                                "No se pudo abrir la impresión PDF: ${error.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                }
-                printView.loadDataWithBaseURL(APP_ORIGIN, html, "text/html", "UTF-8", null)
-            }
-        }
-    }
-
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         if (this::webView.isInitialized && webView.canGoBack()) webView.goBack()
@@ -380,6 +399,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        updateHandler.removeCallbacks(periodicUpdateCheck)
         if (this::webView.isInitialized) webView.destroy()
         io.shutdownNow()
         super.onDestroy()

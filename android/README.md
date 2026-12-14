@@ -20,3 +20,12 @@ gráficas en Ventas, Ajustes, conector de IA y Ayuda.
 
 
 Notificaciones: la app pide permiso y avisa en el teléfono de cada actualización del negocio, productos en stock mínimo y productos agotados, comprobando el servidor periódicamente con la sesión del usuario.
+
+
+Ciclo de pruebas Android: interfaz dentro del APK y operaciones en servidor;
+solo consulta de datos del negocio (cuenta/administrador/conector/sincronizador
+son administración); autoactualización de interfaz al abrir, al volver y cada
+30 minutos con la app abierta; persistencia de última visualización sin
+conexión; notificaciones de actualización con mini informe general (sin
+sección de reporte general), stock mínimo y agotados por transición. Sin
+opción de descargar PDF.
