@@ -164,3 +164,35 @@ def test_ai_connector_ui_offers_permanent_revokable_option():
     assert 'value="permanent">Sin caducidad (permanente, revocable manualmente)' in html
     assert "permanent:$('cs240AiExpiry').value==='permanent'" in html
     assert "'Sin caducidad'" in html
+
+
+def test_revoke_post_route_and_visible_confirmation(monkeypatch):
+    """Regresión: Revocar no funcionaba en el teléfono.
+
+    La interfaz usa POST .../revoke (DELETE se pierde en algunos
+    clientes/pasarelas móviles), la confirmación no caduca a los 10 s y
+    el resultado se muestra junto a la lista de conexiones.
+    """
+    calls = []
+
+    def fake_rpc(name, payload, session_token):
+        calls.append((name, payload, session_token))
+        return {"success": True}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    result = main.admin_revoke_ai_token_post("grant-1", _owner_request())
+    assert result["success"] is True
+    assert calls == [("cs240_revoke_ai_token", {"p_token_id": "grant-1"}, "owner-session-token")]
+
+    routes = {(route.path, tuple(sorted(route.methods or []))) for route in main.app.routes}
+    assert ("/api/admin/ai-tokens/{token_id}/revoke", ("POST",)) in routes
+    assert ("/api/admin/ai-tokens/{token_id}", ("DELETE",)) in routes
+
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+    assert "admin/ai-tokens/'+encodeURIComponent(id)+'/revoke',{method:'POST'" in html
+    assert "cs240AiRevokeStatus" in html
+    assert "La confirmación no caduca" in html
+    assert "},10000)" not in html.split("data-ai-revoke")[1].split("</script>")[0]
+    assert "Autorización revocada. Esa IA ya no puede consultar el negocio." in html
