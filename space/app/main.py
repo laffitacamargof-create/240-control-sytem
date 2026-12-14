@@ -1,4 +1,4 @@
-import os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re
+import asyncio, os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
@@ -93,7 +93,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @contextmanager
 def db():
-    con = sqlite3.connect(active_db_path())
+    con = sqlite3.connect(active_db_path(), timeout=5)
     con.row_factory = sqlite3.Row
     try:
         yield con
@@ -110,7 +110,7 @@ def control_db():
     cache file. Looking them up through db() made valid sessions vanish
     whenever a request context pointed at a business database."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB_PATH)
+    con = sqlite3.connect(DB_PATH, timeout=5)
     con.row_factory = sqlite3.Row
     try:
         con.execute("""CREATE TABLE IF NOT EXISTS web_sessions(
@@ -164,7 +164,7 @@ def supabase_rpc(function_name: str, payload: dict, session_token: str | None = 
         headers["x-cs240-session"] = session_token
     response = httpx.post(
         f"{SUPABASE_URL}/rest/v1/rpc/{function_name}",
-        headers=headers, json=payload, timeout=45.0
+        headers=headers, json=payload, timeout=20.0
     )
     response.raise_for_status()
     return response.json()
@@ -439,15 +439,6 @@ class PlatformDesktopOnboardIn(BaseModel):
     activation_token: str = Field(min_length=32, max_length=256)
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
-class DesktopOnboardIn(BaseModel):
-    mode: str = Field(min_length=3, max_length=8)
-    chain_id: uuid.UUID | None = None
-    chain_name: str = Field(default="", max_length=120)
-    business_name: str = Field(min_length=2, max_length=120)
-    # El codigo lo genera el servidor si viene vacio: el alta no lo pide.
-    business_code: str = Field(default="", max_length=40)
-    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
-
 class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
@@ -462,10 +453,7 @@ async def require_original_user(request: Request, call_next):
     _REQUEST_DB_PATH.set(None)
     protected = (
         (request.url.path.startswith("/api/") and request.url.path not in {
-            "/api/health", "/api/auth/login", "/api/platform/login",
-            # Alta del sincronizador: la autoriza la licencia general
-            # (token de activacion), sin sesion de plataforma.
-            "/api/desktop/onboard", "/api/desktop/onboard/chains"
+            "/api/health", "/api/auth/login", "/api/platform/login"
         })
     )
     # Browser and mobile clients are read-only for original business data.
@@ -487,7 +475,7 @@ async def require_original_user(request: Request, call_next):
         if not bearer:
             return JSONResponse({"detail":"Se requiere una sesión de administración."}, status_code=401)
         try:
-            platform_access = supabase_rpc("cs240_platform_validate_session", {"p_token": bearer})
+            platform_access = await asyncio.to_thread(supabase_rpc, "cs240_platform_validate_session", {"p_token": bearer})
         except Exception:
             return JSONResponse({"detail":"No se pudo validar la sesión administrativa."}, status_code=503)
         if not platform_access.get("success"):
@@ -508,7 +496,7 @@ async def require_original_user(request: Request, call_next):
         if not activation_token:
             return JSONResponse({"detail":"Falta el comprobante de activación de esta instalación."}, status_code=401)
         try:
-            sync_access = supabase_rpc("cs240_validate_desktop_sync_token", {
+            sync_access = await asyncio.to_thread(supabase_rpc, "cs240_validate_desktop_sync_token", {
                 "p_token": bearer, "p_activation_token": activation_token
             })
         except Exception:
@@ -542,7 +530,7 @@ async def require_original_user(request: Request, call_next):
             recovered_user = None
             if token:
                 try:
-                    context = supabase_rpc("cs240_get_context_settings", {}, token)
+                    context = await asyncio.to_thread(supabase_rpc, "cs240_get_context_settings", {}, token)
                     business_id = str(context.get("business_id") or "")
                     if not context.get("error") and business_id:
                         business_id = str(uuid.UUID(business_id))
@@ -569,7 +557,7 @@ async def require_original_user(request: Request, call_next):
                 if token and (request.url.path == "/mcp" or request.url.path.startswith("/api/v1/")):
                     try:
                         ai_hash = hashlib.sha256(token.encode()).hexdigest()
-                        ai_access = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": ai_hash})
+                        ai_access = await asyncio.to_thread(supabase_rpc, "cs240_validate_ai_token", {"p_token_hash": ai_hash})
                     except Exception:
                         ai_access = {"valid": False}
                     if not ai_access.get("valid"):
@@ -988,61 +976,6 @@ def platform_change_password(payload: PlatformPasswordIn, request: Request):
 def platform_logout(request: Request):
     return _platform_call(request, "cs240_platform_logout")
 
-def _desktop_activation(request: Request) -> str:
-    activation = (
-        request.headers.get("x-cs240-install-activation")
-        or request.headers.get("x-cs240-activation")
-        or ""
-    ).strip()
-    if len(activation) < 32:
-        raise HTTPException(401, "Falta la activación de la licencia general.")
-    return activation
-
-@app.get("/api/desktop/onboard/chains")
-def desktop_onboard_chains(request: Request):
-    """Cadenas existentes para escoger en el alta; autoriza la licencia."""
-    activation = _desktop_activation(request)
-    try:
-        result = supabase_rpc("cs240_desktop_list_chains", {
-            "p_activation_token": activation,
-        })
-    except Exception as exc:
-        raise HTTPException(503, "No se pudo consultar las cadenas.") from exc
-    if result.get("error"):
-        raise HTTPException(403, "Licencia o activación no válida.")
-    return result
-
-@app.post("/api/desktop/onboard")
-def desktop_onboard(payload: DesktopOnboardIn, request: Request):
-    """Crea el negocio en la cadena escogida o nueva y emite su token.
-
-    Solo autoriza la licencia general (token de activacion): no se pide
-    usuario ni contrasena de plataforma, y la cuenta local del equipo
-    nunca llega al servidor.
-    """
-    activation = _desktop_activation(request)
-    if payload.mode not in {"existing", "new"}:
-        raise HTTPException(400, "Modo de alta no válido.")
-    if payload.mode == "existing" and payload.chain_id is None:
-        raise HTTPException(400, "Escoge la cadena existente.")
-    if payload.mode == "new" and len(payload.chain_name.strip()) < 2:
-        raise HTTPException(400, "Escribe el nombre de la cadena nueva.")
-    try:
-        result = supabase_rpc("cs240_desktop_onboard_license", {
-            "p_activation_token": activation,
-            "p_mode": payload.mode,
-            "p_chain_id": str(payload.chain_id) if payload.chain_id else None,
-            "p_chain_name": payload.chain_name.strip(),
-            "p_business_name": payload.business_name.strip(),
-            "p_business_code": payload.business_code.strip(),
-            "p_label": payload.label,
-        })
-    except Exception as exc:
-        raise HTTPException(503, "No se pudo completar el alta en el servidor.") from exc
-    if result.get("error"):
-        raise HTTPException(403, "No se pudo crear el negocio: " + str(result["error"]))
-    return result
-
 @app.post("/api/desktop/sync-token")
 def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
     token = getattr(request.state, "supabase_token", None)
@@ -1330,7 +1263,10 @@ def module_detail(module_id: str):
         module["available_tables"] = []
         module["pending_tables"] = []
         return module
-    available = {t["name"] for t in legacy_tables()}
+    with db() as c:
+        available = {row[0].removeprefix("legacy__") for row in c.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'legacy__%'"
+        )} - {"Usuarios", "Config"}
     module["available_tables"] = [t for t in module["tables"] if t in available]
     module["pending_tables"] = [t for t in module["tables"] if t not in available]
     return module
