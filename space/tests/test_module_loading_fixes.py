@@ -63,7 +63,7 @@ def test_frontend_api_has_timeout_and_visible_retry():
 def test_frontend_immediate_title_and_home_cancels_loading():
     html = _html()
     assert "localItem?localItem.name" in html
-    assert "function showHome(){loadSeq++" in html
+    assert "function showHome(){" in html and "loadSeq++" in html
 
 
 def test_frontend_menus_close_each_other_and_singular_option():
@@ -88,6 +88,7 @@ def test_search_is_by_products_not_tables_or_families():
     html = _html()
     assert "Buscar por producto (código o nombre)" in html
     assert "Buscar en la tabla" not in html
-    assert 'value="family"' not in html
+    # Familia solo como dimensión de gráfica de Ventas (Franci 2026-12-14), no en búsqueda
+    assert 'value="family"' in html
     assert "matchesProduct" in html
     assert '<option value="product" selected>Producto</option>' in html

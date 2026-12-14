@@ -47,7 +47,7 @@ def test_onboard_creates_business_in_new_chain_without_platform_session(monkeypa
     assert payload["p_activation_token"] == ACTIVATION
     assert payload["p_business_code"] == ""
     # La cuenta local nunca llega al servidor.
-    assert not any("local" in key or "password" in key for key in payload)
+    assert not any("local" in key for key in payload)  # la cuenta local nunca llega; la contraseña de cadena sí
 
 
 def test_onboard_existing_chain_requires_chain_id(monkeypatch):

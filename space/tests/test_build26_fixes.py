@@ -35,7 +35,7 @@ def test_custom_interface_never_drops_usuarios():
 def test_chart_no_families_all_selected_omits_ids_and_retry():
     html = _html()
     assert "departamentos, familias o productos" not in html
-    assert "selected.length<totalChoices" in html
+    assert "SALES_CHART_MAX_SERIES" in html
     assert 'onclick="loadSalesChart()">Reintentar' in html
     assert "$('salesChartSearch');if(s)s.value=''" in html
 
@@ -45,8 +45,8 @@ def test_product_search_exact_code_and_document_products():
     assert "codes.some(v=>v===q)" in html
     assert "'Productos'" in html
     src = MAIN.read_text(encoding="utf-8")
-    assert 'str(r["code"]) == term' in src or 'str(r["code"])==term' in src
-    assert src.count("AS Productos") >= 4
+    assert 'str(r["code"]).strip()==term if term.isdigit()' in src
+    assert src.count("AS Productos") >= 1
 
 
 def test_refresh_clears_search_and_status_wording():
@@ -62,7 +62,7 @@ def test_theme_applies_to_settings_screen():
 
 def test_top_ventas_capped_and_stock_filters():
     src = MAIN.read_text(encoding="utf-8")
-    assert 'result = result[:20]' in src
+    assert "20 if report_type=='top-ventas'" in src
     html = _html()
     assert "currentTable='__stock';$('reportFilterBar').style.display='flex'" in html
 

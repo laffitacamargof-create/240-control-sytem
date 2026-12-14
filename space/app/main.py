@@ -626,6 +626,9 @@ async def require_original_user(request: Request, call_next):
                         "selected_business_id": ai_access.get("business_id")
                     }
                     request.state.supabase_token = None
+                    # ContextVar must be set in this request context, not only
+                    # inside the worker thread that loads the business DB.
+                    _REQUEST_DB_PATH.set(DATA_DIR / "businesses" / str(ai_access["business_id"]) / "controlsystem240.sqlite3")
                     await asyncio.to_thread(_ensure_business_db_loaded, str(ai_access["business_id"]))
                 else:
                     return JSONResponse({"detail":"Sesión no válida o expirada."}, status_code=401)
