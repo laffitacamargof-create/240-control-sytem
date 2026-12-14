@@ -96,7 +96,7 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
              CROSS JOIN legacy__Departamentos d
              LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
              LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
-             ORDER BY d.IdDpto,p.Codigo'''
+             ORDER BY CAST(d.IdDpto AS INTEGER),CAST(p.Codigo AS INTEGER)'''
     for row in c.execute(sql):
         product_code = int(_num(row["Codigo"]))
         dept_id = int(_num(row["IdDpto"]))
@@ -114,8 +114,8 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
             "department_id":dept_id, "department":row["Departamento"],
             "code":product_code, "name":row["Nombre"], "unit_id":row["UM"],
             "unit":row["Unidad"], "family_id":row["IdFamilia"], "family":row["Familia"],
-            "stock":saldo, "stock_min":_num(row["StockMin"]), "active":active,
-            "unit_cost":cost, "stock_value":saldo*cost,
+            "stock":round(saldo,4), "stock_min":_num(row["StockMin"]), "active":active,
+            "unit_cost":round(cost,4), "stock_value":round(saldo*cost,2),
         })
     return result
 
@@ -131,12 +131,12 @@ def list_original_products(c) -> list[dict[str, Any]]:
       FROM legacy__Productos p
       LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
       LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
-      ORDER BY p.Codigo'''):
+      ORDER BY CAST(p.Codigo AS INTEGER)'''):
         code=int(_num(r["Codigo"]))
         item=dict(r)  # retain every field present in the original Access Productos table
         item.update({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
                      "family_id":r["IdFamilia"],"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
                      "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
-                     "stock_total":stock_by_code.get(code,0.0)})
+                     "stock_total":round(stock_by_code.get(code,0.0),4)})
         rows.append(item)
     return rows

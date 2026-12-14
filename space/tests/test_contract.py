@@ -24,6 +24,7 @@ def test_health_and_dashboard(tmp_path, monkeypatch):
 def test_web_business_api_rejects_business_data_writes(tmp_path, monkeypatch):
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "readonly.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         assert client.get("/api/products").status_code == 200
         assert client.get("/api/sales").status_code == 200

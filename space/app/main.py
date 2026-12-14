@@ -88,6 +88,26 @@ def db():
     finally:
         con.close()
 
+@contextmanager
+def control_db():
+    """Web sessions live in the control database, never in a per-business
+    cache file. Looking them up through db() made valid sessions vanish
+    whenever a request context pointed at a business database."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    try:
+        con.execute("""CREATE TABLE IF NOT EXISTS web_sessions(
+          token_hash TEXT PRIMARY KEY, user_id TEXT, username TEXT, admin INTEGER,
+          expires_at TEXT, supabase_token TEXT, selected_business_id TEXT)""")
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
 def init_db():
     with db() as c:
         c.executescript("""
@@ -467,6 +487,8 @@ def ensure_business_database_loaded(business_id: str, session_token: str | None 
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
+    # Never inherit a business database chosen by an earlier request.
+    _REQUEST_DB_PATH.set(None)
     path = request.url.path
     # Business records are immutable through the web, REST, MCP and AI APIs.
     # Only a complete data.CAB replacement by the business-scoped desktop
@@ -694,7 +716,7 @@ def login(credentials: LoginIn):
     user = result["user"]
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
-    with db() as c:
+    with control_db() as c:
         c.execute("INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id) VALUES(?,?,?,?,?,?,NULL)",
                   (token_hash, str(user["id"]), user["username"], int(bool(user["admin"])), expires, token))
     try:
@@ -734,12 +756,8 @@ def select_business(payload: SelectBusinessIn, request: Request):
     if not selected.get("success"):
         raise HTTPException(403, "El negocio no pertenece a esta cuenta o está inactivo.")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    with db() as connection:
-        connection.execute(
-            "UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?",
-            (payload.business_id, token_hash)
-        )
-
+    with control_db() as c:
+        c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
     business_id = str(uuid.UUID(str(payload.business_id)))
     db_path = DATA_DIR / "businesses" / business_id / "controlsystem240.sqlite3"
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1926,7 +1944,9 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             item=dict(row)
             if year is not None and str(item.get("Fecha",""))[:4] != str(year): continue
             if month is not None and int(str(item.get("Fecha",""))[5:7] or 0) != month: continue
-            item["TOTAL"]=float(item["Importe"] or 0)-float(item["Extracciones"] or 0)
+            item["Importe"]=round(float(item["Importe"] or 0),2)
+            item["Extracciones"]=round(float(item["Extracciones"] or 0),2)
+            item["TOTAL"]=round(item["Importe"]-item["Extracciones"],2)
             result.append(item)
         return result
 
@@ -1940,7 +1960,9 @@ def original_sale_detail(sale_id: int):
           FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r
           ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
           WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
-        extractions=c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
+        extractions=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone():
+            extractions=c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
         return {"header":dict(header),"items":[dict(x) for x in items],"extractions":[dict(x) for x in extractions]}
 
 @app.post("/api/original/sales", status_code=201)
@@ -2445,7 +2467,6 @@ def api_v1_catalog(request: Request):
                     "ventas-periodo-detallado", "salidas-periodo"]
     }
 
-@app.get("/api/v1/reports/{report_type}")
 def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
                          code: int | None = None, offset: int = 0, limit: int = 100,
@@ -2469,6 +2490,13 @@ def _original_report_page(report_type: str, year: int | None = None,
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
+        if date_from or date_to:
+            def _in_range(row):
+                raw=str(row.get("Fecha") or row.get("Periodo") or row.get("date") or "")[:10]
+                if len(raw)==7: raw+="-01"
+                if len(raw)<10: return True
+                return (not date_from or raw>=date_from) and (not date_to or raw<=date_to)
+            result=[row for row in result if _in_range(row)]
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
     return {
@@ -2476,6 +2504,19 @@ def _original_report_page(report_type: str, year: int | None = None,
         "limit": safe_limit, "has_more": safe_offset + len(page) < total
     }
 
+@app.get("/api/original/reports/{report_type}/page")
+def session_report_page(report_type: str, year: int | None = None,
+                        month: int | None = None, department_id: int | None = None,
+                        code: int | None = None, offset: int = 0, limit: int = 100,
+                        date_from: str | None = None, date_to: str | None = None):
+    """Paginated report for the signed-in web session. The UI must not use
+    the /api/v1 AI-token namespace: a user session is not an AI token, and
+    routing reports there produced 'Sesión o autorización de IA no válida'
+    whenever the session cache had to be recovered."""
+    return _original_report_page(report_type, year, month, department_id, code,
+                                 offset, limit, date_from, date_to)
+
+@app.get("/api/v1/reports/{report_type}")
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
                   code: int | None = None, offset: int = 0, limit: int = 100,
