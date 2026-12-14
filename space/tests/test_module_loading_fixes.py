@@ -72,15 +72,16 @@ def test_frontend_menus_close_each_other_and_singular_option():
     assert "' opción'" in html and "' opciones'" in html
 
 
-def test_settings_screen_has_no_admin_or_editing_controls():
+def test_settings_screen_has_admin_and_no_business_editing_controls():
     html = _html()
     settings = html.split('id="settingsScreen"', 1)[1].split("</section>\n<nav", 1)[0]
-    # The read-only AI connector belongs in Settings (Franci, 2026-12-14);
-    # sync/admin/editing controls must stay out of the consultation UI.
+    # Franci (2026-12-14): account administration, administrator console and
+    # desktop synchronizer belong in Settings; business data stays read-only.
     assert "Abrir conector de IA" in settings
-    for label in ("Configurar sincronización",
-                  "Abrir administrador", "Restablecer configuración",
-                  "Administración de cuentas"):
+    assert "Abrir administrador" in settings
+    assert "sincronizador" in settings.lower()
+    for label in ("Configurar sincronización", "Restablecer configuración",
+                  "Borrar caja", "Importar clasificador"):
         assert label not in settings
 
 

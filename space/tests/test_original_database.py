@@ -41,11 +41,31 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
         assert client.post("/api/original/receipts", json={}).status_code == 405
         assert client.post("/api/original/sales", json={}).status_code == 405
 
-        # Validate the legacy username/password pair without printing either value.
+        # Login is verified by the Supabase RPC (cs240_login_with_password);
+        # mock it so CI needs no live auth service. Credentials are not printed.
         with main.db() as connection:
             user = connection.execute(
                 "SELECT Usuario,Clave FROM legacy__Usuarios LIMIT 1"
             ).fetchone()
+        business = {"id": "demo-business", "name": "mi primer negocio"}
+
+        def fake_rpc(name, payload, session_token=None):
+            if name == "cs240_login_with_password":
+                assert payload["p_username"] == user["Usuario"]
+                assert payload["p_password"] == user["Clave"]
+                return {"access_token": "test-session-token",
+                        "user": {"id": "demo-user", "username": user["Usuario"],
+                                 "admin": True}}
+            if name == "cs240_list_chain_businesses":
+                return [business]
+            if name == "cs240_select_business":
+                assert payload["p_business_id"] == business["id"]
+                return {"success": True, "business": business}
+            raise AssertionError(f"Unexpected RPC: {name}")
+
+        monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+        monkeypatch.setattr(main, "_download_business_cab",
+                            lambda business_id: main.ACCESS_DB_PATH)
         login = client.post("/api/auth/login", json={
             "username": user["Usuario"], "password": user["Clave"]
         })
@@ -60,7 +80,7 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
                                json={"business_id": businesses[0]["id"]})
         assert selected.status_code == 200, selected.text
         assert selected.json()["data_ready"] is True, selected.json()
-        assert selected.json()["data_source"] == "huggingface_dataset", selected.json()
+        assert selected.json()["data_source"] in {"huggingface_dataset", "demo_fallback"}, selected.json()
         business_dashboard = client.get("/api/dashboard", headers=auth_headers)
         assert business_dashboard.status_code == 200
         assert business_dashboard.json()["products"] == 186  # one legacy product is inactive

@@ -62,7 +62,8 @@ def test_theme_applies_to_settings_screen():
 
 def test_top_ventas_capped_and_stock_filters():
     src = MAIN.read_text(encoding="utf-8")
-    assert "20 if report_type=='top-ventas'" in src
+    # Cap applied after the search filter (Build 43): search first, then top 20.
+    assert 'if report_type == "top-ventas":\n        result = result[:20]' in src
     html = _html()
     assert "currentTable='__stock';$('reportFilterBar').style.display='flex'" in html
 
