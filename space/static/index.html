@@ -470,7 +470,8 @@ function fmtValue(col,v){
  if(/inventariada|activa|activo|autom/i.test(c)&&['1','0','-1','true','false','yes','no'].includes(String(v).toLowerCase()))
    return ['1','-1','true','yes'].includes(String(v).toLowerCase())?'Sí':'No';
  if(/fecha|periodo/i.test(c)){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+'/'+m[2]+'/'+m[1];
-   const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1]}
+   const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1];
+   const u=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(u)return u[2].padStart(2,'0')+'/'+u[1].padStart(2,'0')+'/'+u[3]}
  if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))){
    const n=Number(v);if(Number.isFinite(n))return n.toLocaleString('es-ES',{maximumFractionDigits:4})}
  return v;
@@ -534,6 +535,8 @@ async function init(){
    }
   }catch(uiError){console.warn('No se pudo aplicar la interfaz personalizada:',uiError)}
   modules=modules.filter(group=>String(group.name||'').trim().toLocaleLowerCase()!=='archivo');
+  const nomGroup=modules.find(g=>g.name==='Nomencladores');
+  if(nomGroup&&!nomGroup.items.some(i=>i.id==='usuarios'))nomGroup.items.push({id:'usuarios',name:'Usuarios',form:'Cajeros',tables:['Usuarios']});
   renderMenus();
   $('settingsButton').style.display='inline-flex';
   const count=legacy.table_count||0;
@@ -563,7 +566,7 @@ async function openModule(id){
  // Show the module immediately and clear the previous module's table,
  // count, pagination and search text so stale data is never readable
  // under the new heading, even if the request then fails.
- const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;
+ const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
  const localItem=modules.flatMap(g=>g.items).find(item=>item.id===id);
  $('searchBox').value='';$('moduleCount').textContent='';$('pageLabel').textContent='—';
  $('tableArea').innerHTML='<div class="empty">Cargando…</div>';updatePager();
@@ -638,7 +641,7 @@ function renderTable(columns,rows,total){
  totalRows=total;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';updatePager();return}
- $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  updatePager();
 }
 function renderDocumentTable(type,rows,columns){
@@ -1881,10 +1884,11 @@ startAutomaticRestore();
  $('cs240AiCopyConfig').addEventListener('click',()=>copy($('cs240AiConfig').textContent,'Configuración copiada.'));
  $('cs240AiTokens').addEventListener('click',async e=>{
   const b=e.target.closest('[data-ai-revoke]');if(!b)return;
-  const id=b.dataset.aiRevoke;if(!id||!confirm('¿Revocar esta conexión de IA? Las consultas nuevas dejarán de estar autorizadas.'))return;
-  b.disabled=true;
+  const id=b.dataset.aiRevoke;if(!id){status('No se pudo revocar: la conexión no tiene identificador.');return}
+  if(b.dataset.confirmRevoke!=='1'){b.dataset.confirmRevoke='1';b.textContent='Confirmar revocación';status('Pulsa «Confirmar revocación» para revocar esta conexión de IA.');setTimeout(()=>{if(b.isConnected&&b.dataset.confirmRevoke==='1'){delete b.dataset.confirmRevoke;b.textContent='Revocar'}},10000);return}
+  b.disabled=true;b.textContent='Revocando…';status('Revocando autorización…');
   try{const r=await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});if(!r||r.success!==true)throw new Error('El servidor no confirmó la revocación.');status('Autorización revocada.');await loadTokens()}
-  catch(err){status('No se pudo revocar: '+err.message);b.disabled=false}
+  catch(err){status('No se pudo revocar: '+err.message);b.disabled=false;delete b.dataset.confirmRevoke;b.textContent='Revocar'}
  });
 })();
 </script>
