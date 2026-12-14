@@ -82,6 +82,7 @@ class Onboarding:
         self.chain_choice = tk.StringVar()
         self.chain_id = tk.StringVar()
         self.chain_name = tk.StringVar()
+        self.chain_password = tk.StringVar()
         self.status = tk.StringVar(value="")
         self.step = 0
         self._build()
@@ -195,6 +196,10 @@ class Onboarding:
         box2.pack(fill="x", padx=(22, 0))
         self.chain_name_entry = self._entry(
             box2, "Nombre de la nueva cadena", self.chain_name, 0)
+        self._entry(frame, "Contraseña de la cadena", self.chain_password, 0, secret=True)
+        ttk.Label(frame, text="Rama del sistema: nombre y contraseña de la cadena. "
+                  "Si escoges una existente, escribe su contraseña; si la creas, "
+                  "esta será su contraseña de acceso.", wraplength=620).pack(anchor="w", pady=6)
         return frame
 
     def _mode(self):
@@ -321,6 +326,7 @@ class Onboarding:
         chain_id = self.chain_id.get().strip()
         chain_name = self.chain_name.get().strip()
         chain_summary = self.chain_choice.get().strip()
+        chain_password = self.chain_password.get()
         activation = self.activation_token
         try:
             if not activation:
@@ -330,6 +336,8 @@ class Onboarding:
                 return
             if mode == "new" and len(chain_name) < 2:
                 raise RuntimeError("Escribe el nombre de la cadena nueva.")
+            if len(chain_password) < 8:
+                raise RuntimeError("La contraseña de la cadena debe tener al menos 8 caracteres.")
             if mode == "existing" and not chain_id:
                 raise RuntimeError("Escoge tu cadena de la lista o crea una nueva.")
         except Exception as exc:
@@ -358,6 +366,7 @@ class Onboarding:
                     "business_name": business_name,
                     "business_code": "",
                     "label": "240Sync " + business_name,
+                    "chain_password": chain_password,
                 })
                 if result.get("error") or not result.get("business_id") or not result.get("sync_token"):
                     raise RuntimeError("El servidor no confirmó el alta completa.")
@@ -380,6 +389,7 @@ class Onboarding:
 
                 def done():
                     self.license.set("")
+                    self.chain_password.set("")
                     self.local_password.set("")
                     self.local_confirm.set("")
                     self.completed = True
