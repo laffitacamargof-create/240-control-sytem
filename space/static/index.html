@@ -306,6 +306,14 @@ tr:hover td{background:#f1f6ff}
 </style><style>
 .account-label{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0}.account-label .user{margin-left:0}.account-lock{width:17px;height:17px;object-fit:contain;flex:none;display:block}.settings-launch{margin-left:0}.home-launch{display:none;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #ffffff55;border-radius:9px;background:#ffffff18;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap}.home-launch:hover{background:#ffffff30}
 @media(max-width:760px){.account-label .user{display:none}.account-lock{width:18px;height:18px}.home-launch{padding:8px 10px}}
+@media(max-width:760px){table{white-space:normal}td{max-width:220px;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}th{white-space:normal;overflow-wrap:anywhere}.sales-chart-choice{background:var(--surface,#fff)!important;color:inherit}}
+:root[data-theme="dark"] .settings-section-title h2,:root[data-theme="midnight"] .settings-section-title h2,:root[data-theme="aurora"] .settings-section-title h2{color:#e8f3ff}
+:root[data-theme="dark"] .settings-fields>label,:root[data-theme="midnight"] .settings-fields>label,:root[data-theme="aurora"] .settings-fields>label{color:#c4d2e4}
+:root[data-theme="dark"] .settings-section-title p,:root[data-theme="midnight"] .settings-section-title p,:root[data-theme="aurora"] .settings-section-title p,:root[data-theme="dark"] .settings-note,:root[data-theme="midnight"] .settings-note,:root[data-theme="aurora"] .settings-note{color:#a8bad0}
+:root[data-theme="dark"] .settings-action-row strong,:root[data-theme="midnight"] .settings-action-row strong,:root[data-theme="aurora"] .settings-action-row strong{color:#e8f3ff}
+:root[data-theme="dark"] .settings-action-row p,:root[data-theme="midnight"] .settings-action-row p,:root[data-theme="aurora"] .settings-action-row p{color:#a8bad0}
+:root[data-theme="aurora"] .settings-screen{background:#17152d;color:#eeeafd}:root[data-theme="aurora"] .settings-section{background:#211e3a;color:#eeeafd;border-color:#45405f}
+:root[data-theme="forest"] .settings-screen{background:#edf3ee;color:#20382e}:root[data-theme="forest"] .settings-section{background:#fff;color:#20382e;border-color:#dce6dc}
 </style>
 </head>
 <body><div class="app">
@@ -484,7 +492,7 @@ function fmtValue(col,v){
    const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1];
    const u=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(u)return u[2].padStart(2,'0')+'/'+u[1].padStart(2,'0')+'/'+(u[3].length===2?'20'+u[3]:u[3])}
  if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))){
-   const n=Number(v);if(Number.isFinite(n))return n.toLocaleString('es-ES',{maximumFractionDigits:4})}
+   const n=Number(v);if(Number.isFinite(n))return (n===0?0:n).toLocaleString('es-ES',{maximumFractionDigits:4})}
  return v;
 }
 function updatePager(){
@@ -570,6 +578,21 @@ function applyReportFilters(){
  offset=0;loadTable();
 }
 function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';$('searchBox').value='';$('moduleInfo').textContent='Filtros limpiados: se muestran todos los registros.';offset=0;loadTable()}
+function helpHtml(){return `<div class="empty" style="text-align:left;line-height:1.65">
+    <h2 style="margin:0 0 8px">Ayuda · Guía de uso de 240 Control System</h2>
+    <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros de ventas. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
+    <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. La sesión se mantiene aunque recargues la página. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
+    <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Inicio</strong> para volver al panel y <strong>Actualizar</strong> para recargar los datos.</p>
+    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
+    <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
+    <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
+    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro y con <strong>Descargar PDF</strong> guardas el informe de la gráfica generada.</p>
+    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por cantidad) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos.</p>
+    <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
+    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>Administrador de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
+    <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
+    </div>`}
 async function openModule(id){
  retryAction=()=>openModule(id);
  document.querySelectorAll('details[open]').forEach(reader=>{reader.open=false});
@@ -631,11 +654,17 @@ async function openModule(id){
     $('reportFrom').value=reportFilters.date_from||'';
     $('reportTo').value=reportFilters.date_to||'';
     $('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access. Los filtros se aplican sobre el conjunto completo de datos.';loadTable();
+  }else if(id==='sobre'){
+    currentTable='__help';
+    $('moduleInfo').textContent='Ayuda: todo lo que se puede hacer en 240 Control System (solo consulta). Busca en esta guía con el buscador superior.';
+    $('tableArea').innerHTML=helpHtml();
+    $('moduleCount').textContent='';
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
   }else if(id==='sobre'){
     $('moduleInfo').textContent='Ayuda: todo lo que se puede hacer en 240 Control System (solo consulta).';
-    $('tableArea').innerHTML=`<div class="empty" style="text-align:left;line-height:1.65">
+    $('tableArea').innerHTML=helpHtml();
+    if(false)$('tableArea').innerHTML=`<div class="empty" style="text-align:left;line-height:1.65">
     <h2 style="margin:0 0 8px">Ayuda · Guía de uso de 240 Control System</h2>
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. La sesión se mantiene aunque recargues la página. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
@@ -662,17 +691,17 @@ async function openModule(id){
   $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Se reintentará automáticamente. <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Inicio</button></div>';
  }
 }
-const COLUMN_LABELS={IdVenta:'Venta',IdRecepcion:'Recepción',IdSalida:'Salida',IdMerma:'Merma',IdTransferencia:'Transferencia',IdCuentaCasa:'Cuenta casa',IdMermaCT:'Merma CT',IdEH:'Elaboración',IdCartaTecnica:'Carta técnica',IdDepartamento:'Departamento',DepartamentoNombre:'Departamento',OrigenNombre:'Origen',DestinoNombre:'Destino',Lineas:'Líneas',TOTAL:'Total',Codigo:'Código',PVenta:'Precio',PCosto:'Costo',DATE:'Fecha',DOCUMENT:'Documento',TYPE:'Tipo',QUANTITY:'Cantidad',UNIT_COST:'Costo unitario',BALANCE:'Saldo',department_id:'Departamento',department:'Departamento',code:'Código',name:'Producto',stock:'Existencia',unit_cost:'Costo',stock_value:'Valor',PrecioPromedio:'Precio promedio',PrecioMaximo:'Precio máximo'};
+const COLUMN_LABELS={IdVenta:'Venta',IdRecepcion:'Recepción',IdSalida:'Salida',IdMerma:'Merma',IdTransferencia:'Transferencia',IdCuentaCasa:'Cuenta casa',IdMermaCT:'Merma CT',IdEH:'Elaboración',IdCartaTecnica:'Carta técnica',IdDepartamento:'Departamento',DepartamentoNombre:'Departamento',OrigenNombre:'Origen',DestinoNombre:'Destino',Lineas:'Líneas',TOTAL:'Total',Codigo:'Código',PVenta:'Precio',PCosto:'Costo',DATE:'Fecha',DOCUMENT:'Documento',TYPE:'Tipo',QUANTITY:'Cantidad',UNIT_COST:'Costo unitario',BALANCE:'Saldo',department_id:'Departamento',department:'Departamento',code:'Código',name:'Producto',stock:'Existencia',unit_cost:'Costo',stock_value:'Valor',PrecioPromedio:'Precio promedio',PrecioMaximo:'Precio máximo',CodigosProducto:'Códigos de producto',IdCartaTecnica:'Carta técnica',Familia:'Familia',Cantidad:'Cantidad',Importe:'Importe',Precio:'Precio',Ventas:'Ventas',Periodo:'Período',Documentos:'Documentos',Extracciones:'Extracciones',Unidades:'Unidades',Valor:'Valor'};
 function columnLabel(c){return COLUMN_LABELS[c]||c}
 function renderTable(columns,rows,total){
- totalRows=total;$('moduleCount').textContent=totalRows+' registros';
+ totalRows=total;$('moduleCount').textContent=totalRows+(totalRows===1?' registro':' registros');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';updatePager();return}
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  updatePager();
 }
 function renderDocumentTable(type,rows,columns){
- totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+(totalRows===1?' registro':' registros');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';updatePager();return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
@@ -682,7 +711,7 @@ function renderDocumentTable(type,rows,columns){
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 function renderRecipeTable(rows){
- totalRows=rows.length;$('moduleCount').textContent=totalRows+' cartas técnicas';
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+(totalRows===1?' carta técnica':' cartas técnicas');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';updatePager();return}
@@ -722,7 +751,7 @@ async function deleteRecipe(id){
  catch(e){$('moduleInfo').textContent='No se pudo eliminar: '+e.message}
 }
 function renderMasterTable(type,rows){
- totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+(totalRows===1?' registro':' registros');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const idField={departamentos:'IdDpto',familias:'IdFamilia',unidades:'IdUM','razones-gastos':'IdRazon','red-cajas':'IdCaja'}[type];
  const page=rows.slice(offset,offset+pageSize);
@@ -800,7 +829,7 @@ async function openPosReturn(id){
  }catch(e){$('moduleInfo').textContent='No se pudo abrir la devolución: '+e.message}
 }
 function renderProductTable(rows){
- totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
+ totalRows=rows.length;$('moduleCount').textContent=totalRows+(totalRows===1?' registro':' registros');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay productos.</div>';updatePager();return}
@@ -831,6 +860,7 @@ async function deleteProduct(code){
 }
 async function loadTable(){
  if(!currentModule)return;
+ if(currentTable==='__help'){const q=($('searchBox').value||'').trim().toLocaleLowerCase();const area=$('tableArea');if(!area.querySelector('h2'))area.innerHTML=helpHtml();area.querySelectorAll('h3,p').forEach(el=>{el.style.display=(!q||el.textContent.toLocaleLowerCase().includes(q))?'':'none'});$('moduleCount').textContent=q?'Guía filtrada por «'+q+'»':'';return}
  const seq=++loadSeq;
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
  try{
@@ -900,7 +930,7 @@ async function loadTable(){
     const rows=result.rows||[];
     const mapped=rows.map(r=>{
       const x={...r};
-      if(type==='ipv'||type==='stock-productos'||type==='existencias'){x['Departamento']=r.department;x['Código']=r.code;x['Producto']=r.name;x['Existencia']=r.stock;x['Costo']=r.unit_cost;x['Valor']=r.stock_value;delete x.department;delete x.code;delete x.name;delete x.stock;delete x.unit_cost;delete x.stock_value}
+      if(type==='ipv'||type==='stock-productos'||type==='existencias'){return {'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value,'Activo':r.active?'Sí':'No'}}
       return x;
     });
     renderTable(Object.keys(mapped[0]||{'Información':'Sin datos'}),mapped,result.total??mapped.length);return;
@@ -931,6 +961,8 @@ async function loadTable(){
   if(['__salidas','__mermas','__transferencias'].includes(currentTable)){
     const type=currentTable.slice(2);
     let rows=await api('original/stock-docs/'+type+'?limit=500');
+    const posted=rows.filter(r=>['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase())).length;
+    if(posted!==rows.length)$('moduleInfo').textContent='Documentos: '+rows.length+' en total, '+posted+' inventariados. Los no inventariados se muestran aquí pero no entran en los reportes por período.';
     if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const cols=type==='transferencias'?['IdTransferencia','Fecha','OrigenNombre','DestinoNombre','Lineas','Inventariada']:
       type==='salidas'?['IdSalida','Fecha','DepartamentoNombre','Cliente','Lineas','Inventariada']:
