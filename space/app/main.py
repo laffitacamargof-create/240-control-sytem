@@ -104,6 +104,26 @@ def db():
     finally:
         con.close()
 
+@contextmanager
+def control_db():
+    """Web sessions live in the control database, never in a per-business
+    cache file. Looking them up through db() made valid sessions vanish
+    whenever a request context pointed at a business database."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    try:
+        con.execute("""CREATE TABLE IF NOT EXISTS web_sessions(
+          token_hash TEXT PRIMARY KEY, user_id TEXT, username TEXT, admin INTEGER,
+          expires_at TEXT, supabase_token TEXT, selected_business_id TEXT)""")
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
 def init_db():
     with db() as c:
         c.executescript("""
@@ -429,6 +449,8 @@ class PlatformBusinessCreateIn(BaseModel):
 
 @app.middleware("http")
 async def require_original_user(request: Request, call_next):
+    # Never inherit a business database chosen by an earlier request.
+    _REQUEST_DB_PATH.set(None)
     protected = (
         (request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/auth/login", "/api/platform/login"
@@ -494,7 +516,7 @@ async def require_original_user(request: Request, call_next):
         token_hash = hashlib.sha256(token.encode()).hexdigest() if token else ""
         user = None
         if token_hash:
-            with db() as c:
+            with control_db() as c:
                 user = c.execute(
                     "SELECT user_id,username,admin,expires_at,supabase_token,selected_business_id FROM web_sessions WHERE token_hash=?",
                     (token_hash,)
@@ -516,11 +538,11 @@ async def require_original_user(request: Request, call_next):
                             "user_id": "supabase:" + token_hash[:16],
                             "username": "Cuenta de negocio",
                             "admin": int(bool(context.get("can_manage_business"))),
-                            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat(),
                             "supabase_token": token,
                             "selected_business_id": business_id
                         }
-                        with db() as c:
+                        with control_db() as c:
                             c.execute(
                                 "INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id) VALUES(?,?,?,?,?,?,?)",
                                 (token_hash, recovered_user["user_id"], recovered_user["username"],
@@ -589,7 +611,7 @@ def login(credentials: LoginIn):
     user = result["user"]
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
-    with db() as c:
+    with control_db() as c:
         c.execute("INSERT OR REPLACE INTO web_sessions(token_hash,user_id,username,admin,expires_at,supabase_token,selected_business_id) VALUES(?,?,?,?,?,?,NULL)",
                   (token_hash, str(user["id"]), user["username"], int(bool(user["admin"])), expires, token))
     try:
@@ -629,7 +651,7 @@ def select_business(payload: SelectBusinessIn, request: Request):
     if not selected.get("success"):
         raise HTTPException(403, "El negocio no pertenece a esta cuenta o está inactivo.")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    with db() as c:
+    with control_db() as c:
         c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
     db_path = DATA_DIR / "businesses" / payload.business_id / "controlsystem240.sqlite3"
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1709,6 +1731,25 @@ def original_recipe_docs(doc_type: str, limit: int = 100):
           ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         return [dict(x) for x in rows]
 
+@app.get("/api/original/recipe-docs/{doc_type}/{doc_id}")
+def original_recipe_doc_detail(doc_type: str, doc_id: int):
+    config={"cuentas-casa":("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle"),
+            "mermas-ct":("MermasCT","IdMermaCT","MermasCT_Detalle")}
+    if doc_type not in config:
+        raise HTTPException(404,"Tipo de documento no encontrado.")
+    table,id_col,detail_table=config[doc_type]
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+            raise HTTPException(404,"Documento no encontrado.")
+        header=c.execute(f"SELECT h.*,d.Departamento AS DepartamentoNombre FROM legacy__{table} h LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT) WHERE CAST(h.{id_col} AS INTEGER)=?",(doc_id,)).fetchone()
+        if not header: raise HTTPException(404,"Documento no encontrado.")
+        items=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+detail_table,)).fetchone():
+            items=c.execute(f"""SELECT x.*,r.Codigo,r.Nombre FROM legacy__{detail_table} x
+              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+              WHERE CAST(x.{id_col} AS INTEGER)=?""",(doc_id,)).fetchall()
+        return {"header":dict(header),"items":[dict(x) for x in items]}
+
 @app.post("/api/original/recipe-docs/{doc_type}",status_code=201)
 def original_recipe_doc_create(doc_type: str,payload: RecipeDocCreateIn,request: Request):
     try:
@@ -1756,6 +1797,24 @@ def original_stock_docs(doc_type: str, limit: int = 100):
               ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''
         return [dict(x) for x in c.execute(sql,(max(1,min(limit,100000)),))]
 
+@app.get("/api/original/stock-docs/{doc_type}/{doc_id}")
+def original_stock_doc_detail(doc_type: str, doc_id: int):
+    config={"salidas":("Salidas","IdSalida"),"mermas":("Mermas","IdMerma"),"transferencias":("Transferencias","IdTransferencia")}
+    if doc_type not in config:
+        raise HTTPException(404,"Tipo de movimiento no encontrado.")
+    table,id_col=config[doc_type]
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+            raise HTTPException(404,"Documento no encontrado.")
+        header=c.execute(f"SELECT * FROM legacy__{table} WHERE CAST({id_col} AS INTEGER)=?",(doc_id,)).fetchone()
+        if not header: raise HTTPException(404,"Documento no encontrado.")
+        items=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table+"_Detalle",)).fetchone():
+            items=c.execute(f"""SELECT x.*,p.Nombre FROM legacy__{table}_Detalle x
+              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+              WHERE CAST(x.{id_col} AS INTEGER)=?""",(doc_id,)).fetchall()
+        return {"header":dict(header),"items":[dict(x) for x in items]}
+
 @app.post("/api/original/stock-docs/{doc_type}",status_code=201)
 def original_stock_doc_create(doc_type: str, payload: StockDocCreateIn, request: Request):
     try:
@@ -1780,6 +1839,58 @@ def original_stock_doc_post(doc_type: str, doc_id: int, request: Request):
         raise HTTPException(409,str(exc)) from exc
     persisted=persist_database(getattr(request.state,"supabase_token",None))
     return {"id":doc_id,"status":"inventariada","persisted":persisted}
+
+@app.get("/api/original/families")
+def original_families():
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Familias'").fetchone():
+            return []
+        rows=c.execute("SELECT IdFamilia,Familia FROM legacy__Familias ORDER BY CAST(IdFamilia AS INTEGER)").fetchall()
+        return [{"id":int(float(r["IdFamilia"])),"name":r["Familia"]} for r in rows]
+
+@app.get("/api/original/sales/series")
+def original_sales_series(request: Request, group_by: str = "department",
+                          department_ids: list[int] | None = None,
+                          family_ids: list[int] | None = None,
+                          recipe_ids: list[int] | None = None,
+                          date_from: str | None = None, date_to: str | None = None,
+                          limit: int = 100000):
+    """Daily sold units for the Ventas chart, grouped by department, family
+    or sold recipe. Only inventory-posted sales count."""
+    if group_by not in {"department","family","product"}:
+        raise HTTPException(400,"Agrupación no válida.")
+    selected={"department":department_ids,"family":family_ids,"product":recipe_ids}[group_by]
+    with db() as c:
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas'").fetchone():
+            return []
+        if group_by=="department":
+            serie_id="CAST(v.Departamento AS INTEGER)"; serie="COALESCE(d.Departamento,'Departamento '||v.Departamento)"
+            joins="LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)"
+        elif group_by=="family":
+            serie_id="CAST(r.Familia AS INTEGER)"; serie="COALESCE(f.Familia,'Familia '||r.Familia)"
+            joins=("LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) "
+                   "LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)")
+        else:
+            serie_id="CAST(x.IdCartaTecnica AS INTEGER)"; serie="COALESCE(r.Codigo||' · '||r.Nombre,'Carta '||x.IdCartaTecnica)"
+            joins="LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)"
+        where=["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes','si','sí')",
+               "substr(v.Fecha,5,1)='-'"]
+        params=[]
+        if selected:
+            where.append(f"{serie_id} IN ({','.join('?'*len(selected))})"); params+=list(selected)
+        if date_from:
+            where.append("substr(v.Fecha,1,10)>=?"); params.append(date_from)
+        if date_to:
+            where.append("substr(v.Fecha,1,10)<=?"); params.append(date_to)
+        rows=c.execute(f"""SELECT substr(v.Fecha,1,10) AS Periodo,{serie_id} AS SerieId,{serie} AS Serie,
+            ROUND(SUM(CAST(x.Cantidad AS REAL)),4) AS Cantidad
+          FROM legacy__Ventas v
+          JOIN legacy__Ventas_Detalle x ON CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
+          {joins}
+          WHERE {' AND '.join(where)}
+          GROUP BY Periodo,SerieId,Serie ORDER BY Periodo,Serie LIMIT ?""",
+          params+[max(1,min(limit,100000))]).fetchall()
+        return [dict(r) for r in rows]
 
 @app.get("/api/original/recipes")
 def original_recipes(department_id: int | None = None, active_only: bool = True):
@@ -1807,7 +1918,9 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             item=dict(row)
             if year is not None and str(item.get("Fecha",""))[:4] != str(year): continue
             if month is not None and int(str(item.get("Fecha",""))[5:7] or 0) != month: continue
-            item["TOTAL"]=float(item["Importe"] or 0)-float(item["Extracciones"] or 0)
+            item["Importe"]=round(float(item["Importe"] or 0),2)
+            item["Extracciones"]=round(float(item["Extracciones"] or 0),2)
+            item["TOTAL"]=round(item["Importe"]-item["Extracciones"],2)
             result.append(item)
         return result
 
@@ -1821,7 +1934,9 @@ def original_sale_detail(sale_id: int):
           FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r
           ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
           WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
-        extractions=c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
+        extractions=[]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone():
+            extractions=c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
         return {"header":dict(header),"items":[dict(x) for x in items],"extractions":[dict(x) for x in extractions]}
 
 @app.post("/api/original/sales", status_code=201)
@@ -2307,10 +2422,10 @@ def api_v1_catalog(request: Request):
                     "ventas-periodo-detallado", "salidas-periodo"]
     }
 
-@app.get("/api/v1/reports/{report_type}")
 def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
-                         code: int | None = None, offset: int = 0, limit: int = 100):
+                         code: int | None = None, offset: int = 0, limit: int = 100,
+                         date_from: str | None = None, date_to: str | None = None):
     safe_offset = max(0, int(offset))
     safe_limit = max(1, min(int(limit), 100000))
     if report_type == "ventas-periodo-detallado":
@@ -2352,6 +2467,13 @@ def _original_report_page(report_type: str, year: int | None = None,
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
+        if date_from or date_to:
+            def _in_range(row):
+                raw=str(row.get("Fecha") or row.get("Periodo") or row.get("date") or "")[:10]
+                if len(raw)==7: raw+="-01"
+                if len(raw)<10: return True
+                return (not date_from or raw>=date_from) and (not date_to or raw<=date_to)
+            result=[row for row in result if _in_range(row)]
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
     return {
@@ -2359,12 +2481,27 @@ def _original_report_page(report_type: str, year: int | None = None,
         "limit": safe_limit, "has_more": safe_offset + len(page) < total
     }
 
+@app.get("/api/original/reports/{report_type}/page")
+def session_report_page(report_type: str, year: int | None = None,
+                        month: int | None = None, department_id: int | None = None,
+                        code: int | None = None, offset: int = 0, limit: int = 100,
+                        date_from: str | None = None, date_to: str | None = None):
+    """Paginated report for the signed-in web session. The UI must not use
+    the /api/v1 AI-token namespace: a user session is not an AI token, and
+    routing reports there produced 'Sesión o autorización de IA no válida'
+    whenever the session cache had to be recovered."""
+    return _original_report_page(report_type, year, month, department_id, code,
+                                 offset, limit, date_from, date_to)
+
+@app.get("/api/v1/reports/{report_type}")
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
-                  code: int | None = None, offset: int = 0, limit: int = 100):
+                  code: int | None = None, offset: int = 0, limit: int = 100,
+                  date_from: str | None = None, date_to: str | None = None):
     try:
         _require_ai_scope(request, _report_scope(report_type))
-        return _original_report_page(report_type, year, month, department_id, code, offset, limit)
+        return _original_report_page(report_type, year, month, department_id, code,
+                                     offset, limit, date_from, date_to)
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from exc
 

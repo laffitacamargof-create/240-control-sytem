@@ -4,6 +4,7 @@ from app import main
 
 def test_recipe_consumption_documents_are_read_only_on_web(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "recipe-docs.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         assert client.get("/api/original/recipes").status_code == 200
         assert client.get("/api/original/stock").status_code == 200

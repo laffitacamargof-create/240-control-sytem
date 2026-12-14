@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 def test_health_and_dashboard(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         health = client.get("/api/health")
         assert health.status_code == 200
@@ -21,6 +22,7 @@ def test_health_and_dashboard(tmp_path, monkeypatch):
 
 def test_web_and_mobile_cannot_mutate_business_records(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "readonly.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         assert client.get("/api/products").status_code == 200
         assert client.get("/api/sales").status_code == 200

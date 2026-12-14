@@ -4,6 +4,7 @@ from app import main
 
 def test_pos_is_queryable_but_sales_and_returns_are_desktop_only(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "pos.sqlite3")
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     with TestClient(main.app) as client:
         assert client.get("/api/original/recipes").status_code == 200
         assert client.get("/api/original/pos").status_code == 200

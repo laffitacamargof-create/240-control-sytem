@@ -367,7 +367,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')loadTable()"><select id="tableSelect" onchange="loadTable()"></select><button class="btn primary" onclick="loadTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar en la tabla…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
 <div id="reportFilterBar" class="toolbar2" style="display:none">
 <label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
 <label>Código <input id="reportCode" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
@@ -404,9 +404,9 @@ tr:hover td{background:#f1f6ff}
  <div id="salesChart" role="img" aria-label="Cantidad de productos vendidos contra los días del período"></div>
 </section>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
-<div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" onclick="pageBy(1)">Siguiente</button></div>
+<div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="prevPage" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="nextPage" onclick="pageBy(1)">Siguiente</button></div>
 </div></section>
-<div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form></div></div>
+<div class="editorveil" id="editorVeil"><div class="editorbox"><div class="editorhead"><span id="editorTitle">Nuevo registro</span><button class="actionbtn" onclick="closeEditor()">Cerrar</button></div><form id="editorForm"><div class="editorbody" id="editorBody"></div><div class="editoractions"><button type="button" class="btn" onclick="closeEditor()">Cancelar</button><button type="submit" class="btn primary" id="editorSave">Guardar</button></div></form></div></div>
 </main>
 <footer class="footer"><span id="footerDb">Base de datos: no verificada</span><span>Servidor: Hugging Face Spaces</span><span id="footerVersion">API</span></footer>
 </div>
@@ -415,12 +415,29 @@ tr:hover td{background:#f1f6ff}
 <script>
 const $=id=>document.getElementById(id);
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
-let authToken=sessionStorage.getItem('cs240_access_token')||'';let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
+let authToken=localStorage.getItem('cs240_access_token')||sessionStorage.getItem('cs240_access_token')||'';let loadSeq=0;let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
 function apiUrl(path){return API_GATEWAY+'?path='+encodeURIComponent('/api/'+String(path).replace(/^\/+/,''))}
-async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function api(path,options={}){const headers={...(options.headers||{})};if(authToken)headers.Authorization='Bearer '+authToken;const r=await fetch(apiUrl(path),{...options,headers});if(!r.ok){let msg='Error '+r.status;try{const b=await r.json();msg=b.detail||b.message||msg}catch(_){}const e=new Error(msg);e.status=r.status;throw e}return r.json()}
+function fmtValue(col,v){
+ if(v===null||v===undefined||v==='')return '';
+ const c=String(col||'');
+ if(/inventariada|activa|activo|autom/i.test(c)&&['1','0','-1','true','false','yes','no'].includes(String(v).toLowerCase()))
+   return ['1','-1','true','yes'].includes(String(v).toLowerCase())?'Sí':'No';
+ if(/fecha|periodo/i.test(c)){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+'/'+m[2]+'/'+m[1];
+   const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1]}
+ if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))){
+   const n=Number(v);if(Number.isFinite(n))return n.toLocaleString('es-ES',{maximumFractionDigits:4})}
+ return v;
+}
+function updatePager(){
+ const prev=$('prevPage'),next=$('nextPage');if(!prev||!next)return;
+ prev.disabled=offset<=0;next.disabled=offset+pageSize>=totalRows;
+ prev.style.opacity=prev.disabled?.45:1;next.style.opacity=next.disabled?.45:1;
+}
+function searchTable(){offset=0;loadTable()}
 async function showBusinessPicker(businesses){
  $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
  const box=$('businessChoices');box.innerHTML='';
@@ -483,6 +500,14 @@ function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$(
 async function openModule(id){
  document.querySelectorAll('details[open]').forEach(reader=>{reader.open=false});
  if($('settingsScreen')?.classList.contains('open'))closeSettings();
+ // Show the module immediately and clear the previous module's table,
+ // count, pagination and search text so stale data is never readable
+ // under the new heading, even if the request then fails.
+ loadSeq++;offset=0;totalRows=0;currentTable=null;
+ $('searchBox').value='';$('moduleCount').textContent='';$('pageLabel').textContent='—';
+ $('tableArea').innerHTML='<div class="empty">Cargando…</div>';updatePager();
+ $('homePanel').style.display='none';$('modulePanel').style.display='block';$('homeButton').style.display='inline-flex';
+ $('moduleTitle').textContent='Cargando…';$('moduleInfo').textContent='';
  try{
   const m=await api('modules/'+encodeURIComponent(id));currentModule=m;currentTable=null;offset=0;applySectionTheme();$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
   $('homePanel').style.display='none';$('modulePanel').style.display='block';$('homeButton').style.display='inline-flex';$('moduleTitle').textContent=m.name;$('moduleForm').textContent='Formulario original: '+m.form;
@@ -492,35 +517,36 @@ async function openModule(id){
   const special=['ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','backup','restore','usuarios','cartas-tecnicas',...masterIds,...reportIds].includes(id)||m.virtual_view==='stock';
   $('tableSelect').style.display=special?'none':'';
   $('tableSelect').disabled=!opts.length;
-  const createModules=['productos','ventas','recepciones','salidas','mermas','transferencias','cuentas-casa','ajustes','mermas-ct','elaboraciones','otros-gastos','punto-venta','departamentos','familias','unidades','red-cajas','razones-gastos','cartas-tecnicas','usuarios','backup','restore','submayor'];
-  $('newButton').style.display=createModules.includes(id)?'inline-block':'none';
-  $('newButton').textContent=id==='productos'?'Nuevo producto':id==='ventas'?'Nueva venta':id==='recepciones'?'Nueva recepción':id==='salidas'?'Nueva salida':id==='mermas'?'Nueva merma':id==='transferencias'?'Nueva transferencia':id==='cuentas-casa'||id==='ajustes'?'Nueva cuenta casa':id==='mermas-ct'?'Nueva merma CT':id==='elaboraciones'?'Nueva elaboración':id==='otros-gastos'?'Nuevo gasto':id==='razones-gastos'?'Nueva razón':id==='punto-venta'?'Nuevo vale POS':id==='submayor'?'Seleccionar producto':id==='backup'?'Guardar respaldo':id==='restore'?'Restaurar respaldo':id==='usuarios'?'Nuevo usuario':id==='cartas-tecnicas'?'Nueva carta técnica':['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)?'Nuevo registro':'Nuevo';
+  // Solo consulta: no creation/editing options anywhere in the web UI.
+  $('newButton').style.display='none';
   if(m.virtual_view==='stock'){
     currentTable='__stock';
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
     loadTable();
   }else if(id==='ventas'){
-    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Ventas originales. Las ventas en borrador no descuentan inventario; Inventariar valida existencias y registra los consumos de las cartas técnicas. Las gráficas permiten seleccionar departamentos, familias o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
+    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Las gráficas permiten seleccionar departamentos, familias o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
   }else if(id==='recepciones'){
-    currentTable='__receipts';$('moduleInfo').textContent='Recepciones originales. Los borradores no aumentan existencias; Inventariar actualiza el almacén y el costo de adquisición.';loadTable();
+    currentTable='__receipts';$('moduleInfo').textContent='Consulta de recepciones originales (solo lectura).';loadTable();
   }else if(['salidas','mermas','transferencias'].includes(id)){
     currentTable='__'+id;$('moduleInfo').textContent='Movimiento original de inventario. El sistema valida las existencias en el departamento de origen antes de inventariar.';loadTable();
   }else if(['cuentas-casa','ajustes','mermas-ct'].includes(id)){
-    currentTable='__recipe-'+(id==='ajustes'?'cuentas-casa':id);$('moduleInfo').textContent='Documento de consumo basado en cartas técnicas. Al inventariar, el sistema valida y descuenta sus ingredientes.';loadTable();
+    currentTable='__recipe-'+(id==='ajustes'?'cuentas-casa':id);
+    $('moduleInfo').textContent=id==='mermas-ct'?'Consulta de mermas de cartas técnicas (solo lectura).':id==='ajustes'?'Consulta de ajustes de cuentas casa (solo lectura).':'Consulta de cuentas casa: consumo de cartas técnicas (solo lectura).';
+    loadTable();
   }else if(id==='elaboraciones'){
-    currentTable='__elaborations';$('moduleInfo').textContent='Elaboración de productos: consume materias primas en sus departamentos y aumenta el producto terminado en el departamento de destino.';loadTable();
+    currentTable='__elaborations';$('moduleInfo').textContent='Consulta de elaboraciones de productos (solo lectura).';loadTable();
   }else if(id==='otros-gastos'){
-    currentTable='__expenses';$('moduleInfo').textContent='Registro de gastos por razón, fecha, importe y observaciones.';loadTable();
+    currentTable='__expenses';$('moduleInfo').textContent='Consulta de otros gastos por razón, fecha e importe (solo lectura).';loadTable();
   }else if(id==='punto-venta'){
-    currentTable='__pos';$('moduleInfo').textContent='Punto de venta original: emisión de vales, cuenta casa y devoluciones.';loadTable();
+    currentTable='__pos';$('moduleInfo').textContent='Consulta de vales del punto de venta original (solo lectura).';loadTable();
   }else if(id==='backup'||id==='restore'){
     currentTable='__'+id;$('moduleInfo').textContent=id==='backup'?'Respaldo remoto cifrado por HTTPS en el proyecto privado de Supabase.':'Restauración del último respaldo remoto disponible.';loadTable();
   }else if(id==='usuarios'){
     currentTable='__users';$('moduleInfo').textContent='Usuarios y permisos del sistema. Las contraseñas se guardan como hashes bcrypt en el almacenamiento privado.';loadTable();
   }else if(id==='cartas-tecnicas'){
-    currentTable='__recipes';$('moduleInfo').textContent='Cartas técnicas, ingredientes por departamento, precio, salario e impresión.';loadTable();
+    currentTable='__recipes';$('moduleInfo').textContent='Consulta de cartas técnicas (solo lectura).';loadTable();
   }else if(['departamentos','familias','unidades','red-cajas','razones-gastos'].includes(id)){
-    currentTable='__master-'+id;$('moduleInfo').textContent='Mantenimiento del nomenclador original. Las eliminaciones respetan las relaciones existentes.';loadTable();
+    currentTable='__master-'+id;$('moduleInfo').textContent='Consulta del nomenclador original (solo lectura).';loadTable();
   }else if(reportIds.includes(id)){
     currentTable='__report-'+id;$('reportFilterBar').style.display='flex';
     $('reportDepartment').value=reportFilters.department_id||'';
@@ -530,18 +556,27 @@ async function openModule(id){
     $('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access. Los filtros se aplican sobre el conjunto completo de datos.';loadTable();
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
+  }else if(id==='sobre'){
+    $('moduleInfo').textContent='240 Control System · Edición web de solo consulta.';
+    $('tableArea').innerHTML='<div class="empty" style="text-align:left">Sistema de gestión comercial reconstruido desde el programa original OptimaVentas y su base data.CAB. Esta edición web es de <strong>solo consulta</strong>: permite ver nomencladores, movimientos, existencias, reportes, arqueo y gráficas sin crear, editar ni borrar registros. Los datos mostrados provienen de la base montada en el sistema.</div>';
+    $('moduleCount').textContent='';
   }else{
-    $('moduleInfo').textContent='La estructura del formulario original está identificada; esta operación aún está pendiente de adaptación.';
+    $('moduleInfo').textContent='Este módulo aún no tiene una vista de consulta disponible.';
     $('tableArea').innerHTML='<div class="empty">No hay una tabla disponible para este módulo.</div>';
     $('moduleCount').textContent=(m.pending_tables||[]).join(', ')||'Sin tabla asociada';
   }
- }catch(e){$('moduleInfo').textContent=e.message}
+ }catch(e){
+  $('moduleTitle').textContent='No se pudo abrir el módulo';
+  $('moduleInfo').textContent=e.message;
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Pulsa Actualizar para reintentar o elige otra opción del menú.</div>';
+ }
 }
 function renderTable(columns,rows,total){
  totalRows=total;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
- if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
- $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(row[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';updatePager();return}
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ updatePager();
 }
 function renderDocumentTable(type,rows,columns){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' registros';
@@ -549,9 +584,7 @@ function renderDocumentTable(type,rows,columns){
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay documentos.</div>';return}
  const body=rows.slice(offset,offset+pageSize).map(r=>{
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
-  const posted=['true','1','-1','yes'].includes(String(r.Inventariada).toLowerCase());
-  const action=posted?'<span class="badge">Inventariada</span>':'<button class="actionbtn primary" onclick="postDocument(\''+type+'\','+Number(id)+')">Inventariar</button>';
-  return '<tr>'+columns.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\''+type+'\','+Number(id)+')">Ver detalle</button> '+action+'</td></tr>';
+  return '<tr>'+columns.map(c=>'<td>'+esc(fmtValue(c,r[c]))+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\''+type+'\','+Number(id)+')">Ver detalle</button></td></tr>';
  }).join('');
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
@@ -560,8 +593,8 @@ function renderRecipeTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay cartas técnicas.</div>';return}
- const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td><td><button class="actionbtn" onclick="editRecipe('+Number(r.IdCartaTecnica)+')">Editar</button> <button class="actionbtn" onclick="deleteRecipe('+Number(r.IdCartaTecnica)+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ const body=page.map(r=>'<tr><td>'+esc(r.Codigo)+'</td><td>'+esc(r.Nombre)+'</td><td>'+esc(r.FamiliaNombre||r.Familia)+'</td><td>'+esc(r.DepartamentoNombre||r.Departamento)+'</td><td>'+esc(r.PVenta)+'</td><td>'+(String(r.Activa).toLowerCase()==='true'?'Sí':'No')+'</td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Departamento</th><th>Precio</th><th>Activa</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 function addRecipeComponent(initial={}){
  const box=$('eRecipeComponents');if(!box)return;
@@ -603,8 +636,8 @@ function renderMasterTable(type,rows){
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay registros.</div>';return}
  const cols=Object.keys(page[0]);
  const body=page.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+
-  '<td><button class="actionbtn" onclick="editMaster(\''+type+'\','+Number(r[idField])+')">Editar</button> <button class="actionbtn" onclick="deleteMaster(\''+type+'\','+Number(r[idField])+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+  '</tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editMaster(type,id){
  try{
@@ -635,8 +668,8 @@ function renderUserTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay usuarios.</div>';return}
- const body=page.map(r=>'<tr><td>'+esc(r.user_id)+'</td><td>'+esc(r.username)+'</td><td>'+esc(r.role)+'</td><td>'+(r.admin?'Sí':'No')+'</td><td>'+(r.active?'Activo':'Inactivo')+'</td><td><button class="actionbtn" onclick="editUser(\''+esc(r.user_id)+'\')">Editar</button> <button class="actionbtn" onclick="deleteUser(\''+esc(r.user_id)+'\')">Desactivar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>ID</th><th>Usuario</th><th>Rol</th><th>Administrador</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+ const body=page.map(r=>'<tr><td>'+esc(r.user_id)+'</td><td>'+esc(r.username)+'</td><td>'+esc(r.role)+'</td><td>'+(r.admin?'Sí':'No')+'</td><td>'+(r.active?'Activo':'Inactivo')+'</td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>ID</th><th>Usuario</th><th>Rol</th><th>Administrador</th><th>Estado</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editUser(id){
  try{
@@ -659,8 +692,8 @@ function renderPOSTable(rows){
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  const page=rows.slice(offset,offset+pageSize);
  if(!page.length){$('tableArea').innerHTML='<div class="empty">No hay vales POS.</div>';return}
- const body=page.map(r=>'<tr><td>'+esc(r.IdVenta)+'</td><td>'+esc(r.Fecha)+'</td><td>'+esc(r.Importe)+'</td><td>'+esc(r.TotalEfectivo)+'</td><td>'+esc(r.TotalTransferencia)+'</td><td>'+esc(r.EfectivoDevuelto)+'</td><td>'+esc(r.TransferenciaDevuelta)+'</td><td>'+esc(r.Lineas)+'</td><td><button class="actionbtn" onclick="openPosReturn('+Number(r.IdVenta)+')">Devolución</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Vale</th><th>Fecha</th><th>Importe</th><th>Efectivo</th><th>Transferencia</th><th>Devuelto efectivo</th><th>Devuelto transfer.</th><th>Líneas</th><th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';
+ const body=page.map(r=>'<tr><td>'+esc(r.IdVenta)+'</td><td>'+esc(r.Fecha)+'</td><td>'+esc(r.Importe)+'</td><td>'+esc(r.TotalEfectivo)+'</td><td>'+esc(r.TotalTransferencia)+'</td><td>'+esc(r.EfectivoDevuelto)+'</td><td>'+esc(r.TransferenciaDevuelta)+'</td><td>'+esc(r.Lineas)+'</td></tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>Vale</th><th>Fecha</th><th>Importe</th><th>Efectivo</th><th>Transferencia</th><th>Devuelto efectivo</th><th>Devuelto transfer.</th><th>Líneas</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function openPosReturn(id){
  try{
@@ -681,8 +714,8 @@ function renderProductTable(rows){
  const body=page.map(r=>'<tr>'+
   '<td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.family)+'</td>'+
   '<td>'+esc(r.stock_total)+'</td><td>'+esc(r.stock_min)+'</td><td>'+esc(r.unit_cost)+'</td><td>'+ (r.active?'Sí':'No')+'</td>'+
-  '<td><button class="actionbtn" onclick="editProduct('+Number(r.code)+')">Editar</button> <button class="actionbtn" onclick="deleteProduct('+Number(r.code)+')">Eliminar</button></td></tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>'+body+'</tbody></table>';
+  '</tr>').join('');
+ $('tableArea').innerHTML='<table><thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Familia</th><th>Existencia total</th><th>Stock mínimo</th><th>Costo</th><th>Activo</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 async function editProduct(code){
  try{
@@ -705,6 +738,7 @@ async function deleteProduct(code){
 }
 async function loadTable(){
  if(!currentModule)return;
+ const seq=++loadSeq;
  const q=($('searchBox').value||'').trim().toLocaleLowerCase();
  try{
   if(currentModule.virtual_view==='stock'){
@@ -756,7 +790,12 @@ async function loadTable(){
   }
   if(currentTable.startsWith('__report-')){
     const type=currentTable.slice(9);
-    let url='v1/reports/'+type+'?offset='+offset+'&limit='+pageSize;
+    if(type==='submayor'&&(!reportFilters.code||!reportFilters.department_id)){
+      totalRows=0;$('moduleCount').textContent='0 registros';$('pageLabel').textContent='0–0 de 0';updatePager();
+      $('tableArea').innerHTML='<div class="empty">El submayor es por producto y departamento: escribe el código y el departamento en los filtros y pulsa «Aplicar filtros».</div>';
+      return;
+    }
+    let url='original/reports/'+type+'/page?offset='+offset+'&limit='+pageSize;
     if(reportFilters.code)url+='&code='+encodeURIComponent(reportFilters.code);
     if(reportFilters.department_id)url+='&department_id='+encodeURIComponent(reportFilters.department_id);
     if(reportFilters.date_from)url+='&date_from='+encodeURIComponent(reportFilters.date_from);
@@ -805,7 +844,8 @@ async function loadTable(){
   currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
   const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize);
   renderTable(d.columns,d.rows,d.total);
- }catch(e){$('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+'</div>'}
+ }catch(e){if(seq!==loadSeq)return;
+  $('tableArea').innerHTML='<div class="empty">No se pudo cargar la información: '+esc(e.message)+(e.status===401?' Tu sesión expiró: cierra sesión y vuelve a entrar.':'')+'</div>'}
 }
 async function runModuleAction(){
  if(currentModule?.id==='backup'){await backupDatabase();return}
@@ -980,7 +1020,7 @@ async function openEditor(){
   $('editorVeil').style.display='flex';
  }catch(e){$('moduleInfo').textContent='No se pudo abrir el formulario: '+e.message}
 }
-function closeEditor(){$('editorVeil').style.display='none';editorType=null;editProductCode=null;editUserId=null;editMasterId=null;editRecipeId=null}
+function closeEditor(){$('editorVeil').style.display='none';if($('editorSave'))$('editorSave').style.display='';editorType=null;editProductCode=null;editUserId=null;editMasterId=null;editRecipeId=null}
 async function submitEditor(e){
  e.preventDefault();
  try{
@@ -1096,10 +1136,11 @@ async function openDocumentDetail(type,id){
   const detail=await api(path);
   const header=detail.header||detail;
   const items=detail.items||[];
-  const summary=Object.entries(header).map(([k,v])=>'<div><strong>'+esc(k)+'</strong><br>'+esc(v??'')+'</div>').join('');
+  const summary=Object.entries(header).map(([k,v])=>'<div><strong>'+esc(k)+'</strong><br>'+esc(fmtValue(k,v))+'</div>').join('');
   const cols=Object.keys(items[0]||{Información:'Sin líneas de detalle'});
-  const rows=items.map(row=>'<tr>'+cols.map(k=>'<td>'+esc(row[k]??'')+'</td>').join('')+'</tr>').join('');
+  const rows=items.map(row=>'<tr>'+cols.map(k=>'<td>'+esc(fmtValue(k,row[k]))+'</td>').join('')+'</tr>').join('');
   editorType='document-detail';$('editorTitle').textContent='Detalle · '+type+' #'+id;
+  if($('editorSave'))$('editorSave').style.display='none';
   $('editorBody').innerHTML='<div class="wide" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+summary+'</div>'+
     '<div class="wide" style="overflow:auto"><table><thead><tr>'+cols.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   $('editorVeil').style.display='flex';
@@ -1111,11 +1152,11 @@ async function postDocument(type,id){
   await api(path,{method:'POST'});$('moduleInfo').textContent='Documento '+id+' inventariado correctamente.';loadTable()
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
-function pageBy(n){offset=Math.max(0,offset+n*pageSize);if(offset>=totalRows)offset=Math.max(0,Math.floor((totalRows-1)/pageSize)*pageSize);loadTable()}
+function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalRows,1))return;offset=next;loadTable()}
 function refreshCurrent(){if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
 function showHome(){currentModule=null;applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';currentTable=null}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;sessionStorage.setItem('cs240_access_token',authToken);$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
-async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';sessionStorage.removeItem('cs240_access_token');$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
+async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
 const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b','#475569','#c2410c'];
@@ -1282,7 +1323,9 @@ function applySectionTheme(){
 $('resetBusinessSettings')?.addEventListener('click',()=>{
  if(!confirm('¿Restablecer las preferencias visuales de este navegador?'))return;
  try{localStorage.removeItem('cs240_theme');for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('cs240_theme_module_'))localStorage.removeItem(key)}}catch(e){}
- if($('themeCurrentOnly'))$('themeCurrentOnly').checked=false;setTheme('original');
+ if($('themeCurrentOnly'))$('themeCurrentOnly').checked=false;
+ document.documentElement.dataset.theme='original';
+ if($('themeSelect'))$('themeSelect').value='original';
 });
 try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
 

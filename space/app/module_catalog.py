@@ -13,15 +13,14 @@ MODULE_GROUPS = [
   {"id":"productos","name":"Productos","form":"Productos","tables":["Productos"]},
   {"id":"unidades","name":"Unidades de medida","form":"UM","tables":["UM"]},
   {"id":"cartas-tecnicas","name":"Cartas técnicas","form":"CartasTecnicas","tables":["CartasTecnicas","CartasTecnicas_Detalle","CartasTecnicas_Asociadas"]},
-  {"id":"razones-gastos","name":"Razones de gastos","form":"RazonGastos","tables":["RazonGastos"]},
-  {"id":"clasificador","name":"Importar clasificador","form":"Form1","tables":[]}
+  {"id":"razones-gastos","name":"Razones de gastos","form":"RazonGastos","tables":["RazonGastos"]}
  ]},
  {"name":"Movimientos","items":[
   {"id":"recepciones","name":"Recepciones","form":"Recepciones","tables":["Recepciones","Recepciones_Detalle"]},
   {"id":"elaboraciones","name":"Elaboraciones","form":"Elaboraciones","tables":["Elaboraciones","Elaboraciones_Detalle","Elaboraciones_Hechas"]},
   {"id":"transferencias","name":"Transferencias","form":"Transferencias","tables":["Transferencias","Transferencias_Detalle"]},
   {"id":"ventas","name":"Ventas","form":"Ventas","tables":["Ventas","Ventas_Detalle"]},
-  {"id":"cuentas-casa","name":"Cuentas casa","form":"Ajustes","tables":["CuentasCasa","CuentasCasa_Detalle"]},
+  {"id":"cuentas-casa","name":"Cuentas casa","form":"CuentasCasa","tables":["CuentasCasa","CuentasCasa_Detalle"]},
   {"id":"salidas","name":"Salidas","form":"Salidas","tables":["Salidas","Salidas_Detalle"]},
   {"id":"mermas","name":"Mermas","form":"Mermas","tables":["Mermas","Mermas_Detalle"]},
   {"id":"ajustes","name":"Ajustes","form":"Ajustes","tables":["CuentasCasa","CuentasCasa_Detalle"]},
@@ -41,7 +40,6 @@ MODULE_GROUPS = [
   {"id":"submayor","name":"Submayor","form":"Submayor","tables":["Submayor"]}
  ]},
  {"name":"Caja","items":[
-  {"id":"borrar-caja","name":"Borrar caja","form":"Form1","tables":[]},
   {"id":"arqueo-cup","name":"Arqueo CUP","form":"ArqueoCUP","tables":["Ventas_BilletesMonedas"]}
  ]},
  {"name":"Ayuda","items":[{"id":"sobre","name":"Sobre Control System 240","form":"Form1","tables":[]}]}
