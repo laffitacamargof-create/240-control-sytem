@@ -42,7 +42,7 @@ MODULE_GROUPS = [
  {"name":"Caja","items":[
   {"id":"arqueo-cup","name":"Arqueo CUP","form":"ArqueoCUP","tables":["Ventas_BilletesMonedas"]}
  ]},
- {"name":"Ayuda","items":[{"id":"sobre","name":"Sobre Control System 240","form":"Form1","tables":[]}]}
+ {"name":"Ayuda","items":[{"id":"sobre","name":"Guía de uso del sistema","form":"Form1","tables":[]}]}
 ]
 def get_modules():
     return MODULE_GROUPS

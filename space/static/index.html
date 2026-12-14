@@ -339,7 +339,7 @@ tr:hover td{background:#f1f6ff}
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button><button class="tool" type="button" onclick="openModule('ventas').then(()=>document.getElementById('salesChartPanel').scrollIntoView({behavior:'smooth',block:'start'}))">Gráficas</button>
+<button class="tool" onclick="refreshCurrent()">Actualizar</button>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
@@ -373,29 +373,29 @@ tr:hover td{background:#f1f6ff}
 </div>
 <div id="moduleInfo" class="muted" style="margin-bottom:10px"></div>
 <section id="salesChartPanel" style="display:none;border:1px solid #d5dde6;border-radius:8px;background:#fff;padding:14px;margin:12px 0">
- <h2 style="font-size:16px;margin:0 0 4px">Gráficas de ventas contra tiempo</h2>
- <p class="muted" style="margin:0 0 12px">Elige una dimensión y uno o varios elementos. El eje Y muestra las unidades vendidas y el eje X los días del período.</p>
+ <h2 style="font-size:16px;margin:0 0 4px">Gráficas de ventas</h2>
+ <p class="muted" style="margin:0 0 12px">Las gráficas están dentro de Ventas y se muestran por filtro, no todo de golpe: elige ver la cantidad vendida por producto, por familia o por departamento, marca los elementos que quieres comparar (máximo 12) y pulsa «Mostrar gráfica». El eje Y es la cantidad vendida en unidades y el eje X los días del período.</p>
  <div class="toolbar2" style="align-items:end;gap:10px">
   <label>Ver ventas por
    <select id="salesChartDimension" style="min-width:165px">
     <option value="product" selected>Producto</option>
+    <option value="family">Familia</option>
     <option value="department">Departamento</option>
    </select>
   </label>
   <label>Desde <input id="salesChartFrom" type="date" style="min-width:145px"></label>
   <label>Hasta <input id="salesChartTo" type="date" style="min-width:145px"></label>
-  <button class="btn" id="salesChartSelectAll" type="button">Seleccionar todos</button>
   <button class="btn" id="salesChartClear" type="button">Limpiar selección</button>
   <button class="btn primary" id="salesChartRefresh" type="button">Mostrar gráfica</button><button class="btn" id="salesChartPdf" type="button">Descargar PDF</button>
  </div>
  <div style="margin:10px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
   <input id="salesChartSearch" placeholder="Buscar por producto (código o nombre)…" style="max-width:340px">
-  <span class="muted" id="salesChartSelectionInfo">Selecciona uno o varios elementos.</span>
+  <span class="muted" id="salesChartSelectionInfo">Nada seleccionado: marca un filtro para ver la gráfica.</span>
  </div>
  <div id="salesChartChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:10px;background:#f8fafc"></div>
  <div id="salesChartTop" class="sales-chart-top" aria-live="polite"></div>
  <p id="salesChartSubtitle" class="muted" style="margin:12px 0 8px">Y: Cantidad vendida (unidades) · X: Días del período</p>
- <div id="salesChart" role="img" aria-label="Cantidad de productos vendidos contra los días del período"></div>
+ <div id="salesChart" role="img" aria-label="Cantidad vendida por filtro contra los días del período"><p class="muted">La gráfica no se muestra todo de golpe: filtra por producto, familia o departamento y pulsa «Mostrar gráfica».</p></div>
 </section>
 <div id="tableArea" class="gridwrap"><div class="empty">Seleccione una tabla disponible.</div></div>
 <div class="toolbar2" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="prevPage" onclick="pageBy(-1)">Anterior</button><span class="muted" id="pageLabel">—</span><button class="btn" id="nextPage" onclick="pageBy(1)">Siguiente</button></div>
@@ -590,7 +590,7 @@ async function openModule(id){
     $('moduleInfo').textContent=id==='existencias'?'Existencias por departamento y producto calculadas con las consultas originales de Access.':'Stock total por producto, sumado entre departamentos.';
     loadTable();
   }else if(id==='ventas'){
-    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Las gráficas permiten seleccionar departamentos o productos y comparar unidades vendidas por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
+    currentTable='__sales';$('salesChartPanel').style.display='block';$('moduleInfo').textContent='Consulta de ventas originales (solo lectura). Dentro de Ventas están las gráficas: filtra la cantidad vendida por producto, familia o departamento y compárala por día.';loadSalesCatalogs().catch(e=>$('salesChart').textContent=e.message);loadTable();
   }else if(id==='recepciones'){
     currentTable='__receipts';$('moduleInfo').textContent='Consulta de recepciones originales (solo lectura).';loadTable();
   }else if(['salidas','mermas','transferencias'].includes(id)){
@@ -623,8 +623,22 @@ async function openModule(id){
   }else if(opts.length){
     currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
   }else if(id==='sobre'){
-    $('moduleInfo').textContent='240 Control System · Edición web de solo consulta.';
-    $('tableArea').innerHTML='<div class="empty" style="text-align:left">Sistema de gestión comercial reconstruido desde el programa original OptimaVentas y su base data.CAB. Esta edición web es de <strong>solo consulta</strong>: permite ver nomencladores, movimientos, existencias, reportes, arqueo y gráficas sin crear, editar ni borrar registros. Los datos mostrados provienen de la base montada en el sistema.</div>';
+    $('moduleInfo').textContent='Ayuda: todo lo que se puede hacer en 240 Control System (solo consulta).';
+    $('tableArea').innerHTML=`<div class="empty" style="text-align:left;line-height:1.65">
+    <h2 style="margin:0 0 8px">Ayuda · Guía de uso de 240 Control System</h2>
+    <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
+    <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. La sesión se mantiene aunque recargues la página. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
+    <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Inicio</strong> para volver al panel y <strong>Actualizar</strong> para recargar los datos.</p>
+    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
+    <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
+    <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto.</p>
+    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro y con <strong>Descargar PDF</strong> guardas el informe de la gráfica generada.</p>
+    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas y Submayor. Filtra por departamento, código de producto y fechas Desde/Hasta, pulsa <strong>Aplicar filtros</strong> y usa <strong>Limpiar</strong> para volver a ver todo.</p>
+    <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
+    <h3>Ajustes y conector de IA</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Ahí también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página se queda mostrando la <strong>última actualización</strong>, avisa que está sin conexión y sigue reintentando sola; cuando la red vuelve, se actualiza sin perder tu sesión. La primera carga en un navegador nuevo sí necesita conexión.</p>
+    <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
+    </div>`;
     $('moduleCount').textContent='';
   }else{
     $('moduleInfo').textContent='Este módulo aún no tiene una vista de consulta disponible.';
@@ -1235,9 +1249,11 @@ $('editorForm').addEventListener('submit',submitEditor);
 const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b','#475569','#c2410c'];
 function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const salesChartCatalogCache={};
+const SALES_CHART_MAX_SERIES=12;
 function salesChartDimensionConfig(dimension){
- if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento'};
- return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto vendido'};
+ if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento',search:'Buscar departamento…'};
+ if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia',search:'Buscar familia…'};
+ return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto',search:'Buscar por producto (código o nombre)…'};
 }
 async function loadSalesCatalogs(){
  const dimension=$('salesChartDimension')?.value||'product';
@@ -1246,21 +1262,21 @@ async function loadSalesCatalogs(){
   const rows=await api(config.endpoint);
   salesChartCatalogCache[dimension]=rows.map(row=>{
    if(dimension==='product'){const id=row.IdCartaTecnica??row.id;const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(id??''),name:String(name??''),search:(String(code??'')+' '+String(name??'')).toLocaleLowerCase()};}
-   return {id:String(row.id),name:String(row.name),search:String(row.name).toLocaleLowerCase()};
+   return {id:String(row.id??row.IdFamilia??row.IdDpto??''),name:String(row.name??row.Familia??row.Departamento??''),search:String(row.name??row.Familia??row.Departamento??'').toLocaleLowerCase()};
   }).filter(row=>row.id&&row.name);
  }
  const choices=$('salesChartChoices');
  const items=salesChartCatalogCache[dimension]||[];
  choices.innerHTML=items.map((item,index)=>{
   const id='salesChartChoice_'+dimension+'_'+index;
-  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.search||item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" checked style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
+  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.search||item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
  }).join('')||'<span class="muted">No hay elementos disponibles en este catálogo.</span>';
+ const search=$('salesChartSearch');if(search)search.placeholder=config.search;
  filterSalesChartChoices();
  updateSalesChartSelectionInfo();
  $('salesChartTop').innerHTML='';
- $('salesChart').innerHTML='<p class="muted">Selecciona uno o varios elementos y pulsa «Mostrar gráfica».</p>';
- $('salesChartSubtitle').textContent='Y: Cantidad vendida (unidades) · X: Días del período';
- if(items.length)loadSalesChart();
+ $('salesChart').innerHTML='<p class="muted">Nada seleccionado todavía: marca '+config.label.toLocaleLowerCase()+'s en el filtro y pulsa «Mostrar gráfica». No se muestra todo de golpe.</p>';
+ $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: días del período';
 }
 function filterSalesChartChoices(){
  const query=String($('salesChartSearch')?.value||'').trim().toLocaleLowerCase();
@@ -1272,7 +1288,7 @@ function updateSalesChartSelectionInfo(){
  const total=document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked').length;
  const dimension=$('salesChartDimension')?.value||'product';
  const label=salesChartDimensionConfig(dimension).label.toLocaleLowerCase();
- $('salesChartSelectionInfo').textContent=total?total+' '+label+(total===1?' seleccionado':'s seleccionados'):'Selecciona uno o varios elementos.';
+ $('salesChartSelectionInfo').textContent=total?total+' '+label+(total===1?' seleccionado':'s seleccionados'):'Nada seleccionado: marca un filtro para ver la gráfica.';
 }
 function setSalesChartSelection(all){
  document.querySelectorAll('#salesChartChoices input[type="checkbox"]').forEach(input=>{input.checked=all});
@@ -1333,7 +1349,12 @@ async function loadSalesChart(){
  const dateTo=$('salesChartTo').value||'';
  if(!selected.length){
   $('salesChartTop').innerHTML='';
-  $('salesChart').innerHTML='<p class="muted">Selecciona al menos un '+config.label.toLocaleLowerCase()+' para dibujar la gráfica.</p>';
+  $('salesChart').innerHTML='<p class="muted">Selecciona al menos un '+config.label.toLocaleLowerCase()+' en el filtro para dibujar la gráfica.</p>';
+  updateSalesChartSelectionInfo();return;
+ }
+ if(selected.length>SALES_CHART_MAX_SERIES){
+  $('salesChartTop').innerHTML='';
+  $('salesChart').innerHTML='<p class="muted">Has marcado '+selected.length+' elementos: para que la gráfica se vea bien, compara como máximo '+SALES_CHART_MAX_SERIES+' a la vez. Desmarca algunos y pulsa «Mostrar gráfica».</p>';
   updateSalesChartSelectionInfo();return;
  }
  if(dateFrom&&dateTo&&dateFrom>dateTo){
@@ -1342,8 +1363,7 @@ async function loadSalesChart(){
  $('salesChart').innerHTML='<p class="muted">Calculando cantidades vendidas…</p>';
  try{
   const params=new URLSearchParams({group_by:dimension,limit:'100000'});
-  const totalChoices=document.querySelectorAll('#salesChartChoices input[type="checkbox"]').length;
-  if(selected.length<totalChoices)selected.forEach(value=>params.append(config.parameter,value));
+  selected.forEach(value=>params.append(config.parameter,value));
   if(dateFrom)params.set('date_from',dateFrom);
   if(dateTo)params.set('date_to',dateTo);
   const payload=await api('original/sales/series?'+params.toString());
@@ -1351,10 +1371,10 @@ async function loadSalesChart(){
   if(!rows.length){$('salesChartTop').innerHTML='';$('salesChart').innerHTML='<p class="muted">No hay ventas inventariadas para los filtros seleccionados. Comprueba el período y el estado de las ventas.</p>';$('salesChartSubtitle').textContent=config.label+' · Sin registros en el período';updateSalesChartSelectionInfo();return;}
   const totals=new Map();
   rows.forEach(row=>{const id=String(row.SerieId),name=String(row.Serie??id);const item=totals.get(id)||{id,name,quantity:0};item.quantity+=Number(row.Cantidad)||0;totals.set(id,item)});
-  const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity);
-  $('salesChartTop').innerHTML=ranking.length?'<div class="sales-chart-top-head"><strong>Mayor venta del período</strong><span>'+config.label+'</span></div><div class="sales-chart-ranking">'+ranking.map((item,index)=>'<div class="sales-chart-rank '+(index===0?'winner':'')+'"><span class="rank-number">'+(index+1)+'</span><span class="rank-name">'+chartEscape(item.name)+'</span><strong>'+item.quantity.toLocaleString('es-ES')+' <small>unidades</small></strong></div>').join('')+'</div>':'<p class="muted">No hay ventas para los filtros seleccionados.</p>';
+  const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity).slice(0,10);
+  $('salesChartTop').innerHTML=ranking.length?'<div class="sales-chart-top-head"><strong>Cantidad vendida por '+config.label.toLocaleLowerCase()+' (mayor a menor)</strong><span>'+config.label+'</span></div><div class="sales-chart-ranking">'+ranking.map((item,index)=>'<div class="sales-chart-rank '+(index===0?'winner':'')+'"><span class="rank-number">'+(index+1)+'</span><span class="rank-name">'+chartEscape(item.name)+'</span><strong>'+item.quantity.toLocaleString('es-ES')+' <small>unidades</small></strong></div>').join('')+'</div>':'<p class="muted">No hay ventas para los filtros seleccionados.</p>';
   $('salesChart').innerHTML=salesChartSvg(rows,dimension,dateFrom,dateTo);
-  $('salesChartSubtitle').textContent=config.label+' · '+selected.length+' seleccionados · Y: Cantidad vendida (unidades) · X: Días del período · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
+  $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · '+selected.length+' en el filtro · Y: unidades · X: días del período · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
   updateSalesChartSelectionInfo();
  }catch(error){
   $('salesChartTop').innerHTML='';
@@ -1364,9 +1384,8 @@ async function loadSalesChart(){
 }
 $('salesChartDimension')?.addEventListener('change',()=>{const s=$('salesChartSearch');if(s)s.value='';loadSalesCatalogs().catch(error=>{$('salesChartChoices').textContent='No disponible: no se pudo cargar el catálogo seleccionado.';$('salesChart').textContent='La gráfica no está disponible en este momento.';console.error(error)})});
 $('salesChartSearch')?.addEventListener('input',filterSalesChartChoices);
-$('salesChartSelectAll')?.addEventListener('click',()=>{setSalesChartSelection(true);loadSalesChart()});
 $('salesChartClear')?.addEventListener('click',()=>{setSalesChartSelection(false);loadSalesChart()});
-$('salesChartChoices')?.addEventListener('change',()=>{updateSalesChartSelectionInfo();loadSalesChart()});
+$('salesChartChoices')?.addEventListener('change',updateSalesChartSelectionInfo);
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
 $('salesChartFrom')?.addEventListener('change',loadSalesChart);
 $('salesChartTo')?.addEventListener('change',loadSalesChart);
