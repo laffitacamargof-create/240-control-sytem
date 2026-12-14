@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: ch });
   const incoming = new URL(req.url);
   const path = incoming.searchParams.get("path") ?? "";
-  if (!(path.startsWith("/api/") || path === "/mcp") || path.includes("..") || path.includes("\\\\") || path.length > 1024) return json({ detail: "Ruta API no permitida." }, 404);
+  if (!(path.startsWith("/api/") || path === "/mcp") || path.includes("..") || path.includes("\\") || path.length > 1024) return json({ detail: "Ruta API no permitida." }, 404);
   const method = req.method.toUpperCase();
   if (!["GET","POST","PUT","PATCH","DELETE"].includes(method)) return json({ detail: "Método no permitido." }, 405);
 
@@ -79,25 +79,32 @@ Deno.serve(async (req: Request) => {
   const isLogin = ["/api/auth/login","/api/platform/login"].includes(cleanPath) && method === "POST";
   const isInstallerProvisioning = [
     "/api/desktop/provision/chains",
+    "/api/desktop/provision/chains/verify",
     "/api/desktop/provision/business",
     "/api/desktop/provision/recover-password",
+    // Alta automatica del sincronizador: la autoriza la licencia general
+    // (token de activacion), sin sesion de plataforma. Generico y
+    // reutilizable para cualquier cadena/negocio futuro.
+    "/api/desktop/onboard/chains",
+    "/api/desktop/onboard",
   ].includes(cleanPath) && ["GET","POST"].includes(method);
-  if (isInstallerProvisioning && !req.headers.get("X-CS240-Install-Activation")) {
+  const isDesktopSync = cleanPath === "/api/desktop/sync" && method === "POST";
+  if ((isInstallerProvisioning || isDesktopSync) && !req.headers.get("X-CS240-Install-Activation")) {
     return json({ detail: "Se requiere una licencia de instalación verificada." }, 401);
   }
   const isHealth = path.split("?")[0] === "/api/health" && method === "GET";
   const userBearer = req.headers.get("Authorization") ?? "";
-  if (!isLogin && !isHealth && !isInstallerProvisioning && !/^Bearer\\s+\\S+$/i.test(userBearer)) return json({ detail: "Se requiere una sesión válida." }, 401);
+  if (!isLogin && !isHealth && !isInstallerProvisioning && !/^Bearer\s+\S+$/i.test(userBearer)) return json({ detail: "Se requiere una sesión válida." }, 401);
 
   const target = new URL(HF_ORIGIN + path);
   const headers = new Headers({ "Authorization": "Bearer " + hfToken, "Accept": req.headers.get("Accept") ?? "application/json" });
   const contentType = req.headers.get("Content-Type");
   if (contentType) headers.set("Content-Type", contentType);
-  for (const name of ["MCP-Protocol-Version","Mcp-Method","Mcp-Name"]) {
+  for (const name of ["MCP-Protocol-Version","Mcp-Method","Mcp-Name","X-Content-SHA256"]) {
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
   }
-  if (!isLogin && !isHealth && !isInstallerProvisioning) headers.set("X-CS240-User-Authorization", userBearer);
+  if (isDesktopSync || (!isLogin && !isHealth && !isInstallerProvisioning)) headers.set("X-CS240-User-Authorization", userBearer);
   const installActivation = req.headers.get("X-CS240-Install-Activation");
   if (installActivation) headers.set("X-CS240-Install-Activation", installActivation);
 
