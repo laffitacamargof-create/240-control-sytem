@@ -415,6 +415,14 @@ class PlatformNameIn(BaseModel):
 class PlatformPasswordIn(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
+class DesktopOnboardIn(BaseModel):
+    mode: str
+    chain_id: uuid.UUID | None = None
+    chain_name: str = ""
+    business_name: str
+    business_code: str = ""
+    label: str = "240Sync desktop"
+
 class DesktopSyncTokenIn(BaseModel):
     label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
 
@@ -975,6 +983,46 @@ def platform_change_password(payload: PlatformPasswordIn, request: Request):
 @app.post("/api/platform/logout")
 def platform_logout(request: Request):
     return _platform_call(request, "cs240_platform_logout")
+
+@app.get("/api/desktop/onboard/chains")
+def desktop_onboard_chains(request: Request):
+    """Cadenas existentes para escoger en el alta; autoriza la licencia."""
+    activation = getattr(request.state, "desktop_install_activation", "")
+    result = supabase_rpc("cs240_desktop_list_chains", {"p_activation_token": activation})
+    if result.get("error"):
+        raise HTTPException(403, "Licencia o activación no válida.")
+    return result
+
+
+@app.post("/api/desktop/onboard")
+def desktop_onboard(payload: DesktopOnboardIn, request: Request):
+    """Alta automatica generica: crea el negocio en la cadena escogida o
+    nueva y emite su token. Solo autoriza la licencia general; la cuenta
+    local nunca llega al servidor. Reutilizable para cualquier alta futura
+    sin migraciones por usuario."""
+    activation = getattr(request.state, "desktop_install_activation", "")
+    if payload.mode not in {"existing", "new"}:
+        raise HTTPException(400, "Modo de alta no válido.")
+    if payload.mode == "existing" and payload.chain_id is None:
+        raise HTTPException(400, "Escoge la cadena existente.")
+    if payload.mode == "new" and len(payload.chain_name.strip()) < 2:
+        raise HTTPException(400, "Escribe el nombre de la cadena nueva.")
+    try:
+        result = supabase_rpc("cs240_desktop_onboard_license", {
+            "p_activation_token": activation,
+            "p_mode": payload.mode,
+            "p_chain_id": str(payload.chain_id) if payload.chain_id else None,
+            "p_chain_name": payload.chain_name.strip(),
+            "p_business_name": payload.business_name.strip(),
+            "p_business_code": payload.business_code.strip(),
+            "p_label": payload.label,
+        })
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo completar el alta en el servidor.") from exc
+    if result.get("error"):
+        raise HTTPException(403, "No se pudo crear el negocio: " + str(result["error"]))
+    return result
+
 
 @app.post("/api/desktop/sync-token")
 def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
