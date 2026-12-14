@@ -67,7 +67,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(180deg,#edf3fa 0,#f5f7
 .panelhead h1{font-size:16px;font-weight:750;letter-spacing:-.02em;color:#1b2e45}
 .panelbody{padding:clamp(16px,2.5vw,26px)}
 .welcome{font-size:24px;font-weight:780;letter-spacing:-.04em;color:#152a43;margin:2px 0 7px}
-.muted{color:#718096}
+.muted{color:#475569}
 .cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:22px 0 28px}
 .card{position:relative;overflow:hidden;border:1px solid #e7edf4;border-radius:13px;background:linear-gradient(145deg,#fff,#f9fbfe);padding:18px 19px;min-height:112px;box-shadow:0 4px 14px rgba(20,42,70,.035)}
 .card:after{content:"";position:absolute;width:72px;height:72px;border-radius:50%;right:-24px;top:-28px;background:rgba(59,130,246,.055)}
@@ -471,7 +471,7 @@ function fmtValue(col,v){
    return ['1','-1','true','yes'].includes(String(v).toLowerCase())?'Sí':'No';
  if(/fecha|periodo/i.test(c)){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+'/'+m[2]+'/'+m[1];
    const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1];
-   const u=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(u)return u[2].padStart(2,'0')+'/'+u[1].padStart(2,'0')+'/'+u[3]}
+   const u=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(u)return u[2].padStart(2,'0')+'/'+u[1].padStart(2,'0')+'/'+(u[3].length===2?'20'+u[3]:u[3])}
  if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))){
    const n=Number(v);if(Number.isFinite(n))return n.toLocaleString('es-ES',{maximumFractionDigits:4})}
  return v;
@@ -558,7 +558,7 @@ function applyReportFilters(){
  if(reportFilters.date_from&&reportFilters.date_to&&reportFilters.date_from>reportFilters.date_to){$('moduleInfo').textContent='La fecha inicial no puede ser posterior a la fecha final.';return}
  offset=0;loadTable();
 }
-function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';offset=0;loadTable()}
+function clearReportFilters(){reportFilters={};$('reportDepartment').value='';$('reportCode').value='';$('reportFrom').value='';$('reportTo').value='';$('searchBox').value='';$('moduleInfo').textContent='Filtros limpiados: se muestran todos los registros.';offset=0;loadTable()}
 async function openModule(id){
  retryAction=()=>openModule(id);
  document.querySelectorAll('details[open]').forEach(reader=>{reader.open=false});
@@ -566,9 +566,9 @@ async function openModule(id){
  // Show the module immediately and clear the previous module's table,
  // count, pagination and search text so stale data is never readable
  // under the new heading, even if the request then fails.
- const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
+ const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;reportFilters={};$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
  const localItem=modules.flatMap(g=>g.items).find(item=>item.id===id);
- $('searchBox').value='';$('moduleCount').textContent='';$('pageLabel').textContent='—';
+ $('searchBox').value='';$('searchBox').placeholder='Buscar por producto (código o nombre)…';$('moduleCount').textContent='';$('pageLabel').textContent='—';
  $('tableArea').innerHTML='<div class="empty">Cargando…</div>';updatePager();
  $('homePanel').style.display='none';$('modulePanel').style.display='block';$('homeButton').style.display='inline-flex';
  $('moduleTitle').textContent=localItem?localItem.name:'Cargando…';$('moduleForm').textContent=localItem?'Formulario original: '+localItem.form:'';$('moduleInfo').textContent='Cargando…';
@@ -633,9 +633,9 @@ async function openModule(id){
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro y con <strong>Descargar PDF</strong> guardas el informe de la gráfica generada.</p>
-    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas y Submayor. Filtra por departamento, código de producto y fechas Desde/Hasta, pulsa <strong>Aplicar filtros</strong> y usa <strong>Limpiar</strong> para volver a ver todo.</p>
+    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el buscador superior también filtra por producto dentro del reporte. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
-    <h3>Ajustes y conector de IA</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Ahí también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Ajustes y conector de IA</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Ahí también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y confirma la revocación; desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página se queda mostrando la <strong>última actualización</strong>, avisa que está sin conexión y sigue reintentando sola; cuando la red vuelve, se actualiza sin perder tu sesión. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`;
@@ -651,11 +651,13 @@ async function openModule(id){
   $('tableArea').innerHTML='<div class="empty">No se pudo cargar el módulo: '+esc(e.message)+' Se reintentará automáticamente. <button class="btn primary" type="button" onclick="openModule(\''+esc(id)+'\')">Reintentar</button> <button class="btn" type="button" onclick="showHome()">Volver</button></div>';
  }
 }
+const COLUMN_LABELS={IdVenta:'Venta',IdRecepcion:'Recepción',IdSalida:'Salida',IdMerma:'Merma',IdTransferencia:'Transferencia',IdCuentaCasa:'Cuenta casa',IdMermaCT:'Merma CT',IdEH:'Elaboración',IdCartaTecnica:'Carta técnica',IdDepartamento:'Departamento',DepartamentoNombre:'Departamento',OrigenNombre:'Origen',DestinoNombre:'Destino',Lineas:'Líneas',TOTAL:'Total',Codigo:'Código',PVenta:'Precio',PCosto:'Costo',DATE:'Fecha',DOCUMENT:'Documento',TYPE:'Tipo',QUANTITY:'Cantidad',UNIT_COST:'Costo unitario',BALANCE:'Saldo',department_id:'Departamento',department:'Departamento',code:'Código',name:'Producto',stock:'Existencia',unit_cost:'Costo',stock_value:'Valor',PrecioPromedio:'Precio promedio',PrecioMaximo:'Precio máximo'};
+function columnLabel(c){return COLUMN_LABELS[c]||c}
 function renderTable(columns,rows,total){
  totalRows=total;$('moduleCount').textContent=totalRows+' registros';
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
  if(!rows.length){$('tableArea').innerHTML='<div class="empty">No hay registros para mostrar.</div>';updatePager();return}
- $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  updatePager();
 }
 function renderDocumentTable(type,rows,columns){
@@ -666,7 +668,7 @@ function renderDocumentTable(type,rows,columns){
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   return '<tr>'+columns.map(c=>'<td>'+esc(fmtValue(c,r[c]))+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\''+type+'\','+Number(id)+')">Ver detalle</button></td></tr>';
  }).join('');
- $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
+ $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 function renderRecipeTable(rows){
  totalRows=rows.length;$('moduleCount').textContent=totalRows+' cartas técnicas';
@@ -717,7 +719,7 @@ function renderMasterTable(type,rows){
  const cols=Object.keys(page[0]);
  const body=page.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+
   '</tr>').join('');
- $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';updatePager();
+ $('tableArea').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';updatePager();
 }
 async function editMaster(type,id){
  try{
@@ -832,8 +834,6 @@ async function loadTable(){
     }else{
       rows=rows.map(r=>({'Departamento':r.department,'Código':r.code,'Producto':r.name,'Familia':r.family,'Unidad':r.unit,'Existencia':r.stock,'Stock mínimo':r.stock_min,'Costo unitario':r.unit_cost,'Valor':r.stock_value}));
     }
-    if(reportFilters.department_id)rows=rows.filter(r=>Number(r.department_id??r.DepartamentoId)===Number(reportFilters.department_id)||String(r.department||r.Departamento||'')===String(reportFilters.department_id));
-    if(reportFilters.code)rows=rows.filter(r=>Number(r.code??r.Código)===Number(reportFilters.code));
     if(q)rows=rows.filter(r=>matchesProduct(r,q));
     const total=rows.length;renderTable(Object.keys(rows[0]||{'Información':'Sin datos'}),rows.slice(offset,offset+pageSize),total);return;
   }
@@ -884,6 +884,7 @@ async function loadTable(){
     if(reportFilters.department_id)url+='&department_id='+encodeURIComponent(reportFilters.department_id);
     if(reportFilters.date_from)url+='&date_from='+encodeURIComponent(reportFilters.date_from);
     if(reportFilters.date_to)url+='&date_to='+encodeURIComponent(reportFilters.date_to);
+    if(q)url+='&q='+encodeURIComponent(q);
     const result=await api(url);
     const rows=result.rows||[];
     const mapped=rows.map(r=>{
@@ -1240,7 +1241,7 @@ async function postDocument(type,id){
  }catch(e){$('moduleInfo').textContent='No se pudo inventariar: '+e.message}
 }
 function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalRows,1))return;offset=next;loadTable()}
-function refreshCurrent(){$('searchBox').value='';offset=0;if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none')loadSalesChart()}else init()}
+function refreshCurrent(){$('searchBox').value='';offset=0;if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none'){setSalesChartSelection(false);const f=$('salesChartFrom'),t=$('salesChartTo'),q=$('salesChartSearch');if(f)f.value='';if(t)t.value='';if(q)q.value='';filterSalesChartChoices();loadSalesChart()}}else init()}
 function showHome(){retryAction=()=>init();loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';clearDataCache();localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
@@ -1871,7 +1872,7 @@ startAutomaticRestore();
     const id=item.id||item.token_id||item.grant_id||'';
     const revoked=Boolean(item.revoked||item.revoked_at||item.status==='revoked');
     const scopes=Array.isArray(item.scopes)?item.scopes.join(', '):String(item.scopes||'');
-    return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · '+(item.permanent||!item.expires_at?'Sin caducidad':'Vence: '+esc(item.expires_at))+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
+    return '<div class="ai-token-row"><div><strong>'+esc(item.label||item.name||'Asistente IA')+'</strong><small>Permisos: '+esc(scopes||'ninguno')+' · '+(item.permanent||!item.expires_at?'Sin caducidad':'Vence: '+esc(fmtValue('Fecha',item.expires_at)))+' · '+(revoked?'Revocado':'Activo')+'</small></div><button type="button" data-ai-revoke="'+esc(id)+'" '+(!id||revoked?'disabled':'')+'>Revocar</button></div>';
    }).join('');
   }catch(e){$('cs240AiTokens').textContent='No se pudieron cargar las conexiones: '+e.message}
  }
@@ -1906,7 +1907,7 @@ startAutomaticRestore();
   const id=b.dataset.aiRevoke;if(!id){status('No se pudo revocar: la conexión no tiene identificador.');return}
   if(b.dataset.confirmRevoke!=='1'){b.dataset.confirmRevoke='1';b.textContent='Confirmar revocación';status('Pulsa «Confirmar revocación» para revocar esta conexión de IA.');setTimeout(()=>{if(b.isConnected&&b.dataset.confirmRevoke==='1'){delete b.dataset.confirmRevoke;b.textContent='Revocar'}},10000);return}
   b.disabled=true;b.textContent='Revocando…';status('Revocando autorización…');
-  try{const r=await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});if(!r||r.success!==true)throw new Error('El servidor no confirmó la revocación.');status('Autorización revocada.');await loadTokens()}
+  try{const r=await api('admin/ai-tokens/'+encodeURIComponent(id),{method:'DELETE'});if(!r||r.success!==true)throw new Error('El servidor no confirmó la revocación.');status('Autorización revocada.');$('cs240AiIssued').hidden=true;$('cs240AiToken').textContent='';$('cs240AiConfig').textContent='';activeToken=null;await loadTokens()}
   catch(err){status('No se pudo revocar: '+err.message);b.disabled=false;delete b.dataset.confirmRevoke;b.textContent='Revocar'}
  });
 })();

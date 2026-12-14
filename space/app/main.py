@@ -1550,7 +1550,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
         raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     with db() as c:
         if report_type == "ventas-periodo":
-            return sales_period(c, year, month, department_id, product_id, date_from, date_to)
+            return sales_period(c, year, month, department_id, product_id, date_from, date_to, code=code)
         if report_type == "compras-periodo":
             return purchases_period(c, year, month, department_id, code, date_from, date_to)
         if report_type == "top-ventas":
@@ -1570,19 +1570,13 @@ def original_report(report_type: str, year: int | None = None, month: int | None
         if report_type == "salidas-periodo":
             where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
             params = []
-            if date_from:
-                where.append("substr(h.Fecha,1,10)>=?")
-                params.append(date_from[:10])
-            if date_to:
-                where.append("substr(h.Fecha,1,10)<=?")
-                params.append(date_to[:10])
             if department_id is not None:
                 where.append("CAST(h.Departamento AS INTEGER)=?")
                 params.append(department_id)
             if code is not None:
                 where.append("CAST(x.Codigo AS INTEGER)=?")
                 params.append(code)
-            rows = c.execute('''SELECT substr(h.Fecha,1,7) AS Periodo,d.Departamento AS Departamento,
+            rows = c.execute('''SELECT h.Fecha AS FechaRaw,d.Departamento AS Departamento,
               COUNT(DISTINCT h.IdSalida) AS Documentos,
               SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
               SUM(CAST(x.Cantidad AS REAL)) AS Unidades
@@ -1590,17 +1584,23 @@ def original_report(report_type: str, year: int | None = None, month: int | None
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
               WHERE ''' + " AND ".join(where) + '''
-              GROUP BY substr(h.Fecha,1,7),d.Departamento ORDER BY Periodo DESC''', params).fetchall()
-            selected = []
+              GROUP BY h.Fecha,d.Departamento ORDER BY h.Fecha DESC''', params).fetchall()
+            from .original_reports import _normalize_legacy_date, _date_in_range
+            grouped = {}
             for row in rows:
-                item = dict(row)
-                period = str(item.get("Periodo", ""))
-                if year is not None and period[:4] != str(year):
+                iso = _normalize_legacy_date(row["FechaRaw"])
+                if not iso or not _date_in_range(iso, date_from, date_to):
                     continue
-                if month is not None and int(period[5:7] or 0) != month:
+                if year is not None and iso[:4] != str(year):
                     continue
-                selected.append(item)
-            return selected
+                if month is not None and int(iso[5:7]) != int(month):
+                    continue
+                key = (iso[:7], row["Departamento"])
+                item = grouped.setdefault(key, {"Periodo": iso[:7], "Departamento": row["Departamento"], "Documentos": 0, "Valor": 0.0, "Unidades": 0.0})
+                item["Documentos"] += int(row["Documentos"] or 0)
+                item["Valor"] += float(row["Valor"] or 0)
+                item["Unidades"] += float(row["Unidades"] or 0)
+            return sorted(grouped.values(), key=lambda x: (x["Periodo"], str(x["Departamento"] or "")), reverse=True)
     raise HTTPException(404, "Informe no encontrado.")
 
 
@@ -2525,10 +2525,33 @@ def api_v1_catalog(request: Request):
                     "ventas-periodo-detallado", "salidas-periodo"]
     }
 
+def _filter_report_rows(rows, q):
+    """Report search box: exact code or product-name substring, before paging."""
+    query = str(q or "").strip().casefold()
+    if not query:
+        return rows
+    code_fields = ("code", "Código", "Codigo")
+    name_fields = ("name", "Producto", "Nombre", "product", "producto", "Productos")
+    out = []
+    for row in rows:
+        if query.isdigit():
+            codes = [str(row[f]).strip() for f in code_fields if row.get(f) not in (None, "")]
+            if codes:
+                if query in codes: out.append(row)
+                continue
+        names = [str(row[f]).casefold() for f in name_fields if row.get(f) not in (None, "")]
+        if names:
+            if any(query in n for n in names): out.append(row)
+            continue
+        if any(query in str(v).casefold() for v in row.values() if v is not None):
+            out.append(row)
+    return out
+
 def _original_report_page(report_type: str, year: int | None = None,
                          month: int | None = None, department_id: int | None = None,
                          code: int | None = None, offset: int = 0, limit: int = 100,
-                         date_from: str | None = None, date_to: str | None = None):
+                         date_from: str | None = None, date_to: str | None = None,
+                         q: str = ""):
     safe_offset = max(0, int(offset))
     safe_limit = max(1, min(int(limit), 1000))
     if report_type == "ventas-periodo-detallado":
@@ -2539,6 +2562,7 @@ def _original_report_page(report_type: str, year: int | None = None,
                 date_from=date_from, date_to=date_to,
                 limit=100000, offset=0
             )
+            all_rows = _filter_report_rows(all_rows, q)
             total = len(all_rows)
             page = all_rows[safe_offset:safe_offset + safe_limit]
     else:
@@ -2548,13 +2572,7 @@ def _original_report_page(report_type: str, year: int | None = None,
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
-        if date_from or date_to:
-            def _in_range(row):
-                raw=str(row.get("Fecha") or row.get("Periodo") or row.get("date") or "")[:10]
-                if len(raw)==7: raw+="-01"
-                if len(raw)<10: return True
-                return (not date_from or raw>=date_from) and (not date_to or raw<=date_to)
-            result=[row for row in result if _in_range(row)]
+        result = _filter_report_rows(result, q)
         total = len(result)
         page = result[safe_offset:safe_offset + safe_limit]
     return {
@@ -2566,24 +2584,26 @@ def _original_report_page(report_type: str, year: int | None = None,
 def session_report_page(report_type: str, year: int | None = None,
                         month: int | None = None, department_id: int | None = None,
                         code: int | None = None, offset: int = 0, limit: int = 100,
-                        date_from: str | None = None, date_to: str | None = None):
+                        date_from: str | None = None, date_to: str | None = None,
+                        q: str = ""):
     """Paginated report for the signed-in web session. The UI must not use
     the /api/v1 AI-token namespace: a user session is not an AI token, and
     routing reports there produced 'Sesión o autorización de IA no válida'
     whenever the session cache had to be recovered."""
     return _original_report_page(report_type, year, month, department_id, code,
-                                 offset, limit, date_from, date_to)
+                                 offset, limit, date_from, date_to, q=q)
 
 @app.get("/api/v1/reports/{report_type}")
 def api_v1_report(report_type: str, request: Request, year: int | None = None,
                   month: int | None = None, department_id: int | None = None,
                   code: int | None = None, offset: int = 0, limit: int = 100,
-                  date_from: str | None = None, date_to: str | None = None):
+                  date_from: str | None = None, date_to: str | None = None,
+                  q: str = ""):
     try:
         _require_ai_scope(request, _report_scope(report_type))
         return _original_report_page(
             report_type, year, month, department_id, code, offset, limit,
-            date_from=date_from, date_to=date_to
+            date_from=date_from, date_to=date_to, q=q
         )
     except ValueError as exc:
         raise HTTPException(403, str(exc)) from exc
