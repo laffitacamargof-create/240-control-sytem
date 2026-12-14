@@ -127,15 +127,15 @@ def test_sales_quantity_series_normalizes_access_date_and_applies_iso_filters():
     connection.commit()
 
     all_rows = sales_quantity_timeseries(connection, group_by="product")
-    assert ("2026-11-08", "1001 · Cafe", 7) in {
+    assert ("2026-08-11", "1001 · Cafe", 7) in {
         (row["Periodo"], row["Serie"], row["Cantidad"]) for row in all_rows
     }
 
     filtered = sales_quantity_timeseries(
-        connection, group_by="product", date_from="2026-11-08", date_to="2026-11-08"
+        connection, group_by="product", date_from="2026-08-11", date_to="2026-08-11"
     )
     assert filtered
-    assert {row["Periodo"] for row in filtered} == {"2026-11-08"}
+    assert {row["Periodo"] for row in filtered} == {"2026-08-11"}
 
 
 

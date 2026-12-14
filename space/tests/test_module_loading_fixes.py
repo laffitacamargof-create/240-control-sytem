@@ -88,6 +88,6 @@ def test_search_is_by_products_not_tables_or_families():
     html = _html()
     assert "Buscar por producto (código o nombre)" in html
     assert "Buscar en la tabla" not in html
-    assert 'value="family"' not in html
+    assert '<option value="familia">Familia</option>' in html
     assert "matchesProduct" in html
     assert '<option value="product" selected>Producto</option>' in html

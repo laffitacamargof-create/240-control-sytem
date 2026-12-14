@@ -2058,7 +2058,13 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
           COALESCE((SELECT SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL))
             FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Importe,
           COALESCE((SELECT SUM(CAST(e.Cantidad AS REAL))
-            FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones
+            FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones,
+          (SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__Ventas_Detalle x
+             LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+             WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Productos,
+          (SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__Ventas_Detalle x
+             LEFT JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+             WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS CodigosProducto
           FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
           ORDER BY CAST(v.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2194,7 +2200,9 @@ def original_receipts(limit: int = 100):
           (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas,
           (SELECT GROUP_CONCAT(DISTINCT p.Nombre) FROM legacy__Recepciones_Detalle x
              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
-             WHERE x.IdRecepcion=r.IdRecepcion) AS Productos
+             WHERE x.IdRecepcion=r.IdRecepcion) AS Productos,
+          (SELECT GROUP_CONCAT(DISTINCT CAST(x.Codigo AS INTEGER)) FROM legacy__Recepciones_Detalle x
+             WHERE x.IdRecepcion=r.IdRecepcion) AS CodigosProducto
           FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
           ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()

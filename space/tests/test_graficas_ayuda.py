@@ -11,7 +11,7 @@ def test_charts_inside_ventas_not_separate_tab():
     assert 'Las gráficas están dentro de Ventas' in HTML
 
 def test_chart_filters_product_family_department():
-    for value in ('value="product"','value="family"','value="department"'):
+    for value in ('value="product"','value="familia"','value="department"'):
         assert value in HTML
     assert "endpoint:'original/families',parameter:'family_ids',label:'Familia'" in HTML
     assert "endpoint:'original/departments',parameter:'department_ids'" in HTML
