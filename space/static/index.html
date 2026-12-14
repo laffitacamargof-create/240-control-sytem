@@ -522,6 +522,7 @@ async function showBusinessPicker(businesses){
  businesses.forEach(b=>{const button=document.createElement('button');button.type='button';button.textContent=b.name;button.style.cssText='display:block;width:100%;margin:8px 0;padding:12px;text-align:left;background:#244d70;color:white;border:0;cursor:pointer';button.onclick=()=>chooseBusiness(b.id);box.appendChild(button)});
 }
 async function chooseBusiness(id){
+ salesChartCatalogCache={};salesChartCatalogSeq++;
  $('businessError').textContent='Abriendo negocio…';
  try{const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');$('businessVeil').style.display='none';await init()}
  catch(e){$('businessError').textContent=e.message}
@@ -1287,12 +1288,13 @@ function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalR
 function refreshCurrent(){$('searchBox').value='';offset=0;if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none'){setSalesChartSelection(false);const f=$('salesChartFrom'),t=$('salesChartTo'),q=$('salesChartSearch');if(f)f.value='';if(t)t.value='';if(q)q.value='';filterSalesChartChoices();loadSalesChart()}}else init()}
 function showHome(){retryAction=()=>init();loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('homeButton').style.display='none';$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(data.detail||'No se pudo iniciar sesión');authToken=data.access_token;localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
-async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}authToken='';clearDataCache();localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
+async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}salesChartCatalogCache={};salesChartCatalogSeq++;authToken='';clearDataCache();localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';$('logoutButton').style.display='none';$('settingsButton').style.display='none';closeSettings();$('userLabel').textContent='Sesión de trabajo';$('loginVeil').style.display='flex';$('businessVeil').style.display='none';showHome()}
 $('editorForm').addEventListener('submit',submitEditor);
 
-const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b','#475569','#c2410c'];
+const salesChartPalette=['#2563eb','#0f766e','#b45309','#9333ea','#be123c','#0891b2','#4d7c0f','#64748b','#475569','#c2410c','#15803d','#7c2d12'];
 function chartEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-const salesChartCatalogCache={};
+let salesChartCatalogCache={};let salesChartCatalogSeq=0;
+function salesChartSearchText(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase()}
 const SALES_CHART_MAX_SERIES=12;
 function salesChartDimensionValue(){const v=$('salesChartDimension')?.value||'product';return v==='familia'?'family':v}
 function salesChartDimensionConfig(dimension){
@@ -1302,20 +1304,22 @@ function salesChartDimensionConfig(dimension){
  return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto',search:'Buscar por producto (código o nombre)…'};
 }
 async function loadSalesCatalogs(){
+ const seq=++salesChartCatalogSeq;
  const dimension=salesChartDimensionValue();
  const config=salesChartDimensionConfig(dimension);
  if(!salesChartCatalogCache[dimension]){
   const rows=await api(config.endpoint);
+  if(seq!==salesChartCatalogSeq||dimension!==salesChartDimensionValue())return;
   salesChartCatalogCache[dimension]=rows.map(row=>{
-   if(dimension==='product'){const id=row.IdCartaTecnica??row.id;const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(id??''),name:String(name??''),search:(String(code??'')+' '+String(name??'')).toLocaleLowerCase()};}
-   return {id:String(row.id??row.IdFamilia??row.IdDpto??''),name:String(row.name??row.Familia??row.Departamento??''),search:String(row.name??row.Familia??row.Departamento??'').toLocaleLowerCase()};
+   if(dimension==='product'){const id=row.IdCartaTecnica??row.id;const code=row.Codigo??row.code;const name=row.Nombre??row.name;return {id:String(id??''),name:String(name??''),search:salesChartSearchText(String(code??'')+' '+String(name??''))};}
+   return {id:String(row.id??row.IdFamilia??row.IdDpto??''),name:String(row.name??row.Familia??row.Departamento??''),search:salesChartSearchText(row.name??row.Familia??row.Departamento??'')};
   }).filter(row=>row.id&&row.name);
  }
  const choices=$('salesChartChoices');
  const items=salesChartCatalogCache[dimension]||[];
  choices.innerHTML=items.map((item,index)=>{
   const id='salesChartChoice_'+dimension+'_'+index;
-  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.search||item.name.toLocaleLowerCase())+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
+  return '<label class="sales-chart-choice" data-search="'+chartEscape(item.search||salesChartSearchText(item.name))+'" style="display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:4px;background:#fff;border:1px solid #e2e8f0;font-size:12px;cursor:pointer"><input type="checkbox" id="'+id+'" value="'+chartEscape(item.id)+'" style="width:15px;height:15px;flex:none"><span>'+chartEscape(item.name)+'</span></label>';
  }).join('')||'<span class="muted">No hay elementos disponibles en este catálogo.</span>';
  const search=$('salesChartSearch');if(search)search.placeholder=config.search;
  filterSalesChartChoices();
@@ -1325,7 +1329,7 @@ async function loadSalesCatalogs(){
  $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: días del período';
 }
 function filterSalesChartChoices(){
- const query=String($('salesChartSearch')?.value||'').trim().toLocaleLowerCase();
+ const query=salesChartSearchText(String($('salesChartSearch')?.value||'').trim());
  document.querySelectorAll('#salesChartChoices .sales-chart-choice').forEach(label=>{
   label.style.display=!query||String(label.dataset.search||'').includes(query)?'flex':'none';
  });
@@ -1356,14 +1360,17 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
  const series=[...new Map(rows.map(row=>[String(row.SerieId),{id:String(row.SerieId),name:String(row.Serie)}])).values()];
  const values={};series.forEach(item=>values[item.id]={});
  rows.forEach(row=>{const id=String(row.SerieId);if(!values[id])values[id]={};values[id][String(row.Periodo)]=(values[id][String(row.Periodo)]||0)+(Number(row.Cantidad)||0)});
- const max=Math.max(1,...rows.map(row=>Number(row.Cantidad)||0));
+ const aggregated=Object.values(values).flatMap(byPeriod=>Object.values(byPeriod));
+ const minValue=Math.min(0,...aggregated);
+ const maxValue=Math.max(1,...aggregated);
+ const max=maxValue;
  const width=960,height=380,left=82,right=25,top=28,bottom=78,plotW=width-left-right,plotH=height-top-bottom;
  const x=index=>periods.length<2?left+plotW/2:left+index*plotW/(periods.length-1);
- const y=value=>top+plotH-(value/max)*plotH;
+ const y=value=>top+plotH-((value-minValue)/(maxValue-minValue))*plotH;
  const title=salesChartDimensionConfig(dimension).label+' seleccionados';
- let svg='<svg viewBox="0 0 '+width+' '+height+'" width="100%" role="img" aria-label="'+chartEscape(title)+'" xmlns="http://www.w3.org/2000/svg">';
+ let svg='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 '+width+' '+height+'" width="100%" style="min-width:640px;display:block" role="img" aria-label="'+chartEscape(title)+'" xmlns="http://www.w3.org/2000/svg">';
  for(let tick=0;tick<=4;tick++){
-  const value=max*tick/4,yy=y(value);
+  const value=minValue+(maxValue-minValue)*tick/4,yy=y(value);
   svg+='<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="#e5eaf1"/><text x="'+(left-11)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="#64748b">'+(Math.round(value*100)/100)+'</text>';
  }
  const step=Math.max(1,Math.ceil(periods.length/12));
@@ -1384,7 +1391,7 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
    svg+='<circle cx="'+x(dayIndex)+'" cy="'+y(quantity)+'" r="3.2" fill="'+color+'"><title>'+chartEscape(name)+' · '+period+': '+quantity+' unidades</title></circle>';
   });
  });
- svg+='</svg><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px">'+series.map((item,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(item.name)+'</span>').join('')+'</div>';
+ svg+='</svg></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px">'+series.map((item,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(item.name)+'</span>').join('')+'</div>';
  return svg;
 }
 async function loadSalesChart(){
@@ -1417,7 +1424,7 @@ async function loadSalesChart(){
   if(!rows.length){$('salesChartTop').innerHTML='';$('salesChart').innerHTML='<p class="muted">No hay ventas inventariadas para los filtros seleccionados. Comprueba el período y el estado de las ventas.</p>';$('salesChartSubtitle').textContent=config.label+' · Sin registros en el período';updateSalesChartSelectionInfo();return;}
   const totals=new Map();
   rows.forEach(row=>{const id=String(row.SerieId),name=String(row.Serie??id);const item=totals.get(id)||{id,name,quantity:0};item.quantity+=Number(row.Cantidad)||0;totals.set(id,item)});
-  const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity).slice(0,10);
+  const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity).slice(0,SALES_CHART_MAX_SERIES);
   $('salesChartTop').innerHTML=ranking.length?'<div class="sales-chart-top-head"><strong>Cantidad vendida por '+config.label.toLocaleLowerCase()+' (mayor a menor)</strong><span>'+config.label+'</span></div><div class="sales-chart-ranking">'+ranking.map((item,index)=>'<div class="sales-chart-rank '+(index===0?'winner':'')+'"><span class="rank-number">'+(index+1)+'</span><span class="rank-name">'+chartEscape(item.name)+'</span><strong>'+item.quantity.toLocaleString('es-ES')+' <small>unidades</small></strong></div>').join('')+'</div>':'<p class="muted">No hay ventas para los filtros seleccionados.</p>';
   $('salesChart').innerHTML=salesChartSvg(rows,dimension,dateFrom,dateTo);
   $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · '+selected.length+' en el filtro · Y: unidades · X: días del período · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
@@ -1433,8 +1440,9 @@ $('salesChartSearch')?.addEventListener('input',filterSalesChartChoices);
 $('salesChartClear')?.addEventListener('click',()=>{setSalesChartSelection(false);loadSalesChart()});
 $('salesChartChoices')?.addEventListener('change',updateSalesChartSelectionInfo);
 $('salesChartRefresh')?.addEventListener('click',loadSalesChart);
-$('salesChartFrom')?.addEventListener('change',loadSalesChart);
-$('salesChartTo')?.addEventListener('change',loadSalesChart);
+function salesChartDateChanged(){$('salesChartSubtitle').textContent='Período cambiado: pulsa «Mostrar gráfica» para actualizar.';updateSalesChartSelectionInfo()}
+$('salesChartFrom')?.addEventListener('change',salesChartDateChanged);
+$('salesChartTo')?.addEventListener('change',salesChartDateChanged);
 
 function openSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.add('open');screen.setAttribute('aria-hidden','false');document.body.classList.add('settings-open');document.querySelectorAll('.menu[open]').forEach(menu=>menu.open=false);loadAccountAdmin()}
 function closeSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.remove('open');screen.setAttribute('aria-hidden','true');document.body.classList.remove('settings-open')}

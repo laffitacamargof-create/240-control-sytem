@@ -56,7 +56,7 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
       LEFT JOIN sale_amounts a ON CAST(a.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
       LEFT JOIN sale_extractions e ON CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)
-      WHERE lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes')
+      WHERE lower(trim(COALESCE(v.Inventariada,''))) IN ('true','1','-1','yes')
         AND (? IS NULL OR CAST(v.Departamento AS INTEGER)=?)
         AND (? IS NULL OR EXISTS (
           SELECT 1 FROM legacy__Ventas_Detalle sx
@@ -87,7 +87,7 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
 def purchases_period(c, year=None, month=None, department_id=None, code=None, date_from=None, date_to=None):
     if not _has(c,"Recepciones") or not _has(c,"Recepciones_Detalle"):
         return []
-    where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
+    where = ["lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes')"]
     params = []
     if department_id not in (None, 0):
         where.append("CAST(h.Departamento AS INTEGER)=?")
@@ -176,7 +176,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
         family_expr = f'f.{_quoted(family_name)}' if family_name else f'r.{_quoted(family_id)}'
     elif _column(recipe_cols, "Familia"):
         family_expr = f'r.{_quoted(_column(recipe_cols, "Familia"))}'
-    where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes','si','sí')"]
+    where = ["lower(trim(COALESCE(v.Inventariada,''))) IN ('true','1','-1','yes','si','sí')"]
     params = []
     if department_id is not None:
         where.append(f"CAST({dept_expr} AS INTEGER)=?")
@@ -320,7 +320,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         series_key = f"COALESCE(CAST({dept_key} AS TEXT),'')"
         series_label = f"COALESCE(CAST({dept_label} AS TEXT),'Sin departamento')"
 
-    where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes','si','sí')"]
+    where = ["lower(trim(COALESCE(v.Inventariada,''))) IN ('true','1','-1','yes','si','sí')"]
     params = []
     selected_departments = sorted({int(value) for value in (department_ids or [])})
     selected_families = sorted({str(value) for value in (family_ids or [])})
@@ -432,7 +432,7 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
         family_expr = f'f.{_quoted(family_name)}' if family_name else f'r.{_quoted(family_id)}'
     elif _column(recipe_cols, "Familia"):
         family_expr = f'r.{_quoted(_column(recipe_cols, "Familia"))}'
-    where = ["lower(COALESCE(v.Inventariada,'')) IN ('true','1','-1','yes','si','sí')"]
+    where = ["lower(trim(COALESCE(v.Inventariada,''))) IN ('true','1','-1','yes','si','sí')"]
     params = []
     if department_id is not None:
         where.append(f"CAST({dept_expr} AS INTEGER)=?")
@@ -495,7 +495,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         sql=f'''SELECT h.Fecha,h.{header_id} AS Documento,d.Codigo,d.Cantidad,d.{cost_col} AS Costo,
           h.{dept_col} AS Departamento FROM legacy__{table} h
           JOIN legacy__{detail_table} d ON CAST(d.{detail_fk} AS INTEGER)=CAST(h.{header_id} AS INTEGER)
-          WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
+          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes')
             AND CAST(d.Codigo AS INTEGER)=?'''
         for r in c.execute(sql,(code,)):
             if int(float(r["Departamento"] or 0))==department_id:
@@ -508,7 +508,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         for r in c.execute('''SELECT h.Fecha,h.IdTransferencia,d.Codigo,d.Cantidad,d.PCosto,h.Origen,h.Departamento
           FROM legacy__Transferencias h JOIN legacy__Transferencias_Detalle d
           ON CAST(d.IdTransferencia AS INTEGER)=CAST(h.IdTransferencia AS INTEGER)
-          WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
+          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes')
             AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
             if int(float(r["Origen"] or 0))==department_id:
                 events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia enviada","Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":float(r["PCosto"] or 0)})
@@ -521,7 +521,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
           JOIN legacy__{detail_table} dd ON CAST(dd.{detail_fk} AS INTEGER)=CAST(h.{header_id} AS INTEGER)
           JOIN legacy__{code_table} cc ON CAST(cc.{detail_fk} AS INTEGER)=CAST(dd.{detail_fk} AS INTEGER)
             AND CAST(cc.IdCartaTecnica AS INTEGER)=CAST(dd.IdCartaTecnica AS INTEGER)
-          WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
+          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes')
             AND CAST(cc.Codigo AS INTEGER)=?'''
         for r in c.execute(sql,(code,)):
             if int(float(r["Departamento"] or 0))==department_id:
@@ -534,12 +534,12 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         for r in c.execute('''SELECT h.Fecha,h.IdEH,d.Codigo,d.Cantidad,d.Departamento
           FROM legacy__Elaboraciones_Hechas h JOIN legacy__Elaboraciones_Hechas_Detalle d
           ON CAST(d.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)
-          WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes') AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
+          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes') AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
             if int(float(r["Departamento"] or 0))==department_id:
                 events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Consumo elaboración","Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":0.0})
     if _has(c,"Elaboraciones_Hechas"):
         for r in c.execute('''SELECT Fecha,IdEH,Cantidad FROM legacy__Elaboraciones_Hechas
-          WHERE lower(COALESCE(Inventariada,'')) IN ('true','1','-1','yes') AND CAST(Codigo AS INTEGER)=? AND CAST(Departamento AS INTEGER)=?''',(code,department_id)):
+          WHERE lower(trim(COALESCE(Inventariada,''))) IN ('true','1','-1','yes') AND CAST(Codigo AS INTEGER)=? AND CAST(Departamento AS INTEGER)=?''',(code,department_id)):
             events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Producto elaborado","Cantidad":float(r["Cantidad"] or 0),"Costo unitario":0.0})
     for e in events: e["Fecha"]=_normalize_legacy_date(e["Fecha"]) or e["Fecha"]
     events=[e for e in events if _date_in_range(e["Fecha"],date_from,date_to)]
@@ -618,7 +618,7 @@ def general_report(c, report_date=None):
           SUM(CAST(x.Cantidad AS REAL)) AS Unidades
           FROM legacy__Salidas h LEFT JOIN legacy__Salidas_Detalle x
           ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
-          WHERE lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')
+          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes')
           GROUP BY h.Fecha''').fetchall()
         outputs = [dict(r) for r in rows if _normalize_legacy_date(r["FechaRaw"]) == day]
 
