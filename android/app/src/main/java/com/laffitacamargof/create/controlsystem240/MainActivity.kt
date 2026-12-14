@@ -1,29 +1,64 @@
 package com.laffitacamargof.create.controlsystem240
 
 import android.annotation.SuppressLint
-import android.content.Intent
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
-import android.webkit.JavascriptInterface
-import android.net.Uri
-import android.os.Bundle
+import android.util.Base64
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import android.app.Activity
-import android.os.Build
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
 
+/**
+ * 240 Control System para Android.
+ *
+ * Arquitectura pedida por Franci: la app trae TODA la interfaz (botones y
+ * lógica de presentación, la misma de la web) dentro del APK, y cada acción
+ * pide al servidor que la ejecute y devuelva los datos. Las operaciones y
+ * los datos viven en el backend; la app es solo consulta.
+ *
+ * - Interfaz empaquetada en assets/index.html (sincronizada en compilación
+ *   desde space/static/index.html, la misma fuente que la web).
+ * - Cada llamada de la interfaz a la pasarela del servidor pasa por el
+ *   puente nativo AndroidApi: la petición sale de la app hacia el servidor
+ *   y la respuesta vuelve a la interfaz.
+ * - Actualización automática: la app comprueba la interfaz publicada en el
+ *   servidor; si cambió, la descarga, la guarda y la usa sin reinstalar.
+ *   Sin conexión sigue con la última interfaz y los últimos datos
+ *   (persistencia de la propia interfaz en localStorage, con reintento
+ *   automático, igual que la web).
+ */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private val appUrl = "https://laffitacamargof-create.github.io/240-control-sytem/"
-    private val trustedHosts = setOf(
-        "laffitacamargof-create.github.io",
-        "control-sytem-240.vercel.app"
-    )
+    private val io = Executors.newCachedThreadPool()
+    private var currentInterfaceHash: String = ""
+    private var lastUpdateCheckMs: Long = 0L
+
+    companion object {
+        private const val APP_ORIGIN = "https://appassets.androidplatform.net/"
+        private const val INTERFACE_URL =
+            "https://laffitacamargof-create.github.io/240-control-sytem/"
+        private const val GATEWAY_PREFIX =
+            "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api"
+        private const val MAX_INTERFACE_BYTES = 4_000_000
+        private const val UPDATE_CHECK_MIN_INTERVAL_MS = 60L * 60L * 1000L
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,31 +80,249 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
+        webView.addJavascriptInterface(ApiBridge(), "AndroidApi")
         webView.addJavascriptInterface(ReportPrintBridge(), "AndroidPrint")
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
                 val uri = request.url
-                val host = uri.host ?: return true
-                if (uri.scheme == "https" && host in trustedHosts) return false
+                if (uri.host == "appassets.androidplatform.net") return false
                 if (uri.scheme == "https" || uri.scheme == "http") {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     return true
                 }
                 return true
             }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                val uri = request.url
+                if (uri.host == "appassets.androidplatform.net" &&
+                    uri.path?.endsWith("icon.svg") == true
+                ) {
+                    return try {
+                        WebResourceResponse(
+                            "image/svg+xml", "UTF-8",
+                            assets.open("icon.svg")
+                        )
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                return null
+            }
+        }
+        webView.setDownloadListener { url, _, _, _, _ ->
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (e: Exception) {
+                Toast.makeText(this, "No se pudo abrir la descarga.", Toast.LENGTH_LONG).show()
+            }
         }
 
-        if (savedInstanceState != null) webView.restoreState(savedInstanceState)
-        else webView.loadUrl(appUrl)
+        loadInterface()
+        checkInterfaceUpdate(force = true)
     }
 
+    override fun onResume() {
+        super.onResume()
+        checkInterfaceUpdate(force = false)
+    }
+
+    private fun interfaceFile(): File = File(filesDir, "interface.html")
+
+    private fun bundledInterface(): String =
+        assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    private fun currentInterface(): String {
+        val saved = interfaceFile()
+        if (saved.exists() && saved.length() in 1..MAX_INTERFACE_BYTES.toLong()) {
+            val text = saved.readText(Charsets.UTF_8)
+            if (looksLikeInterface(text)) return text
+        }
+        return bundledInterface()
+    }
+
+    private fun looksLikeInterface(html: String): Boolean =
+        html.contains("240 CONTROL SYSTEM") && html.contains(GATEWAY_PREFIX)
+
+    private fun sha256(text: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun loadInterface() {
+        val html = currentInterface()
+        currentInterfaceHash = sha256(html)
+        webView.loadDataWithBaseURL(APP_ORIGIN, injectBridge(html), "text/html", "UTF-8", null)
+    }
+
+    /**
+     * Comprueba en el servidor si la interfaz publicada cambió. Si cambió,
+     * la guarda y recarga: la app se actualiza sola según el servidor, sin
+     * instalar manualmente cada cambio. Sin conexión no pasa nada: se sigue
+     * con la última interfaz guardada.
+     */
+    private fun checkInterfaceUpdate(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastUpdateCheckMs < UPDATE_CHECK_MIN_INTERVAL_MS) return
+        lastUpdateCheckMs = now
+        io.execute {
+            try {
+                val conn = URL(INTERFACE_URL).openConnection() as HttpURLConnection
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 20_000
+                conn.setRequestProperty("Cache-Control", "no-cache")
+                if (conn.responseCode != 200) return@execute
+                val bytes = conn.inputStream.use { it.readBytes() }
+                if (bytes.size > MAX_INTERFACE_BYTES) return@execute
+                val html = String(bytes, Charsets.UTF_8)
+                if (!looksLikeInterface(html)) return@execute
+                if (sha256(html) == currentInterfaceHash) return@execute
+                interfaceFile().writeText(html, Charsets.UTF_8)
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "240 Control System se actualizó a la última versión del servidor.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    loadInterface()
+                }
+            } catch (e: Exception) {
+                // Sin conexión: se conserva la última interfaz y los datos.
+            }
+        }
+    }
+
+    /**
+     * Puente de acciones: la interfaz pide, el servidor ejecuta y devuelve
+     * los datos. Solo se aceptan llamadas a la pasarela oficial.
+     */
+    private inner class ApiBridge {
+        @JavascriptInterface
+        fun request(id: Int, method: String, url: String, headersJson: String, body: String) {
+            io.execute {
+                try {
+                    require(url.startsWith(GATEWAY_PREFIX)) { "Destino no permitido" }
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.requestMethod = method.uppercase()
+                    conn.connectTimeout = 20_000
+                    conn.readTimeout = 40_000
+                    conn.instanceFollowRedirects = false
+                    val headers = JSONObject(headersJson.ifBlank { "{}" })
+                    val keys = headers.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        conn.setRequestProperty(k, headers.optString(k))
+                    }
+                    if (body.isNotEmpty() && method.uppercase() !in listOf("GET", "HEAD")) {
+                        conn.doOutput = true
+                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    }
+                    val status = conn.responseCode
+                    val stream = if (status >= 400) conn.errorStream else conn.inputStream
+                    val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+                    val respHeaders = JSONObject()
+                    conn.headerFields.forEach { (k, v) ->
+                        if (k != null && v.isNotEmpty()) respHeaders.put(k, v.joinToString(","))
+                    }
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "window.__cs240Resolve($id,$status," +
+                                JSONObject.quote(respHeaders.toString()) + "," +
+                                JSONObject.quote(b64) + ")",
+                            null
+                        )
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "window.__cs240Reject($id," +
+                                JSONObject.quote(e.message ?: "Sin conexión con el servidor.") + ")",
+                            null
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun injectBridge(html: String): String {
+        val bridge = """
+<script>
+(function(){
+  var origFetch = window.fetch ? window.fetch.bind(window) : null;
+  var seq = 0, pending = {};
+  window.__cs240Resolve = function(id, status, headersJson, bodyB64){
+    var p = pending[id]; if(!p) return; delete pending[id];
+    var bin = atob(bodyB64 || ''), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var text = new TextDecoder('utf-8').decode(bytes);
+    var headers = {};
+    try { headers = JSON.parse(headersJson || '{}'); } catch(e) {}
+    p.resolve(new Response(text, {status: status, headers: headers}));
+  };
+  window.__cs240Reject = function(id, message){
+    var p = pending[id]; if(!p) return; delete pending[id];
+    p.reject(new TypeError(message || 'Sin conexión con el servidor.'));
+  };
+  window.fetch = function(url, opts){
+    opts = opts || {};
+    var u = String((url && url.url) || url);
+    if (u.indexOf('$GATEWAY_PREFIX') !== 0 || !window.AndroidApi) {
+      return origFetch(url, opts);
+    }
+    return new Promise(function(resolve, reject){
+      var id = ++seq;
+      pending[id] = {resolve: resolve, reject: reject};
+      var headers = {}, h = opts.headers || {};
+      if (h.forEach) { h.forEach(function(v, k){ headers[k] = v; }); }
+      else { for (var k in h) headers[k] = h[k]; }
+      if (opts.signal) {
+        if (opts.signal.aborted) {
+          delete pending[id];
+          reject(new DOMException('Aborted', 'AbortError'));
+          return;
+        }
+        opts.signal.addEventListener('abort', function(){
+          if (pending[id]) {
+            delete pending[id];
+            reject(new DOMException('Aborted', 'AbortError'));
+          }
+        });
+      }
+      AndroidApi.request(id, opts.method || 'GET', u,
+        JSON.stringify(headers), opts.body ? String(opts.body) : '');
+    });
+  };
+})();
+</script>
+""".trimIndent()
+        val headEnd = html.indexOf("</head>")
+        return if (headEnd >= 0) {
+            html.substring(0, headEnd) + bridge + html.substring(headEnd)
+        } else {
+            bridge + html
+        }
+    }
 
     private inner class ReportPrintBridge {
         @JavascriptInterface
         fun printHtml(html: String) {
             if (html.length > 8_000_000) {
-                runOnUiThread { Toast.makeText(this@MainActivity, "El informe es demasiado grande para imprimir.", Toast.LENGTH_LONG).show() }
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "El informe es demasiado grande para imprimir.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
                 return
             }
             runOnUiThread {
@@ -79,27 +332,30 @@ class MainActivity : Activity() {
                 printView.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String) {
                         try {
-                            val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-                            val adapter = view.createPrintDocumentAdapter("240-Control-System-Informe")
+                            val manager =
+                                getSystemService(Context.PRINT_SERVICE) as PrintManager
+                            val adapter =
+                                view.createPrintDocumentAdapter("240-Control-System-Informe")
                             val attributes = PrintAttributes.Builder()
                                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                                .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+                                .setResolution(
+                                    PrintAttributes.Resolution("pdf", "PDF", 300, 300)
+                                )
                                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                                 .build()
                             manager.print("240 Control System - Informe", adapter, attributes)
                         } catch (error: Exception) {
-                            Toast.makeText(this@MainActivity, "No se pudo abrir la impresión PDF: ${error.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(
+                                this@MainActivity,
+                                "No se pudo abrir la impresión PDF: ${error.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }
-                printView.loadDataWithBaseURL(appUrl, html, "text/html", "UTF-8", null)
+                printView.loadDataWithBaseURL(APP_ORIGIN, html, "text/html", "UTF-8", null)
             }
         }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        webView.saveState(outState)
-        super.onSaveInstanceState(outState)
     }
 
     @Deprecated("Deprecated in Android")
@@ -110,6 +366,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (this::webView.isInitialized) webView.destroy()
+        io.shutdownNow()
         super.onDestroy()
     }
 }

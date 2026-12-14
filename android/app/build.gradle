@@ -11,8 +11,8 @@ android {
         applicationId 'com.laffitacamargof.create.controlsystem240'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '1.0.3'
+        versionCode 4
+        versionName '1.1.0'
     }
 
     buildTypes {
@@ -33,3 +33,14 @@ android {
         jvmTarget = '17'
     }
 }
+
+// La interfaz de la app es la misma fuente que la web: al compilar se
+// sincroniza assets/index.html desde space/static/index.html para que la
+// app nunca quede con una interfaz vieja distinta de la del servidor.
+tasks.register('syncWebInterface', Copy) {
+    def webInterface = file('../../space/static/index.html')
+    onlyIf { webInterface.exists() }
+    from(webInterface)
+    into('src/main/assets')
+}
+tasks.named('preBuild') { dependsOn('syncWebInterface') }

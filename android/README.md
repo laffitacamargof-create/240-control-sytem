@@ -1,0 +1,19 @@
+# 240 Control System — Android
+
+App instalable para el teléfono. Trae **toda la interfaz** (botones y lógica
+de presentación, la misma de la web) dentro del APK: al compilar,
+`assets/index.html` se sincroniza desde `space/static/index.html`.
+
+Cada acción de la interfaz pide al **servidor** que la ejecute y devuelva los
+datos (pasarela `cs240-api` → backend). Las operaciones y los datos viven en
+el servidor; la app es solo consulta, igual que la web: módulos, reportes,
+gráficas en Ventas, Ajustes, conector de IA y Ayuda.
+
+- **Actualización automática:** al abrir (y al volver a la app) comprueba la
+  interfaz publicada en el servidor; si cambió, la descarga, la guarda y la
+  usa sin reinstalar manualmente cada cambio.
+- **Persistencia sin conexión:** sin red se queda con la última interfaz y
+  los últimos datos visibles, avisa y reintenta automáticamente, igual que
+  la web.
+- Compilación: `gradle assembleDebug` (la CI `build-android-apk.yml`
+  publica el APK en la release `android-beta-v1.0.3`).
