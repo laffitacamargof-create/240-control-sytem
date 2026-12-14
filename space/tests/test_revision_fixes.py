@@ -40,6 +40,9 @@ def _client(tmp_path, monkeypatch):
     db = tmp_path / "business.sqlite3"
     _seed(db)
     monkeypatch.setattr(main, "DB_PATH", db)
+    # Keep startup from importing a mounted real data.CAB over the seed:
+    # in CI the Access database is present and would replace these tables.
+    monkeypatch.setattr(main, "ACCESS_DB_PATH", tmp_path / "no-data.CAB")
     main._REQUEST_DB_PATH.set(None)
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
     return TestClient(main.app)
