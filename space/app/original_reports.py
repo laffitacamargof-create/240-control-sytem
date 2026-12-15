@@ -94,7 +94,13 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
         if month is not None and int(iso[5:7])!=int(month): continue
         key=(iso[:7],r["Departamento"])
         item=grouped.setdefault(key,{"Periodo":iso[:7],"Departamento":r["Departamento"],"Documentos":0,"Importe":0.0,"Extracciones":0.0})
-        item["Documentos"]+=int(r["Documentos"] or 0); item["Importe"]+=float(r["Importe"] or 0); item["Extracciones"]+=float(r["Extracciones"] or 0)
+        item["Documentos"]+=int(r["Documentos"] or 0); item["Importe"]+=float(r["Importe"] or 0)
+        # Las extracciones son del documento de venta completo y no se
+        # pueden atribuir a un producto/carta: con filtro de código no se
+        # restan (quedan en 0) para no mezclar el total de caja con el
+        # importe filtrado. Sin código sí se filtran por departamento/fecha.
+        if code in (None, 0) and product_id in (None, 0):
+            item["Extracciones"]+=float(r["Extracciones"] or 0)
     out=list(grouped.values())
     for item in out: item["TOTAL"]=item["Importe"]-item["Extracciones"]
     return sorted(out,key=lambda x:(x["Periodo"],str(x["Departamento"] or "")),reverse=True)
@@ -404,12 +410,38 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
         daily[key] = daily.get(key, 0.0) + amount
         totals[(series_id, series_name)] = totals.get((series_id, series_name), 0.0) + amount
 
+    # Una selección explícita sin ventas sigue siendo una serie: se
+    # devuelve en cero (p. ej. un departamento sin actividad) en vez de
+    # desaparecer de la gráfica y del ranking.
+    selected_series = []
+    if group_by == "department" and selected_departments:
+        names = {}
+        if dept_id and dept_name and _has(c, "Departamentos"):
+            names = {str(row[0]): str(row[1]) for row in c.execute(
+                f'SELECT CAST({dept_id} AS TEXT), CAST({dept_name} AS TEXT) FROM legacy__Departamentos')}
+        selected_series = [(str(v), names.get(str(v), str(v))) for v in selected_departments]
+    elif group_by == "family" and selected_families:
+        names = {}
+        if family_name_col and _has(c, "Familias"):
+            names = {str(row[0]): str(row[1]) for row in c.execute(
+                f'SELECT CAST(IdFamilia AS TEXT), CAST({family_name_col} AS TEXT) FROM legacy__Familias')}
+        selected_series = [(str(v), names.get(str(v), str(v))) for v in selected_families]
+    elif group_by == "product" and selected_recipe_ids:
+        names = {str(row[0]): str(row[1]) for row in c.execute(
+            f'SELECT CAST({recipe_id} AS TEXT), CAST({recipe_name} AS TEXT) FROM legacy__CartasTecnicas')}
+        selected_series = [(str(v), names.get(str(v), str(v))) for v in selected_recipe_ids]
+    anchor = min((key[0] for key in daily), default=first_filter or last_filter or date.today().isoformat())
+    for series_id, series_name in selected_series:
+        if not any(key[0] == series_id for key in totals):
+            totals[(series_id, series_name)] = 0.0
+            daily[(anchor, series_id, series_name)] = 0.0
+
     safe_limit = max(1, min(int(limit), 100000))
     chosen = {
         key for key, _total in sorted(
             totals.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
         )[:safe_limit]
-    }
+    } | set(selected_series)
     result = [
         {"Periodo": period,
          "SerieId": int(series_id) if str(series_id).lstrip("-").isdigit() else series_id,
