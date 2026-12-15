@@ -48,3 +48,11 @@ def test_session_cleared_on_logout_or_401():
     assert "clearAuth" in MAIN and "clearAuth" in NOTIF
     assert "/api/auth/logout" in MAIN
     assert "status == 401" in MAIN
+
+def test_launcher_icon_is_lock_with_key_not_240():
+    icon=(ROOT/"space/static/icon.svg").read_text()
+    asset=(ROOT/"android/app/src/main/assets/icon.svg").read_text()
+    fg=(ROOT/"android/app/src/main/res/drawable/ic_launcher_foreground.xml").read_text()
+    assert ">240<" not in icon and ">240<" not in asset
+    assert "#F6B928" in icon and "#F6B928" in fg  # llave dorada
+    assert "versionCode 9" in GRADLE
