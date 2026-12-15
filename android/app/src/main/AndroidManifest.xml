@@ -3,6 +3,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Universal: cualquier Android reciente, teléfono o tableta, con o
+         sin pantalla táctil; sin librerías nativas, instala en toda ABI. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <supports-screens android:smallScreens="true" android:normalScreens="true"
+        android:largeScreens="true" android:xlargeScreens="true"
+        android:anyDensity="true" android:resizeable="true" />
 
     <application
         android:allowBackup="false"
@@ -14,7 +20,8 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|keyboardHidden|density|fontScale|uiMode|smallestScreenSize|screenLayout"
+            android:resizeableActivity="true"
             android:exported="true"
             android:screenOrientation="unspecified">
             <intent-filter>

@@ -55,4 +55,20 @@ def test_launcher_icon_is_lock_with_key_not_240():
     fg=(ROOT/"android/app/src/main/res/drawable/ic_launcher_foreground.xml").read_text()
     assert ">240<" not in icon and ">240<" not in asset
     assert "#F6B928" in icon and "#F6B928" in fg  # llave dorada
-    assert "versionCode 9" in GRADLE
+    assert "versionCode 10" in GRADLE
+
+
+def test_universal_recent_android_and_exact_web():
+    # Todos los Android recientes: minSdk 23 (Android 6+), sin librerías
+    # nativas (toda ABI), tabletas y pantallas redimensionables.
+    assert "minSdk 23" in GRADLE
+    assert "abiFilters" not in GRADLE and "ndk" not in GRADLE.lower()
+    assert 'android.hardware.touchscreen" android:required="false"' in MANIFEST
+    assert "resizeableActivity" in MANIFEST
+    # Exactamente la web: mismo HTML, viewport, copiar y atrás.
+    assert "useWideViewPort = true" in MAIN
+    assert "textZoom = 100" in MAIN
+    assert "copyText" in MAIN and "onShowFileChooser" in MAIN
+    web = (ROOT / "space/static/index.html").read_bytes()
+    asset = (ROOT / "android/app/src/main/assets/index.html").read_bytes()
+    assert web == asset

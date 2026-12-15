@@ -2,6 +2,9 @@ package com.laffitacamargof.create.controlsystem240
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,6 +16,7 @@ import android.util.Base64
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -49,6 +53,7 @@ import java.util.concurrent.Executors
  */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val io = Executors.newCachedThreadPool()
     private var currentInterfaceHash: String = ""
     private var lastUpdateCheckMs: Long = 0L
@@ -69,6 +74,7 @@ class MainActivity : Activity() {
         private const val MAX_INTERFACE_BYTES = 4_000_000
         private const val UPDATE_CHECK_MIN_INTERVAL_MS = 5L * 60L * 1000L
         private const val UPDATE_CHECK_PERIOD_MS = 30L * 60L * 1000L
+        private const val FILE_CHOOSER_REQUEST = 241
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -97,6 +103,13 @@ class MainActivity : Activity() {
         webView.settings.loadsImagesAutomatically = true
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.settings.setSupportMultipleWindows(false)
+        // Exactamente la web: mismo viewport, zoom y escala de texto.
+        webView.settings.useWideViewPort = true
+        webView.settings.loadWithOverviewMode = true
+        webView.settings.setSupportZoom(true)
+        webView.settings.builtInZoomControls = true
+        webView.settings.displayZoomControls = false
+        webView.settings.textZoom = 100
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -106,7 +119,25 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         webView.addJavascriptInterface(ApiBridge(), "AndroidApi")
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?, callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?
+            ): Boolean {
+                fileChooserCallback?.onReceiveValue(null)
+                fileChooserCallback = callback
+                return try {
+                    val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE)
+                    }
+                    startActivityForResult(intent, FILE_CHOOSER_REQUEST)
+                    true
+                } catch (e: Exception) {
+                    fileChooserCallback = null
+                    false
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -276,6 +307,14 @@ class MainActivity : Activity() {
 
     private inner class ApiBridge {
         @JavascriptInterface
+        fun copyText(value: String) {
+            runOnUiThread {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("240 Control System", value))
+            }
+        }
+
+        @JavascriptInterface
         fun request(id: Int, method: String, url: String, headersJson: String, body: String) {
             io.execute {
                 try {
@@ -338,6 +377,16 @@ class MainActivity : Activity() {
 <script>
 (function(){
   var origFetch = window.fetch ? window.fetch.bind(window) : null;
+  // Copiar igual que en la web: si WebView no da navigator.clipboard,
+  // se usa el portapapeles nativo de Android.
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) {
+      Object.defineProperty(navigator, 'clipboard', {value: {writeText: function(v){
+        if (window.AndroidApi && AndroidApi.copyText) { AndroidApi.copyText(String(v)); return Promise.resolve(); }
+        return Promise.reject(new Error('Portapapeles no disponible'));
+      }}});
+    }
+  } catch(e) {}
   var seq = 0, pending = {};
   window.__cs240Resolve = function(id, status, headersJson, bodyB64){
     var p = pending[id]; if(!p) return; delete pending[id];
@@ -392,10 +441,32 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            val uris = if (resultCode == RESULT_OK) {
+                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            } else null
+            fileChooserCallback?.onReceiveValue(uris)
+            fileChooserCallback = null
+        }
+    }
+
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) webView.goBack()
-        else super.onBackPressed()
+        if (!this::webView.isInitialized) { super.onBackPressed(); return }
+        // Atrás cierra primero menús/diálogos/Ajustes abiertos, igual que
+        // en la web; solo sale si no hay nada abierto.
+        webView.evaluateJavascript(
+            "(function(){var open=document.querySelectorAll('details[open]');" +
+            "if(open.length){open.forEach(function(d){d.removeAttribute('open')});return 'closed'}" +
+            "var s=document.querySelector('.settings-screen.open');" +
+            "if(s){s.classList.remove('open');document.body.classList.remove('settings-open');return 'closed'}" +
+            "return 'none'})()"
+        ) { result ->
+            if (result == "\"closed\"") return@evaluateJavascript
+            if (webView.canGoBack()) webView.goBack() else finish()
+        }
     }
 
     override fun onDestroy() {
