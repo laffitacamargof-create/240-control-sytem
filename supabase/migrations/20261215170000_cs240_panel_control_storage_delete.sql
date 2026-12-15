@@ -92,7 +92,6 @@ declare v_name text; v_chain_id uuid;
 begin
   select name,chain_id into v_name,v_chain_id from public.cs240_businesses where id=p_business_id for update;
   if not found then return jsonb_build_object('error','business_not_found'); end if;
-  delete from storage.objects where bucket_id='cs240-business-data' and name like p_business_id::text || '/%';
   delete from cs240_private.business_sync_events where business_id=p_business_id;
   delete from cs240_private.desktop_sync_tokens where business_id=p_business_id;
   update cs240_private.desktop_install_activations set business_id=null,sync_token_id=null where business_id=p_business_id;
