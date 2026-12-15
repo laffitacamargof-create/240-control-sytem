@@ -1485,7 +1485,7 @@ def original_products(q: str = "", active: bool | None = None):
         rows = list_original_products(c)
     if q:
         term=str(q).strip()
-        rows=[r for r in rows if (str(r["code"]).strip()==term if term.isdigit() else _multiword_match(str(r["name"] or "")+" "+str(r["code"]), term))]
+        rows=[r for r in rows if (str(r["code"]).strip()==term if term.isdigit() else _multiword_match(str(r["name"] or "")+" "+str(r["code"])+" "+str(r.get("aliases") or ""), term))]
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
@@ -2219,13 +2219,19 @@ def original_receipts(limit: int = 100):
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Recepciones'").fetchone():
             return []
-        rows=c.execute('''SELECT r.*,d.Departamento AS DepartamentoNombre,
+        alias_expr = ("(SELECT GROUP_CONCAT(DISTINCT ct.Nombre) FROM legacy__Recepciones_Detalle x "
+             "JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER) "
+             "JOIN legacy__CartasTecnicas ct ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(cd.IdCartaTecnica AS INTEGER) "
+             "WHERE x.IdRecepcion=r.IdRecepcion)") if c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
+        rows=c.execute(f'''SELECT r.*,d.Departamento AS DepartamentoNombre,
           (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas,
           (SELECT GROUP_CONCAT(DISTINCT p.Nombre) FROM legacy__Recepciones_Detalle x
              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
              WHERE x.IdRecepcion=r.IdRecepcion) AS Productos,
           (SELECT GROUP_CONCAT(DISTINCT CAST(x.Codigo AS INTEGER)) FROM legacy__Recepciones_Detalle x
-             WHERE x.IdRecepcion=r.IdRecepcion) AS CodigosProducto
+             WHERE x.IdRecepcion=r.IdRecepcion) AS CodigosProducto,
+          {alias_expr} AS ProductosAlias
           FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
           ORDER BY CAST(r.IdRecepcion AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2663,7 +2669,7 @@ def _filter_report_rows(rows, q):
     if not query:
         return rows
     code_fields = ("code", "Código", "Codigo", "CodigosProducto")
-    name_fields = ("name", "Producto", "Nombre", "product", "producto", "Productos")
+    name_fields = ("name", "Producto", "Nombre", "product", "producto", "Productos", "aliases", "ProductosAlias")
     out = []
     for row in rows:
         codes = []

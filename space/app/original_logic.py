@@ -35,6 +35,28 @@ def _sum_or_empty(c, sql: str) -> dict[tuple[int,int], float]:
 def _posted(table_alias: str) -> str:
     return f"lower(CAST({table_alias}.Inventariada AS TEXT)) IN ('true','1','-1','yes','si','sí')"
 
+def _product_aliases(c) -> dict[int, str]:
+    # Search aliases per product code: names of the technical cards
+    # (presentations) that contain the product, e.g. product
+    # 'AGUA 500 ML SUELTA' is also found as '... BLISTER'.
+    if not (_table(c, "CartasTecnicas") and _table(c, "CartasTecnicas_Detalle")):
+        return {}
+    aliases: dict[int, list[str]] = {}
+    try:
+        rows = c.execute(
+            "SELECT d.Codigo, r.Nombre FROM legacy__CartasTecnicas_Detalle d "
+            "JOIN legacy__CartasTecnicas r "
+            "ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(d.IdCartaTecnica AS INTEGER)")
+        for code, name in rows:
+            if name:
+                key = int(_num(code))
+                aliases.setdefault(key, [])
+                if str(name) not in aliases[key]:
+                    aliases[key].append(str(name))
+    except Exception:
+        return {}
+    return {code: " ".join(names) for code, names in aliases.items()}
+
 def calculate_stock(c, department: int | None = None, code: int | None = None) -> list[dict[str, Any]]:
     required = ["Departamentos","Productos","UM","Familias"]
     if not all(_table(c, t) for t in required):
@@ -89,6 +111,7 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
           WHERE {_posted("h")} GROUP BY d.Codigo'''):
             weighted[int(_num(row[0]))] = _num(row[1])
 
+    aliases = _product_aliases(c)
     result = []
     sql = '''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,p.IdFamilia,
                     d.IdDpto,d.Departamento,u.UM AS Unidad,f.Familia
@@ -116,12 +139,14 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
             "unit":row["Unidad"], "family_id":row["IdFamilia"], "family":row["Familia"],
             "stock":round(saldo,4), "stock_min":_num(row["StockMin"]), "active":active,
             "unit_cost":round(cost,4), "stock_value":round(saldo*cost,2),
+            "aliases":aliases.get(product_code, ""),
         })
     return result
 
 def list_original_products(c) -> list[dict[str, Any]]:
     if not _table(c,"Productos"):
         return []
+    aliases = _product_aliases(c)
     stock = calculate_stock(c)
     stock_by_code = {}
     for item in stock:
@@ -136,5 +161,6 @@ def list_original_products(c) -> list[dict[str, Any]]:
         rows.append({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
                      "family_id":r["IdFamilia"],"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
                      "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
-                     "stock_total":round(stock_by_code.get(code,0.0),4)})
+                     "stock_total":round(stock_by_code.get(code,0.0),4),
+                     "aliases":aliases.get(code, "")})
     return rows
