@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private val io = Executors.newCachedThreadPool()
     private var currentInterfaceHash: String = ""
     private var lastUpdateCheckMs: Long = 0L
+    private var pendingInterfaceUpdate: Boolean = false
     private val updateHandler = Handler(Looper.getMainLooper())
     private val periodicUpdateCheck = object : Runnable {
         override fun run() {
@@ -74,6 +75,7 @@ class MainActivity : Activity() {
         private const val MAX_INTERFACE_BYTES = 4_000_000
         private const val UPDATE_CHECK_MIN_INTERVAL_MS = 5L * 60L * 1000L
         private const val UPDATE_CHECK_PERIOD_MS = 30L * 60L * 1000L
+        private const val UPDATE_RETRY_MS = 2L * 60L * 1000L
         private const val FILE_CHOOSER_REQUEST = 241
     }
 
@@ -200,6 +202,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (pendingInterfaceUpdate) applyPendingInterfaceUpdate()
         checkInterfaceUpdate(force = false)
     }
 
@@ -208,13 +211,21 @@ class MainActivity : Activity() {
     private fun bundledInterface(): String =
         assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
 
+    private fun buildNumber(html: String): Int =
+        Regex("Build\\s+(\\d+)").find(html)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
     private fun currentInterface(): String {
+        // La interfaz más nueva manda: la descargada del servidor o la que
+        // trae el APK recién instalado, la que tenga el Build mayor.
+        val bundled = bundledInterface()
         val saved = interfaceFile()
         if (saved.exists() && saved.length() in 1..MAX_INTERFACE_BYTES.toLong()) {
             val text = saved.readText(Charsets.UTF_8)
-            if (looksLikeInterface(text)) return text
+            if (looksLikeInterface(text) && buildNumber(text) >= buildNumber(bundled)) {
+                return text
+            }
         }
-        return bundledInterface()
+        return bundled
     }
 
     private fun looksLikeInterface(html: String): Boolean =
@@ -259,16 +270,45 @@ class MainActivity : Activity() {
                     interfaceFile().writeText(html, Charsets.UTF_8)
                     tmp.delete()
                 }
-                runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        "240 Control System se actualizó a la última versión del servidor.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    loadInterface()
-                }
+                runOnUiThread { applyPendingInterfaceUpdate() }
             } catch (e: Exception) {
-                // Sin conexión: se conserva la última interfaz y los datos.
+                // Sin conexión: se conserva la última interfaz y los datos,
+                // y se reintenta pronto hasta que vuelva la red.
+                updateHandler.postDelayed(
+                    { checkInterfaceUpdate(force = true) }, UPDATE_RETRY_MS
+                )
+            }
+        }
+    }
+
+    /**
+     * Aplica la interfaz descargada sin interrumpir: si el usuario está
+     * escribiendo (contraseña, búsqueda, filtros), la actualización queda
+     * guardada y se aplica al volver a la app; si no, recarga al momento.
+     * Así cada cambio del servidor llega solo, sin reinstalar la app.
+     */
+    private fun applyPendingInterfaceUpdate() {
+        pendingInterfaceUpdate = true
+        if (!this::webView.isInitialized) return
+        webView.evaluateJavascript(
+            "(function(){var a=document.activeElement;" +
+            "return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)" +
+            "?'typing':'idle'})()"
+        ) { result ->
+            if (result == "\"typing\"") {
+                Toast.makeText(
+                    this,
+                    "Hay una actualización guardada: se aplicará al volver a la app.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                pendingInterfaceUpdate = false
+                Toast.makeText(
+                    this,
+                    "240 Control System se actualizó a la última versión del servidor.",
+                    Toast.LENGTH_LONG
+                ).show()
+                loadInterface()
             }
         }
     }

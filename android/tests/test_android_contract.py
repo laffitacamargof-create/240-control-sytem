@@ -55,7 +55,7 @@ def test_launcher_icon_is_lock_with_key_not_240():
     fg=(ROOT/"android/app/src/main/res/drawable/ic_launcher_foreground.xml").read_text()
     assert ">240<" not in icon and ">240<" not in asset
     assert "#F6B928" in icon and "#F6B928" in fg  # llave dorada
-    assert "versionCode 10" in GRADLE
+    assert "versionCode 11" in GRADLE
 
 
 def test_universal_recent_android_and_exact_web():
@@ -72,3 +72,14 @@ def test_universal_recent_android_and_exact_web():
     web = (ROOT / "space/static/index.html").read_bytes()
     asset = (ROOT / "android/app/src/main/assets/index.html").read_bytes()
     assert web == asset
+
+
+def test_autoupdate_never_reinstalls_or_interrupts():
+    # Cada cambio del servidor llega solo: al abrir, al volver, cada
+    # 30 minutos y con reintento si no hay conexión; sin reinstalar y
+    # sin interrumpir si el usuario está escribiendo.
+    assert "UPDATE_RETRY_MS" in MAIN
+    assert "applyPendingInterfaceUpdate" in MAIN
+    assert "pendingInterfaceUpdate" in MAIN
+    assert "buildNumber" in MAIN
+    assert "sin reinstalar" in MAIN

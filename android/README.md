@@ -9,9 +9,13 @@ datos (pasarela `cs240-api` → backend). Las operaciones y los datos viven en
 el servidor; la app es solo consulta, igual que la web: módulos, reportes,
 gráficas en Ventas, Ajustes, conector de IA y Ayuda.
 
-- **Actualización automática:** al abrir (y al volver a la app) comprueba la
-  interfaz publicada en el servidor; si cambió, la descarga, la guarda y la
-  usa sin reinstalar manualmente cada cambio.
+- **Actualización automática:** la app es la ventana de la plataforma. Al
+  abrir, al volver a la app y cada 30 minutos comprueba la interfaz
+  publicada en el servidor; si cambió, la descarga, la guarda y la aplica
+  sola, sin reinstalar manualmente cada cambio. Si el usuario está
+  escribiendo, la actualización queda guardada y se aplica al volver a la
+  app, sin interrumpir. Sin conexión reintenta cada 2 minutos y sigue con
+  la última interfaz y los últimos datos.
 - **Persistencia sin conexión:** sin red se queda con la última interfaz y
   los últimos datos visibles, avisa y reintenta automáticamente, igual que
   la web.
