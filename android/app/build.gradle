@@ -11,8 +11,28 @@ android {
         applicationId 'com.laffitacamargof.create.controlsystem240'
         minSdk 23
         targetSdk 35
-        versionCode 6
-        versionName '1.3.0'
+        versionCode 7
+        versionName '1.3.1'
+    }
+
+    // Firma estable: cada compilación de CI sin clave fija genera un
+    // certificado debug distinto y Android rechaza actualizar la app ya
+    // instalada («no se instala»: firma incompatible con la anterior).
+    // Si el entorno aporta CS240_ANDROID_KEYSTORE (+ contraseñas y alias),
+    // se firma siempre con esa clave y las actualizaciones instalan encima.
+    // Sin esas variables se usa la clave debug por defecto: entonces hay
+    // que desinstalar la beta anterior antes de instalar la nueva.
+    // La clave privada nunca va en el repositorio: va en un secreto de CI.
+    signingConfigs {
+        debug {
+            def stableKeystore = System.getenv('CS240_ANDROID_KEYSTORE')
+            if (stableKeystore) {
+                storeFile file(stableKeystore)
+                storePassword System.getenv('CS240_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('CS240_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('CS240_ANDROID_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {

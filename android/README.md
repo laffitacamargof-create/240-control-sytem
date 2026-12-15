@@ -29,3 +29,17 @@ son administración); autoactualización de interfaz al abrir, al volver y cada
 conexión; notificaciones de actualización con mini informe general (sin
 sección de reporte general), stock mínimo y agotados por transición. Sin
 opción de descargar PDF.
+
+## Instalación en el teléfono
+
+Si al instalar sale «no se instala» / «App no instalada» y ya tenías una
+beta anterior de 240 Control System, es la firma: cada APK de CI sin clave
+fija se firma con un certificado debug distinto y Android no deja actualizar
+una app con otra firma. Solución inmediata: desinstala primero la beta
+anterior (Ajustes → Aplicaciones → 240 Control System → Desinstalar) y
+después instala el APK nuevo; tendrás que iniciar sesión otra vez. Permite
+también instalar apps desde el navegador/archivos cuando Android lo pida.
+
+La solución definitiva es firmar siempre con la misma clave guardada como
+secreto de CI (`CS240_ANDROID_KEYSTORE` y sus contraseñas/alias, ya
+preparados en `app/build.gradle`); la clave privada no se sube al repo.
