@@ -1,4 +1,4 @@
-import asyncio, os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess, hmac
+import asyncio, os, sqlite3, hashlib, secrets, base64, gzip, json, uuid, subprocess, hmac, unicodedata
 from pathlib import Path
 from threading import Lock
 from datetime import datetime, timezone, timedelta
@@ -20,6 +20,31 @@ from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .exchange_rates import get_rates as get_exchange_rates, load_cache as load_exchange_rate_cache, refresh_once as refresh_exchange_rates
+
+def _search_norm(value):
+    """Lowercase without accents, for multiword product search."""
+    return "".join(ch for ch in unicodedata.normalize("NFD", str(value or "")) if not unicodedata.combining(ch)).casefold()
+
+def _search_tokens(q):
+    return [token for token in _search_norm(q).split() if token]
+
+def _multiword_match(text, q):
+    haystack = _search_norm(text)
+    return all(token in haystack for token in _search_tokens(q))
+
+def _like_token_params(columns, q):
+    """SQL fragment: every word must match some column (any order)."""
+    tokens = str(q or "").split()
+    if not tokens or not columns:
+        return "", []
+    groups, params = [], []
+    for token in tokens:
+        bs = chr(92)
+        escaped = token.replace(bs, bs+bs).replace("%", bs+"%").replace("_", bs+"_")
+        groups.append("(" + " OR ".join(
+            'CAST("' + str(col).replace('"', '""') + '" AS TEXT) LIKE ? ESCAPE ' + chr(39) + chr(92) + chr(39) for col in columns) + ")")
+        params.extend([f"%{escaped}%"] * len(columns))
+    return " AND ".join(groups), params
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1127,9 +1152,9 @@ def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
     if not token:
         raise HTTPException(401, "Inicie sesión como propietario o administrador del negocio.")
     result = supabase_rpc("cs240_revoke_desktop_sync_token", {"p_token_id": str(token_id)}, token)
-    if result.get("error"):
-        raise HTTPException(403, "No se pudo revocar el token.")
-    return result
+    if result.get("error") or result.get("success") is False:
+        raise HTTPException(409, "No se pudo revocar el token: no existe, ya estaba revocado o pertenece a otro negocio.")
+    return {**result, "success": True}
 
 @app.post("/api/desktop/sync")
 async def desktop_sync(request: Request):
@@ -1262,10 +1287,12 @@ def health():
 @app.get("/api/products")
 def list_products(q: str = ""):
     with db() as c:
-        rows=c.execute("""SELECT * FROM products WHERE active=1 AND
-        (name LIKE ? OR code LIKE ? OR category LIKE ?) ORDER BY name""",
-        (f"%{q}%",f"%{q}%",f"%{q}%")).fetchall()
-    return [dict(x) for x in rows]
+        rows=[dict(x) for x in c.execute(
+            "SELECT * FROM products WHERE active=1 ORDER BY name").fetchall()]
+    if q:
+        rows=[r for r in rows if _multiword_match(
+            " ".join(str(r.get(k) or "") for k in ("name","code","category")), q)]
+    return rows
 
 @app.post("/api/products",status_code=201)
 def add_product(p: ProductIn, request: Request):
@@ -1363,8 +1390,8 @@ def original_products(q: str = "", active: bool | None = None):
     with db() as c:
         rows = list_original_products(c)
     if q:
-        term=q.casefold()
-        rows=[r for r in rows if (str(r["code"]).strip()==term if term.isdigit() else term in str(r["name"] or "").casefold())]
+        term=str(q).strip()
+        rows=[r for r in rows if (str(r["code"]).strip()==term if term.isdigit() else _multiword_match(str(r["name"] or "")+" "+str(r["code"]), term))]
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
@@ -2329,8 +2356,8 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
         where = ""
         params = []
         if q:
-            where = " WHERE " + " OR ".join('CAST("' + col.replace('"','""') + '" AS TEXT) LIKE ?' for col in cols)
-            params = [f"%{q}%"] * len(cols)
+            fragment, params = _like_token_params(cols, q)
+            where = " WHERE " + fragment if fragment else ""
         total = c.execute(f"SELECT COUNT(*) FROM {quoted}{where}", params).fetchone()[0]
         safe_limit = max(1, min(limit, 250))
         safe_offset = max(0, offset)
@@ -2366,11 +2393,8 @@ def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int =
         where = ""
         params = []
         if q:
-            where = " WHERE " + " OR ".join(
-                'CAST("' + column.replace('"', '""') + '" AS TEXT) LIKE ?'
-                for column in columns
-            )
-            params = [f"%{q}%"] * len(columns)
+            fragment, params = _like_token_params(columns, q)
+            where = " WHERE " + fragment if fragment else ""
         total = int(connection.execute(
             f"SELECT COUNT(*) FROM {quoted}{where}", params
         ).fetchone()[0])
@@ -2626,27 +2650,27 @@ def api_v1_catalog(request: Request):
     }
 
 def _filter_report_rows(rows, q):
-    """Report search box: exact code or product-name substring, before paging."""
-    query = str(q or "").strip().casefold()
+    """Report search box: exact code or multiword product-name match, before paging."""
+    query = str(q or "").strip()
     if not query:
         return rows
     code_fields = ("code", "Código", "Codigo", "CodigosProducto")
     name_fields = ("name", "Producto", "Nombre", "product", "producto", "Productos")
     out = []
     for row in rows:
+        codes = []
         if query.isdigit():
-            codes = []
             for f in code_fields:
                 if row.get(f) in (None, ""): continue
                 codes.extend(part.strip() for part in str(row[f]).split(","))
             if codes:
                 if query in codes: out.append(row)
                 continue
-        names = [str(row[f]).casefold() for f in name_fields if row.get(f) not in (None, "")]
+        names = [str(row[f]) for f in name_fields if row.get(f) not in (None, "")]
         if names:
-            if any(query in n for n in names): out.append(row)
+            if _multiword_match(" ".join(names + codes), query): out.append(row)
             continue
-        if any(query in str(v).casefold() for v in row.values() if v is not None):
+        if _multiword_match(" ".join(str(v) for v in row.values() if v is not None), query):
             out.append(row)
     return out
 
