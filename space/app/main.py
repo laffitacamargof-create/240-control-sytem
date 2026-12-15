@@ -2226,6 +2226,8 @@ def original_receipts(limit: int = 100):
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
         rows=c.execute(f'''SELECT r.*,d.Departamento AS DepartamentoNombre,
           (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas,
+          (SELECT COALESCE(SUM(CAST(x.Cantidad AS REAL)),0) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Cantidad,
+          (SELECT COALESCE(SUM(CAST(x.Cantidad AS REAL)*CAST(x.PCosto AS REAL)),0) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Importe,
           (SELECT GROUP_CONCAT(DISTINCT p.Nombre) FROM legacy__Recepciones_Detalle x
              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
              WHERE x.IdRecepcion=r.IdRecepcion) AS Productos,
@@ -2715,6 +2717,7 @@ def _original_report_page(report_type: str, year: int | None = None,
     # dinero y cantidad al final de Ventas detallado/Existencias/IPV/Stock.
     totals = {}
     fields = {"ventas-periodo-detallado": ("Cantidad", "Importe"),
+              "top-ventas": ("Cantidad", "Importe"),
               "existencias": ("stock", "stock_value"),
               "ipv": ("stock", "stock_value"),
               "stock-productos": ("stock", "stock_value")}.get(report_type, ())
