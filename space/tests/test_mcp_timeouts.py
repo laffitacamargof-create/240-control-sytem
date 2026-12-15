@@ -58,3 +58,18 @@ def test_stock_productos_agrupa_por_producto_186(monkeypatch):
     result = main._original_report_page("stock-productos", limit=250)
     assert result["total"] == 186
     assert result["totals"] == {"stock": 372.0, "stock_value": 744.0}
+
+
+def test_totales_mcp_periodos_y_submayor(monkeypatch):
+    datos = {
+        "ventas-periodo": [{"Documentos": 14, "Importe": 100.0, "Extracciones": 30.0, "TOTAL": 70.0}],
+        "compras-periodo": [{"Documentos": 18, "Importe": 200.0, "Unidades": 50.0}],
+        "salidas-periodo": [{"Documentos": 12, "Valor": 40.0, "Unidades": 9.0}],
+        "submayor": [{"Cantidad": 10.0, "Saldo": 10.0}, {"Cantidad": -3.0, "Saldo": 7.0}],
+    }
+    monkeypatch.setattr(main, "original_report", lambda tipo, **k: list(datos[tipo]))
+    assert main._original_report_page("ventas-periodo")["totals"] == {
+        "Documentos": 14.0, "Importe": 100.0, "Extracciones": 30.0, "TOTAL": 70.0}
+    assert main._original_report_page("compras-periodo")["totals"]["Importe"] == 200.0
+    assert main._original_report_page("salidas-periodo")["totals"]["Valor"] == 40.0
+    assert main._original_report_page("submayor")["totals"] == {"Cantidad": 7.0}
