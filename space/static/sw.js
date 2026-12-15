@@ -1,7 +1,7 @@
 const BASE = new URL("./", self.registration.scope).pathname;
 const FALLBACK_ORIGIN = "https://laffitacamargof-create.github.io";
 const FALLBACK_BASE = "https://laffitacamargof-create.github.io/240-control-sytem/";
-const CACHE = "240-control-system-shell-offline-v30";
+const CACHE = "240-control-system-shell-offline-v31";
 const SHELL = [BASE, BASE + "index.html", BASE + "manifest.webmanifest", BASE + "icon.svg", BASE + "corporativa.html", BASE + "capacidades.html", BASE + "conector-ia.html", BASE + "sincronizador.html"];
 
 function githubPagesFallback(requestUrl) {
