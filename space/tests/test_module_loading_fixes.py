@@ -78,7 +78,7 @@ def test_settings_screen_has_admin_and_no_business_editing_controls():
     # Franci (2026-12-14): account administration, administrator console and
     # desktop synchronizer belong in Settings; business data stays read-only.
     assert "Abrir conector de IA" in settings
-    assert "Abrir administrador" in settings
+    assert "Abrir panel de control" in settings
     assert "sincronizador" in settings.lower()
     for label in ("Configurar sincronización", "Restablecer configuración",
                   "Borrar caja", "Importar clasificador"):
