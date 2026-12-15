@@ -344,6 +344,28 @@ tr:hover td{background:#f1f6ff}
    <p class="settings-note" id="accountAdminStatus" role="status">Cargando tu cuenta…</p>
    <div class="settings-action-row"><div><strong>Panel de control</strong><p>Todas las cadenas y negocios: editar nombres, restablecer contraseñas, borrar cadenas o negocios y ver el espacio en Supabase y Hugging Face. Requiere la cuenta panel de control.</p></div><button class="settings-action" type="button" onclick="closeSettings();document.getElementById('cs240PlatformLauncher').click()">Abrir panel de control</button></div>
    <div class="settings-action-row"><div><strong>Escritorio y sincronización</strong><p>Vincula el sincronizador de Windows del negocio abierto: genera o revoca su token. El sincronizador sube y reemplaza la data automáticamente cuando cambia data.CAB.</p></div><button class="settings-action" type="button" onclick="closeSettings();document.getElementById('cs240DesktopLink').click()">Abrir sincronizador de escritorio</button></div></section>
+  <section class="settings-section"><div class="settings-section-title"><span>04</span><div><h2>Tasas de cambio</h2><p>Establece la tasa entre el peso cubano (CUP), el dólar (USD), el euro (EUR) y el CUC. Con la opción automática, el servidor revisa la página de elTOQUE todos los días a las 6:00 a. m. hora de Cuba y tu tasa USD y EUR se actualiza sola con la de elTOQUE. El CUC ya no lo cotiza elTOQUE: su tasa la estableces a mano.</p></div></div>
+   <div class="currency-panel" id="currencyPanel">
+    <div class="currency-controls">
+     <label>Modo de tasa<select id="currencyMode" onchange="currencyModeChanged()"><option value="auto">Automática · elTOQUE (diaria 6:00 a. m.)</option><option value="manual">Manual · la establezco yo</option></select></label>
+     <button class="settings-action primary" type="button" onclick="saveCurrencySettings()">Guardar tasas</button>
+    </div>
+    <p id="currencyAutoInfo" role="status">Consultando la tasa de elTOQUE…</p>
+    <div class="currency-manual">
+     <label>1 USD = CUP<input id="rateUSD" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 970"></label>
+     <label>1 EUR = CUP<input id="rateEUR" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 1010"></label>
+     <label>1 CUC = CUP<input id="rateCUC" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 25"></label>
+     <label>1 MLC = CUP<input id="rateMLC" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Opcional"></label>
+    </div>
+    <div class="currency-convert">
+     <label>Cantidad<input id="convertAmount" type="number" min="0" step="0.01" inputmode="decimal" value="1" oninput="convertCurrency()"></label>
+     <label>De<select id="convertFrom" onchange="convertCurrency()"><option value="CUP">CUP · peso cubano</option><option value="USD">USD · dólar</option><option value="EUR">EUR · euro</option><option value="CUC">CUC</option><option value="MLC">MLC</option></select></label>
+     <label>A<select id="convertTo" onchange="convertCurrency()"><option value="USD">USD · dólar</option><option value="EUR">EUR · euro</option><option value="CUP">CUP · peso cubano</option><option value="CUC">CUC</option><option value="MLC">MLC</option></select></label>
+    </div>
+    <strong id="convertResult">—</strong>
+    <p class="settings-note" id="currencyStatus" role="status">Cargando tasas del negocio…</p>
+    <p>En modo automático los campos USD y EUR muestran la última tasa de elTOQUE y se actualizan solos cada día a las 6:00 a. m.; si elTOQUE no responde, se conserva el último valor válido. En modo manual valen las tasas que escribas. La configuración es del negocio abierto y se ve igual en la web y en la aplicación móvil.</p>
+   </div></section>
  </div></section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
@@ -629,6 +651,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten; la primera columna queda fija para no perder de vista el registro. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica; si un mismo número es código de un producto y de otra carta, manda el producto y no se mezclan, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. Al final de <strong>Ventas</strong> (importe, extracciones e importe − extracciones), <strong>Salidas</strong> (líneas, cantidad e importe), <strong>Recepciones</strong>, <strong>Top ventas</strong>, <strong>Ventas por período detallado</strong>, <strong>Existencias</strong>, <strong>IPV</strong> y <strong>Stock de productos</strong> aparece la fila <strong>TOTAL</strong> con la cantidad de mercancía y el monto de dinero del conjunto filtrado completo, no solo de la página visible. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos. En <strong>Ventas por período</strong>, la columna <strong>Importe − extracciones</strong> resta las extracciones de caja del importe; las extracciones son del documento completo, así que al filtrar por código quedan en cero y no se mezclan con el importe del producto.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones: cada fila calcula su <strong>Total CUP</strong> (denominación por cantidad), el <strong>USD en CUP</strong> (cantidad USD por tasa de cambio) y el <strong>Total general CUP</strong>, con la fila TOTAL al final.</p>
+    <h3>Tasas de cambio</h3><p>En <strong>Ajustes → Tasas de cambio</strong> estableces la tasa entre el peso cubano (CUP), el dólar (USD), el euro (EUR) y el CUC (y la MLC si la usas). Si eliges <strong>Automática · elTOQUE</strong>, el servidor revisa la página de elTOQUE todos los días a las <strong>6:00 a. m. hora de Cuba</strong> y tu tasa USD y EUR se actualiza sola con la de elTOQUE; si un día elTOQUE no responde, se conserva el último valor válido. El CUC ya no lo cotiza elTOQUE, así que su tasa la estableces a mano en ambos modos. Si eliges <strong>Manual</strong>, valen las tasas que escribas. Pulsa <strong>Guardar tasas</strong> para aplicarlas al negocio abierto; se ven igual en la web y en la aplicación móvil, que se actualiza sola sin reinstalar. En la misma sección puedes convertir cantidades entre CUP, USD, EUR, CUC y MLC con la tasa vigente.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Cada negocio puede tener su <strong>interfaz personalizada</strong> —colores propios y funciones del negocio como listados y avisos definidos en su configuración—; si el negocio no tiene una, usa la de su cadena y, en último caso, la estándar. La interfaz personalizada se aplica igual en la web y en la aplicación móvil, que la descarga del servidor sin reinstalar, y no cambia la lógica ni los datos del servidor. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres el <strong>panel de control</strong> —también entrando en la pantalla de acceso con la cuenta <strong>panel de control</strong>— donde se ven todas las cadenas y sus negocios, se editan nombres, se restablecen contraseñas olvidadas, se borran cadenas o negocios completos y se consulta cuánto espacio ocupa cada cadena y cuánto queda disponible en Supabase y en Hugging Face. Ahí también está el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—; la aplicación móvil es la ventana de la plataforma: busca conexión y se actualiza sola cuando el servidor publica un cambio —al abrirla, al volver a ella y periódicamente—, descargándolo y aplicándolo sin que haya que reinstalarla; la interfaz no muestra datos técnicos del servidor ni de la base; si estás escribiendo, la actualización se guarda y se aplica al volver a la app, sin interrumpirte. El sincronizador también se actualiza solo, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar, la conexión desaparece del menú de conexiones y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
@@ -716,6 +739,7 @@ async function openModule(id){
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten; la primera columna queda fija para no perder de vista el registro. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el buscador superior también filtra por producto dentro del reporte. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones: cada fila calcula su <strong>Total CUP</strong> (denominación por cantidad), el <strong>USD en CUP</strong> (cantidad USD por tasa de cambio) y el <strong>Total general CUP</strong>, con la fila TOTAL al final.</p>
+    <h3>Tasas de cambio</h3><p>En <strong>Ajustes → Tasas de cambio</strong> estableces la tasa entre el peso cubano (CUP), el dólar (USD), el euro (EUR) y el CUC (y la MLC si la usas). Si eliges <strong>Automática · elTOQUE</strong>, el servidor revisa la página de elTOQUE todos los días a las <strong>6:00 a. m. hora de Cuba</strong> y tu tasa USD y EUR se actualiza sola con la de elTOQUE; si un día elTOQUE no responde, se conserva el último valor válido. El CUC ya no lo cotiza elTOQUE, así que su tasa la estableces a mano en ambos modos. Si eliges <strong>Manual</strong>, valen las tasas que escribas. Pulsa <strong>Guardar tasas</strong> para aplicarlas al negocio abierto; se ven igual en la web y en la aplicación móvil, que se actualiza sola sin reinstalar. En la misma sección puedes convertir cantidades entre CUP, USD, EUR, CUC y MLC con la tasa vigente.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Cada negocio puede tener su <strong>interfaz personalizada</strong> —colores propios y funciones del negocio como listados y avisos definidos en su configuración—; si el negocio no tiene una, usa la de su cadena y, en último caso, la estándar. La interfaz personalizada se aplica igual en la web y en la aplicación móvil, que la descarga del servidor sin reinstalar, y no cambia la lógica ni los datos del servidor. En <strong>la administración de cuentas</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres el <strong>panel de control</strong> —también entrando en la pantalla de acceso con la cuenta <strong>panel de control</strong>— donde se ven todas las cadenas y sus negocios, se editan nombres, se restablecen contraseñas olvidadas, se borran cadenas o negocios completos y se consulta cuánto espacio ocupa cada cadena y cuánto queda disponible en Supabase y en Hugging Face. Ahí también está el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—.  En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar, la conexión desaparece del menú de conexiones y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página se queda mostrando la <strong>última actualización</strong>, avisa que está sin conexión y sigue reintentando sola; cuando la red vuelve, se actualiza sin perder tu sesión. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
@@ -1507,7 +1531,7 @@ function salesChartDateChanged(){$('salesChartSubtitle').textContent='Período c
 $('salesChartFrom')?.addEventListener('change',salesChartDateChanged);
 $('salesChartTo')?.addEventListener('change',salesChartDateChanged);
 
-function openSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.add('open');screen.setAttribute('aria-hidden','false');document.body.classList.add('settings-open');document.querySelectorAll('.menu[open]').forEach(menu=>menu.open=false);loadAccountAdmin()}
+function openSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.add('open');screen.setAttribute('aria-hidden','false');document.body.classList.add('settings-open');document.querySelectorAll('.menu[open]').forEach(menu=>menu.open=false);loadAccountAdmin();loadCurrencySettings()}
 function closeSettings(){const screen=$('settingsScreen');if(!screen)return;screen.classList.remove('open');screen.setAttribute('aria-hidden','true');document.body.classList.remove('settings-open')}
 
 async function loadAccountAdmin(){const s=$('accountAdminStatus');if(!s)return;try{const d=await api('account');if($('accountChainName'))$('accountChainName').value=d.chain_name||'';if($('accountBusinessName'))$('accountBusinessName').value=d.business_name||'';s.textContent='Cuenta: '+(d.username||'')+' · Cadena: '+(d.chain_name||'')+' · Negocio: '+(d.business_name||'')+((d.can_manage_chain&&d.can_manage_business)?'':' · Solo el dueño o administrador puede cambiar estos datos.')}catch(e){s.textContent='No se pudo cargar tu cuenta: '+e.message}}
@@ -1515,6 +1539,82 @@ async function renameAccountChain(){const s=$('accountAdminStatus'),name=$('acco
 async function renameAccountBusiness(){const s=$('accountAdminStatus'),name=$('accountBusinessName').value.trim();if(name.length<2){s.textContent='Escribe el nombre del negocio (mínimo 2 caracteres).';return}try{const d=await api('account/rename-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});s.textContent='Nombre del negocio actualizado a «'+(d.business_name||name)+'».'}catch(e){s.textContent='No se pudo cambiar el nombre del negocio: '+e.message}}
 async function changeAccountChainPassword(){const s=$('accountAdminStatus'),cur=$('accountCurrentPassword').value,nw=$('accountNewPassword').value,cf=$('accountConfirmPassword').value;if(nw.length<10){s.textContent='La nueva contraseña debe tener al menos 10 caracteres.';return}if(nw!==cf){s.textContent='La confirmación no coincide con la nueva contraseña.';return}try{await api('account/change-chain-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:cur,new_password:nw})});$('accountCurrentPassword').value='';$('accountNewPassword').value='';$('accountConfirmPassword').value='';s.textContent='Contraseña de la cadena actualizada. Las demás sesiones de la cadena se cerraron.'}catch(e){s.textContent='No se pudo cambiar la contraseña de la cadena: '+e.message}}
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('settingsScreen')?.classList.contains('open'))closeSettings()});
+let currencyBusinessConfig={},currencyAutoRates=null;
+function currencyRateValue(code){
+ if(code==='CUP')return 1;
+ const mode=$('currencyMode')?.value||'auto';
+ if(mode==='auto'&&currencyAutoRates){
+  if(code==='USD'&&currencyAutoRates.usd_cup)return Number(currencyAutoRates.usd_cup);
+  if(code==='EUR'&&currencyAutoRates.eur_cup)return Number(currencyAutoRates.eur_cup);
+  if(code==='MLC'&&currencyAutoRates.mlc_cup)return Number(currencyAutoRates.mlc_cup);
+ }
+ const input=$('rate'+code);const value=input?Number(input.value):NaN;
+ return Number.isFinite(value)&&value>0?value:null;
+}
+function convertCurrency(){
+ const out=$('convertResult');if(!out)return;
+ const amount=Number($('convertAmount')?.value),from=$('convertFrom')?.value||'CUP',to=$('convertTo')?.value||'USD';
+ const rateFrom=currencyRateValue(from),rateTo=currencyRateValue(to);
+ if(!Number.isFinite(amount)||amount<0||!rateFrom||!rateTo){out.textContent='Establece primero la tasa de '+(!rateFrom?from:to)+' para convertir.';return}
+ const result=amount*rateFrom/rateTo;
+ const fmt=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+ out.textContent=fmt(amount)+' '+from+' = '+fmt(result)+' '+to;
+}
+function currencyModeChanged(){
+ const auto=($('currencyMode')?.value||'auto')==='auto';
+ ['rateUSD','rateEUR'].forEach(id=>{const el=$(id);if(el)el.disabled=auto});
+ if(auto&&currencyAutoRates){
+  if(currencyAutoRates.usd_cup)$('rateUSD').value=currencyAutoRates.usd_cup;
+  if(currencyAutoRates.eur_cup)$('rateEUR').value=currencyAutoRates.eur_cup;
+  if(currencyAutoRates.mlc_cup&&!$('rateMLC').value)$('rateMLC').value=currencyAutoRates.mlc_cup;
+ }
+ convertCurrency();
+}
+async function loadCurrencySettings(){
+ const status=$('currencyStatus'),info=$('currencyAutoInfo');if(!status)return;
+ try{
+  const ctx=await api('settings/context');
+  currencyBusinessConfig=(ctx&&ctx.business_config)||{};
+  const chainConfig=(ctx&&ctx.chain_config)||{};
+  const config={...chainConfig,...currencyBusinessConfig};
+  $('currencyMode').value=config.currency_mode==='manual'?'manual':'auto';
+  const rates=config.exchange_rates||{};
+  ['USD','EUR','CUC','MLC'].forEach(code=>{if(rates[code])$('rate'+code).value=rates[code]});
+  status.textContent='Tasas del negocio cargadas.'+(ctx&&ctx.can_manage_business?'':' Solo el administrador del negocio puede guardar cambios.');
+ }catch(e){status.textContent='No se pudo cargar la configuración de tasas: '+e.message}
+ try{
+  currencyAutoRates=await api('exchange-rates');
+  const r=currencyAutoRates||{};
+  const when=r.updated_at?new Date(r.updated_at).toLocaleString('es-ES'):'sin fecha';
+  if(info)info.textContent=(r.usd_cup&&r.eur_cup)
+   ?'elTOQUE: 1 USD = '+r.usd_cup+' CUP · 1 EUR = '+r.eur_cup+' CUP'+(r.mlc_cup?' · 1 MLC = '+r.mlc_cup+' CUP':'')+' · Última revisión: '+when+' · Próxima revisión diaria: 6:00 a. m. hora de Cuba.'
+   :'elTOQUE aún no ha devuelto tasas; se conservan los valores establecidos. La revisión diaria es a las 6:00 a. m. hora de Cuba.';
+ }catch(e){if(info)info.textContent='No se pudo consultar elTOQUE ahora; se conserva el último valor válido y la revisión diaria sigue a las 6:00 a. m. hora de Cuba.'}
+ currencyModeChanged();
+}
+async function saveCurrencySettings(){
+ const status=$('currencyStatus');if(!status)return;
+ const mode=$('currencyMode').value;
+ const rates={};
+ for(const code of ['USD','EUR','CUC','MLC']){
+  const raw=$('rate'+code).value.trim();
+  if(raw==='')continue;
+  const value=Number(raw);
+  if(!Number.isFinite(value)||value<=0){status.textContent='La tasa '+code+' debe ser un número mayor que cero.';return}
+  rates[code]=value;
+ }
+ if(mode==='manual'&&(!rates.USD||!rates.EUR)){status.textContent='En modo manual establece al menos la tasa USD y la EUR.';return}
+ const config={...currencyBusinessConfig,currency_mode:mode,exchange_rates:rates};
+ try{
+  await api('settings/business',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({config})});
+  currencyBusinessConfig=config;
+  status.textContent=mode==='auto'
+   ?'Guardado: USD y EUR se actualizan solos con elTOQUE cada día a las 6:00 a. m. hora de Cuba; el CUC queda con la tasa establecida.'
+   :'Guardado: valen las tasas manuales establecidas para este negocio.';
+  convertCurrency();
+ }catch(e){status.textContent='No se pudieron guardar las tasas: '+e.message}
+}
+
 function setTheme(theme){
  const allowed=['original','dark','blue','green','midnight','arctic','emerald','sandstone','aurora','forest'];
  const value=allowed.includes(theme)?theme:'original';

@@ -1,69 +1,68 @@
-from app.exchange_rates import parse_public_rates
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app import exchange_rates
+from app.exchange_rates import daily_due, parse_public_rates
+
+PAGE = """
+<html><body>
+<table>
+<tr><td>1 USD Dólar Estadounidense</td><td>970.00 CUP</td></tr>
+<tr><td>1 EUR Euro</td><td>1010.00 CUP</td></tr>
+<tr><td>1 MLC Moneda Libremente Convertible</td><td>300.50 CUP</td></tr>
+</table>
+</body></html>
+"""
 
 
-def test_parse_eltoque_public_usd_and_eur_rates():
-    page = """
-    <div>1 USD Dólar Estadounidense | | 980.00 CUP</div>
-    <div>1 EUR Euro | | 1020.00 CUP</div>
-    <div>1 MLC USD en saldo de cuenta bancaria | | 496.59 CUP</div>
-    """
-    assert parse_public_rates(page) == (980.0, 1020.0)
+def test_parse_eltoque_public_page_usd_eur_mlc():
+    assert parse_public_rates(PAGE) == (970.0, 1010.0, 300.5)
 
 
-def test_parse_eltoque_rejects_page_without_both_currencies():
-    page = "<div>1 USD Dólar Estadounidense | | 980.00 CUP</div>"
-    try:
+def test_parse_eltoque_without_mlc_row():
+    page = PAGE.replace("1 MLC Moneda Libremente Convertible</td><td>300.50 CUP", "sin fila")
+    assert parse_public_rates(page) == (970.0, 1010.0, None)
+
+
+@pytest.mark.parametrize("page", ["", "<p>sin tasas</p>", "<p>1 USD 970 CUP</p>"])
+def test_parse_eltoque_rejects_incomplete_page(page):
+    with pytest.raises(ValueError):
         parse_public_rates(page)
-    except ValueError as exc:
-        assert "ambas tasas" in str(exc)
-    else:
-        raise AssertionError("Expected missing EUR rate to be rejected")
 
 
-def test_parser_ignores_historical_years_and_reads_currency_rows():
-    page = """
-    <p>Desde 2021 hasta 2026 se analiza el mercado USD, EUR y MLC.</p>
-    <div>1 USD Dólar Estadounidense | | 980.00 CUP</div>
-    <div>1 EUR Euro | | 1020.00 CUP</div>
-    <div>1 MLC USD en saldo de cuenta bancaria | | 496.59 CUP</div>
-    <div>Tasas oficiales USD 919.02 CUP y EUR 993.64 CUP</div>
-    """
-    assert parse_public_rates(page) == (980.0, 1020.0)
-
-def test_parser_handles_nonbreaking_and_narrow_spaces():
-    page = """
-    <div>1&nbsp;USD Dólar Estadounidense | | 980.00&nbsp;CUP</div>
-    <div>1&#8239;EUR Euro | | 1020.00&#8239;CUP</div>
-    """
-    assert parse_public_rates(page) == (980.0, 1020.0)
+def test_daily_check_due_at_6am_cuba(monkeypatch):
+    monkeypatch.setitem(exchange_rates._state, "status", "stale")
+    monkeypatch.setitem(exchange_rates._state, "checked_at", None)
+    cuba = ZoneInfo("America/Havana")
+    assert daily_due(datetime(2026, 12, 15, 5, 59, tzinfo=cuba)) is False
+    assert daily_due(datetime(2026, 12, 15, 6, 0, tzinfo=cuba)) is True
+    assert daily_due(datetime(2026, 12, 15, 18, 30, tzinfo=cuba)) is True
 
 
-def test_empty_startup_cache_starts_one_background_fetch(monkeypatch):
-    import app.exchange_rates as rates
+def test_daily_check_not_repeated_after_ok_today(monkeypatch):
+    monkeypatch.setitem(exchange_rates._state, "status", "ok")
+    # 11:05 UTC = 06:05 en Cuba (UTC-5 en diciembre).
+    monkeypatch.setitem(exchange_rates._state, "checked_at", "2026-12-15T11:05:00+00:00")
+    cuba = ZoneInfo("America/Havana")
+    assert daily_due(datetime(2026, 12, 15, 9, 0, tzinfo=cuba)) is False
+    assert daily_due(datetime(2026, 12, 16, 6, 0, tzinfo=cuba)) is True
 
-    started = []
 
-    class FakeThread:
-        def __init__(self, target, name, daemon):
-            self.target = target
-            self.name = name
-            self.daemon = daemon
+def test_rates_payload_explains_cuc_manual():
+    rates = exchange_rates.get_rates()
+    assert rates["schedule"]["hour"] == 6
+    assert rates["schedule"]["timezone"] == "America/Havana"
+    assert "CUC" in rates["cuc_note"]
 
-        def start(self):
-            started.append((self.target, self.name, self.daemon))
 
-    monkeypatch.setattr(rates, "_state", {
-        "source": rates.SOURCE_URL, "usd_cup": None, "eur_cup": None,
-        "updated_at": None, "checked_at": None, "status": "starting",
-        "message": "Esperando la primera consulta."
-    })
-    monkeypatch.setattr(rates, "_read_cache", lambda: None)
-    monkeypatch.setattr(rates, "Thread", FakeThread)
-    monkeypatch.setattr(rates, "_initial_refresh_started", False)
-
-    rates.load_cache()
-    rates.load_cache()
-
-    assert len(started) == 1
-    assert started[0][0] is rates.refresh_once
-    assert started[0][2] is True
+def test_settings_ui_has_currency_section_and_help():
+    index = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'id="currencyPanel"' in index
+    assert "Automática · elTOQUE (diaria 6:00 a. m.)" in index
+    for field in ("rateUSD", "rateEUR", "rateCUC", "rateMLC"):
+        assert f'id="{field}"' in index
+    assert "<h3>Tasas de cambio</h3>" in index
+    assert "loadCurrencySettings()" in index

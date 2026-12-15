@@ -20,7 +20,8 @@ from .original_cash import cash_register_reconciliation, save_cash_count
 from .schema_adapter import build_database_playbook
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, update_sale, delete_sale, sale_stock_check, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
-from .exchange_rates import get_rates as get_exchange_rates, load_cache as load_exchange_rate_cache, refresh_once as refresh_exchange_rates
+from .enterprise_extensions import UIConfig
+from .exchange_rates import get_rates as get_exchange_rates, load_cache as load_exchange_rate_cache, refresh_once as refresh_exchange_rates, start_daily_scheduler as start_exchange_rate_scheduler
 
 def _search_norm(value):
     """Lowercase without accents, for multiword product search."""
@@ -205,6 +206,7 @@ def startup():
     global LEGACY_IMPORT_STATUS
     init_db()
     load_exchange_rate_cache()
+    start_exchange_rate_scheduler()
     demo_id = str(uuid.UUID(os.getenv(
         "CS240_DEMO_BUSINESS_ID", "35f740e3-5d3e-49db-b26e-0fa7ca84b8c0"
     )))
@@ -227,6 +229,9 @@ def startup():
     finally:
         _REQUEST_DB_PATH.reset(request_db_token)
 
+
+class SettingsPayload(BaseModel):
+    config: dict = Field(default_factory=dict)
 
 class OriginalProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
@@ -720,6 +725,109 @@ async def require_original_user(request: Request, call_next):
                 return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
 
+def _settings_session_token(request: Request) -> str:
+    # La pasarela puede reenviar la sesión en x-cs240-user-authorization y
+    # reservar Authorization para otro fin; el middleware ya validó la
+    # sesión y guardó el token correcto en request.state.
+    token = str(getattr(request.state, "supabase_token", "") or "").strip()
+    if not token:
+        header = request.headers.get("x-cs240-user-authorization", request.headers.get("authorization", ""))
+        token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    if not token:
+        raise HTTPException(401, "Sesión requerida.")
+    return token
+
+
+def _validate_settings_config(config: dict) -> dict:
+    if not isinstance(config, dict) or len(json.dumps(config, ensure_ascii=False)) > 32768:
+        raise HTTPException(400, "Configuración no válida o demasiado grande.")
+    allowed = {"theme", "module_themes", "exchange_rates", "currency_mode", "interface"}
+    if set(config) - allowed:
+        raise HTTPException(400, "La configuración contiene campos no permitidos.")
+    themes = {"original", "dark", "blue", "green", "midnight", "arctic", "emerald", "sandstone", "aurora", "forest"}
+    if "theme" in config and config["theme"] not in themes:
+        raise HTTPException(400, "Tema no válido.")
+    if "module_themes" in config:
+        values = config["module_themes"]
+        if not isinstance(values, dict) or len(values) > 100 or any(v not in themes for v in values.values()):
+            raise HTTPException(400, "Temas por módulo no válidos.")
+    if "exchange_rates" in config:
+        rates = config["exchange_rates"]
+        if not isinstance(rates, dict):
+            raise HTTPException(400, "Tasas de cambio no válidas.")
+        for key in ("USD", "EUR", "CUC", "MLC"):
+            value = rates.get(key)
+            if value is not None and (not isinstance(value, (int, float)) or value <= 0 or value > 1000000):
+                raise HTTPException(400, "Las tasas manuales deben ser numéricas y mayores que cero.")
+    if "currency_mode" in config and config["currency_mode"] not in {"auto", "manual"}:
+        raise HTTPException(400, "Modo de moneda no válido.")
+    if "interface" in config:
+        interface = config["interface"]
+        if not isinstance(interface, dict) or interface.get("mode") not in {"custom", "default"}:
+            raise HTTPException(400, "Configuración de interfaz de cadena no válida.")
+        if interface.get("mode") == "custom":
+            ui = interface.get("config")
+            if not isinstance(ui, dict) or len(json.dumps(ui, ensure_ascii=False)) > 20000:
+                raise HTTPException(400, "La interfaz personalizada de cadena no es válida o excede el tamaño permitido.")
+            try:
+                validated_ui = UIConfig(**ui)
+                if not re.fullmatch(r"[A-Za-z0-9._-]{1,30}", validated_ui.version):
+                    raise ValueError("invalid version")
+            except Exception as exc:
+                raise HTTPException(400, "La estructura de la interfaz personalizada de cadena no es válida.") from exc
+            interface = {**interface, "config": validated_ui.model_dump()}
+    return config
+
+
+@app.get("/api/settings/context")
+def get_context_settings(request: Request):
+    token = _settings_session_token(request)
+    try:
+        result = supabase_rpc("cs240_get_context_settings", {}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo cargar la configuración de cadena y negocio.") from exc
+    if result.get("error") == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if result.get("error"):
+        raise HTTPException(404, "No se encontró la cadena o el negocio activo.")
+    return result
+
+
+@app.put("/api/settings/business")
+def save_business_settings(payload: SettingsPayload, request: Request):
+    token = _settings_session_token(request)
+    config = _validate_settings_config(payload.config)
+    try:
+        result = supabase_rpc("cs240_save_business_settings", {"p_config": config}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo guardar la configuración del negocio.") from exc
+    if result.get("error") == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if result.get("error") == "forbidden":
+        raise HTTPException(403, "Solo el administrador del negocio puede guardar esta configuración.")
+    if result.get("error"):
+        raise HTTPException(400, "Configuración de negocio no válida.")
+    return result
+
+
+@app.put("/api/settings/chain")
+def save_chain_settings(payload: SettingsPayload, request: Request):
+    token = _settings_session_token(request)
+    config = _validate_settings_config(payload.config)
+    try:
+        result = supabase_rpc("cs240_save_chain_settings", {"p_config": config}, token)
+    except Exception as exc:
+        raise HTTPException(503, "No se pudo guardar la configuración de la cadena.") from exc
+    if result.get("error") == "unauthorized":
+        raise HTTPException(401, "La sesión expiró.")
+    if result.get("error") == "forbidden":
+        raise HTTPException(403, "Solo el administrador principal de la cadena puede guardar la configuración compartida.")
+    if result.get("error"):
+        raise HTTPException(400, "Configuración de cadena no válida.")
+    return result
+
+
+
 @app.get("/api/exchange-rates")
 def exchange_rates_status():
     return get_exchange_rates()
@@ -738,7 +846,7 @@ def trigger_daily_exchange_rates(request: Request):
     result = refresh_exchange_rates()
     return {
         "triggered": result.get("status") == "ok",
-        "usd_cup": result.get("usd_cup"), "eur_cup": result.get("eur_cup"),
+        "usd_cup": result.get("usd_cup"), "eur_cup": result.get("eur_cup"), "mlc_cup": result.get("mlc_cup"),
         "updated_at": result.get("updated_at"), "status": result.get("status"),
         "message": result.get("message")
     }
