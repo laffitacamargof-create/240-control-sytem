@@ -24,3 +24,9 @@ def test_corporativa_enlazada_desde_la_app_y_ayuda():
 def test_sin_pdf_y_con_candado():
     assert "Descargar PDF" not in CORP
     assert "icon.svg" in CORP
+
+
+def test_explicacion_debajo_de_los_botones_y_botones_menores():
+    assert "¿De qué trata la plataforma?" in CORP
+    assert CORP.index("¿De qué trata la plataforma?") > CORP.rindex('class="btn')
+    assert "padding:8px 12px" in CORP
