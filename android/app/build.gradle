@@ -10,9 +10,12 @@ android {
     defaultConfig {
         applicationId 'com.laffitacamargof.create.controlsystem240'
         minSdk 23
-        targetSdk 35
-        versionCode 7
-        versionName '1.3.1'
+        // targetSdk 34 (no 35): máxima compatibilidad con instaladores
+        // MIUI/Android 11 (Redmi Note 8); instala en Android 6+ (minSdk 23)
+        // sin perder funciones de la app.
+        targetSdk 34
+        versionCode 8
+        versionName '1.3.2'
     }
 
     // Firma estable: cada compilación de CI sin clave fija genera un
@@ -25,6 +28,11 @@ android {
     // La clave privada nunca va en el repositorio: va en un secreto de CI.
     signingConfigs {
         debug {
+            // Firma v1+v2+v3: máxima compatibilidad de instalador
+            // (MIUI antiguo acepta v1/v2; Android 9+ prefiere v3).
+            v1SigningEnabled true
+            v2SigningEnabled true
+            v3SigningEnabled true
             def stableKeystore = System.getenv('CS240_ANDROID_KEYSTORE')
             if (stableKeystore) {
                 storeFile file(stableKeystore)
@@ -37,6 +45,10 @@ android {
 
     buildTypes {
         debug {
+            // No debuggable: un APK depurable de origen desconocido es
+            // marcado como riesgoso por instaladores MIUI; la beta que se
+            // entrega al teléfono va como build normal.
+            debuggable false
             applicationIdSuffix '.beta3'
             versionNameSuffix '-beta'
         }

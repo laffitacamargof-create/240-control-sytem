@@ -43,3 +43,17 @@ también instalar apps desde el navegador/archivos cuando Android lo pida.
 La solución definitiva es firmar siempre con la misma clave guardada como
 secreto de CI (`CS240_ANDROID_KEYSTORE` y sus contraseñas/alias, ya
 preparados en `app/build.gradle`); la clave privada no se sube al repo.
+
+## Instalación en el teléfono (MIUI / Redmi)
+
+APK 1.3.2-beta (versionCode 8), minSdk 23 (Android 6+), targetSdk 34,
+no depurable, firma v1+v2+v3 e iconos adaptativos estándar: pensado para
+instalar en MIUI/Android 11 sin versión anterior instalada.
+
+1. Descargar el APK completo y comprobar que el tamaño coincide con el
+   publicado; una descarga cortada da «error de análisis del paquete».
+2. Ajustes → Aplicaciones → Acceso especial → Instalar aplicaciones
+   desconocidas: permitir el navegador o el gestor de archivos usado.
+3. Si MIUI muestra aviso de seguridad de origen desconocido, continuar
+   con «Instalar de todas formas» (es la app propia, no de Play Store).
+4. Iniciar sesión con la cuenta de cadena/negocio.
