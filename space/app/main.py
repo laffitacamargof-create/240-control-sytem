@@ -2023,7 +2023,9 @@ def original_stock_docs(doc_type: str, limit: int = 100):
               ORDER BY CAST(h.IdTransferencia AS INTEGER) DESC LIMIT ?'''
         else:
             sql=f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
-              (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas
+              (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas,
+              COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}),0) AS Cantidad,
+              COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST(x.PCosto AS REAL)) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}),0) AS Importe
               FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''

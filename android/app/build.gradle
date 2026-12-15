@@ -30,9 +30,9 @@ android {
         debug {
             // Firma v1+v2+v3: máxima compatibilidad de instalador
             // (MIUI antiguo acepta v1/v2; Android 9+ prefiere v3).
-            v1SigningEnabled true
-            v2SigningEnabled true
-            v3SigningEnabled true
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             def stableKeystore = System.getenv('CS240_ANDROID_KEYSTORE')
             if (stableKeystore) {
                 storeFile file(stableKeystore)
