@@ -331,7 +331,7 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
 
     if group_by == "product":
         series_key = f"CAST(r.{_quoted(recipe_id)} AS TEXT)"
-        series_label = f"CAST(r.{_quoted(recipe_name)} AS TEXT)"
+        series_label = f"CAST(r.{_quoted(recipe_code)} AS TEXT) || ' · ' || CAST(r.{_quoted(recipe_name)} AS TEXT)"
     elif group_by == "family":
         series_key, series_label = family_key, family_label
     else:
