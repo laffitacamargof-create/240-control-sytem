@@ -2742,6 +2742,10 @@ def _original_report_page(report_type: str, year: int | None = None,
     totals = {}
     fields = {"ventas-periodo-detallado": ("Cantidad", "Importe"),
               "top-ventas": ("Cantidad", "Importe"),
+              "ventas-periodo": ("Documentos", "Importe", "Extracciones", "TOTAL"),
+              "compras-periodo": ("Documentos", "Importe", "Unidades"),
+              "salidas-periodo": ("Documentos", "Valor", "Unidades"),
+              "submayor": ("Cantidad",),
               "existencias": ("stock", "stock_value"),
               "ipv": ("stock", "stock_value"),
               "stock-productos": ("stock", "stock_value")}.get(report_type, ())
