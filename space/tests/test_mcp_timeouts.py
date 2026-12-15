@@ -73,3 +73,24 @@ def test_totales_mcp_periodos_y_submayor(monkeypatch):
     assert main._original_report_page("compras-periodo")["totals"]["Importe"] == 200.0
     assert main._original_report_page("salidas-periodo")["totals"]["Valor"] == 40.0
     assert main._original_report_page("submayor")["totals"] == {"Cantidad": 7.0}
+
+
+def test_mcp_submayor_sin_codigo_o_departamento_error_claro(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "submayor.sqlite3")
+    main.init_db()
+    with TestClient(main.app) as client:
+        for arguments in ({"report_type": "submayor"},
+                          {"report_type": "submayor", "code": 2},
+                          {"report_type": "submayor", "department_id": 1}):
+            response = client.post("/mcp", json={
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "get_original_business_report",
+                           "arguments": arguments},
+            })
+            assert response.status_code == 200
+            result = response.json()["result"]
+            assert result["isError"] is True
+            text = result["content"][0]["text"]
+            assert "requiere código de producto y departamento" in text
+            assert "Error interno" not in text

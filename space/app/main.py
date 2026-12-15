@@ -2455,7 +2455,7 @@ def _mcp_tools():
         },
         {
             "name": "get_original_business_report",
-            "description": "Ejecuta un informe empresarial implementado a partir de la lógica original. Solo lectura.",
+            "description": "Ejecuta un informe empresarial implementado a partir de la lógica original. Solo lectura. El submayor requiere code (código de producto) y department_id (departamento); sin ambos devuelve un error claro, no datos.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -2935,6 +2935,14 @@ async def mcp_endpoint(request: Request):
                 "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
                 "structuredContent": structured_result,
                 "isError": False
+            })
+        except HTTPException as exc:
+            # Errores de validación del informe (p. ej. submayor sin código
+            # o departamento) son del cliente: se devuelve el mensaje claro
+            # en vez de disfrazarlos de error interno.
+            return success({
+                "content": [{"type": "text", "text": str(exc.detail)}],
+                "isError": True
             })
         except (ValueError, LookupError) as exc:
             return success({

@@ -8,7 +8,7 @@
 :root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
 *{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:flex;flex-direction:column}
 .titlebar{height:38px;background:#173b5b;color:#fff;display:flex;align-items:center;padding:0 14px;gap:10px;border-bottom:1px solid #0d2a43}
-.brand{font-weight:bold;font-size:15px;letter-spacing:.2px}.build{display:none}.user{margin-left:auto;color:#dce7ef}.logout{display:none;background:#315a79;color:#fff;border:1px solid #7992a7;padding:5px 10px;cursor:pointer}.pwaInstall{display:none;background:#e8f1f8;color:#173b5b;border:1px solid #9eb4c7;padding:5px 10px;cursor:pointer;font-weight:bold}.loginveil{position:fixed;inset:0;background:#0e263dcc;display:flex;align-items:center;justify-content:center;z-index:100;padding:18px}.loginbox{width:min(420px,100%);background:#fff;border:1px solid #aeb8c2;box-shadow:0 18px 50px #0005}.loginhead{background:#173b5b;color:#fff;padding:16px 20px;font-size:16px;font-weight:bold}.loginbody{padding:20px}.loginbody label{display:block;color:#44586b;margin:12px 0 5px}.loginbody input{width:100%;height:36px;padding:7px 10px;border:1px solid #b9c5d0}.loginbody button{margin-top:18px;width:100%;height:36px;background:#244d70;color:#fff;border:1px solid #173b5b;cursor:pointer}.loginerror{color:#a52b2b;margin-top:10px;min-height:18px}
+.brand{font-weight:bold;font-size:15px;letter-spacing:.2px}.build{display:none!important}.user{margin-left:auto;color:#dce7ef}.logout{display:none;background:#315a79;color:#fff;border:1px solid #7992a7;padding:5px 10px;cursor:pointer}.pwaInstall{display:none;background:#e8f1f8;color:#173b5b;border:1px solid #9eb4c7;padding:5px 10px;cursor:pointer;font-weight:bold}.loginveil{position:fixed;inset:0;background:#0e263dcc;display:flex;align-items:center;justify-content:center;z-index:100;padding:18px}.loginbox{width:min(420px,100%);background:#fff;border:1px solid #aeb8c2;box-shadow:0 18px 50px #0005}.loginhead{background:#173b5b;color:#fff;padding:16px 20px;font-size:16px;font-weight:bold}.loginbody{padding:20px}.loginbody label{display:block;color:#44586b;margin:12px 0 5px}.loginbody input{width:100%;height:36px;padding:7px 10px;border:1px solid #b9c5d0}.loginbody button{margin-top:18px;width:100%;height:36px;background:#244d70;color:#fff;border:1px solid #173b5b;cursor:pointer}.loginerror{color:#a52b2b;margin-top:10px;min-height:18px}
 .menubar{background:#f5f6f7;border-bottom:1px solid #b8c0c8;display:flex;gap:2px;padding:3px 8px;flex-wrap:wrap}
 .menu{position:relative}.menu summary{list-style:none;padding:7px 12px;cursor:pointer;border:1px solid transparent}.menu summary::-webkit-details-marker{display:none}.menu[open] summary,.menu summary:hover{background:#e4edf5;border-color:#a8bacb}
 .dropdown{position:absolute;z-index:20;top:31px;left:0;min-width:220px;background:#fff;border:1px solid #aeb8c2;box-shadow:0 5px 15px #0002;padding:4px}
@@ -47,7 +47,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(180deg,#edf3fa 0,#f5f7
 .titlebar{height:68px;min-height:68px;background:linear-gradient(110deg,#0e2238,#173b5b 68%,#1c4c70);color:#fff;padding:0 clamp(16px,3vw,34px);gap:13px;border:0;box-shadow:0 5px 18px rgba(10,31,53,.16)}
 .brand{font-size:15px;font-weight:800;letter-spacing:.11em}
 .brand:before{content:"";display:inline-block;width:10px;height:10px;margin-right:11px;border-radius:3px;background:#62b4ff;box-shadow:0 0 0 5px rgba(98,180,255,.13);vertical-align:1px}
-.build{display:none}
+.build{display:none!important}
 .user{font-size:12px;color:#d6e4f2}
 .logout{border-radius:9px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);padding:8px 13px}
 .menubar{background:#fff;border:0;border-bottom:1px solid var(--line);padding:0 clamp(12px,3vw,30px);gap:5px;min-height:54px;align-items:center;box-shadow:0 3px 10px rgba(15,35,60,.025)}
@@ -110,7 +110,7 @@ tr:hover td{background:#f1f6ff}
 #businessChoices button{border-radius:9px!important;padding:13px 15px!important;font-weight:650!important;background:#245fc5!important}
 @media(max-width:760px){
  .titlebar{height:auto;min-height:62px;padding:12px 15px;flex-wrap:wrap;gap:8px}
- .brand{font-size:13px}.build{font-size:10px;padding-left:9px}
+ .brand{font-size:13px}.build{display:none!important}
  .user{display:none}
  .menubar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px 10px}
  .menu summary{text-align:center;padding:10px 5px;font-size:12px}
@@ -150,7 +150,7 @@ tr:hover td{background:#f1f6ff}
  .card label{font-size:10px}
  .card strong{font-size:21px}
  .brand{letter-spacing:.07em}
- .build{border:0;padding-left:0;width:100%}
+ .build{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
@@ -373,8 +373,8 @@ tr:hover td{background:#f1f6ff}
 <div class="card"><label>Importe de ventas</label><strong id="total">—</strong></div>
 <div class="card"><label>Unidades en existencia</label><strong id="stock">—</strong></div>
 </div>
-<div class="sectiontitle">Base de datos original</div>
-<div id="legacyStatus" class="muted">Comprobando disponibilidad de data.CAB…</div>
+<div class="sectiontitle">Estado de los datos</div>
+<div id="legacyStatus" class="muted">Comprobando los datos del negocio…</div>
 <div class="sectiontitle">Módulos disponibles</div>
 <div id="moduleSummary" class="muted">Cargando menú original…</div>
 <div id="customInterfacePanel" style="display:none"></div>
@@ -598,8 +598,8 @@ async function init(){
   renderMenus();
   $('settingsButton').style.display='inline-flex';
   const count=legacy.table_count||0;
-  if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='data.CAB leída · '+count+' tablas detectadas · '+(legacy.path||'');}
-  else{$('legacyStatus').textContent=legacy.error?'Error leyendo data.CAB: '+legacy.error:'data.CAB no está montada en el servidor. '+(legacy.reason||'');$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero necesita data.CAB para mostrar los datos originales.';}
+  if(legacy.imported||legacy.already_current){$('legacyStatus').textContent='Datos del negocio actualizados · '+count+' tablas disponibles.';}
+  else{$('legacyStatus').textContent='Todavía no hay datos sincronizados de este negocio.';$('dbAlert').style.display='block';$('dbAlert').textContent='La aplicación está en línea, pero este negocio aún no ha sincronizado sus datos.';}
   $('moduleSummary').textContent=modules.map(g=>g.name+': '+g.items.length+(g.items.length===1?' opción':' opciones')).join(' · ');
  }catch(e){if(e.network){offlineStale=true;setConnectionStatus();if(authToken)$('loginVeil').style.display='none';scheduleRetry(()=>init())}else{$('connection').textContent='Error de conexión: '+e.message}if(!modules.length)$('legacyStatus').textContent=e.message}
 }
@@ -700,7 +700,7 @@ async function openModule(id){
     $('tableArea').innerHTML=helpHtml();
     $('moduleCount').textContent='';
   }else if(opts.length){
-    currentTable=opts[0];$('moduleInfo').textContent='Datos originales importados desde data.CAB. La consulta respeta las tablas y relaciones originales.';loadTable();
+    currentTable=opts[0];$('moduleInfo').textContent='Datos del negocio, tal como están en su base. Solo consulta.';loadTable();
   }else if(id==='sobre'){
     $('moduleInfo').textContent='Ayuda: todo lo que se puede hacer en 240 Control System (solo consulta).';
     $('tableArea').innerHTML=helpHtml();
@@ -2061,5 +2061,5 @@ startAutomaticRestore();
 </script>
 
 
-<!-- 240 Control System release: 2026-12-09 mobile UI, read-only data; verified build -->
+<script>document.querySelectorAll(".build").forEach(function(el){el.remove()});</script>
 </body></html>
