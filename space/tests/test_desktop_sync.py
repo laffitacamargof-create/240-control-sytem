@@ -419,3 +419,25 @@ def test_installer_chain_verification_requires_correct_password_and_activation(m
     assert verified.status_code == 200, verified.text
     assert verified.json()["success"] is True
     assert len(calls) == 1
+
+
+def test_desktop_sync_rejects_declared_sha_mismatch(monkeypatch, tmp_path):
+    source = Path(main.ACCESS_DB_PATH)
+    if not source.is_file():
+        import pytest
+        pytest.skip("data.CAB is not mounted in this test environment")
+    business_id = str(uuid.uuid4())
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("CS240_HF_DATA_TOKEN", "test-private-dataset-token")
+    monkeypatch.setenv("CS240_DATA_REPO_ID", "owner/private-dataset")
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, session_token=None: (
+        {"success": True, "business_id": business_id}
+        if name == "cs240_validate_desktop_sync_token" else {"success": True}))
+    headers = {"Authorization": "Bearer desktop-test-token",
+               "X-CS240-Install-Activation": "activation-test-token",
+               "Content-Type": "application/octet-stream",
+               "X-Content-SHA256": "0" * 64}
+    with TestClient(main.app) as client:
+        response = client.post("/api/desktop/sync", headers=headers, content=source.read_bytes())
+    assert response.status_code == 400
+    assert "SHA-256" in response.json()["detail"]

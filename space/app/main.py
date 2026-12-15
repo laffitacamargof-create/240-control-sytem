@@ -1197,6 +1197,9 @@ async def desktop_sync(request: Request):
         info = inspect_access(cab_path)
         if not info.get("available") or not info.get("table_count"):
             raise HTTPException(400, "El archivo recibido no es un data.CAB Access válido.")
+        declared_sha = (request.headers.get("x-content-sha256") or "").strip().lower()
+        if declared_sha and declared_sha != str(info.get("sha256") or "").lower():
+            raise HTTPException(400, "El SHA-256 declarado no coincide con el archivo recibido; sincronización rechazada.")
         context_token = _REQUEST_DB_PATH.set(staging_db)
         try:
             init_db()
