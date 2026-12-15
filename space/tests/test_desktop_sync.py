@@ -81,3 +81,19 @@ def test_desktop_sync_validates_imports_and_registers_business_snapshot(monkeypa
     assert all(repo == "owner/private-dataset" for _, _, repo in calls)
     imported_db = tmp_path / "businesses" / business_id / "controlsystem240.sqlite3"
     assert imported_db.is_file()
+
+
+def test_desktop_sync_rejects_declared_sha_mismatch(monkeypatch, tmp_path):
+    business_id = str(uuid.uuid4())
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(main, "supabase_rpc", lambda name, payload, session_token=None: (
+        {"success": True, "business_id": business_id}
+        if name == "cs240_validate_desktop_sync_token" else {"success": True}))
+    headers = {"Authorization": "Bearer desktop-test-token",
+               "X-CS240-Install-Activation": "activation-test-token",
+               "Content-Type": "application/octet-stream",
+               "X-Content-SHA256": "0" * 64}
+    with TestClient(main.app) as client:
+        response = client.post("/api/desktop/sync", headers=headers, content=b"data-cab-bytes")
+    assert response.status_code == 400
+    assert "SHA-256" in response.json()["detail"]

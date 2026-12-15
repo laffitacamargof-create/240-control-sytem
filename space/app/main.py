@@ -1235,6 +1235,11 @@ async def desktop_sync(request: Request):
     body = await request.body()
     if not body or len(body) > 104857600:
         raise HTTPException(413, "El archivo data.CAB está vacío o supera 100 MB.")
+    # Integridad: si el sincronizador declara el SHA-256, debe coincidir con
+    # los bytes recibidos; si no, se rechaza sin tocar la data registrada.
+    declared_sha = (request.headers.get("x-content-sha256") or "").strip().lower()
+    if declared_sha and declared_sha != hashlib.sha256(body).hexdigest():
+        raise HTTPException(400, "El SHA-256 declarado no coincide con el archivo recibido; sincronización rechazada.")
     hf_token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
     repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
     if not hf_token or not repo_id:
