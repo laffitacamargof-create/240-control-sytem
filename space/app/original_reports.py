@@ -585,7 +585,25 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     for event in events:
         event["Cantidad"]=event["Cantidad"]+0.0 if event["Cantidad"]==0 else event["Cantidad"]
         balance+=event["Cantidad"];event["Saldo"]=balance+0.0 if balance==0 else balance
-    return events
+    # Toda la información disponible: cada movimiento identifica el
+    # producto (código, nombre y familia) y su departamento.
+    product_name = family_name = department_name = ""
+    try:
+        row = c.execute(
+            "SELECT p.Nombre, f.Familia FROM legacy__Productos p "
+            "LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT) "
+            "WHERE CAST(p.Codigo AS INTEGER)=?", (code,)).fetchone()
+        if row:
+            product_name, family_name = row[0] or "", row[1] or ""
+        row = c.execute(
+            "SELECT Departamento FROM legacy__Departamentos "
+            "WHERE CAST(IdDpto AS INTEGER)=?", (department_id,)).fetchone()
+        if row:
+            department_name = row[0] or ""
+    except Exception:
+        pass
+    return [{"Código": code, "Producto": product_name, "Familia": family_name,
+             "Departamento": department_name, **event} for event in events]
 
 def general_report(c, report_date=None):
     """Reporte general calculado en servidor para web/app/notificaciones.
