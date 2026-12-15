@@ -12,6 +12,10 @@ def test_report_session_is_recovered_after_ephemeral_database_restart(tmp_path, 
 
     def fake_supabase_rpc(function_name, payload, session_token=None):
         calls.append((function_name, session_token))
+        if function_name == "cs240_validate_ai_token":
+            # IA primero en /api/v1: un token de usuario no valida como IA
+            # y se recupera despues como sesion.
+            return {"valid": False}
         if function_name == "cs240_get_context_settings":
             assert session_token == token
             return {
@@ -32,7 +36,7 @@ def test_report_session_is_recovered_after_ephemeral_database_restart(tmp_path, 
 
     assert response.status_code == 200
     assert response.json()["rows"] == [{"period": "2026-12"}]
-    assert calls == [("cs240_get_context_settings", token)]
+    assert calls == [("cs240_validate_ai_token", None), ("cs240_get_context_settings", token)]
 
 
 def test_report_still_rejects_requests_without_a_session(tmp_path, monkeypatch):

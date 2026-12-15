@@ -1,0 +1,60 @@
+import app.main as main
+from fastapi.testclient import TestClient
+
+
+def test_mcp_query_table_no_cuenta_todo_el_catalogo(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "mcp.sqlite3")
+    main.init_db()
+    with main.db() as connection:
+        connection.execute("CREATE TABLE legacy__Productos (Codigo INTEGER, Nombre TEXT)")
+        connection.executemany(
+            "INSERT INTO legacy__Productos VALUES(?, ?)",
+            [(i, f"producto-{i}") for i in range(186)],
+        )
+    def catalogo_prohibido():
+        raise AssertionError("query_business_table no debe contar las 43 tablas")
+    monkeypatch.setattr(main, "_mcp_table_catalog", catalogo_prohibido)
+    result = main._mcp_query_table("Productos", offset=0, limit=250)
+    assert result["total"] == 186
+    assert len(result["rows"]) == 186
+
+
+def test_mcp_ia_valida_una_sola_vez_sin_rpc_de_sesion(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "session.sqlite3")
+    main.init_db()
+    calls = []
+    def fake_rpc(function_name, payload, session_token=None):
+        calls.append(function_name)
+        assert function_name in {"cs240_validate_ai_token", "cs240_log_ai_access"}
+        if function_name == "cs240_validate_ai_token":
+            return {"valid": True, "token_id": "t1", "business_id": "business-1",
+                    "scopes": ["read:dashboard"], "label": "IA prueba"}
+        return {"success": True}
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    ensure = getattr(main, "_ensure_business_db_loaded", None)
+    if ensure is not None:
+        monkeypatch.setattr(main, "_ensure_business_db_loaded", lambda business_id: None)
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/mcp", headers={"Authorization": "Bearer token-ia-prueba"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                  "params": {"name": "get_dashboard", "arguments": {}}},
+        )
+    assert response.status_code == 200
+    assert response.json()["result"]["isError"] is False
+    assert calls.count("cs240_validate_ai_token") == 1
+    assert "cs240_get_context_settings" not in calls
+
+
+def test_stock_productos_agrupa_por_producto_186(monkeypatch):
+    rows = []
+    for dept in (1, 2):
+        for code in range(1, 188):
+            rows.append({"department_id": dept, "department": f"D{dept}", "code": code,
+                         "name": f"P{code}", "stock": 1.0, "stock_value": 2.0,
+                         "active": code != 187})
+    monkeypatch.setattr(main, "original_report", lambda *a, **k: list(rows))
+    result = main._original_report_page("stock-productos", limit=250)
+    assert result["total"] == 186
+    assert result["totals"] == {"stock": 372.0, "stock_value": 744.0}
