@@ -2747,11 +2747,15 @@ def _original_report_page(report_type: str, year: int | None = None,
             key = row.get("code")
             item = grouped.get(key)
             if item is None:
-                item = {**row, "department_id": None, "department": "Todos",
-                        "stock": 0.0, "stock_value": 0.0}
+                item = {**row, "department_id": None, "department": "",
+                        "stock": 0.0, "stock_value": 0.0, "_departments": []}
                 grouped[key] = item
             item["stock"] = round(item["stock"] + float(row.get("stock") or 0), 4)
             item["stock_value"] = round(item["stock_value"] + float(row.get("stock_value") or 0), 4)
+            item["_departments"].append(
+                f"{row.get('department') or ''}: {float(row.get('stock') or 0):g}")
+        for item in grouped.values():
+            item["department"] = " · ".join(item.pop("_departments"))
         result = [row for row in grouped.values() if row.get("active", True)]
     result = _filter_report_rows(result, q)
     if report_type == "top-ventas":
