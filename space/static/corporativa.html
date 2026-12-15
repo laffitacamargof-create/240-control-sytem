@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>240 Control System · Página corporativa</title>
-<meta name="description" content="240 Control System: gestión comercial de solo consulta. Enlaces oficiales a la aplicación web, la aplicación móvil Android, el sincronizador de escritorio y todas las descargas.">
+<meta name="description" content="240 Control System: plataforma de gestión comercial de solo consulta. Introducción, enlaces oficiales a la aplicación web, la móvil Android, el sincronizador de escritorio y el detalle de capacidades, conector de IA y sincronización.">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
 :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#16283d;background:#eef3f8}
@@ -14,19 +14,24 @@
 .top strong{letter-spacing:.09em;font-size:19px}
 .top span{margin-left:auto;font-size:13px;color:#c7d8e8}
 .hero{max-width:1080px;margin:34px auto 8px;padding:0 18px}
-.hero h1{font-size:32px;margin:0 0 10px;line-height:1.15}
-.hero p{font-size:16px;color:#43586e;max-width:760px;line-height:1.55;margin:0}
+.hero h1{font-size:32px;margin:0 0 12px;line-height:1.15}
+.hero p{font-size:16px;color:#43586e;max-width:820px;line-height:1.6;margin:0 0 12px}
 .wrap{max-width:1080px;margin:24px auto 40px;padding:0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
 .card{background:#fff;border:1px solid #dde7f1;border-radius:16px;padding:22px;box-shadow:0 10px 30px rgba(21,49,75,.07);display:flex;flex-direction:column;gap:10px}
 .card h2{font-size:18px;margin:0}
 .card p{color:#53657a;font-size:14px;line-height:1.55;margin:0;flex:1}
 .tag{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#123c66;background:#e3eef9;border-radius:999px;padding:4px 10px}
 .tag.pendiente{color:#7a5410;background:#fdf0d3}
-.btn{display:inline-block;text-align:center;background:#14509e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;border-radius:8px;padding:8px 12px}
+.btn{display:inline-block;text-align:center;background:#14509e;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border-radius:8px;padding:7px 11px}
 .btn:hover{background:#0f4182}
 .btn.secundario{background:#eef3f8;color:#14509e;border:1px solid #c9d9ea}
 .btn.secundario:hover{background:#e1ecf7}
-.explicacion{max-width:1080px;margin:0 auto 28px;padding:0 18px}.explicacion h2{font-size:22px;margin:0 0 10px}.explicacion p,.explicacion li{color:#43586e;font-size:15px;line-height:1.6}.explicacion ul{margin:8px 0 0;padding-left:20px}
+.detalle{max-width:1080px;margin:0 auto 28px;padding:0 18px}
+.detalle h2{font-size:22px;margin:0 0 10px}
+.detalle h3{font-size:17px;margin:22px 0 6px}
+.detalle p,.detalle li{color:#43586e;font-size:15px;line-height:1.6}
+.detalle ul{margin:8px 0 0;padding-left:20px}
+.detalle .enlaces{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 footer{max-width:1080px;margin:0 auto 36px;padding:0 18px;color:#718096;font-size:13px;line-height:1.6}
 @media(max-width:560px){.hero h1{font-size:26px}.top span{margin-left:0}}
 </style>
@@ -39,7 +44,10 @@ footer{max-width:1080px;margin:0 auto 36px;padding:0 18px;color:#718096;font-siz
 </header>
 
 <section class="hero">
-  <h1>Todas las aplicaciones de 240 Control System</h1>
+  <h1>240 Control System</h1>
+  <p><strong>240 Control System es la plataforma de gestión comercial de solo consulta</strong> creada por Franci Lafita Camargo para ver el negocio completo —productos, familia, departamento, código, ventas, existencias, reportes y caja— desde cualquier lugar, con exactamente la misma información que tiene la base de datos del negocio.</p>
+  <p>Funciona como un árbol: el tronco es la lógica común de la plataforma, las ramas son las <strong>cadenas</strong> y las ramificaciones son los <strong>negocios</strong>, cada uno con su propia base de datos. El sincronizador de escritorio, instalado en la computadora del negocio, detecta los cambios de la base local y los sube automáticamente a la nube; la web y las aplicaciones solo leen esa información, nunca la editan.</p>
+  <p>Además de consultar, la plataforma avisa al teléfono con una notificación con mini reporte de cada actualización del negocio, sigue mostrando la última actualización aunque se caiga la conexión, se actualiza sola según el servidor y ofrece un <strong>conector de IA</strong> de solo consulta para que un asistente externo responda con los mismos datos que ve el usuario. Esta es la página corporativa oficial: primero están los enlaces de cada aplicación y debajo, el detalle de todas las capacidades.</p>
 </section>
 
 <!-- Enlaces de aplicaciones: añadir aquí una tarjeta por cada aplicación nueva. -->
@@ -83,22 +91,28 @@ footer{max-width:1080px;margin:0 auto 36px;padding:0 18px;color:#718096;font-siz
   <article class="card">
     <span class="tag">Proyecto</span>
     <h2>Código y proyecto</h2>
-    <p>Repositorio oficial de 240 Control System: código de la web, la aplicación móvil y el sincronizador.</p>
+    <p>Repositorio oficial de 240 Control System: código de las aplicaciones y de la lógica empresarial original.</p>
     <a class="btn secundario" href="https://github.com/laffitacamargof-create/240-control-sytem">Abrir el repositorio</a>
   </article>
 </main>
-<section class="explicacion">
-  <h2>¿De qué trata la plataforma?</h2>
-  <p>240 Control System es la plataforma de gestión comercial de solo consulta de Franci Lafita Camargo. Cada negocio tiene su base de datos en su computadora; el sincronizador la sube automáticamente a la nube y, desde ahí, la web y las aplicaciones muestran exactamente la misma información —productos, familia, departamento, código, ventas, existencias, reportes y caja— sin editar los datos. Esta es la página corporativa oficial: aquí están los enlaces de cada aplicación y cada aplicación nueva que se ponga se añade a esta página.</p>
-  <ul>
-    <li><strong>La web</strong> es para consultar el negocio completo desde el navegador.</li>
-    <li><strong>La aplicación móvil</strong> es para llevar esa misma consulta en el teléfono, con avisos de cada actualización.</li>
-    <li><strong>El sincronizador de escritorio</strong> es para la computadora del negocio: crea la cadena y el negocio y sube la base local automáticamente.</li>
-    <li><strong>La consulta en la computadora</strong> es para ver el negocio desde una PC sin abrir el navegador.</li>
-    <li><strong>Las descargas y el código</strong> reúnen todas las versiones publicadas y el repositorio oficial del proyecto.</li>
-  </ul>
-</section>
 
+<section class="detalle">
+  <h2>Capacidades en detalle</h2>
+  <p>240 Control System reúne en una sola plataforma todo lo que el dueño o el administrador necesita para seguir el negocio sin tocar sus datos:</p>
+  <ul>
+    <li><strong>Consulta completa:</strong> nomencladores, movimientos, reportes, caja y ayuda, con código, familia y departamento en todas las listas.</li>
+    <li><strong>Reportes con filtros y totales:</strong> por producto, familia, departamento y fechas, con monto total de dinero y de cantidad al final de cada reporte.</li>
+    <li><strong>Gráficas dentro de Ventas:</strong> cantidad vendida por producto, por familia y por departamento, comparando solo lo que se marca.</li>
+    <li><strong>Conector de IA:</strong> un asistente externo consulta lo mismo que el usuario, solo lectura, con autorización revocable y periodos de 7, 30, 60, 90 días o sin caducidad.</li>
+    <li><strong>Sincronización automática:</strong> el sincronizador crea la cadena y el negocio y sube la base local a la nube sin pasos manuales.</li>
+    <li><strong>Siempre disponible:</strong> si se cae la conexión, la última actualización sigue visible y la aplicación reintenta sola hasta recuperar la red; la móvil se actualiza según el servidor sin reinstalar.</li>
+  </ul>
+  <div class="enlaces">
+    <a class="btn" href="./capacidades.html">Ver todas las capacidades</a>
+    <a class="btn secundario" href="./conector-ia.html">Conector de IA</a>
+    <a class="btn secundario" href="./sincronizador.html">Sincronizador de escritorio</a>
+  </div>
+</section>
 
 <footer>
   240 Control System · Los datos de cada negocio se consultan, no se editan, desde la web y las aplicaciones. La base local se sincroniza desde la computadora del negocio con el sincronizador de escritorio.

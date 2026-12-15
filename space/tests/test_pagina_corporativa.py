@@ -1,10 +1,14 @@
-"""Pagina corporativa normal con enlaces a todas las aplicaciones."""
+"""Pagina corporativa: introduccion primero, botones pequenos, detalle y mas paginas."""
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CORP = (ROOT / "static/corporativa.html").read_text(encoding="utf-8")
-HTML = (ROOT / "static/index.html").read_text(encoding="utf-8")
-SW = (ROOT / "static/sw.js").read_text(encoding="utf-8")
+STATIC = ROOT / "static"
+CORP = (STATIC / "corporativa.html").read_text(encoding="utf-8")
+CAP = (STATIC / "capacidades.html").read_text(encoding="utf-8")
+IA = (STATIC / "conector-ia.html").read_text(encoding="utf-8")
+SYNC = (STATIC / "sincronizador.html").read_text(encoding="utf-8")
+HTML = (STATIC / "index.html").read_text(encoding="utf-8")
+SW = (STATIC / "sw.js").read_text(encoding="utf-8")
 
 
 def test_enlaces_de_todas_las_aplicaciones():
@@ -18,15 +22,39 @@ def test_enlaces_de_todas_las_aplicaciones():
 def test_corporativa_enlazada_desde_la_app_y_ayuda():
     assert 'href="./corporativa.html"' in HTML
     assert "Página corporativa y aplicaciones" in HTML
-    assert "corporativa.html" in SW
+    assert "capacidades" in HTML and "conector de IA" in HTML
+    for pagina in ("corporativa.html", "capacidades.html", "conector-ia.html", "sincronizador.html"):
+        assert pagina in SW
 
 
 def test_sin_pdf_y_con_candado():
-    assert "Descargar PDF" not in CORP
-    assert "icon.svg" in CORP
+    for pagina in (CORP, CAP, IA, SYNC):
+        assert "Descargar PDF" not in pagina
+        assert "icon.svg" in pagina
+        assert "240 Control System" in pagina
 
 
-def test_explicacion_debajo_de_los_botones_y_botones_menores():
-    assert "¿De qué trata la plataforma?" in CORP
-    assert CORP.index("¿De qué trata la plataforma?") > CORP.rindex('class="btn')
-    assert "padding:8px 12px" in CORP
+def test_introduccion_primero_botones_pequenos_y_detalle_debajo():
+    # La introduccion a la plataforma va antes que cualquier boton.
+    assert "plataforma de gestión comercial de solo consulta" in CORP
+    assert CORP.index("plataforma de gestión comercial de solo consulta") < CORP.index('class="btn')
+    assert CORP.index("conector de IA") < CORP.index('class="btn')
+    # Botones pequenos, con todas las opciones.
+    assert "padding:7px 11px" in CORP
+    # Debajo de los botones, el detalle de capacidades con enlaces a mas paginas.
+    assert "Capacidades en detalle" in CORP
+    assert CORP.index("Capacidades en detalle") > CORP.index('class="btn')
+    for enlace in ('href="./capacidades.html"', 'href="./conector-ia.html"', 'href="./sincronizador.html"'):
+        assert enlace in CORP
+        assert CORP.index(enlace) > CORP.index("Capacidades en detalle")
+
+
+def test_paginas_de_detalle():
+    assert "Nomencladores" in CAP and "Movimientos" in CAP and "Reportes" in CAP
+    assert "Gráficas dentro de Ventas" in CAP
+    assert "por producto" in CAP and "familia" in CAP and "departamento" in CAP
+    assert "MCP" in IA and "sin caducidad" in IA and "solo consulta" in IA
+    assert "7, 30, 60" in IA and "90" in IA
+    assert "licencia general" in SYNC and "cadena" in SYNC and "automáticamente" in SYNC
+    for pagina in (CAP, IA, SYNC):
+        assert 'href="./corporativa.html"' in pagina
