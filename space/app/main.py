@@ -2393,13 +2393,16 @@ def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int =
     if table_name in {"Usuarios", "Config"}:
         raise ValueError("Esta tabla contiene información sensible.")
     with db() as connection:
-        tables = _mcp_table_catalog()
-        match = next((item for item in tables if item["name"] == table_name), None)
-        if not match:
-            raise ValueError("Tabla original no encontrada o no autorizada.")
+        # Solo esta tabla: contar las 43 del catalogo en cada consulta
+        # MCP era trabajo innecesario que sumaba latencia/timeouts.
         actual = "legacy__" + table_name
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (actual,)
+        ).fetchone()
+        if not exists:
+            raise ValueError("Tabla original no encontrada o no autorizada.")
         quoted = '"' + actual.replace('"', '""') + '"'
-        columns = match["columns"]
+        columns = [r[1] for r in connection.execute(f"PRAGMA table_info({quoted})")]
         where = ""
         params = []
         if q:
@@ -2871,7 +2874,7 @@ async def mcp_endpoint(request: Request):
                 bearer = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
                 if bearer:
                     token_hash = hashlib.sha256(bearer.encode()).hexdigest()
-                    validated = supabase_rpc("cs240_validate_ai_token", {"p_token_hash": token_hash})
+                    validated = await asyncio.to_thread(supabase_rpc, "cs240_validate_ai_token", {"p_token_hash": token_hash})
                     if validated.get("valid"):
                         ai_access = {
                             "token_hash": token_hash,
@@ -2886,19 +2889,23 @@ async def mcp_endpoint(request: Request):
                             "username": ai_access["label"], "admin": False,
                             "selected_business_id": validated.get("business_id")
                         }
-            result = _mcp_tool_call(str(params.get("name", "")), params.get("arguments") or {}, request)
+            result = await asyncio.to_thread(_mcp_tool_call, str(params.get("name", "")), params.get("arguments") or {}, request)
             structured_result = result if isinstance(result, dict) else {"items": result}
             ai_access = getattr(request.state, "ai_access", None)
             if ai_access:
                 row_count = len(result.get("rows", [])) if isinstance(result, dict) else (len(result) if isinstance(result, list) else 1)
-                try:
-                    supabase_rpc("cs240_log_ai_access", {
-                        "p_token_hash": ai_access["token_hash"],
-                        "p_resource": str(params.get("name", "mcp")),
-                        "p_rows": row_count
-                    })
-                except Exception:
-                    pass
+                # Registro en segundo plano: un RPC lento no debe
+                # retrasar ni hacer timeout la respuesta MCP ya calculada.
+                async def _log_ai_access():
+                    try:
+                        await asyncio.to_thread(supabase_rpc, "cs240_log_ai_access", {
+                            "p_token_hash": ai_access["token_hash"],
+                            "p_resource": str(params.get("name", "mcp")),
+                            "p_rows": row_count
+                        })
+                    except Exception:
+                        pass
+                asyncio.create_task(_log_ai_access())
             return success({
                 "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
                 "structuredContent": structured_result,
