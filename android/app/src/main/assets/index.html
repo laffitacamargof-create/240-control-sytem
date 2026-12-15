@@ -496,8 +496,9 @@ function fmtValue(col,v){
  if(/fecha|periodo/i.test(c)){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+'/'+m[2]+'/'+m[1];
    const p=String(v).match(/^(\d{4})-(\d{2})$/);if(p)return p[2]+'/'+p[1];
    const u=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(u)return u[2].padStart(2,'0')+'/'+u[1].padStart(2,'0')+'/'+(u[3].length===2?'20'+u[3]:u[3])}
- if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))){
-   const n=Number(v);if(Number.isFinite(n)){const money=/importe|valor|total|precio|costo|monto|extracciones|salario/i.test(c);const entero=/^(lineas|documentos|id|b\d+cup)/i.test(c);if(entero)return Math.round(n).toLocaleString('es-ES');return (n===0?0:n).toLocaleString('es-ES',money?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:4})}}
+ const moneyCol=/importe|valor|total|precio|costo|monto|extracciones|salario|efectivo|transferencia|devuelt|consignacion|pagado|usd|cup/i.test(c);
+ if(typeof v==='number'||/^-?\d+\.\d{5,}$/.test(String(v))||(moneyCol&&/^-?\d+(\.\d+)?$/.test(String(v).trim()))){
+   const n=Number(v);if(Number.isFinite(n)){const entero=/^(lineas|documentos|id|b\d+cup)/i.test(c);if(entero)return Math.round(n).toLocaleString('es-ES');const r=moneyCol?Math.round((n+Number.EPSILON)*100)/100:n;return (r===0?0:r).toLocaleString('es-ES',moneyCol?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:4})}}
  return v;
 }
 function updatePager(){
@@ -609,7 +610,7 @@ async function openModule(id){
  // under the new heading, even if the request then fails.
  const seq=++loadSeq;offset=0;totalRows=0;currentTable=null;currentModule=null;reportFilters={};$('salesChartPanel').style.display='none';$('reportFilterBar').style.display='none';
  const localItem=modules.flatMap(g=>g.items).find(item=>item.id===id);
- $('searchBox').value='';$('searchBox').placeholder=({departamentos:'Buscar departamento…',familias:'Buscar familia…',unidades:'Buscar unidad de medida…','red-cajas':'Buscar caja…','razones-gastos':'Buscar razón de gasto…',usuarios:'Buscar usuario…',sobre:'Buscar en la ayuda…'}[id]||'Buscar por producto (código o nombre)…');$('moduleCount').textContent='';$('pageLabel').textContent='—';
+ $('searchBox').value='';$('searchBox').placeholder=({departamentos:'Buscar departamento…',familias:'Buscar familia…',unidades:'Buscar unidad de medida…','red-cajas':'Buscar caja…','razones-gastos':'Buscar razón de gasto…',usuarios:'Buscar usuario…',sobre:'Buscar en la ayuda…','arqueo-cup':'Buscar por venta (número)…'}[id]||'Buscar por producto (código o nombre)…');$('moduleCount').textContent='';$('pageLabel').textContent='—';
  $('tableArea').innerHTML='<div class="empty">Cargando…</div>';updatePager();
  $('homePanel').style.display='none';$('modulePanel').style.display='block';
  $('moduleTitle').textContent=localItem?localItem.name:'Cargando…';$('moduleForm').textContent=localItem?'Formulario original: '+localItem.form:'';$('moduleInfo').textContent='Cargando…';
