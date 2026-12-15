@@ -63,3 +63,60 @@ def test_platform_tenant_creation_rejects_short_passwords(monkeypatch):
             "business_code": "B001"
         })
     assert response.status_code == 422
+
+
+def test_panel_control_login_overview_storage_and_hard_delete(monkeypatch, tmp_path):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    monkeypatch.setenv("CS240_SUPABASE_SYNC", "0")
+    monkeypatch.delenv("CS240_HF_DATA_TOKEN", raising=False)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    chain_id = "11111111-1111-4111-8111-111111111111"
+    business_id = "22222222-2222-4222-8222-222222222222"
+    calls = []
+    def fake_rpc(name, payload, session_token=None):
+        calls.append(name)
+        if name == "cs240_platform_admin_login":
+            assert payload["p_username"] == "panel de control"
+            return {"success": True, "access_token": "panel-token",
+                    "admin": {"username": "panel de control"}}
+        if name == "cs240_platform_validate_session":
+            return {"success": True, "admin_id": "admin-test", "username": "panel de control"}
+        if name == "cs240_platform_overview":
+            return {"success": True,
+                    "storage": {"supabase": {"database_bytes": 14000000,
+                                             "database_limit_bytes": 500000000,
+                                             "database_available_bytes": 486000000}},
+                    "chains": [{"id": chain_id, "name": "Cadena", "business_count": 1,
+                                "supabase_bytes": 1859584}],
+                    "businesses": [{"id": business_id, "chain_id": chain_id,
+                                    "name": "Negocio", "supabase_bytes": 1859584}]}
+        if name == "cs240_platform_delete_chain":
+            return {"success": True, "deleted": True, "businesses_deleted": 1}
+        if name == "cs240_platform_reset_chain_password":
+            assert payload["p_new_password"] == "123"
+            return {"success": True, "updated_credentials": 4}
+        raise AssertionError(name)
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(main, "write_platform_audit", lambda *a, **k: {"persisted": True})
+    with TestClient(main.app) as client:
+        login = client.post("/api/auth/login", json={"username": "panel de control", "password": "franci1027"})
+        assert login.status_code == 200, login.text
+        assert login.json()["mode"] == "panel_control"
+        headers = {"Authorization": "Bearer panel-token"}
+        overview = client.get("/api/platform/overview", headers=headers)
+        assert overview.status_code == 200, overview.text
+        data = overview.json()
+        assert data["storage"]["supabase"]["database_available_bytes"] == 486000000
+        assert data["storage"]["huggingface"]["private_storage_available_bytes"] >= 0
+        assert data["chains"][0]["supabase_bytes"] == 1859584
+        assert "huggingface_bytes" in data["chains"][0]
+        reset = client.post(f"/api/platform/chains/{chain_id}/password",
+                            headers=headers, json={"new_password": "123"})
+        assert reset.status_code == 200, reset.text
+        deleted = client.delete(f"/api/platform/chains/{chain_id}", headers=headers)
+        assert deleted.status_code == 200, deleted.text
+        assert deleted.json()["deleted"] is True
+    html = (main.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    assert "Panel de control" in html
+    assert "Espacio Supabase" in html and "Espacio Hugging Face" in html
+    assert "data-pc-action=\"delete\"" in html

@@ -1,5 +1,6 @@
-import asyncio, os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re, unicodedata
+import asyncio, os, sqlite3, hashlib, hmac, secrets, base64, gzip, json, uuid, subprocess, re, unicodedata, shutil
 from pathlib import Path
+import shutil
 from datetime import datetime, timezone, timedelta
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -445,7 +446,7 @@ class PlatformNameIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
 
 class PlatformPasswordIn(BaseModel):
-    new_password: str = Field(min_length=10, max_length=128)
+    new_password: str = Field(min_length=3, max_length=128)
 
 class DesktopOnboardIn(BaseModel):
     mode: str
@@ -722,6 +723,9 @@ async def require_original_user(request: Request, call_next):
 
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
+    if credentials.username.strip().casefold() == "panel de control":
+        result = platform_login(credentials)
+        return {**result, "mode": "panel_control", "business_required": False, "businesses": []}
     try:
         # Password verification happens inside the private database function.
         # The web application never retrieves password hashes or embeds a shared app key.
@@ -1045,8 +1049,8 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_create_business": "business.create",
         "cs240_platform_rename_chain": "chain.rename",
         "cs240_platform_rename_business": "business.rename",
-        "cs240_platform_delete_chain": "chain.deactivate",
-        "cs240_platform_delete_business": "business.deactivate",
+        "cs240_platform_delete_chain": "chain.delete",
+        "cs240_platform_delete_business": "business.delete",
         "cs240_platform_reset_chain_password": "chain.password_reset",
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
@@ -1078,9 +1082,117 @@ def platform_audit_history(request: Request, limit: int = 100, offset: int = 0):
     except Exception as exc:
         raise HTTPException(503, "No se pudo consultar el historial global de auditoría.") from exc
 
+
+def _dir_size(path: Path) -> int:
+    total = 0
+    if path.is_dir():
+        for item in path.rglob("*"):
+            try:
+                if item.is_file() and not item.is_symlink():
+                    total += item.stat().st_size
+            except OSError:
+                pass
+    return total
+
+def _hf_api_and_repo():
+    token = (os.getenv("CS240_HF_DATA_TOKEN") or os.getenv("HF_TOKEN", "")).strip()
+    repo = (os.getenv("CS240_DATA_REPO_ID") or os.getenv("CS240_CUSTOM_UI_REPO", "")).strip()
+    if not token or not repo:
+        return None, repo
+    from huggingface_hub import HfApi
+    return HfApi(token=token), repo
+
+def _huggingface_storage(business_ids):
+    per_business = {str(b): 0 for b in business_ids}
+    dataset_bytes = 0
+    dataset_error = ""
+    api, repo = _hf_api_and_repo()
+    if api is None:
+        dataset_error = "Almacenamiento privado de Hugging Face no configurado."
+    else:
+        try:
+            for item in api.list_repo_tree(repo_id=repo, repo_type="dataset", recursive=True):
+                size = int(getattr(item, "size", 0) or 0)
+                path = str(getattr(item, "path", "") or "")
+                dataset_bytes += size
+                parts = path.split("/")
+                if len(parts) >= 3 and parts[0] == "businesses" and parts[1] in per_business:
+                    per_business[parts[1]] += size
+        except Exception as exc:
+            dataset_error = "No se pudo medir el dataset privado: " + type(exc).__name__
+    local = {str(b): _dir_size(DATA_DIR / "businesses" / str(b)) for b in business_ids}
+    for b in per_business:
+        per_business[b] += local.get(b, 0)
+    try:
+        usage = shutil.disk_usage(DATA_DIR)
+        disk_total, disk_free = int(usage.total), int(usage.free)
+    except OSError:
+        disk_total, disk_free = 0, 0
+    try:
+        allocated_gb = float(os.getenv("HF_SPACE_DISK_GB", "50") or 50)
+    except ValueError:
+        allocated_gb = 50
+    try:
+        quota = int(os.getenv("CS240_HF_PRIVATE_STORAGE_LIMIT_BYTES", "100000000000"))
+    except ValueError:
+        quota = 100000000000
+    return per_business, {
+        "dataset_bytes": dataset_bytes,
+        "private_storage_limit_bytes": quota,
+        "private_storage_available_bytes": max(quota - dataset_bytes, 0),
+        "limit_basis": "Cuota configurada del almacenamiento privado; 100 GB por defecto",
+        "space_data_bytes": _dir_size(DATA_DIR),
+        "space_disk_total_bytes": disk_total,
+        "space_disk_free_bytes": disk_free,
+        "space_disk_allocated_bytes": int(allocated_gb * 1000000000),
+        "space_disk_note": "Disco del Space no persistente; los datos duraderos están en el dataset privado",
+        "error": dataset_error,
+    }
+
+def _delete_business_files(business_ids):
+    ids = [str(uuid.UUID(str(b))) for b in business_ids]
+    api, repo = _hf_api_and_repo()
+    deleted_files = 0
+    if api is not None:
+        paths = []
+        for item in api.list_repo_tree(repo_id=repo, repo_type="dataset", recursive=True):
+            path = str(getattr(item, "path", "") or "")
+            if any(path.startswith(f"businesses/{b}/") for b in ids):
+                paths.append(path)
+        for path in paths:
+            api.delete_file(path_in_repo=path, repo_id=repo, repo_type="dataset",
+                            commit_message="Panel de control: borrar negocio/cadena")
+            deleted_files += 1
+    for b in ids:
+        shutil.rmtree(DATA_DIR / "businesses" / b, ignore_errors=True)
+        _RESTORED_BUSINESSES.discard(b)
+    return {"huggingface_files_deleted": deleted_files,
+            "huggingface_configured": api is not None}
+
 @app.get("/api/platform/overview")
 def platform_overview(request: Request):
-    return _platform_call(request, "cs240_platform_overview")
+    result = _platform_call(request, "cs240_platform_overview")
+    businesses = result.get("businesses") or []
+    per_business, hf = _huggingface_storage([b.get("id") for b in businesses if b.get("id")])
+    for business in businesses:
+        business["huggingface_bytes"] = per_business.get(str(business.get("id")), 0)
+    for chain in result.get("chains") or []:
+        chain["huggingface_bytes"] = sum(
+            int(b.get("huggingface_bytes") or 0) for b in businesses
+            if str(b.get("chain_id")) == str(chain.get("id")))
+    storage = result.get("storage") or {}
+    # Permite ajustar la cuota si cambia el plan sin tocar codigo.
+    supabase = storage.get("supabase") or {}
+    try:
+        db_limit = int(os.getenv("CS240_SUPABASE_DATABASE_LIMIT_BYTES", "") or supabase.get("database_limit_bytes") or 500000000)
+    except ValueError:
+        db_limit = int(supabase.get("database_limit_bytes") or 500000000)
+    supabase["database_limit_bytes"] = db_limit
+    supabase["database_available_bytes"] = max(db_limit - int(supabase.get("database_bytes") or 0), 0)
+    storage["supabase"] = supabase
+    storage["huggingface"] = hf
+    result["storage"] = storage
+    return result
 
 @app.post("/api/platform/chains")
 def platform_create_chain(payload: PlatformChainCreateIn, request: Request):
@@ -1120,11 +1232,26 @@ def platform_rename_business(business_id: uuid.UUID, payload: PlatformNameIn, re
 
 @app.delete("/api/platform/businesses/{business_id}")
 def platform_delete_business(business_id: uuid.UUID, request: Request):
-    return _platform_call(request, "cs240_platform_delete_business", {"p_business_id": str(business_id)})
+    try:
+        cleanup = _delete_business_files([business_id])
+    except Exception as exc:
+        raise HTTPException(502, "No se borró: no se pudieron eliminar los archivos de Hugging Face (" + type(exc).__name__ + ").") from exc
+    result = _platform_call(request, "cs240_platform_delete_business", {"p_business_id": str(business_id)})
+    return {**result, **cleanup}
 
 @app.delete("/api/platform/chains/{chain_id}")
 def platform_delete_chain(chain_id: uuid.UUID, request: Request):
-    return _platform_call(request, "cs240_platform_delete_chain", {"p_chain_id": str(chain_id)})
+    overview = _platform_call(request, "cs240_platform_overview")
+    if not any(str(c.get("id")) == str(chain_id) for c in overview.get("chains") or []):
+        raise HTTPException(404, "Cadena no encontrada.")
+    business_ids = [b["id"] for b in overview.get("businesses") or []
+                    if str(b.get("chain_id")) == str(chain_id)]
+    try:
+        cleanup = _delete_business_files(business_ids)
+    except Exception as exc:
+        raise HTTPException(502, "No se borró: no se pudieron eliminar los archivos de Hugging Face (" + type(exc).__name__ + ").") from exc
+    result = _platform_call(request, "cs240_platform_delete_chain", {"p_chain_id": str(chain_id)})
+    return {**result, **cleanup}
 
 @app.post("/api/platform/desktop-sync-token")
 def platform_issue_desktop_sync_token(payload: PlatformDesktopSyncTokenIn, request: Request):
@@ -1154,6 +1281,8 @@ def platform_desktop_onboard(payload: PlatformDesktopOnboardIn, request: Request
 
 @app.post("/api/platform/password")
 def platform_change_password(payload: PlatformPasswordIn, request: Request):
+    if len(payload.new_password) < 10:
+        raise HTTPException(400, "La contraseña del panel debe tener al menos 10 caracteres.")
     return _platform_call(request, "cs240_platform_change_password",
                           {"p_new_password": payload.new_password})
 
