@@ -2663,6 +2663,17 @@ def admin_list_ai_tokens(request: Request):
         raise HTTPException(503, "No se pudieron consultar las autorizaciones de IA.") from exc
     if result.get("error"):
         raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
+    # El menú solo muestra conexiones activas: una autorización revocada
+    # desaparece de la lista (sigue revocada en la base y su clave da 401).
+    for key in ("tokens", "items", "ai_tokens"):
+        rows = result.get(key)
+        if isinstance(rows, list):
+            result[key] = [
+                row for row in rows
+                if not (isinstance(row, dict) and (
+                    row.get("revoked") or row.get("revoked_at")
+                    or row.get("status") == "revoked"))
+            ]
     return result
 
 def _revoke_ai_token(token_id: str, request: Request):
