@@ -45,3 +45,16 @@ def test_mcp_ia_valida_una_sola_vez_sin_rpc_de_sesion(monkeypatch, tmp_path):
     assert response.json()["result"]["isError"] is False
     assert calls.count("cs240_validate_ai_token") == 1
     assert "cs240_get_context_settings" not in calls
+
+
+def test_stock_productos_agrupa_por_producto_186(monkeypatch):
+    rows = []
+    for dept in (1, 2):
+        for code in range(1, 188):
+            rows.append({"department_id": dept, "department": f"D{dept}", "code": code,
+                         "name": f"P{code}", "stock": 1.0, "stock_value": 2.0,
+                         "active": code != 187})
+    monkeypatch.setattr(main, "original_report", lambda *a, **k: list(rows))
+    result = main._original_report_page("stock-productos", limit=250)
+    assert result["total"] == 186
+    assert result["totals"] == {"stock": 372.0, "stock_value": 744.0}

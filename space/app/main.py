@@ -2713,6 +2713,20 @@ def _original_report_page(report_type: str, year: int | None = None,
         )
         if not isinstance(result, list):
             return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
+        if report_type == "stock-productos" and isinstance(result, list):
+            # Stock de productos es por producto (186), no por departamento
+            # (374 como Existencias/IPV): la IA debe ver lo mismo que el usuario.
+            grouped = {}
+            for row in result:
+                key = row.get("code")
+                item = grouped.get(key)
+                if item is None:
+                    item = {**row, "department_id": None, "department": "Todos",
+                            "stock": 0.0, "stock_value": 0.0}
+                    grouped[key] = item
+                item["stock"] = round(item["stock"] + float(row.get("stock") or 0), 4)
+                item["stock_value"] = round(item["stock_value"] + float(row.get("stock_value") or 0), 4)
+            result = [row for row in grouped.values() if row.get("active", True)]
         result = _filter_report_rows(result, q)
         if report_type == "top-ventas":
             result = result[:20]
