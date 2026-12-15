@@ -25,21 +25,36 @@ def _date_in_range(value, date_from=None, date_to=None):
 def _has(c, name: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+name,)).fetchone() is not None
 
+def _exact_code_match(c, recipe_code_expr, recipe_id_expr):
+    """Filtro de código exacto sin mezclar producto y carta técnica.
+
+    Un mismo número puede ser código de producto (componente de una carta,
+    p. ej. 10 = AGUA) y código de otra carta (10 = DESODORANTE). Si el
+    número existe como código de producto, manda el producto; el código de
+    carta solo se usa cuando ningún producto lo tiene (p. ej. 438703).
+    Devuelve (sql, nº de parámetros)."""
+    if not _has(c, "CartasTecnicas_Detalle"):
+        return f"CAST({recipe_code_expr} AS INTEGER)=?", 1
+    sql = ("(EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
+           f"WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST({recipe_id_expr} AS INTEGER) "
+           "AND CAST(cd.Codigo AS INTEGER)=?) "
+           f"OR (CAST({recipe_code_expr} AS INTEGER)=? AND NOT EXISTS "
+           "(SELECT 1 FROM legacy__CartasTecnicas_Detalle any_cd "
+           "WHERE CAST(any_cd.Codigo AS INTEGER)=?)))")
+    return sql, 3
+
+
 def sales_period(c, year=None, month=None, department_id=None, product_id=None, date_from=None, date_to=None, code=None):
     if not _has(c,"Ventas") or not _has(c,"Ventas_Detalle"):
         return []
     product_join = "LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)" if _has(c,"CartasTecnicas") else ""
     # El codigo del filtro puede ser de producto (2) o de carta tecnica
     # (438703): ambos identifican la misma venta en la interfaz.
-    code_match = ("(CAST(r.Codigo AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
-                  "WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) "
-                  "AND CAST(cd.Codigo AS INTEGER)=?))") if _has(c,"CartasTecnicas_Detalle") else "CAST(r.Codigo AS INTEGER)=?"
+    code_match, code_match_params = _exact_code_match(c, "r.Codigo", "x.IdCartaTecnica")
     product_filter = " AND CAST(x.IdCartaTecnica AS INTEGER)=?" if product_id not in (None, 0) else (" AND "+code_match if code not in (None,0) and product_join else "")
-    params = [product_id] if product_id not in (None,0) else (([code,code] if _has(c,"CartasTecnicas_Detalle") else [code]) if code not in (None,0) and product_join else [])
-    code_exists = ("(CAST(sr.Codigo AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
-                   "WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(sx.IdCartaTecnica AS INTEGER) "
-                   "AND CAST(cd.Codigo AS INTEGER)=?))") if _has(c,"CartasTecnicas_Detalle") else "CAST(sr.Codigo AS INTEGER)=?"
-    code_exists_params = [code,code,code] if _has(c,"CartasTecnicas_Detalle") else [code,code]
+    params = [product_id] if product_id not in (None,0) else (([code]*code_match_params) if code not in (None,0) and product_join else [])
+    code_exists, code_exists_count = _exact_code_match(c, "sr.Codigo", "sx.IdCartaTecnica")
+    code_exists_params = [code]*(1+code_exists_count)
     rows=c.execute("""WITH sale_amounts AS (
         SELECT x.IdVenta,SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL)) AS Importe
         FROM legacy__Ventas_Detalle x """ + product_join + """
@@ -182,12 +197,9 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
         where.append(f"CAST({dept_expr} AS INTEGER)=?")
         params.append(int(department_id))
     if code is not None:
-        if _has(c, "CartasTecnicas_Detalle"):
-            where.append(f"(CAST(r.{_quoted(recipe_code)} AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER)=?))")
-            params.extend([int(code), int(code)])
-        else:
-            where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
-            params.append(int(code))
+        match_sql, match_count = _exact_code_match(c, f"r.{_quoted(recipe_code)}", f"r.{_quoted(recipe_id)}")
+        where.append(match_sql)
+        params.extend([int(code)]*match_count)
     product_codes_expr = ("(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd "
         f"WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER))") if _has(c, "CartasTecnicas_Detalle") else "NULL"
     sql = f"""SELECT v.Fecha AS FechaRaw,
@@ -340,18 +352,15 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     elif selected_codes:
         placeholders = ",".join("?" for _ in selected_codes)
         if _has(c, "CartasTecnicas_Detalle"):
-            where.append(f"(CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders}) OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER) IN ({placeholders})))")
+            where.append(f"(EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER) IN ({placeholders})) OR (CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders}) AND NOT EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle any_cd WHERE CAST(any_cd.Codigo AS INTEGER)=CAST(r.{_quoted(recipe_code)} AS INTEGER))))")
             params.extend(selected_codes); params.extend(selected_codes)
         else:
             where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER) IN ({placeholders})")
             params.extend(selected_codes)
     elif code is not None:
-        if _has(c, "CartasTecnicas_Detalle"):
-            where.append(f"(CAST(r.{_quoted(recipe_code)} AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.{_quoted(recipe_id)} AS INTEGER) AND CAST(cd.Codigo AS INTEGER)=?))")
-            params.extend([int(code), int(code)])
-        else:
-            where.append(f"CAST(r.{_quoted(recipe_code)} AS INTEGER)=?")
-            params.append(int(code))
+        match_sql, match_count = _exact_code_match(c, f"r.{_quoted(recipe_code)}", f"r.{_quoted(recipe_id)}")
+        where.append(match_sql)
+        params.extend([int(code)]*match_count)
     if selected_families:
         if family_id_col:
             family_filter_expr = f"CAST(r.{_quoted(family_id_col)} AS TEXT)"
@@ -441,12 +450,9 @@ def sales_detail(c, year=None, month=None, department_id=None, product_id=None,
         where.append("CAST(x.IdCartaTecnica AS INTEGER)=?")
         params.append(int(product_id))
     if code is not None:
-        if _has(c, "CartasTecnicas_Detalle"):
-            where.append("(CAST(r.Codigo AS INTEGER)=? OR EXISTS (SELECT 1 FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.IdCartaTecnica AS INTEGER) AND CAST(cd.Codigo AS INTEGER)=?))")
-            params.extend([int(code), int(code)])
-        else:
-            where.append("CAST(r.Codigo AS INTEGER)=?")
-            params.append(int(code))
+        match_sql, match_count = _exact_code_match(c, "r.Codigo", "r.IdCartaTecnica")
+        where.append(match_sql)
+        params.extend([int(code)]*match_count)
     product_codes_expr = ("(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd "
         "WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(r.IdCartaTecnica AS INTEGER))") if _has(c, "CartasTecnicas_Detalle") else "NULL"
     sql = f"""SELECT v.IdVenta AS IdVenta,v.Fecha AS Fecha,

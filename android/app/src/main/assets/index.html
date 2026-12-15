@@ -588,7 +588,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro.</p>
-    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. Al final de <strong>Ventas por período detallado</strong>, <strong>Existencias</strong>, <strong>IPV</strong> y <strong>Stock de productos</strong> aparece la fila <strong>TOTAL</strong> con la cantidad de mercancía y el monto de dinero del conjunto filtrado completo, no solo de la página visible. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos.</p>
+    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica; si un mismo número es código de un producto y de otra carta, manda el producto y no se mezclan, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. Al final de <strong>Ventas por período detallado</strong>, <strong>Existencias</strong>, <strong>IPV</strong> y <strong>Stock de productos</strong> aparece la fila <strong>TOTAL</strong> con la cantidad de mercancía y el monto de dinero del conjunto filtrado completo, no solo de la página visible. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
@@ -654,7 +654,7 @@ async function openModule(id){
     $('reportCode').value=reportFilters.code||'';
     $('reportFrom').value=reportFilters.date_from||'';
     $('reportTo').value=reportFilters.date_to||'';
-    $('moduleInfo').textContent='Informe reconstruido a partir de las tablas originales de Access. Los filtros se aplican sobre el conjunto completo de datos.';loadTable();
+    $('moduleInfo').textContent=id==='salidas-periodo'?'Informe reconstruido a partir de las tablas originales de Access. Solo entran las salidas inventariadas: si el módulo Salidas muestra un documento más, es una salida no inventariada («Inventariada: No»).':'Informe reconstruido a partir de las tablas originales de Access. Los filtros se aplican sobre el conjunto completo de datos.';loadTable();
   }else if(id==='sobre'){
     currentTable='__help';
     $('moduleInfo').textContent='Ayuda: todo lo que se puede hacer en 240 Control System (solo consulta). Busca en esta guía con el buscador superior.';
@@ -672,7 +672,7 @@ async function openModule(id){
     <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Inicio</strong> para volver al panel y <strong>Actualizar</strong> para recargar los datos.</p>
     <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
-    <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto.</p>
+    <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso Salidas puede mostrar 13 documentos y Salidas por período 12.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el buscador superior también filtra por producto dentro del reporte. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones.</p>
@@ -1300,14 +1300,23 @@ const SALES_CHART_MAX_SERIES=12;
 function salesChartDimensionValue(){const v=$('salesChartDimension')?.value||'product';return v==='familia'?'family':v}
 function salesChartDimensionConfig(dimension){
  if(dimension==='familia')dimension='family';
- if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento',search:'Buscar departamento…'};
- if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia',search:'Buscar familia…'};
- return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto',search:'Buscar por producto (código o nombre)…'};
+ if(dimension==='department')return {endpoint:'original/departments',parameter:'department_ids',label:'Departamento',plural:'departamentos',article:'un',selected:'seleccionado',selectedPlural:'seleccionados',search:'Buscar departamento…'};
+ if(dimension==='family')return {endpoint:'original/families',parameter:'family_ids',label:'Familia',plural:'familias',article:'una',selected:'seleccionada',selectedPlural:'seleccionadas',search:'Buscar familia…'};
+ return {endpoint:'original/recipes?active_only=false',parameter:'recipe_ids',label:'Producto',plural:'productos',article:'un',selected:'seleccionado',selectedPlural:'seleccionados',search:'Buscar por producto (código o nombre)…'};
+}
+function clearSalesChartForDimension(config){
+ $('salesChartChoices').innerHTML='<span class="muted">Cargando '+config.plural+'…</span>';
+ $('salesChartTop').innerHTML='';
+ $('salesChart').innerHTML='<p class="muted">Nada seleccionado todavía: marca '+config.plural+' en el filtro y pulsa «Mostrar gráfica». No se muestra todo de golpe.</p>';
+ $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: días del período';
+ $('salesChartSelectionInfo').textContent='Nada seleccionado: marca un filtro para ver la gráfica.';
+ const search=$('salesChartSearch');if(search)search.placeholder=config.search;
 }
 async function loadSalesCatalogs(){
  const seq=++salesChartCatalogSeq;
  const dimension=salesChartDimensionValue();
  const config=salesChartDimensionConfig(dimension);
+ clearSalesChartForDimension(config);
  if(!salesChartCatalogCache[dimension]){
   const rows=await api(config.endpoint);
   if(seq!==salesChartCatalogSeq||dimension!==salesChartDimensionValue())return;
@@ -1326,7 +1335,7 @@ async function loadSalesCatalogs(){
  filterSalesChartChoices();
  updateSalesChartSelectionInfo();
  $('salesChartTop').innerHTML='';
- $('salesChart').innerHTML='<p class="muted">Nada seleccionado todavía: marca '+config.label.toLocaleLowerCase()+'s en el filtro y pulsa «Mostrar gráfica». No se muestra todo de golpe.</p>';
+ $('salesChart').innerHTML='<p class="muted">Nada seleccionado todavía: marca '+config.plural+' en el filtro y pulsa «Mostrar gráfica». No se muestra todo de golpe.</p>';
  $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: días del período';
 }
 function filterSalesChartChoices(){
@@ -1338,8 +1347,8 @@ function filterSalesChartChoices(){
 function updateSalesChartSelectionInfo(){
  const total=document.querySelectorAll('#salesChartChoices input[type="checkbox"]:checked').length;
  const dimension=salesChartDimensionValue();
- const label=salesChartDimensionConfig(dimension).label.toLocaleLowerCase();
- $('salesChartSelectionInfo').textContent=total?total+' '+label+(total===1?' seleccionado':'s seleccionados'):'Nada seleccionado: marca un filtro para ver la gráfica.';
+ const config=salesChartDimensionConfig(dimension);
+ $('salesChartSelectionInfo').textContent=total?total+' '+(total===1?config.label.toLocaleLowerCase()+' '+config.selected:config.plural+' '+config.selectedPlural):'Nada seleccionado: marca un filtro para ver la gráfica.';
 }
 function setSalesChartSelection(all){
  document.querySelectorAll('#salesChartChoices input[type="checkbox"]').forEach(input=>{input.checked=all});
@@ -1368,7 +1377,7 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
  const width=960,height=380,left=82,right=25,top=28,bottom=78,plotW=width-left-right,plotH=height-top-bottom;
  const x=index=>periods.length<2?left+plotW/2:left+index*plotW/(periods.length-1);
  const y=value=>top+plotH-((value-minValue)/(maxValue-minValue))*plotH;
- const title=salesChartDimensionConfig(dimension).label+' seleccionados';
+ const title=salesChartDimensionConfig(dimension).label+' '+salesChartDimensionConfig(dimension).selectedPlural;
  let svg='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 '+width+' '+height+'" width="100%" style="min-width:640px;display:block" role="img" aria-label="'+chartEscape(title)+'" xmlns="http://www.w3.org/2000/svg">';
  for(let tick=0;tick<=4;tick++){
   const value=minValue+(maxValue-minValue)*tick/4,yy=y(value);
@@ -1403,7 +1412,7 @@ async function loadSalesChart(){
  const dateTo=$('salesChartTo').value||'';
  if(!selected.length){
   $('salesChartTop').innerHTML='';
-  $('salesChart').innerHTML='<p class="muted">Selecciona al menos un '+config.label.toLocaleLowerCase()+' en el filtro para dibujar la gráfica.</p>';
+  $('salesChart').innerHTML='<p class="muted">Selecciona al menos '+config.article+' '+config.label.toLocaleLowerCase()+' en el filtro para dibujar la gráfica.</p>';
   updateSalesChartSelectionInfo();return;
  }
  if(selected.length>SALES_CHART_MAX_SERIES){
