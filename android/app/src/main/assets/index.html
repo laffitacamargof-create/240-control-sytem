@@ -306,7 +306,7 @@ tr:hover td{background:#f1f6ff}
 </style><style>
 .account-label{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0}.account-label .user{margin-left:0}.account-lock{width:17px;height:17px;object-fit:contain;flex:none;display:block}.settings-launch{margin-left:0}.home-launch{display:none;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #ffffff55;border-radius:9px;background:#ffffff18;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap}.home-launch:hover{background:#ffffff30}
 @media(max-width:760px){.account-label .user{display:none}.account-lock{width:18px;height:18px}.home-launch{padding:8px 10px}}
-@media(max-width:760px){table{white-space:normal}td{max-width:220px;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}th{white-space:normal;overflow-wrap:anywhere}.sales-chart-choice{background:var(--surface,#fff)!important;color:inherit}}
+@media(max-width:760px){.gridwrap{overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin}table{width:max-content;min-width:100%;white-space:nowrap}td{max-width:260px}th{white-space:nowrap}.sales-chart-choice{background:var(--surface,#fff)!important;color:inherit}}
 :root[data-theme="dark"] .settings-section-title h2,:root[data-theme="midnight"] .settings-section-title h2,:root[data-theme="aurora"] .settings-section-title h2{color:#e8f3ff}
 :root[data-theme="dark"] .settings-fields>label,:root[data-theme="midnight"] .settings-fields>label,:root[data-theme="aurora"] .settings-fields>label{color:#c4d2e4}
 :root[data-theme="dark"] .settings-section-title p,:root[data-theme="midnight"] .settings-section-title p,:root[data-theme="aurora"] .settings-section-title p,:root[data-theme="dark"] .settings-note,:root[data-theme="midnight"] .settings-note,:root[data-theme="aurora"] .settings-note{color:#a8bad0}
@@ -503,17 +503,18 @@ function updatePager(){
 function searchTable(){offset=0;loadTable()}
 // La búsqueda es por productos (código o nombre), no por tablas ni familias:
 // si la fila tiene campos de producto se filtra solo por ellos.
+function normalizeSearchText(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase()}
+function searchTokens(q){return normalizeSearchText(q).trim().split(/\s+/).filter(Boolean)}
 function matchesProduct(row,q){
- if(!q)return true;
+ const tokens=searchTokens(q);
+ if(!tokens.length)return true;
  const codeFields=['code','Código','Codigo','CodigosProducto'];
  const nameFields=['name','Producto','Nombre','product','producto','Productos'];
- if(/^\d+$/.test(q)){
-  const codes=codeFields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').flatMap(f=>String(row[f]).split(',').map(v=>v.trim()));
-  if(codes.length)return codes.some(v=>v===q);
- }
- const values=nameFields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').map(f=>String(row[f]).toLocaleLowerCase());
- if(values.length)return values.some(v=>v.includes(q));
- return Object.values(row||{}).some(v=>String(v??'').toLocaleLowerCase().includes(q));
+ const codes=codeFields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').flatMap(f=>String(row[f]).split(',').map(v=>v.trim()));
+ if(tokens.length===1&&/^\d+$/.test(tokens[0])&&codes.length)return codes.some(v=>v===tokens[0]);
+ const values=nameFields.filter(f=>row&&row[f]!==undefined&&row[f]!==null&&row[f]!=='').map(f=>String(row[f]));
+ const haystack=normalizeSearchText(values.length?values.join(' ')+' '+codes.join(' '):Object.values(row||{}).join(' '));
+ return tokens.every(token=>haystack.includes(token));
 }
 async function showBusinessPicker(businesses){
  $('loginVeil').style.display='none';$('businessVeil').style.display='flex';
@@ -584,13 +585,13 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros de ventas. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. La sesión se mantiene aunque recargues la página. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
     <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Inicio</strong> para volver al panel y <strong>Actualizar</strong> para recargar los datos.</p>
-    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
+    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
-    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
+    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica; si un mismo número es código de un producto y de otra carta, manda el producto y no se mezclan, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. Al final de <strong>Ventas por período detallado</strong>, <strong>Existencias</strong>, <strong>IPV</strong> y <strong>Stock de productos</strong> aparece la fila <strong>TOTAL</strong> con la cantidad de mercancía y el monto de dinero del conjunto filtrado completo, no solo de la página visible. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos. En <strong>Ventas por período</strong>, la columna <strong>Importe − extracciones</strong> resta las extracciones de caja del importe; las extracciones son del documento completo, así que al filtrar por código quedan en cero y no se mezclan con el importe del producto.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones: cada fila calcula su <strong>Total CUP</strong> (denominación por cantidad), el <strong>USD en CUP</strong> (cantidad USD por tasa de cambio) y el <strong>Total general CUP</strong>, con la fila TOTAL al final.</p>
-    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—; la aplicación móvil y el sincronizador buscan conexión y se actualizan solos cuando el servidor publica una versión nueva, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`}
@@ -670,13 +671,13 @@ async function openModule(id){
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. La sesión se mantiene aunque recargues la página. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
     <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Inicio</strong> para volver al panel y <strong>Actualizar</strong> para recargar los datos.</p>
-    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o parte del nombre y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
+    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso Salidas puede mostrar 13 documentos y Salidas por período 12.</p>
-    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día y la lista de mayor a menor venta del período. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
+    <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
     <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el buscador superior también filtra por producto dentro del reporte. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. El <strong>Submayor</strong> necesita código de producto y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones: cada fila calcula su <strong>Total CUP</strong> (denominación por cantidad), el <strong>USD en CUP</strong> (cantidad USD por tasa de cambio) y el <strong>Total general CUP</strong>, con la fila TOTAL al final.</p>
-    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows.  En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
+    <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. En <strong>la administración de cuentas</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres la <strong>cuenta de administrador</strong> de plataforma y el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—.  En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página se queda mostrando la <strong>última actualización</strong>, avisa que está sin conexión y sigue reintentando sola; cuando la red vuelve, se actualiza sin perder tu sesión. La primera carga en un navegador nuevo sí necesita conexión.</p>
     <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`;
@@ -1315,7 +1316,7 @@ function clearSalesChartForDimension(config){
  $('salesChartChoices').innerHTML='<span class="muted">Cargando '+config.plural+'…</span>';
  $('salesChartTop').innerHTML='';
  $('salesChart').innerHTML='<p class="muted">Nada seleccionado todavía: marca '+config.plural+' en el filtro y pulsa «Mostrar gráfica». No se muestra todo de golpe.</p>';
- $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: días del período';
+ $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: fecha (día/mes/año)';
  $('salesChartSelectionInfo').textContent='Nada seleccionado: marca un filtro para ver la gráfica.';
  const search=$('salesChartSearch');if(search)search.placeholder=config.search;
 }
@@ -1343,12 +1344,12 @@ async function loadSalesCatalogs(){
  updateSalesChartSelectionInfo();
  $('salesChartTop').innerHTML='';
  $('salesChart').innerHTML='<p class="muted">Nada seleccionado todavía: marca '+config.plural+' en el filtro y pulsa «Mostrar gráfica». No se muestra todo de golpe.</p>';
- $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: días del período';
+ $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · Y: unidades · X: fecha (día/mes/año)';
 }
 function filterSalesChartChoices(){
  const query=salesChartSearchText(String($('salesChartSearch')?.value||'').trim());
  document.querySelectorAll('#salesChartChoices .sales-chart-choice').forEach(label=>{
-  label.style.display=!query||String(label.dataset.search||'').includes(query)?'flex':'none';
+  label.style.display=!query||query.split(/\s+/).filter(Boolean).every(token=>String(label.dataset.search||'').includes(token))?'flex':'none';
  });
 }
 function updateSalesChartSelectionInfo(){
@@ -1390,14 +1391,15 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
   const value=minValue+(maxValue-minValue)*tick/4,yy=y(value);
   svg+='<line x1="'+left+'" y1="'+yy+'" x2="'+(width-right)+'" y2="'+yy+'" stroke="#e5eaf1"/><text x="'+(left-11)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="#64748b">'+(Math.round(value*100)/100)+'</text>';
  }
- const step=Math.max(1,Math.ceil(periods.length/12));
+ const step=Math.max(1,Math.ceil(periods.length/10));
+ const formatChartDate=period=>{const m=String(period).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'/'+m[2]+'/'+m[1]:String(period)};
  periods.forEach((period,index)=>{
   if(index%step===0||index===periods.length-1){
-   const label=period.slice(8,10)+'/'+period.slice(5,7);
-   svg+='<text x="'+x(index)+'" y="'+(height-29)+'" text-anchor="middle" font-size="11" fill="#64748b">'+label+'</text>';
+   const anchor=index===0?'start':(index===periods.length-1?'end':'middle');
+   svg+='<text x="'+x(index)+'" y="'+(height-29)+'" text-anchor="'+anchor+'" font-size="11" fill="#64748b">'+formatChartDate(period)+'</text>';
   }
  });
- svg+='<text x="19" y="'+(top+plotH/2)+'" transform="rotate(-90 19 '+(top+plotH/2)+')" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Cantidad vendida (unidades)</text><text x="'+(left+plotW/2)+'" y="'+(height-5)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Días del período</text>';
+ svg+='<text x="19" y="'+(top+plotH/2)+'" transform="rotate(-90 19 '+(top+plotH/2)+')" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Cantidad vendida (unidades)</text><text x="'+(left+plotW/2)+'" y="'+(height-5)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Fecha (día/mes/año)</text>';
  series.forEach((item,index)=>{
   const name=item.name,id=item.id;
   const color=salesChartPalette[index%salesChartPalette.length];
@@ -1405,7 +1407,7 @@ function salesChartSvg(rows,dimension,dateFrom,dateTo){
   svg+='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
   periods.forEach((period,dayIndex)=>{
    const quantity=values[id][period]||0;
-   svg+='<circle cx="'+x(dayIndex)+'" cy="'+y(quantity)+'" r="3.2" fill="'+color+'"><title>'+chartEscape(name)+' · '+period+': '+quantity+' unidades</title></circle>';
+   svg+='<circle cx="'+x(dayIndex)+'" cy="'+y(quantity)+'" r="3.2" fill="'+color+'"><title>'+chartEscape(name)+' · '+formatChartDate(period)+': '+quantity+' unidades</title></circle>';
   });
  });
  svg+='</svg></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px">'+series.map((item,index)=>'<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+salesChartPalette[index%salesChartPalette.length]+';margin-right:5px"></i>'+chartEscape(item.name)+'</span>').join('')+'</div>';
@@ -1444,7 +1446,7 @@ async function loadSalesChart(){
   const ranking=[...totals.values()].sort((a,b)=>b.quantity-a.quantity).slice(0,SALES_CHART_MAX_SERIES);
   $('salesChartTop').innerHTML=ranking.length?'<div class="sales-chart-top-head"><strong>Cantidad vendida por '+config.label.toLocaleLowerCase()+' (mayor a menor)</strong><span>'+config.label+'</span></div><div class="sales-chart-ranking">'+ranking.map((item,index)=>'<div class="sales-chart-rank '+(index===0?'winner':'')+'"><span class="rank-number">'+(index+1)+'</span><span class="rank-name">'+chartEscape(item.name)+'</span><strong>'+item.quantity.toLocaleString('es-ES')+' <small>unidades</small></strong></div>').join('')+'</div>':'<p class="muted">No hay ventas para los filtros seleccionados.</p>';
   $('salesChart').innerHTML=salesChartSvg(rows,dimension,dateFrom,dateTo);
-  $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · '+selected.length+' en el filtro · Y: unidades · X: días del período · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
+  $('salesChartSubtitle').textContent='Cantidad vendida por '+config.label.toLocaleLowerCase()+' · '+selected.length+' en el filtro · Y: unidades · X: fecha (día/mes/año) · '+(dateFrom||'primer día con ventas')+' a '+(dateTo||'último día con ventas');
   updateSalesChartSelectionInfo();
  }catch(error){
   $('salesChartTop').innerHTML='';
@@ -1740,7 +1742,7 @@ startAutomaticRestore();
  <div id="cs240DesktopResult" hidden>
   <p><strong>Token de sincronización (visible una sola vez):</strong></p>
   <div id="cs240DesktopToken"></div>
-  <p class="pc-actions"><button id="cs240DesktopCopy" class="primary" type="button">Copiar token</button><button id="cs240DesktopRevoke" type="button">Revocar token</button></p>
+  <p class="pc-actions"><button id="cs240DesktopCopy" class="primary" type="button">Copiar token</button><button id="cs240DesktopRevoke" type="button">Revocar token</button></p><p id="cs240DesktopRevokeHint" class="pc-muted" hidden>¿Seguro? Pulsa «Confirmar revocación» para que este token deje de funcionar y desaparezca de la pantalla.</p>
  </div>
  <p id="cs240DesktopMessage" role="status" class="pc-muted"></p>
 </div>
@@ -1748,18 +1750,18 @@ startAutomaticRestore();
 (()=>{
  const $=id=>document.getElementById(id);
  const box=$('cs240DesktopBox'), button=$('cs240DesktopLink');
- let issuedTokenId=null;
+ let issuedTokenId=null,desktopRevokeArmed=false;
  button.addEventListener('click',()=>{
   box.style.display=box.style.display==='block'?'none':'block';
   if(!authToken){$('cs240DesktopMessage').textContent='Inicia sesión y abre un negocio antes de generar el token.';}
  });
- $('cs240DesktopClose').addEventListener('click',()=>{box.style.display='none';$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;});
+ $('cs240DesktopClose').addEventListener('click',()=>{box.style.display='none';$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;desktopRevokeArmed=false;$('cs240DesktopRevoke').textContent='Revocar token';$('cs240DesktopRevokeHint').hidden=true;});
  $('cs240DesktopIssue').addEventListener('click',async()=>{
   $('cs240DesktopMessage').textContent='Generando token…';
   try{
    const d=await api('desktop/sync-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:$('cs240DesktopLabel').value.trim()||'240Sync desktop'})});
    if(!d.sync_token||!d.token_id)throw new Error('El servidor no devolvió un token válido.');
-   issuedTokenId=d.token_id;$('cs240DesktopToken').textContent=d.sync_token;$('cs240DesktopResult').hidden=false;
+   issuedTokenId=d.token_id;desktopRevokeArmed=false;$('cs240DesktopRevoke').textContent='Revocar token';$('cs240DesktopRevoke').disabled=false;$('cs240DesktopRevokeHint').hidden=true;$('cs240DesktopToken').textContent=d.sync_token;$('cs240DesktopResult').hidden=false;
    $('cs240DesktopMessage').textContent='Token emitido. Copia ahora el valor y configúralo en Windows. Caduca: '+(d.expires_at||'según política del servidor');
   }catch(e){$('cs240DesktopMessage').textContent=e.message}
  });
@@ -1769,9 +1771,17 @@ startAutomaticRestore();
   catch(e){$('cs240DesktopMessage').textContent='Selecciona y copia el token manualmente.'}
  });
  $('cs240DesktopRevoke').addEventListener('click',async()=>{
-  if(!issuedTokenId||!confirm('¿Revocar este token de escritorio?'))return;
-  try{await api('desktop/sync-token/'+issuedTokenId+'/revoke',{method:'POST'});$('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;$('cs240DesktopMessage').textContent='Token revocado.'}
-  catch(e){$('cs240DesktopMessage').textContent=e.message}
+  const revokeButton=$('cs240DesktopRevoke');
+  if(!issuedTokenId){$('cs240DesktopMessage').textContent='No hay un token de sincronizador para revocar.';return}
+  if(!desktopRevokeArmed){desktopRevokeArmed=true;revokeButton.textContent='Confirmar revocación';$('cs240DesktopRevokeHint').hidden=false;$('cs240DesktopMessage').textContent='Pulsa «Confirmar revocación» para revocar el token del sincronizador.';return}
+  revokeButton.disabled=true;$('cs240DesktopCopy').disabled=true;$('cs240DesktopMessage').textContent='Revocando token del sincronizador…';
+  try{
+   const result=await api('desktop/sync-token/'+issuedTokenId+'/revoke',{method:'POST'});
+   if(result&&result.success===false)throw new Error(result.error||'El servidor no confirmó la revocación.');
+   $('cs240DesktopToken').textContent='';$('cs240DesktopResult').hidden=true;issuedTokenId=null;desktopRevokeArmed=false;revokeButton.textContent='Revocar token';$('cs240DesktopRevokeHint').hidden=true;
+   $('cs240DesktopMessage').textContent='Token del sincronizador revocado: ya no funciona y desapareció de la pantalla.';
+  }catch(e){desktopRevokeArmed=false;revokeButton.textContent='Revocar token';$('cs240DesktopRevokeHint').hidden=true;$('cs240DesktopMessage').textContent='No se pudo revocar el token: '+e.message}
+  finally{revokeButton.disabled=false;$('cs240DesktopCopy').disabled=false}
  });
 })();
 </script>

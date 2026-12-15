@@ -42,7 +42,7 @@ def test_chart_no_families_all_selected_omits_ids_and_retry():
 
 def test_product_search_exact_code_and_document_products():
     html = _html()
-    assert "codes.some(v=>v===q)" in html
+    assert "codes.some(v=>v===tokens[0])" in html
     assert "'Productos'" in html
     src = MAIN.read_text(encoding="utf-8")
     assert 'str(r["code"]).strip()==term if term.isdigit()' in src
