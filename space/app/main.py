@@ -17,6 +17,7 @@ from .original_reports import sales_period, purchases_period, top_sales, sales_d
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
+from .exchange_rates import get_rates as get_exchange_rates, load_cache as load_exchange_rate_cache, refresh_once as refresh_exchange_rates, start_daily_scheduler as start_exchange_rate_scheduler
 
 def _search_norm(value):
     """Lowercase without accents, for multiword product search."""
@@ -273,6 +274,8 @@ def startup():
     """
     global LEGACY_IMPORT_STATUS
     init_db()
+    load_exchange_rate_cache()
+    start_exchange_rate_scheduler()
     try:
         with db() as connection:
             LEGACY_IMPORT_STATUS = import_access(ACCESS_DB_PATH, connection)
@@ -534,7 +537,8 @@ async def require_original_user(request: Request, call_next):
         request.url.path == "/mcp"
         or (request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/auth/login", "/api/platform/login",
-            "/api/desktop/onboard", "/api/desktop/onboard/chains"
+            "/api/desktop/onboard", "/api/desktop/onboard/chains",
+            "/api/exchange-rates", "/api/exchange-rates/trigger"
         })
     )
     # Browser and mobile clients are read-only for original business data.
@@ -874,7 +878,7 @@ def _validate_settings_config(config: dict) -> dict:
         rates = config["exchange_rates"]
         if not isinstance(rates, dict):
             raise HTTPException(400, "Tasas de cambio no válidas.")
-        for key in ("USD", "EUR"):
+        for key in ("USD", "EUR", "CUC", "MLC"):
             value = rates.get(key)
             if value is not None and (not isinstance(value, (int, float)) or value <= 0 or value > 1000000):
                 raise HTTPException(400, "Las tasas manuales deben ser numéricas y mayores que cero.")
@@ -1474,51 +1478,29 @@ class SaleIn(BaseModel):
     payment_method: str = "cash"
 
 @app.get("/api/exchange-rates")
-async def exchange_rates(request: Request):
-    """Server-side proxy for elTOQUE TRMI; the provider token never reaches clients."""
-    now = datetime.now(timezone.utc)
-    cached = _ELTOQUE_CACHE
-    if cached["rates"] and cached["expires_at"] > now.timestamp():
-        return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True}
-    token = os.getenv("ELTOQUE_API_TOKEN", "").strip()
-    if not token:
-        if cached["rates"]:
-            return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
-        raise HTTPException(503, "Falta configurar ELTOQUE_API_TOKEN como secreto del servidor.")
-    try:
-        date_to = now.replace(microsecond=0)
-        date_from = date_to - timedelta(hours=48)
-        params = {
-            "date_from": date_from.strftime("%Y-%m-%d %H:%M:%S"),
-            "date_to": date_to.strftime("%Y-%m-%d %H:%M:%S"),
-        }
-        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=False) as client:
-            response = await client.get(
-                "https://tasas.eltoque.com/v1/trmi",
-                params=params,
-                headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
-            )
-        response.raise_for_status()
-        payload = response.json()
-        rates = _parse_eltoque_rates(payload)
-        rate_date = str(payload.get("date") or "")
-        rate_time = ":".join(str(payload.get(k) or "00").zfill(2) for k in ("hour", "minutes", "seconds"))
-        rate_timestamp = (rate_date + " " + rate_time).strip() if rate_date else None
-    except httpx.HTTPStatusError as exc:
-        if cached["rates"]:
-            return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
-        if exc.response.status_code == 401:
-            raise HTTPException(503, "El token de la API de elTOQUE no es válido o no está autorizado.") from exc
-        if exc.response.status_code == 429:
-            raise HTTPException(503, "elTOQUE limitó temporalmente las consultas. Se conservará la última tasa válida.") from exc
-        raise HTTPException(502, "No se pudo consultar la API de elTOQUE.") from exc
-    except (httpx.HTTPError, ValueError, TypeError):
-        if cached["rates"]:
-            return {"rates": cached["rates"], "source": "elTOQUE", "fetched_at": cached["fetched_at"], "cached": True, "stale": True}
-        raise HTTPException(502, "No se pudo obtener una tasa válida de elTOQUE.")
-    fetched_at = now.isoformat()
-    _ELTOQUE_CACHE.update({"rates": rates, "fetched_at": fetched_at, "expires_at": now.timestamp() + 900})
-    return {"rates": rates, "source": "elTOQUE", "fetched_at": fetched_at, "rate_timestamp": rate_timestamp, "cached": False}
+def exchange_rates_status():
+    """Tasas CUP/USD/EUR de elTOQUE revisadas a diario a las 06:00 de Cuba."""
+    return get_exchange_rates()
+
+
+@app.post("/api/exchange-rates/trigger")
+def trigger_daily_exchange_rates(request: Request):
+    expected = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    supplied = request.headers.get("x-cs240-scheduler-token", "").strip()
+    if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+        raise HTTPException(401, "Autorización del programador requerida.")
+    from zoneinfo import ZoneInfo
+    cuba_now = datetime.now(ZoneInfo("America/Havana"))
+    if cuba_now.hour != 6:
+        return {"triggered": False, "local_time": cuba_now.isoformat(), "message": "Fuera de la ventana diaria de las 06:00 de Cuba."}
+    result = refresh_exchange_rates()
+    return {
+        "triggered": result.get("status") == "ok",
+        "usd_cup": result.get("usd_cup"), "eur_cup": result.get("eur_cup"),
+        "mlc_cup": result.get("mlc_cup"),
+        "updated_at": result.get("updated_at"), "status": result.get("status"),
+        "message": result.get("message")
+    }
 
 @app.get("/api/health")
 def health():

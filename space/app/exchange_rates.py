@@ -1,0 +1,215 @@
+"""Tasas de cambio CUP/USD/EUR (+MLC si elTOQUE la cotiza) desde la página
+pública de elTOQUE, con caché durable y revisión diaria a las 06:00 de Cuba.
+
+El CUC ya no se cotiza en elTOQUE: su tasa la establece cada negocio a mano
+en Ajustes (modo manual o campo CUC del modo automático).
+"""
+import html
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Lock, Thread
+from zoneinfo import ZoneInfo
+
+import httpx
+
+SOURCE_URL = "https://eltoque.com/tasas-de-cambio-cuba"
+SOURCE_FALLBACK_URL = "https://eltoque.com/"
+SOURCE_URLS = (SOURCE_URL, SOURCE_FALLBACK_URL)
+CUBA_TZ = ZoneInfo("America/Havana")
+DAILY_HOUR = 6
+_initial_refresh_guard = Lock()
+_initial_refresh_started = False
+_scheduler_guard = Lock()
+_scheduler_started = False
+CACHE_PATH = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data")) / "eltoque_rates.json"
+_state = {
+    "source": SOURCE_URL, "usd_cup": None, "eur_cup": None, "mlc_cup": None,
+    "cuc_cup": None,
+    "cuc_note": "elTOQUE ya no cotiza el CUC: su tasa se establece a mano en Ajustes.",
+    "updated_at": None, "checked_at": None, "status": "starting",
+    "message": "Esperando la primera consulta.",
+    "schedule": {"timezone": "America/Havana", "hour": DAILY_HOUR,
+                 "description": "Revisión diaria a las 06:00 hora de Cuba."},
+}
+
+
+def _read_cache():
+    global _state
+    try:
+        data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("usd_cup") and data.get("eur_cup"):
+            _state.update(data)
+            return
+    except (OSError, ValueError, TypeError):
+        pass
+    # Hugging Face's private data dataset survives Space restarts and sleeps.
+    token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
+    if not token or not repo_id:
+        return
+    try:
+        from huggingface_hub import hf_hub_download
+        remote = hf_hub_download(
+            repo_id=repo_id, repo_type="dataset",
+            filename="exchange-rates/latest.json", token=token
+        )
+        data = json.loads(Path(remote).read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("usd_cup") and data.get("eur_cup"):
+            _state.update(data)
+    except Exception:
+        pass
+
+
+def _rate_from_currency_row(text: str, currency: str):
+    """Return the CUP quote attached to the first explicit 1 USD/EUR/MLC row."""
+    pattern = (
+        rf"\b1\s*{currency}\b"
+        rf".{{0,220}}?(\d{{2,5}}(?:[.,]\d{{1,2}})?)\s*CUP\b"
+    )
+    match = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", "."))
+    return round(value, 2) if 10 <= value <= 10000 else None
+
+
+def parse_public_rates(page: str):
+    """USD y EUR son obligatorios; MLC solo si la página la cotiza ese día."""
+    text = html.unescape(page or "")
+    text = re.sub(r"<script\b[^>]*>.*?</script>", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"[|\s\u2007\u202f]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    usd = _rate_from_currency_row(text, "USD")
+    eur = _rate_from_currency_row(text, "EUR")
+    if usd is None or eur is None:
+        raise ValueError("No se pudieron identificar ambas tasas USD y EUR en las filas públicas de elTOQUE.")
+    return usd, eur, _rate_from_currency_row(text, "MLC")
+
+
+def _save_state():
+    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temp = CACHE_PATH.with_suffix(".tmp")
+    temp.write_text(json.dumps(_state, ensure_ascii=False), encoding="utf-8")
+    temp.replace(CACHE_PATH)
+    token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
+    repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
+    if token and repo_id and _state.get("usd_cup") and _state.get("eur_cup"):
+        try:
+            from huggingface_hub import HfApi
+            HfApi(token=token).upload_file(
+                path_or_fileobj=str(CACHE_PATH),
+                path_in_repo="exchange-rates/latest.json",
+                repo_id=repo_id, repo_type="dataset",
+                commit_message="Update daily elTOQUE USD/EUR rates"
+            )
+        except Exception:
+            _state["remote_persistence"] = "temporarily_unavailable"
+
+
+def refresh_once():
+    now = datetime.now(timezone.utc).isoformat()
+    errors = []
+    for source_url in SOURCE_URLS:
+        try:
+            response = httpx.get(
+                source_url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (compatible; ControlSystem240/1.0; +https://eltoque.com/)",
+                    "Accept": "text/html,application/xhtml+xml",
+                    "Accept-Language": "es,en;q=0.8",
+                },
+                timeout=25.0, follow_redirects=True
+            )
+            response.raise_for_status()
+            usd, eur, mlc = parse_public_rates(response.text)
+            _state.update({
+                "source": source_url, "usd_cup": usd, "eur_cup": eur,
+                "mlc_cup": mlc, "cuc_cup": None,
+                "updated_at": now, "checked_at": now, "status": "ok",
+                "message": "Tasas de referencia obtenidas de la página pública de elTOQUE; no requiere token API."
+            })
+            _state.pop("last_error", None)
+            _save_state()
+            return dict(_state)
+        except Exception as exc:
+            errors.append(f"{source_url}: {type(exc).__name__}: {str(exc)[:120]}")
+    _state["checked_at"] = now
+    _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
+    _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
+    _state["last_error"] = " | ".join(errors)[:240]
+    try:
+        _save_state()
+    except OSError:
+        pass
+    return dict(_state)
+
+
+def _checked_cuba_date():
+    checked = _state.get("checked_at")
+    if not checked:
+        return None
+    try:
+        return datetime.fromisoformat(str(checked).replace("Z", "+00:00")).astimezone(CUBA_TZ).date()
+    except ValueError:
+        return None
+
+
+def daily_due(now_cuba: datetime | None = None) -> bool:
+    """True desde las 06:00 de Cuba si hoy aún no hubo revisión correcta."""
+    now_cuba = now_cuba or datetime.now(CUBA_TZ)
+    if now_cuba.hour < DAILY_HOUR:
+        return False
+    if _state.get("status") == "ok" and _checked_cuba_date() == now_cuba.date():
+        return False
+    return True
+
+
+def _daily_loop(poll_seconds: int = 600):
+    while True:
+        try:
+            if daily_due():
+                refresh_once()
+        except Exception:
+            pass
+        time.sleep(poll_seconds)
+
+
+def start_daily_scheduler():
+    """Hilo diario: a las 06:00 hora de Cuba revisa elTOQUE (dólar y euro).
+
+    Si el servidor estaba dormido y despierta después de las 06:00 sin
+    revisión de hoy, la hace al despertar. La receta programada externa
+    (eltoque-daily-rates) despierta el servidor a esa hora.
+    """
+    global _scheduler_started
+    with _scheduler_guard:
+        if _scheduler_started:
+            return
+        _scheduler_started = True
+    Thread(target=_daily_loop, name="cs240-eltoque-daily-6am", daemon=True).start()
+
+
+def load_cache():
+    """Load the durable quote and fetch once on startup if no valid cache exists."""
+    global _initial_refresh_started
+    _read_cache()
+    if _state.get("usd_cup") and _state.get("eur_cup"):
+        return
+    with _initial_refresh_guard:
+        if _initial_refresh_started:
+            return
+        _initial_refresh_started = True
+        Thread(target=refresh_once, name="cs240-eltoque-initial-fetch", daemon=True).start()
+
+
+def get_rates():
+    result = dict(_state)
+    result["cuba_now"] = datetime.now(CUBA_TZ).isoformat()
+    result["daily_due"] = daily_due()
+    return result

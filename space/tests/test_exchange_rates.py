@@ -1,38 +1,68 @@
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
 import pytest
 
-from app.main import _parse_eltoque_rates
+from app import exchange_rates
+from app.exchange_rates import daily_due, parse_public_rates
+
+PAGE = """
+<html><body>
+<table>
+<tr><td>1 USD Dólar Estadounidense</td><td>970.00 CUP</td></tr>
+<tr><td>1 EUR Euro</td><td>1010.00 CUP</td></tr>
+<tr><td>1 MLC Moneda Libremente Convertible</td><td>300.50 CUP</td></tr>
+</table>
+</body></html>
+"""
 
 
-def test_parse_eltoque_trmi_payload_maps_ecu_to_eur():
-    payload = {
-        "tasas": {
-            "USD": 395.0,
-            "ECU": 440.0,
-            "MLC": 270.0,
-        },
-        "date": "2026-12-05",
-    }
-    assert _parse_eltoque_rates(payload) == {"USD": 395.0, "EUR": 440.0}
+def test_parse_eltoque_public_page_usd_eur_mlc():
+    assert parse_public_rates(PAGE) == (970.0, 1010.0, 300.5)
 
 
-def test_parse_eltoque_accepts_eur_alias():
-    assert _parse_eltoque_rates({"rates": {"USD": 400, "EUR": 450}}) == {
-        "USD": 400.0,
-        "EUR": 450.0,
-    }
+def test_parse_eltoque_without_mlc_row():
+    page = PAGE.replace("1 MLC Moneda Libremente Convertible</td><td>300.50 CUP", "sin fila")
+    assert parse_public_rates(page) == (970.0, 1010.0, None)
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        None,
-        [],
-        {},
-        {"tasas": {"USD": 400}},
-        {"tasas": {"USD": "not-a-rate", "ECU": 450}},
-        {"tasas": {"USD": -1, "ECU": 450}},
-    ],
-)
-def test_parse_eltoque_rejects_incomplete_or_invalid_rates(payload):
+@pytest.mark.parametrize("page", ["", "<p>sin tasas</p>", "<p>1 USD 970 CUP</p>"])
+def test_parse_eltoque_rejects_incomplete_page(page):
     with pytest.raises(ValueError):
-        _parse_eltoque_rates(payload)
+        parse_public_rates(page)
+
+
+def test_daily_check_due_at_6am_cuba(monkeypatch):
+    monkeypatch.setitem(exchange_rates._state, "status", "stale")
+    monkeypatch.setitem(exchange_rates._state, "checked_at", None)
+    cuba = ZoneInfo("America/Havana")
+    assert daily_due(datetime(2026, 12, 15, 5, 59, tzinfo=cuba)) is False
+    assert daily_due(datetime(2026, 12, 15, 6, 0, tzinfo=cuba)) is True
+    assert daily_due(datetime(2026, 12, 15, 18, 30, tzinfo=cuba)) is True
+
+
+def test_daily_check_not_repeated_after_ok_today(monkeypatch):
+    monkeypatch.setitem(exchange_rates._state, "status", "ok")
+    # 11:05 UTC = 06:05 en Cuba (UTC-5 en diciembre).
+    monkeypatch.setitem(exchange_rates._state, "checked_at", "2026-12-15T11:05:00+00:00")
+    cuba = ZoneInfo("America/Havana")
+    assert daily_due(datetime(2026, 12, 15, 9, 0, tzinfo=cuba)) is False
+    assert daily_due(datetime(2026, 12, 16, 6, 0, tzinfo=cuba)) is True
+
+
+def test_rates_payload_explains_cuc_manual():
+    rates = exchange_rates.get_rates()
+    assert rates["schedule"]["hour"] == 6
+    assert rates["schedule"]["timezone"] == "America/Havana"
+    assert "CUC" in rates["cuc_note"]
+
+
+def test_settings_ui_has_currency_section_and_help():
+    index = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'id="currencyPanel"' in index
+    assert "Automática · elTOQUE (diaria 6:00 a. m.)" in index
+    for field in ("rateUSD", "rateEUR", "rateCUC", "rateMLC"):
+        assert f'id="{field}"' in index
+    assert "<h3>Tasas de cambio</h3>" in index
+    assert "loadCurrencySettings()" in index
