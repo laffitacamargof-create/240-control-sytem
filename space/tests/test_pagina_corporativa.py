@@ -15,7 +15,8 @@ def test_enlaces_de_todas_las_aplicaciones():
     assert "https://laffitacamargof-create.github.io/240-control-sytem/" in CORP
     assert "releases/download/android-beta-v1.0.3/app-debug.apk" in CORP
     assert "Sincronizador de escritorio" in CORP
-    assert "releases/tag/windows-web-beta-v1.0.0" in CORP
+    assert "windows-web" not in CORP  # consulta Windows: proyecto en desarrollo, no descarga publica
+    assert "Consulta en la computadora" not in CORP
     assert "https://github.com/laffitacamargof-create/240-control-sytem/releases" in CORP
 
 
