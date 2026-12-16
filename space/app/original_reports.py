@@ -251,7 +251,7 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     for row in rows:
         if not _date_in_range(row["FechaRaw"],date_from,date_to): continue
         key=(row["Departamento"],row["Familia"],row["Codigo"],row["Nombre"])
-        item=grouped.setdefault(key,{"Departamento":row["Departamento"],"Familia":row["Familia"],"Codigo":row["Codigo"],"CodigosProducto":row["CodigosProducto"],"Nombre":row["Nombre"],"Cantidad":0.0,"Importe":0.0,"Ventas":0,"PrecioMaximo":0.0})
+        item=grouped.setdefault(key,{"Nombre":row["Nombre"],"Familia":row["Familia"],"Codigo":row["Codigo"],"CodigosProducto":row["CodigosProducto"],"Departamento":row["Departamento"],"Cantidad":0.0,"Importe":0.0,"Ventas":0,"PrecioMaximo":0.0})
         item["Cantidad"]+=float(row["Cantidad"] or 0); item["Importe"]+=float(row["Importe"] or 0); item["Ventas"]+=int(row["Ventas"] or 0)
         item["PrecioMaximo"]=max(item["PrecioMaximo"],float(row["PrecioMaximo"] or 0))
     out=list(grouped.values())
