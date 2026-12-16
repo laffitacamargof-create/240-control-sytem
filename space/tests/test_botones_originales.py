@@ -1,4 +1,4 @@
-"""Regresión: botones originales, Caja directo y autoactualización cada 45 segundos."""
+"""Regresión: botones originales, Caja directo y autoactualización cada 30 segundos."""
 from pathlib import Path
 import re
 
@@ -43,16 +43,16 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v48" in SW
+    assert "v49" in SW
 
 
-def test_sin_boton_actualizar_y_autoactualizacion_45_segundos():
+def test_sin_boton_actualizar_y_autoactualizacion_30_segundos():
     assert 'onclick="refreshCurrent()">Actualizar' not in HTML
-    assert "const AUTO_REFRESH_MS=45000;" in HTML
+    assert "const AUTO_REFRESH_MS=30000;" in HTML
     assert "autoRefreshTimer=setInterval(autoRefreshCurrent,AUTO_REFRESH_MS);" in HTML
     assert "autoRestoreTimer=setInterval(checkAutomaticRestore,AUTO_REFRESH_MS);" in HTML
     assert "startAutoRefresh();" in HTML
-    assert "45 segundos" in HTML
+    assert "30 segundos" in HTML
 
 
 def test_autoactualizacion_no_interrumpe_ni_borra_estado():
