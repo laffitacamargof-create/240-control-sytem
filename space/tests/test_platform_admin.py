@@ -120,3 +120,34 @@ def test_panel_control_login_overview_storage_and_hard_delete(monkeypatch, tmp_p
     assert "Panel de control" in html
     assert "Espacio Supabase" in html and "Espacio Hugging Face" in html
     assert "data-pc-action=\"delete\"" in html
+
+
+def test_panel_control_login_accepts_mobile_typing_variants(monkeypatch):
+    monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    monkeypatch.setenv("CS240_SUPABASE_SYNC", "0")
+    attempts = []
+
+    def fake_rpc(name, payload, session_token=None):
+        assert name == "cs240_platform_admin_login"
+        attempts.append((payload["p_username"], payload["p_password"]))
+        if payload["p_password"] == "clave-exacta":
+            return {"success": True, "access_token": "panel-token",
+                    "admin": {"username": "panel de control"}}
+        return {"error": "invalid"}
+
+    monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(main, "write_platform_audit", lambda *a, **k: {"persisted": True})
+    with TestClient(main.app) as client:
+        response = client.post("/api/auth/login", json={
+            "username": "  Panel   de   Control ",
+            "password": "Clave-exacta ",
+        })
+        assert response.status_code == 200, response.text
+        assert response.json()["mode"] == "panel_control"
+        wrong = client.post("/api/auth/login", json={
+            "username": "panel de control",
+            "password": "otra-clave",
+        })
+        assert wrong.status_code == 401
+    assert attempts[0][0] == "panel de control"
+    assert ("panel de control", "clave-exacta") in attempts
