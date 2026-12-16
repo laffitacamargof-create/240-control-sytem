@@ -33,7 +33,7 @@ def test_kpi_importe_ancho_completo_y_tactil():
 
 def test_ayuda_y_cache_actualizadas():
     assert "<h3>En el teléfono</h3>" in HTML
-    assert "v49" in SW
+    assert "v51" in SW
 
 
 def test_ninguna_funcion_se_quita():

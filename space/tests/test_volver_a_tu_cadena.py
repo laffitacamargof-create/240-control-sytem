@@ -21,7 +21,7 @@ def test_volver_no_pide_contrasena():
 def test_cambiar_limpia_negocio_anterior():
     bloque = HTML.split("async function chooseBusiness(id)")[1].split("function renderCustomInterface")[0]
     assert "auth/select-business" in bloque
-    assert "clearDataCache()" in bloque
+    assert "currentBusinessCacheKey=String(id)" in bloque
     assert "clearCustomInterface()" in bloque
     assert "businessSelected=true" in bloque
 
