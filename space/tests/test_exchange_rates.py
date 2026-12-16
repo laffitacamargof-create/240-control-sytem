@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app import exchange_rates
-from app.exchange_rates import daily_due, parse_public_rates
+from app.exchange_rates import daily_due, parse_public_rates, parse_trmi_payload
 
 PAGE = """
 <html><body>
@@ -66,3 +66,27 @@ def test_settings_ui_has_currency_section_and_help():
         assert f'id="{field}"' in index
     assert "<h3>Tasas de cambio</h3>" in index
     assert "loadCurrencySettings()" in index
+
+
+def test_parse_trmi_api_payload_nested_medians():
+    payload = {"tasas": {"USD": {"median": 970}, "EUR": {"mediana": "1010.5"}, "MLC": 554}}
+    assert parse_trmi_payload(payload) == (970.0, 1010.5, 554.0)
+
+
+def test_parse_trmi_api_payload_without_mlc_and_rejects_incomplete():
+    assert parse_trmi_payload({"USD": 970, "EUR": 1010}) == (970.0, 1010.0, None)
+    with pytest.raises(ValueError):
+        parse_trmi_payload({"USD": 970})
+
+
+def test_ai_exchange_settings_logic_present():
+    main = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+    assert "cs240_get_ai_exchange_settings" in main
+    assert "_effective_exchange_settings" in main
+    assert '"cuc_manual": True' in main
+    migration = (
+        Path(__file__).resolve().parents[2]
+        / "supabase" / "migrations" / "20261216093000_cs240_ai_exchange_settings.sql"
+    ).read_text(encoding="utf-8")
+    assert "'read:finance' = any(scopes)" in migration
+    assert "revoked_at is null" in migration
