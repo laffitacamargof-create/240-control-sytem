@@ -369,14 +369,12 @@ tr:hover td{background:#f1f6ff}
  </div></section>
 <nav class="menubar" id="menubar">
 <details class="menu"><summary>Nomencladores</summary><div class="dropdown" data-group="Nomencladores"></div></details>
-<details class="menu"><summary>Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
-<details class="menu"><summary>Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
 <details class="menu"><summary>Caja</summary><div class="dropdown" data-group="Caja"></div></details>
 <details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
 </nav>
 <div class="toolbar">
-<button class="tool" onclick="openGroup('Movimientos',event)">Movimientos</button>
-<button class="tool" onclick="openGroup('Reportes',event)">Reportes</button>
+<details class="menu toolbar-menu"><summary class="tool">Movimientos</summary><div class="dropdown" data-group="Movimientos"></div></details>
+<details class="menu toolbar-menu"><summary class="tool">Reportes</summary><div class="dropdown" data-group="Reportes"></div></details>
 <button class="tool" onclick="openGroup('Caja',event)">Caja</button>
 <button class="tool" onclick="openModule('existencias')">Existencias</button>
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
@@ -655,7 +653,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros de ventas. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. Nada se abre antes de pulsar <strong>Acceder al sistema</strong> con la contraseña de tu cadena: primero accedes, después escoges el negocio y solo entonces se abre. Dentro de esa sesión, para cambiar de negocio sin volver a escribir tu contraseña, pulsa <strong>Volver a tu cadena</strong> en la cabecera, junto a <strong>Cerrar sesión</strong>, y escoge otro negocio de tu cadena; también puedes quedarte en el negocio abierto. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
     <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. La vista revisa si hay datos nuevos y se actualiza sola cada <strong>45 segundos</strong>, sin interrumpir lo que estés escribiendo. Para salir de tu cuenta, pulsa <strong>Cerrar sesión</strong> en la cabecera.</p>
-    <h3>En el teléfono</h3><p>En pantallas de teléfono la distribución es la de una aplicación empresarial: arriba la barra con <strong>Ajustes</strong>, <strong>Volver a tu cadena</strong> y <strong>Cerrar sesión</strong>; debajo los accesos rápidos deslizables; el resumen en tarjetas con el importe a ancho completo; y abajo, al alcance del pulgar, la navegación con <strong>Nomencladores</strong>, <strong>Movimientos</strong>, <strong>Reportes</strong>, <strong>Caja</strong> y <strong>Ayuda</strong>. En horizontal los grupos pasan a un riel lateral izquierdo. Al abrir un módulo, la tabla es la protagonista: ocupa toda la pantalla y se desplaza en horizontal y vertical, con la primera columna fija. Es la misma interfaz en la web y en la aplicación móvil, que se actualiza sola sin reinstalar.</p>
+    <h3>En el teléfono</h3><p>En pantallas de teléfono la distribución es la de una aplicación empresarial: arriba la barra con <strong>Ajustes</strong>, <strong>Volver a tu cadena</strong> y <strong>Cerrar sesión</strong>; debajo los accesos rápidos deslizables; el resumen en tarjetas con el importe a ancho completo; y abajo, al alcance del pulgar, la navegación con <strong>Nomencladores</strong>, <strong>Caja</strong> y <strong>Ayuda</strong>; <strong>Movimientos</strong> y <strong>Reportes</strong> están solo en la barra de accesos, sin repetirse arriba. En horizontal los grupos pasan a un riel lateral izquierdo. Al abrir un módulo, la tabla es la protagonista: ocupa toda la pantalla y se desplaza en horizontal y vertical, con la primera columna fija. Es la misma interfaz en la web y en la aplicación móvil, que se actualiza sola sin reinstalar.</p>
     <h3>Página corporativa y aplicaciones</h3><p>En la <strong>página corporativa</strong> hay primero una introducción a qué es la plataforma, después los enlaces de todas las aplicaciones —la web, la móvil Android, el sincronizador de escritorio y las descargas— y debajo el detalle de capacidades, con páginas propias de <strong>capacidades</strong>, <strong>conector de IA</strong> y <strong>sincronizador</strong>. Cada aplicación nueva se añade a esa página.</p>
     <h3>Botones originales</h3><p>La barra de accesos conserva los botones originales: <strong>Movimientos</strong>, <strong>Reportes</strong> y <strong>Caja</strong> abren su menú de módulos, <strong>Existencias</strong> abre las existencias por departamento y producto; <strong>Punto de venta</strong>, <strong>Recepciones</strong>, <strong>Transferencias</strong>, <strong>Ventas</strong> y <strong>Salidas</strong> abren directamente su módulo original. Los datos se revisan y actualizan automáticamente cada <strong>45 segundos</strong>.</p>
     <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER, también en Productos, Existencias y Recepciones aunque el nombre del producto diga SUELTA, porque se busca además por el nombre de su carta técnica o presentación— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; la actualización automática cada <strong>45 segundos</strong> conserva tu búsqueda, tus filtros y la página que estás viendo. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
@@ -2235,6 +2233,12 @@ startAutoRefresh();
 <script>document.querySelectorAll(".build").forEach(function(el){el.remove()});</script>
 
 <style id="cs240-mobile-layout">
+/* Movimientos y Reportes viven solo en la barra inferior de accesos:
+   no se repiten en la barra superior de grupos. */
+.toolbar .toolbar-menu{flex:0 0 auto}
+.toolbar .toolbar-menu>summary{display:block;list-style:none}
+.toolbar .toolbar-menu>summary::-webkit-details-marker{display:none}
+.toolbar .toolbar-menu .dropdown{top:calc(100% + 6px);z-index:80}
 /* Distribución móvil estilo app empresarial: barra compacta, navegación
    inferior al alcance del pulgar, KPI en tarjetas y tabla protagonista
    a pantalla completa. Solo presentación; ninguna función se quita. */
@@ -2271,9 +2275,9 @@ startAutoRefresh();
  .card label{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
  .card strong{font-size:clamp(19px,6vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
  .sectiontitle{margin:18px 0 9px;font-size:14px}
- /* Navegación inferior de los 5 grupos, como las apps empresariales */
+ /* Navegación inferior de grupos, como las apps empresariales */
  .menubar{position:fixed;left:0;right:0;bottom:0;z-index:65;display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;
   padding:6px 6px calc(6px + env(safe-area-inset-bottom));
   background:var(--surface,#fff);border-top:1px solid #cbd5e1;
   box-shadow:0 -6px 20px rgba(15,35,55,.14)}
@@ -2285,6 +2289,11 @@ startAutoRefresh();
   max-height:62dvh;overflow-y:auto;border-radius:14px;padding:6px;z-index:66;
   box-shadow:0 14px 40px rgba(15,35,55,.28)}
  .menubar .dropdown button{min-height:46px;padding:11px 12px;font-size:13.5px;border-radius:9px}
+ .toolbar .toolbar-menu .dropdown{position:fixed;left:10px;right:10px;top:auto;
+  bottom:calc(72px + env(safe-area-inset-bottom));min-width:0;max-width:none;
+  max-height:62dvh;overflow-y:auto;border-radius:14px;padding:6px;z-index:80;
+  box-shadow:0 14px 40px rgba(15,35,55,.28)}
+ .toolbar .toolbar-menu .dropdown button{min-height:46px;padding:11px 12px;font-size:13.5px;border-radius:9px}
  /* Tabla protagonista: el módulo ocupa la pantalla y la rejilla el resto */
  #modulePanel{height:calc(100dvh - 196px);min-height:480px}
  #modulePanel .panelbody{display:flex;flex-direction:column;height:calc(100% - 49px);padding:10px}
@@ -2348,6 +2357,10 @@ startAutoRefresh();
   max-width:min(320px,calc(100vw - 110px));max-height:none;overflow-y:auto;border-radius:14px;
   padding:6px;z-index:66;box-shadow:0 14px 40px rgba(15,35,55,.28)}
  .menubar .dropdown button{min-height:44px;padding:10px 12px;font-size:13.5px;border-radius:9px}
+ .toolbar .toolbar-menu .dropdown{position:fixed;left:102px;right:auto;top:8px;bottom:8px;min-width:240px;
+  max-width:min(320px,calc(100vw - 110px));max-height:none;overflow-y:auto;border-radius:14px;
+  padding:6px;z-index:80;box-shadow:0 14px 40px rgba(15,35,55,.28)}
+ .toolbar .toolbar-menu .dropdown button{min-height:44px;padding:10px 12px;font-size:13.5px;border-radius:9px}
  .workspace{padding:8px 10px 12px 92px;width:100%}
  .panel{border-radius:14px}
  .panelhead{padding:9px 14px;gap:8px;flex-wrap:wrap}
@@ -2405,7 +2418,7 @@ startAutoRefresh();
  /* Nombres de producto completos al deslizar; primera columna fija. */
  .gridwrap table td:not(:first-child){max-width:none;overflow:visible;text-overflow:clip}
  .gridwrap table th:first-child,.gridwrap table td:first-child{max-width:150px}
- /* Navegación inferior: «Nomencladores» y «Movimientos» sin pegarse. */
+ /* Navegación inferior: etiquetas sin pegarse. */
  .menubar .menu summary{font-size:9.5px;letter-spacing:-.03em;padding:6px 0;overflow-wrap:normal;word-break:keep-all}
 }
 

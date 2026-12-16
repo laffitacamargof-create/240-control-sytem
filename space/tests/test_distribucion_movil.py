@@ -11,9 +11,9 @@ def test_bloque_movil_presente():
     assert "@media(max-width:760px)" in HTML
 
 
-def test_navegacion_inferior_cinco_grupos():
+def test_navegacion_inferior_tres_grupos_sin_repetidos():
     assert ".menubar{position:fixed" in HTML
-    assert "grid-template-columns:repeat(5,minmax(0,1fr))" in HTML
+    assert "grid-template-columns:repeat(3,minmax(0,1fr))" in HTML
     assert "env(safe-area-inset-bottom)" in HTML
     for grupo in ("Nomencladores", "Movimientos", "Reportes", "Caja", "Ayuda"):
         assert grupo in HTML
@@ -33,7 +33,7 @@ def test_kpi_importe_ancho_completo_y_tactil():
 
 def test_ayuda_y_cache_actualizadas():
     assert "<h3>En el teléfono</h3>" in HTML
-    assert "v46" in SW
+    assert "v47" in SW
 
 
 def test_ninguna_funcion_se_quita():
