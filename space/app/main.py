@@ -2645,20 +2645,60 @@ def _ai_token_inactive(row) -> bool:
     except (TypeError, ValueError):
         return False
 
+def _effective_exchange_settings(config: dict, eltoque: dict) -> dict:
+    """Modo y tasas efectivas que ve el usuario en Ajustes.
+
+    Automático: USD/EUR/MLC de elTOQUE si hay cotización fresca; si la
+    fuente no responde, se conserva el último valor guardado en el
+    negocio. El CUC siempre es manual. Manual: valores guardados.
+    """
+    config = config if isinstance(config, dict) else {}
+    saved = config.get("exchange_rates") if isinstance(config.get("exchange_rates"), dict) else {}
+    mode = config.get("currency_mode") if config.get("currency_mode") in {"auto", "manual"} else "manual"
+    effective = {}
+    for currency, key in (("USD", "usd_cup"), ("EUR", "eur_cup"), ("MLC", "mlc_cup")):
+        live = eltoque.get(key) if mode == "auto" else None
+        effective[currency] = live if live is not None else saved.get(currency)
+    effective["CUC"] = saved.get("CUC")
+    return {
+        "currency_mode": mode,
+        "exchange_rates": {currency: saved.get(currency) for currency in ("USD", "EUR", "CUC", "MLC")},
+        "effective_rates": effective,
+        "cuc_manual": True,
+    }
+
+
 def _mcp_exchange_rates(request: Request | None = None):
-    """Tasas que ve el usuario: elTOQUE diario y configuración del negocio."""
-    result = {"eltoque": get_exchange_rates(), "business_settings": None}
+    """Tasas que ve el usuario: elTOQUE diario y configuración del negocio.
+
+    La IA con scope read:finance ve exactamente lo mismo que el usuario:
+    una RPC acotada valida su token y devuelve solo modo y tasas del
+    negocio (cadena fusionada con negocio), sin resto de configuración.
+    """
+    eltoque = get_exchange_rates()
+    result = {"eltoque": eltoque, "business_settings": None}
+    ai_access = getattr(request.state, "ai_access", None) if request is not None else None
+    if isinstance(ai_access, dict) and ai_access.get("token_hash"):
+        try:
+            settings = supabase_rpc(
+                "cs240_get_ai_exchange_settings",
+                {"p_token_hash": ai_access["token_hash"]},
+            )
+            if isinstance(settings, dict) and not settings.get("error"):
+                result["business_settings"] = _effective_exchange_settings(settings, eltoque)
+        except Exception:
+            pass
+        return result
     token = getattr(request.state, "supabase_token", None) if request is not None else None
-    # Con sesión de usuario se puede leer la configuración del negocio;
-    # con token IA la RPC de sesión no aplica y se devuelve solo elTOQUE.
-    if token and not (request is not None and hasattr(request.state, "ai_access")):
+    if token:
         try:
             context = supabase_rpc("cs240_get_context_settings", {}, token)
             if isinstance(context, dict) and not context.get("error"):
-                result["business_settings"] = {
-                    "currency_mode": context.get("currency_mode"),
-                    "exchange_rates": context.get("exchange_rates"),
-                }
+                merged = {}
+                for part in (context.get("chain_config"), context.get("business_config")):
+                    if isinstance(part, dict):
+                        merged.update(part)
+                result["business_settings"] = _effective_exchange_settings(merged, eltoque)
         except Exception:
             pass
     return result
@@ -2734,7 +2774,7 @@ def _mcp_tools():
         },
         {
             "name": "get_exchange_rates",
-            "description": "Obtiene las tasas de cambio CUP/USD/EUR/MLC de elTOQUE revisadas a diario a las 06:00 de Cuba y, con sesión de usuario, el modo y tasas manuales del negocio. Solo lectura.",
+            "description": "Obtiene las tasas de cambio CUP/USD/EUR/MLC de elTOQUE revisadas a diario a las 06:00 de Cuba y el modo, tasas guardadas y tasas efectivas del negocio, igual que ve el usuario (CUC siempre manual). Solo lectura.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}
         },
         {

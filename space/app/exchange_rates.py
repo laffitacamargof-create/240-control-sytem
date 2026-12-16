@@ -19,6 +19,11 @@ import httpx
 SOURCE_URL = "https://eltoque.com/tasas-de-cambio-cuba"
 SOURCE_FALLBACK_URL = "https://eltoque.com/"
 SOURCE_URLS = (SOURCE_URL, SOURCE_FALLBACK_URL)
+# Vía oficial y estable: API TRMI de elTOQUE con clave por aplicación.
+# La clave vive solo en el entorno del servidor (ELTOQUE_API_TOKEN o
+# ELTOQUE_API_KEY), nunca en el repositorio ni en el chat. Sin clave se
+# intenta la página pública, que puede responder 403 anti-bot al servidor.
+API_URL = "https://tasas.eltoque.com/v1/trmi"
 CUBA_TZ = ZoneInfo("America/Havana")
 DAILY_HOUR = 6
 _initial_refresh_guard = Lock()
@@ -92,6 +97,70 @@ def parse_public_rates(page: str):
     return usd, eur, _rate_from_currency_row(text, "MLC")
 
 
+def _api_token() -> str:
+    return (os.getenv("ELTOQUE_API_TOKEN", "") or os.getenv("ELTOQUE_API_KEY", "")).strip()
+
+
+def _valid_rate(value):
+    try:
+        number = float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    return round(number, 2) if 10 <= number <= 10000 else None
+
+
+def parse_trmi_payload(payload):
+    """Extrae USD/EUR/MLC de la respuesta JSON de la API TRMI.
+
+    La API devuelve las medianas por moneda; la forma exacta puede anidar
+    los valores (tasas/data) o darlos como número o como objeto con
+    mediana/valor. Se busca recursivamente la primera cotización válida
+    de cada moneda sin inventar valores: USD y EUR son obligatorios y
+    MLC solo aparece si viene cotizada.
+    """
+    found = {}
+
+    def visit(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                currency = str(key).strip().upper()
+                if currency in {"USD", "EUR", "MLC"} and currency not in found:
+                    rate = _valid_rate(value)
+                    if rate is None and isinstance(value, dict):
+                        for field in ("median", "mediana", "value", "valor", "rate", "tasa", "cup", "CUP"):
+                            rate = _valid_rate(value.get(field))
+                            if rate is not None:
+                                break
+                    if rate is not None:
+                        found[currency] = rate
+                visit(value)
+        elif isinstance(node, list):
+            for item in node:
+                visit(item)
+
+    visit(payload)
+    if "USD" not in found or "EUR" not in found:
+        raise ValueError("La API TRMI de elTOQUE no devolvió ambas tasas USD y EUR.")
+    return found["USD"], found["EUR"], found.get("MLC")
+
+
+def _fetch_official_api():
+    token = _api_token()
+    if not token:
+        return None
+    response = httpx.get(
+        API_URL,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "ControlSystem240/1.0",
+        },
+        timeout=25.0, follow_redirects=True
+    )
+    response.raise_for_status()
+    return parse_trmi_payload(response.json())
+
+
 def _save_state():
     CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
     temp = CACHE_PATH.with_suffix(".tmp")
@@ -115,6 +184,20 @@ def _save_state():
 def refresh_once():
     now = datetime.now(timezone.utc).isoformat()
     errors = []
+    if _api_token():
+        try:
+            usd, eur, mlc = _fetch_official_api()
+            _state.update({
+                "source": API_URL, "usd_cup": usd, "eur_cup": eur,
+                "mlc_cup": mlc, "cuc_cup": None,
+                "updated_at": now, "checked_at": now, "status": "ok",
+                "message": "Tasas de referencia obtenidas de la API oficial TRMI de elTOQUE (fuente: elTOQUE)."
+            })
+            _state.pop("last_error", None)
+            _save_state()
+            return dict(_state)
+        except Exception as exc:
+            errors.append(f"{API_URL}: {type(exc).__name__}: {str(exc)[:120]}")
     for source_url in SOURCE_URLS:
         try:
             response = httpx.get(
