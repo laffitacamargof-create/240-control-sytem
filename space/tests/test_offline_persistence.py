@@ -48,9 +48,23 @@ def test_no_session_or_screen_loss_on_network_failure():
 
 
 def test_service_worker_shell_survives_hanging_network():
-    assert "240-control-system-shell-offline-v51" in SW
+    assert "240-control-system-shell-offline-v52" in SW
     assert "setTimeout(() => controller.abort(), 5000)" in SW
     assert "return caches.match(BASE)" in SW
     # Business API responses are still never cached by the service worker.
     assert 'url.pathname.includes("/api/")' in SW
     assert 'url.pathname.includes("/functions/v1/")' in SW
+
+
+def test_truncated_response_keeps_last_update_and_retries():
+    # «unexpected end of stream»: el cuerpo cortado es corte de red, no
+    # un dato nuevo ni un error técnico para el usuario.
+    assert "function networkErrorMessage(e)" in HTML
+    assert "unexpected end of stream" in HTML
+    assert "const text=await r.text();" in HTML
+    assert "const data=text?JSON.parse(text):{};" in HTML
+    api = HTML.split("async function api(path,options={}){", 1)[1].split("function fmtValue", 1)[0]
+    assert "if(cached){markStale(cached.t);return cached.data}" in api
+    assert "scheduleRetry()" in api
+    assert "networkErrorMessage(err)||err.message" in HTML
+    assert "se mantiene la última actualización" in HTML

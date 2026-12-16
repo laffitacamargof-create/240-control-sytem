@@ -1,4 +1,4 @@
-"""Regresión: botones originales, Caja directo y autoactualización cada 30 segundos."""
+"""Regresión: botones originales; Nomencladores, Movimientos, Reportes y Caja abajo; autoactualización 30 s."""
 from pathlib import Path
 import re
 
@@ -13,11 +13,9 @@ def test_sin_boton_aplicaciones():
 
 
 def test_botones_originales_en_orden():
+    # Arriba quedan solo los accesos directos de siempre, en su orden.
     barra = re.search(r'<div class="toolbar">(.*?)</div>\n<main', HTML, re.S).group(1)
     esperado = [
-        "<summary class=\"tool\">Movimientos</summary>",
-        "<summary class=\"tool\">Reportes</summary>",
-        "openGroup('Caja',event)\">Caja",
         "openModule('existencias')\">Existencias",
         "openModule('punto-venta')\">Punto de venta",
         "openModule('recepciones')\">Recepciones",
@@ -43,7 +41,7 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v51" in SW
+    assert "v52" in SW
 
 
 def test_sin_boton_actualizar_y_autoactualizacion_30_segundos():
@@ -65,14 +63,18 @@ def test_autoactualizacion_no_interrumpe_ni_borra_estado():
     assert "reportFilters={}" not in bloque
 
 
-def test_movimientos_reportes_solo_abajo_sin_repetidos():
+def test_movimientos_caja_reportes_solo_abajo_sin_repetidos():
+    # Orden de Franci: Nomencladores, Movimientos, Reportes y Caja abajo; quita arriba,
+    # nada más (Nomencladores sigue abajo y los demás accesos, arriba).
     menubar = re.search(r'<nav class="menubar" id="menubar">(.*?)</nav>', HTML, re.S).group(1)
-    assert "Movimientos" not in menubar
-    assert "Reportes" not in menubar
-    assert HTML.count('<summary class="tool">Movimientos</summary>') == 1
-    assert HTML.count('<summary class="tool">Reportes</summary>') == 1
-    assert HTML.count('data-group="Movimientos"') == 1
-    assert HTML.count('data-group="Reportes"') == 1
+    barra = re.search(r'<div class="toolbar">(.*?)</div>\n<main', HTML, re.S).group(1)
+    grupos = re.findall(r"<summary>([^<]+)</summary>", menubar)
+    assert grupos == ["Nomencladores", "Movimientos", "Reportes", "Caja"]
+    for nombre in ("Movimientos", "Caja", "Reportes"):
+        assert nombre not in barra
+        assert HTML.count(f'data-group="{nombre}"') == 1
+        assert HTML.count(f"<summary>{nombre}</summary>") == 1
+    assert "grid-template-columns:repeat(4,minmax(0,1fr))" in HTML
 
 
 def test_ayuda_arriba_junto_cerrar_sesion_sin_repetirse_abajo():
@@ -83,3 +85,9 @@ def test_ayuda_arriba_junto_cerrar_sesion_sin_repetirse_abajo():
     assert "Ayuda" not in menubar
     assert HTML.count('id="helpButton"') == 1
     assert HTML.count('data-group="Ayuda"') == 1
+    # Mismo color azul arriba que Ajustes/Volver a tu cadena.
+    assert ".titlebar .titlebar-menu>summary{" in HTML
+    ayuda_css = HTML.split(".titlebar .titlebar-menu>summary{", 1)[1].split("}", 1)[0]
+    assert "color:#fff" in ayuda_css
+    assert "background:#ffffff18" in ayuda_css
+    assert "border:1px solid #ffffff55" in ayuda_css

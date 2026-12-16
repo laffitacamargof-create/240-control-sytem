@@ -25,9 +25,9 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
+import java.io.FileOutputStream
+import java.io.IOException
 import java.net.URI
-import java.net.URL
 import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.concurrent.Executors
@@ -59,7 +59,12 @@ class MainActivity : Activity() {
     private var currentInterfaceBuild: Int = 0
     private var lastUpdateCheckMs: Long = 0L
     private var pendingInterfaceUpdate: Boolean = false
+    private var updateRetryScheduled: Boolean = false
     private val updateHandler = Handler(Looper.getMainLooper())
+    private val updateRetry = Runnable {
+        updateRetryScheduled = false
+        checkInterfaceUpdate(force = true)
+    }
     private val periodicUpdateCheck = object : Runnable {
         override fun run() {
             checkInterfaceUpdate(force = true)
@@ -239,7 +244,7 @@ class MainActivity : Activity() {
         }
         if (saved.exists() && saved.length() in 1..MAX_INTERFACE_BYTES.toLong()) {
             val text = saved.readText(Charsets.UTF_8)
-            if (looksLikeInterface(text) && buildNumber(text) >= buildNumber(bundled)) {
+            if (isCompleteInterface(text) && buildNumber(text) >= buildNumber(bundled)) {
                 return text
             }
         }
@@ -248,6 +253,13 @@ class MainActivity : Activity() {
 
     private fun looksLikeInterface(html: String): Boolean =
         html.contains("240 CONTROL SYSTEM") && html.contains(GATEWAY_PREFIX)
+
+    // Completa de verdad: una descarga cortada a mitad («unexpected end
+    // of stream») puede contener los textos de arriba y aun así estar
+    // truncada; guardarla pisaría la última interfaz buena persistida.
+    private fun isCompleteInterface(html: String): Boolean =
+        looksLikeInterface(html) &&
+            html.trimEnd().endsWith("</html>", ignoreCase = true)
 
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256")
@@ -267,37 +279,68 @@ class MainActivity : Activity() {
      * instalar manualmente cada cambio. Sin conexión no pasa nada: se sigue
      * con la última interfaz guardada.
      */
+    private fun scheduleInterfaceRetry() {
+        // Un solo reintento en cola: sin esto cada fallo (abrir, volver,
+        // ciclo de 30 min) apilaba otro y se multiplicaban las descargas.
+        if (updateRetryScheduled) return
+        updateRetryScheduled = true
+        updateHandler.postDelayed(updateRetry, UPDATE_RETRY_MS)
+    }
+
     private fun checkInterfaceUpdate(force: Boolean) {
         val now = System.currentTimeMillis()
         if (!force && now - lastUpdateCheckMs < UPDATE_CHECK_MIN_INTERVAL_MS) return
         lastUpdateCheckMs = now
         io.execute {
             try {
-                val conn = URL(INTERFACE_URL).openConnection() as HttpURLConnection
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 20_000
-                conn.setRequestProperty("Cache-Control", "no-cache")
-                if (conn.responseCode != 200) return@execute
-                val bytes = conn.inputStream.use { it.readBytes() }
-                if (bytes.size > MAX_INTERFACE_BYTES) return@execute
-                val html = String(bytes, Charsets.UTF_8)
-                if (!looksLikeInterface(html)) return@execute
+                // GET seguro de repetir: si la respuesta llega cortada
+                // («unexpected end of stream» de OkHttp) se reintenta en
+                // el acto por una conexión nueva, sin tocar lo guardado.
+                val result = ResilientHttp.execute(
+                    method = "GET",
+                    url = INTERFACE_URL,
+                    headers = mapOf("Cache-Control" to "no-cache"),
+                    body = ByteArray(0),
+                    retryable = true,
+                    connectTimeoutMs = 15_000,
+                    readTimeoutMs = 20_000,
+                    followRedirects = true
+                )
+                if (result.status != 200) {
+                    scheduleInterfaceRetry()
+                    return@execute
+                }
+                if (result.bytes.size > MAX_INTERFACE_BYTES) return@execute
+                val html = String(result.bytes, Charsets.UTF_8)
+                if (!isCompleteInterface(html)) {
+                    // Descarga truncada o ajena: se conserva la última
+                    // interfaz buena y se reintenta; nunca se guarda.
+                    scheduleInterfaceRetry()
+                    return@execute
+                }
                 if (sha256(html) == currentInterfaceHash) return@execute
                 val downloadedBuild = buildNumber(html)
                 if (downloadedBuild in 1 until currentInterfaceBuild) return@execute
+                // Persistencia atómica: se escribe y sincroniza el
+                // temporal y solo entonces sustituye al bueno. Si el
+                // renombrado falla se conserva el anterior intacto; jamás
+                // se trunca en sitio la última interfaz que funciona.
                 val tmp = File(filesDir, "interface.html.tmp")
-                tmp.writeText(html, Charsets.UTF_8)
+                FileOutputStream(tmp).use { out ->
+                    out.write(html.toByteArray(Charsets.UTF_8))
+                    out.fd.sync()
+                }
                 if (!tmp.renameTo(interfaceFile())) {
-                    interfaceFile().writeText(html, Charsets.UTF_8)
                     tmp.delete()
+                    scheduleInterfaceRetry()
+                    return@execute
                 }
                 runOnUiThread { applyPendingInterfaceUpdate() }
             } catch (e: Exception) {
-                // Sin conexión: se conserva la última interfaz y los datos,
-                // y se reintenta pronto hasta que vuelva la red.
-                updateHandler.postDelayed(
-                    { checkInterfaceUpdate(force = true) }, UPDATE_RETRY_MS
-                )
+                // Sin conexión o respuesta cortada: se conserva la última
+                // interfaz y los datos, y se reintenta pronto hasta que
+                // vuelva la red.
+                scheduleInterfaceRetry()
             }
         }
     }
@@ -380,31 +423,31 @@ class MainActivity : Activity() {
             io.execute {
                 try {
                     val apiPath = validatedApiPath(method, url)
-                    val conn = URL(url).openConnection() as HttpURLConnection
-                    conn.requestMethod = method.uppercase()
-                    conn.connectTimeout = 20_000
-                    conn.readTimeout = 40_000
-                    conn.instanceFollowRedirects = false
                     val headers = JSONObject(headersJson.ifBlank { "{}" })
                     val authHeader = headers.optString("Authorization").ifBlank {
                         headers.optString("authorization")
                     }
+                    val headerMap = linkedMapOf<String, String>()
                     val keys = headers.keys()
                     while (keys.hasNext()) {
                         val k = keys.next()
-                        conn.setRequestProperty(k, headers.optString(k))
+                        headerMap[k] = headers.optString(k)
                     }
-                    if (body.isNotEmpty() && method.uppercase() !in listOf("GET", "HEAD")) {
-                        conn.doOutput = true
-                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                    }
-                    val status = conn.responseCode
-                    val stream = if (status >= 400) conn.errorStream else conn.inputStream
-                    val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+                    // «unexpected end of stream» (OkHttp) ya no llega al
+                    // usuario: las lecturas y escrituras idempotentes se
+                    // reintentan por conexión nueva; el resto no se repite
+                    // a ciegas para no duplicar creaciones.
+                    val result = ResilientHttp.execute(
+                        method = method,
+                        url = url,
+                        headers = headerMap,
+                        body = body.toByteArray(Charsets.UTF_8),
+                        retryable = ResilientHttp.isRetryableRequest(method, apiPath)
+                    )
+                    val status = result.status
+                    val bytes = result.bytes
                     val respHeaders = JSONObject()
-                    conn.headerFields.forEach { (k, v) ->
-                        if (k != null && v.isNotEmpty()) respHeaders.put(k, v.joinToString(","))
-                    }
+                    result.headers.forEach { (k, v) -> respHeaders.put(k, v) }
                     if (apiPath == "/api/auth/select-business" && status == 200) {
                         BusinessNotifications.resetBusinessState(this@MainActivity)
                     }
@@ -423,11 +466,35 @@ class MainActivity : Activity() {
                             null
                         )
                     }
+                } catch (e: IllegalArgumentException) {
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "window.__cs240Reject($id," +
+                                JSONObject.quote(e.message ?: "Destino no permitido") + ")",
+                            null
+                        )
+                    }
+                } catch (e: IOException) {
+                    // Corte de red tras los reintentos: mensaje en español
+                    // y la interfaz conserva la última actualización con
+                    // su reintento automático. Nada de errores técnicos
+                    // en inglés («unexpected end of stream»).
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "window.__cs240Reject($id," +
+                                JSONObject.quote(
+                                    "Sin conexión con el servidor. Se mantiene " +
+                                        "la última actualización y se reintentará " +
+                                        "automáticamente."
+                                ) + ")",
+                            null
+                        )
+                    }
                 } catch (e: Exception) {
                     runOnUiThread {
                         webView.evaluateJavascript(
                             "window.__cs240Reject($id," +
-                                JSONObject.quote(e.message ?: "Sin conexión con el servidor.") + ")",
+                                JSONObject.quote("Sin conexión con el servidor.") + ")",
                             null
                         )
                     }
@@ -535,6 +602,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         updateHandler.removeCallbacks(periodicUpdateCheck)
+        updateHandler.removeCallbacks(updateRetry)
         if (this::webView.isInitialized) webView.destroy()
         io.shutdownNow()
         super.onDestroy()

@@ -13,8 +13,6 @@ import android.os.Build
 import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
@@ -118,21 +116,34 @@ object BusinessNotifications {
             clearAuth(context)
             return
         }
-        result?.second?.let { processGeneralReport(context, JSONObject(it)) }
+        // Una respuesta cortada no avanza la foto guardada ni rompe el
+        // receptor: se conserva el estado y se reintenta en el ciclo.
+        result?.second?.let {
+            try {
+                processGeneralReport(context, JSONObject(it))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun fetch(context: Context, path: String, auth: String): Pair<Int, String?>? {
         return try {
             val encoded = java.net.URLEncoder.encode(path, "UTF-8")
-            val conn = URL("$GATEWAY?path=$encoded").openConnection() as HttpURLConnection
-            conn.connectTimeout = 20_000
-            conn.readTimeout = 40_000
-            conn.instanceFollowRedirects = false
-            conn.setRequestProperty("Authorization", auth)
-            conn.setRequestProperty("Origin", "https://laffitacamargof-create.github.io")
-            val status = conn.responseCode
-            if (status != 200) return status to null
-            status to conn.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+            // Lectura segura de repetir: un corte «unexpected end of
+            // stream» se reintenta por conexión nueva antes de rendirse
+            // hasta la próxima comprobación.
+            val result = ResilientHttp.execute(
+                method = "GET",
+                url = "$GATEWAY?path=$encoded",
+                headers = mapOf(
+                    "Authorization" to auth,
+                    "Origin" to "https://laffitacamargof-create.github.io"
+                ),
+                body = ByteArray(0),
+                retryable = true
+            )
+            if (result.status != 200) return result.status to null
+            result.status to String(result.bytes, Charsets.UTF_8)
         } catch (_: Exception) {
             null // Sin conexión: se reintenta en la próxima comprobación.
         }

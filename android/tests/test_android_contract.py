@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = (ROOT / "android/app/src/main/java/com/laffitacamargof/create/controlsystem240/MainActivity.kt").read_text()
 NOTIF = (ROOT / "android/app/src/main/java/com/laffitacamargof/create/controlsystem240/Notifications.kt").read_text()
+RESILIENT = (ROOT / "android/app/src/main/java/com/laffitacamargof/create/controlsystem240/ResilientHttp.kt").read_text()
 MANIFEST = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 GRADLE = (ROOT / "android/app/build.gradle").read_text()
 
@@ -55,7 +56,7 @@ def test_launcher_icon_is_lock_with_key_not_240():
     fg=(ROOT/"android/app/src/main/res/drawable/ic_launcher_foreground.xml").read_text()
     assert ">240<" not in icon and ">240<" not in asset
     assert "#F6B928" in icon and "#F6B928" in fg  # llave dorada
-    assert "versionCode 11" in GRADLE
+    assert "versionCode 12" in GRADLE
 
 
 def test_universal_recent_android_and_exact_web():
@@ -94,3 +95,30 @@ def test_apk_update_never_rolls_back_interface_or_notifications():
     assert "resetBusinessState" in MAIN and "resetBusinessState" in NOTIF
     assert "uniqueId" in NOTIF
     assert ".edit().clear().apply()" in NOTIF
+
+
+def test_unexpected_end_of_stream_retry_and_persistence():
+    # OkHttp corta («unexpected end of stream»): reintento por conexión
+    # nueva solo en peticiones seguras; nunca se muestra el error en
+    # inglés ni se pisa la última interfaz/datos guardados.
+    assert "ProtocolException" in RESILIENT
+    assert '"Connection", "close"' in RESILIENT
+    assert "conn?.disconnect()" in RESILIENT
+    assert "setFixedLengthStreamingMode" in RESILIENT
+    assert "contentLengthLong" in RESILIENT
+    assert "fun isRetryableRequest" in RESILIENT
+    for seguro in ("/api/auth/login", "/api/auth/select-business", "/revoke"):
+        assert seguro in RESILIENT
+    for no_repetir in ("change-chain-password", "ai-tokens\"", "/api/platform/chains"):
+        assert no_repetir not in RESILIENT
+    assert "ResilientHttp.isRetryableRequest(method, apiPath)" in MAIN
+    assert "e.message ?: \"Sin conexión" not in MAIN
+    assert "Se mantiene" in MAIN and "última actualización" in MAIN
+    # Interfaz descargada truncada no se guarda; persistencia atómica y
+    # un solo reintento en cola.
+    assert "isCompleteInterface" in MAIN
+    assert "out.fd.sync()" in MAIN
+    assert "interfaceFile().writeText" not in MAIN
+    assert "updateRetryScheduled" in MAIN
+    assert "scheduleInterfaceRetry()" in MAIN
+    assert "ResilientHttp.execute" in NOTIF

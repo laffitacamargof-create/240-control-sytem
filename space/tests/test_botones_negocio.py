@@ -29,4 +29,4 @@ def test_error_al_abrir_se_muestra_no_silencio():
 
 
 def test_cache_actualizada():
-    assert "v51" in SW
+    assert "v52" in SW
