@@ -2718,7 +2718,7 @@ def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int =
         total = int(connection.execute(
             f"SELECT COUNT(*) FROM {quoted}{where}", params
         ).fetchone()[0])
-        safe_limit = max(1, min(int(limit), 250))
+        safe_limit = max(1, min(int(limit), 1000))
         safe_offset = max(0, int(offset))
         rows = connection.execute(
             f"SELECT * FROM {quoted}{where} LIMIT ? OFFSET ?",
@@ -3126,7 +3126,7 @@ def _original_report_page(report_type: str, year: int | None = None,
                          date_from: str | None = None, date_to: str | None = None,
                          q: str = ""):
     safe_offset = max(0, int(offset))
-    safe_limit = max(1, min(int(limit), 1000))
+    safe_limit = max(1, min(int(limit), 10000))
     if report_type == "ventas-periodo-detallado":
         with db() as connection:
             all_rows = sales_detail(
