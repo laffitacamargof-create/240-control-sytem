@@ -375,8 +375,8 @@ tr:hover td{background:#f1f6ff}
 <details class="menu"><summary>Ayuda</summary><div class="dropdown" data-group="Ayuda"></div></details>
 </nav>
 <div class="toolbar">
-<button class="tool" onclick="openGroup('Movimientos')">Movimientos</button>
-<button class="tool" onclick="openGroup('Reportes')">Reportes</button>
+<button class="tool" onclick="openGroup('Movimientos',event)">Movimientos</button>
+<button class="tool" onclick="openGroup('Reportes',event)">Reportes</button>
 <button class="tool" onclick="openModule('existencias')">Existencias</button>
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
 <button class="tool" onclick="refreshCurrent()">Actualizar</button>
@@ -634,7 +634,7 @@ async function init(){
 function renderMenus(){
  for(const el of document.querySelectorAll('.dropdown')){const group=modules.find(g=>g.name===el.dataset.group);if(!group)continue;el.innerHTML=group.items.map((m,i)=>(i===0?'':'')+'<button onclick="menuAction(\''+m.id+'\')">'+esc(m.name)+'</button>').join('');}
 }
-function openGroup(name){let target=null;document.querySelectorAll('details.menu').forEach(menu=>{const dropdown=menu.querySelector('.dropdown');const match=dropdown&&dropdown.dataset.group===name;menu.open=!!match;if(match)target=menu});if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});target.querySelector('summary')?.focus()}}
+function openGroup(name,event){if(event)event.stopPropagation();let target=null;document.querySelectorAll('details.menu').forEach(menu=>{const dropdown=menu.querySelector('.dropdown');const match=dropdown&&dropdown.dataset.group===name;menu.open=!!match;if(match)target=menu});if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});target.querySelector('summary')?.focus()}}
 function menuAction(id){document.querySelectorAll('.menu').forEach(m=>m.open=false);if(id==='exit'){showHome();return}openModule(id)}
 document.querySelectorAll('details.menu').forEach(menu=>{menu.addEventListener('toggle',()=>{if(menu.open)document.querySelectorAll('details.menu').forEach(other=>{if(other!==menu)other.open=false})})});
 document.addEventListener('click',event=>{if(!event.target.closest('details.menu'))document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false)});
