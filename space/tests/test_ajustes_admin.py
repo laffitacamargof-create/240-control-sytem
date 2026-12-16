@@ -8,7 +8,7 @@ MIGRATION = (ROOT / "supabase/migrations/20261214150000_cs240_manage_account.sql
 
 def test_ajustes_restaura_administrador_y_sincronizador():
     assert "Administrador de cuentas, cadenas y negocios" in HTML
-    assert "Abrir panel de control" in HTML
+    assert "Abrir panel de control" not in HTML
     assert "cs240PlatformLauncher" in HTML
     assert "Abrir sincronizador de escritorio" in HTML
     assert "cs240DesktopLink" in HTML
