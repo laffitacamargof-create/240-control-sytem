@@ -89,7 +89,7 @@ jobs:
           html = Path('space/static/index.html').read_text(encoding='utf-8')
           checks = {
               'account lock beside username': 'class="account-label"' in html and 'class="account-lock"' in html and 'id="userLabel"' in html,
-              'home button immediately before logout': bool(re.search(r'id="homeButton".{0,220}id="logoutButton"', html, re.S)),
+              'no home button, logout present': 'id="homeButton"' not in html and 'id="logoutButton"' in html,
               'single settings control': html.count('id="settingsButton"') == 1,
               'settings close action': 'onclick="closeSettings()"' in html and 'function closeSettings(){' in html,
               'full-screen settings viewport': '.settings-screen{display:none;position:fixed;inset:0' in html,
@@ -104,6 +104,11 @@ jobs:
               'sales charts include date and product dimensions': all(x in html for x in ['salesChartFrom','salesChartTo','salesChartDimension','salesChartChoices']),
               'no duplicate settings controls': 'settings-quick' not in html and 'settingsFloatingButton' not in html,
               'no redundant module back button': '>Volver</button>' not in html,
+              'no Aplicaciones, Inicio or PDF download': all(x not in html for x in ['>Aplicaciones<', '>Inicio<', 'Descargar PDF', 'salesChartPdf']),
+              'no main Actualizar, auto refresh 30 seconds': 'onclick="refreshCurrent()">Actualizar' not in html and 'AUTO_REFRESH_MS=30000' in html,
+              'Ayuda beside logout': bool(re.search(r'id="helpMenu".{0,260}id="logoutButton"', html, re.S)),
+              'Movimientos and Reportes only in access toolbar': html.count('<summary>Movimientos</summary>') == 1 and html.count('<summary>Reportes</summary>') == 1,
+              'Caja restored': html.count('<summary>Caja</summary>') == 1 and html.count('<summary>Nomencladores</summary>') == 1,
           }
           for label, ok in checks.items():
               print(('PASS ' if ok else 'FAIL ') + label)
@@ -399,19 +404,23 @@ jobs:
                 const initial = await page.evaluate(() => ({
                   viewport:innerWidth,document:document.documentElement.scrollWidth,
                   login:!!document.querySelector('#loginForm'),
-                  homeNextToLogout:document.querySelector('#homeButton')?.nextElementSibling?.id==='logoutButton',
+                  noHomeLogoutPresent:!document.querySelector('#homeButton') && !!document.querySelector('#logoutButton'),
                   settingsCount:document.querySelectorAll('#settingsButton').length,
                   duplicateSettings:document.querySelectorAll('.settings-quick,#settingsFloatingButton').length,
                   oldInterfaceAdmin:[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Administrar interfaz del negocio')),
-                  installApp:[...document.querySelectorAll('button,a')].some(b=>/instalar app/i.test(b.textContent))
+                  installApp:[...document.querySelectorAll('button,a')].some(b=>/instalar app/i.test(b.textContent)),
+                  forbidden:[...document.querySelectorAll('button,summary')].some(b=>['Aplicaciones','Inicio','Descargar PDF'].includes(b.textContent.trim())),
+                  helpBesideLogout:document.querySelector('#helpMenu')?.nextElementSibling?.id==='logoutButton'
                 }));
                 assert(initial.document<=initial.viewport+2,size.name+': horizontal overflow');
                 assert(initial.login,size.name+': login form missing');
-                assert(initial.homeNextToLogout,size.name+': Home is not next to logout');
+                assert(initial.noHomeLogoutPresent,size.name+': Home button remains or logout missing');
                 assert(initial.settingsCount===1,size.name+': settings menu is duplicated');
                 assert(initial.duplicateSettings===0,size.name+': duplicate settings control remains');
                 assert(!initial.oldInterfaceAdmin,size.name+': obsolete interface administration remains');
                 assert(!initial.installApp,size.name+': install app control remains');
+                assert(!initial.forbidden,size.name+': Aplicaciones, Inicio or PDF download remains');
+                assert(initial.helpBesideLogout,size.name+': Ayuda is not beside logout');
                 await page.locator('#loginVeil').evaluate(el=>el.style.display='none');
                 await page.locator('#settingsButton').evaluate(el=>el.style.display='inline-flex');
               await page.locator('#settingsButton').click();
@@ -430,15 +439,9 @@ jobs:
                   await page.locator('#modulePanel').evaluate(el=>el.style.display='block');
                   await page.locator('#homePanel').evaluate(el=>el.style.display='none');
                   await page.locator('#salesChartPanel').evaluate(el=>el.style.display='block');
-                  await page.locator('#salesChart').evaluate(el=>{el.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320"><rect width="640" height="320" fill="#ffffff"/><path d="M40 260 L180 180 L320 210 L460 90 L600 120" fill="none" stroke="#2563eb" stroke-width="5"/><text x="40" y="30" font-size="20">Prueba de ventas</text></svg>'});
-                  const [pdfDownload] = await Promise.all([page.waitForEvent('download'),page.locator('#salesChartPdf').click()]);
-                  assert(pdfDownload.suggestedFilename()==='informe-ventas-240.pdf',size.name+': PDF filename is incorrect');
-                  const pdfPath=await pdfDownload.path();
-                  const pdfBytes=require('node:fs').readFileSync(pdfPath);
-                  const pdfText=pdfBytes.toString('latin1');
-                  assert(pdfText.startsWith('%PDF-1.4') && pdfText.includes('%%EOF'),size.name+': downloaded PDF is invalid');
+                  assert(await page.locator('#salesChartPdf').count()===0,size.name+': PDF download remains');
                 }
-                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',pdf:size.name==='small-android'?'downloaded':'shared export path',home:'next to logout'}));                await page.close();
+                console.log('PASS '+size.name+' '+JSON.stringify({viewport:size.width+'x'+size.height,settings:'fullscreen',pdf:'absent',help:'next to logout'}));                await page.close();
               }
               assert(failures.length===0,'Uncaught browser errors: '+failures.join(' | '));
               console.log('PASS deployed mobile UI: 5 viewports, no uncaught browser errors');
