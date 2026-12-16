@@ -452,7 +452,9 @@ tr:hover td{background:#f1f6ff}
 const $=id=>document.getElementById(id);
 let businessSelected=false;let accessGranted=false;function setAccessGranted(value){accessGranted=!!value;document.body.classList.toggle('cs240-access-granted',accessGranted);const shell=$('appShell');if(shell)shell.setAttribute('aria-hidden',accessGranted&&businessSelected?'false':'true');if(!accessGranted){businessSelected=false;document.body.classList.remove('cs240-picker-open','cs240-business-open');$('businessVeil').style.display='none';$('loginVeil').style.display='flex';$('logoutButton').style.display='none';$('chainButton').style.display='none';$('settingsButton').style.display='none'}}
 let modules=[], currentModule=null, currentTable=null, offset=0, totalRows=0, pageSize=100;
-let authToken=''; // Nada se abre con una sesion anterior: primero Acceder al sistema con la contrasena de la cadena.let loadSeq=0;let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
+let authToken='';
+// Nada se abre con una sesion anterior: primero Acceder al sistema con la contrasena de la cadena.
+let loadSeq=0;let editorType=null;let editProductCode=null;let editUserId=null;let editMasterId=null;let editRecipeId=null;let recipeCatalog={products:[],departments:[]};let reportFilters={};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const API_GATEWAY='https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api';
@@ -558,9 +560,8 @@ async function backToChain(){closeSettings();$('businessError').textContent='';t
 function closeBusinessPicker(){if(!businessSelected)return;$('businessVeil').style.display='none';$('businessError').textContent='';document.body.classList.remove('cs240-picker-open');document.body.classList.add('cs240-business-open');const shell=$('appShell');if(shell)shell.setAttribute('aria-hidden','false')}
 async function chooseBusiness(id){
  if(!accessGranted){setAccessGranted(false);return}
- salesChartCatalogCache={};salesChartCatalogSeq++;clearDataCache();clearCustomInterface();showHome();
  $('businessError').textContent='Abriendo negocio…';
- try{const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');businessSelected=true;$('chainButton').style.display='inline-flex';$('businessVeil').style.display='none';document.body.classList.remove('cs240-picker-open');document.body.classList.add('cs240-business-open');const shell=$('appShell');if(shell)shell.setAttribute('aria-hidden','false');await init()}
+ try{salesChartCatalogCache={};salesChartCatalogSeq++;clearDataCache();clearCustomInterface();showHome();const r=await api('auth/select-business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({business_id:id})});if(!r.success)throw new Error('No se pudo abrir el negocio');businessSelected=true;$('chainButton').style.display='inline-flex';$('businessVeil').style.display='none';document.body.classList.remove('cs240-picker-open');document.body.classList.add('cs240-business-open');const shell=$('appShell');if(shell)shell.setAttribute('aria-hidden','false');await init()}
  catch(e){$('businessError').textContent=e.message}
 }
 function renderCustomInterface(config){
