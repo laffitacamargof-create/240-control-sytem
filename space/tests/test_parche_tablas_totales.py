@@ -57,9 +57,9 @@ def test_frontend_totales_todas_las_tablas_y_vacio():
                  "'top-ventas':['Cantidad','Importe','Ventas']",
                  "No hay registros para mostrar.", "TOTAL 0,00",
                  "tfoot td{position:sticky;bottom:0", "#salesChartPanel{max-height:42dvh",
-                 "Valor existencia", "totals[field]", "d.totals||null"):
+                 "Valor existencia", "totals[field]", "legacyTotals"):
         assert text in INDEX, text
-    assert "offline-v52" in SW
+    assert "offline-v53" in SW
     assert "^tc$" in INDEX  # TC con 2 decimales, no 665.0000
     assert "queda fija al pie de la tabla" in INDEX
 
