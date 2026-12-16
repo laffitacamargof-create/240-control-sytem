@@ -725,9 +725,24 @@ async def require_original_user(request: Request, call_next):
                 return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
     return await call_next(request)
 
+def _normalized_panel_username(username: str) -> str:
+    return " ".join(str(username or "").strip().casefold().split())
+
+def _panel_password_candidates(password: str) -> list[str]:
+    raw = str(password or "")
+    candidates: list[str] = []
+    for value in (raw, raw.rstrip()):
+        if value and value not in candidates:
+            candidates.append(value)
+        if value and value[0].isalpha():
+            swapped = value[0].swapcase() + value[1:]
+            if swapped not in candidates:
+                candidates.append(swapped)
+    return candidates or [raw]
+
 @app.post("/api/auth/login")
 def login(credentials: LoginIn):
-    if credentials.username.strip().casefold() == "panel de control":
+    if _normalized_panel_username(credentials.username) == "panel de control":
         result = platform_login(credentials)
         return {**result, "mode": "panel_control", "business_required": False, "businesses": []}
     try:
@@ -1024,11 +1039,18 @@ def auth_logout(request: Request):
 
 @app.post("/api/platform/login")
 def platform_login(credentials: LoginIn):
+    is_panel = _normalized_panel_username(credentials.username) == "panel de control"
+    username = "panel de control" if is_panel else credentials.username.strip()
+    passwords = _panel_password_candidates(credentials.password) if is_panel else [credentials.password]
+    result = {}
     try:
-        result = supabase_rpc("cs240_platform_admin_login", {
-            "p_username": credentials.username.strip(),
-            "p_password": credentials.password
-        })
+        for password in passwords:
+            result = supabase_rpc("cs240_platform_admin_login", {
+                "p_username": username,
+                "p_password": password
+            })
+            if not result.get("error") and result.get("access_token"):
+                break
     except Exception as exc:
         raise HTTPException(503, "No se pudo contactar el servicio de administración.") from exc
     if result.get("error") or not result.get("access_token"):
