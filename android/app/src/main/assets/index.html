@@ -377,13 +377,13 @@ tr:hover td{background:#f1f6ff}
 <div class="toolbar">
 <button class="tool" onclick="openGroup('Movimientos',event)">Movimientos</button>
 <button class="tool" onclick="openGroup('Reportes',event)">Reportes</button>
+<button class="tool" onclick="openGroup('Caja',event)">Caja</button>
 <button class="tool" onclick="openModule('existencias')">Existencias</button>
 <button class="tool" onclick="openModule('punto-venta')">Punto de venta</button>
 <button class="tool" onclick="openModule('recepciones')">Recepciones</button>
 <button class="tool" onclick="openModule('transferencias')">Transferencias</button>
 <button class="tool" onclick="openModule('ventas')">Ventas</button>
 <button class="tool" onclick="openModule('salidas')">Salidas</button>
-<button class="tool" onclick="refreshCurrent()">Actualizar</button>
 <span class="statusline" id="connection">Conectando con el servidor…</span>
 </div>
 <main class="workspace">
@@ -407,7 +407,7 @@ tr:hover td{background:#f1f6ff}
 <section class="panel" id="modulePanel" style="display:none">
 <div class="panelhead"><h1 id="moduleTitle">Módulo</h1><span class="badge" id="moduleForm"></span><span class="statusline" id="moduleCount"></span></div>
 <div class="panelbody">
-<div class="toolbar2"><input id="searchBox" placeholder="Buscar por producto (código o nombre)…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" style="display:none" aria-hidden="true" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button><button class="btn" onclick="refreshCurrent()">Actualizar</button></div>
+<div class="toolbar2"><input id="searchBox" placeholder="Buscar por producto (código o nombre)…" onkeydown="if(event.key==='Enter')searchTable()"><select id="tableSelect" style="display:none" aria-hidden="true" onchange="offset=0;loadTable()"></select><button class="btn primary" onclick="searchTable()">Buscar</button><button class="btn primary" id="newButton" style="display:none" onclick="runModuleAction()">Nuevo</button></div>
 <div id="reportFilterBar" class="toolbar2" style="display:none">
 <label>Departamento <input id="reportDepartment" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
 <label>Código <input id="reportCode" type="number" min="1" placeholder="Todos" style="min-width:105px;width:110px"></label>
@@ -654,11 +654,11 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h2 style="margin:0 0 8px">Ayuda · Guía de uso de 240 Control System</h2>
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros de ventas. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. Nada se abre antes de pulsar <strong>Acceder al sistema</strong> con la contraseña de tu cadena: primero accedes, después escoges el negocio y solo entonces se abre. Dentro de esa sesión, para cambiar de negocio sin volver a escribir tu contraseña, pulsa <strong>Volver a tu cadena</strong> en la cabecera, junto a <strong>Cerrar sesión</strong>, y escoge otro negocio de tu cadena; también puedes quedarte en el negocio abierto. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
-    <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Actualizar</strong> para recargar los datos. Para salir de tu cuenta, pulsa <strong>Cerrar sesión</strong> en la cabecera.</p>
+    <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. La vista revisa si hay datos nuevos y se actualiza sola cada <strong>45 segundos</strong>, sin interrumpir lo que estés escribiendo. Para salir de tu cuenta, pulsa <strong>Cerrar sesión</strong> en la cabecera.</p>
     <h3>En el teléfono</h3><p>En pantallas de teléfono la distribución es la de una aplicación empresarial: arriba la barra con <strong>Ajustes</strong>, <strong>Volver a tu cadena</strong> y <strong>Cerrar sesión</strong>; debajo los accesos rápidos deslizables; el resumen en tarjetas con el importe a ancho completo; y abajo, al alcance del pulgar, la navegación con <strong>Nomencladores</strong>, <strong>Movimientos</strong>, <strong>Reportes</strong>, <strong>Caja</strong> y <strong>Ayuda</strong>. En horizontal los grupos pasan a un riel lateral izquierdo. Al abrir un módulo, la tabla es la protagonista: ocupa toda la pantalla y se desplaza en horizontal y vertical, con la primera columna fija. Es la misma interfaz en la web y en la aplicación móvil, que se actualiza sola sin reinstalar.</p>
     <h3>Página corporativa y aplicaciones</h3><p>En la <strong>página corporativa</strong> hay primero una introducción a qué es la plataforma, después los enlaces de todas las aplicaciones —la web, la móvil Android, el sincronizador de escritorio y las descargas— y debajo el detalle de capacidades, con páginas propias de <strong>capacidades</strong>, <strong>conector de IA</strong> y <strong>sincronizador</strong>. Cada aplicación nueva se añade a esa página.</p>
-    <h3>Botones originales</h3><p>La barra de accesos conserva los botones originales: <strong>Movimientos</strong> y <strong>Reportes</strong> abren su menú de módulos, <strong>Existencias</strong> abre las existencias por departamento y producto; <strong>Punto de venta</strong>, <strong>Recepciones</strong>, <strong>Transferencias</strong>, <strong>Ventas</strong> y <strong>Salidas</strong> abren directamente su módulo original. <strong>Actualizar</strong> recarga los datos.</p>
-    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER, también en Productos, Existencias y Recepciones aunque el nombre del producto diga SUELTA, porque se busca además por el nombre de su carta técnica o presentación— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
+    <h3>Botones originales</h3><p>La barra de accesos conserva los botones originales: <strong>Movimientos</strong>, <strong>Reportes</strong> y <strong>Caja</strong> abren su menú de módulos, <strong>Existencias</strong> abre las existencias por departamento y producto; <strong>Punto de venta</strong>, <strong>Recepciones</strong>, <strong>Transferencias</strong>, <strong>Ventas</strong> y <strong>Salidas</strong> abren directamente su módulo original. Los datos se revisan y actualizan automáticamente cada <strong>45 segundos</strong>.</p>
+    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER, también en Productos, Existencias y Recepciones aunque el nombre del producto diga SUELTA, porque se busca además por el nombre de su carta técnica o presentación— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; la actualización automática cada <strong>45 segundos</strong> conserva tu búsqueda, tus filtros y la página que estás viendo. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan. En las listas de productos aparece toda la información disponible en la base: <strong>código, familia y departamento</strong> —en Productos y en Stock de productos la columna Departamento muestra la existencia en cada departamento, y en Existencias e IPV cada fila es un departamento—; el Submayor también identifica código, producto, familia y departamento en cada movimiento.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten; la primera columna queda fija para no perder de vista el registro. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
@@ -667,7 +667,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h3>Tasas de cambio</h3><p>En <strong>Ajustes → Tasas de cambio</strong> estableces la tasa entre el peso cubano (CUP), el dólar (USD), el euro (EUR) y el CUC (y la MLC si la usas). Si eliges <strong>Automática · elTOQUE</strong>, el servidor revisa la página de elTOQUE todos los días a las <strong>6:00 a. m. hora de Cuba</strong> y tu tasa USD y EUR se actualiza sola con la de elTOQUE; si un día elTOQUE no responde, se conserva el último valor válido. El CUC ya no lo cotiza elTOQUE, así que su tasa la estableces a mano en ambos modos. Si eliges <strong>Manual</strong>, valen las tasas que escribas. Pulsa <strong>Guardar tasas</strong> para aplicarlas al negocio abierto; se ven igual en la web y en la aplicación móvil, que se actualiza sola sin reinstalar. En la misma sección puedes convertir cantidades entre CUP, USD, EUR, CUC y MLC con la tasa vigente.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Cada negocio puede tener su <strong>interfaz personalizada</strong> —colores propios y funciones del negocio como listados y avisos definidos en su configuración—; si el negocio no tiene una, usa la de su cadena y, en último caso, la estándar. La interfaz personalizada se aplica igual en la web y en la aplicación móvil, que la descarga del servidor sin reinstalar, y no cambia la lógica ni los datos del servidor. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres el <strong>panel de control</strong> —también entrando en la pantalla de acceso con la cuenta <strong>panel de control</strong>— donde se ven todas las cadenas y sus negocios, se editan nombres, se restablecen contraseñas olvidadas, se borran cadenas o negocios completos y se consulta cuánto espacio ocupa cada cadena y cuánto queda disponible en Supabase y en Hugging Face. Ahí también está el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—; la aplicación móvil es la ventana de la plataforma: busca conexión y se actualiza sola cuando el servidor publica un cambio —al abrirla, al volver a ella y periódicamente—, descargándolo y aplicándolo sin que haya que reinstalarla; la interfaz no muestra datos técnicos del servidor ni de la base; si estás escribiendo, la actualización se guarda y se aplica al volver a la app, sin interrumpirte. El sincronizador también se actualiza solo, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar, la conexión desaparece del menú de conexiones y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página y las aplicaciones locales se quedan mostrando la <strong>última actualización</strong>, avisan que están sin conexión y siguen reintentando solas; cuando la red vuelve, se actualizan sin perder tu sesión y descargan cualquier actualización disponible. La primera carga en un navegador nuevo sí necesita conexión.</p>
-    <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
+    <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar; el sistema reintenta y revisa actualizaciones cada 45 segundos. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`}
 async function openModule(id){
  retryAction=()=>openModule(id);
@@ -744,10 +744,10 @@ async function openModule(id){
     <h2 style="margin:0 0 8px">Ayuda · Guía de uso de 240 Control System</h2>
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu negocio sin crear, editar ni borrar registros. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu cadena o negocio y tu contraseña. Si tu cuenta tiene varias cadenas o negocios, elige dónde quieres entrar. Nada se abre antes de pulsar <strong>Acceder al sistema</strong> con la contraseña de tu cadena: primero accedes, después escoges el negocio y solo entonces se abre. Dentro de esa sesión, para cambiar de negocio sin volver a escribir tu contraseña, pulsa <strong>Volver a tu cadena</strong> en la cabecera, junto a <strong>Cerrar sesión</strong>, y escoge otro negocio de tu cadena; también puedes quedarte en el negocio abierto. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
-    <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. Pulsa <strong>Actualizar</strong> para recargar los datos. Para salir de tu cuenta, pulsa <strong>Cerrar sesión</strong> en la cabecera.</p>
+    <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. La vista revisa si hay datos nuevos y se actualiza sola cada <strong>45 segundos</strong>, sin interrumpir lo que estés escribiendo. Para salir de tu cuenta, pulsa <strong>Cerrar sesión</strong> en la cabecera.</p>
     <h3>Página corporativa y aplicaciones</h3><p>En la <strong>página corporativa</strong> hay primero una introducción a qué es la plataforma, después los enlaces de todas las aplicaciones —la web, la móvil Android, el sincronizador de escritorio y las descargas— y debajo el detalle de capacidades, con páginas propias de <strong>capacidades</strong>, <strong>conector de IA</strong> y <strong>sincronizador</strong>. Cada aplicación nueva se añade a esa página.</p>
-    <h3>Botones originales</h3><p>La barra de accesos conserva los botones originales: <strong>Movimientos</strong> y <strong>Reportes</strong> abren su menú de módulos, <strong>Existencias</strong> abre las existencias por departamento y producto; <strong>Punto de venta</strong>, <strong>Recepciones</strong>, <strong>Transferencias</strong>, <strong>Ventas</strong> y <strong>Salidas</strong> abren directamente su módulo original. <strong>Actualizar</strong> recarga los datos.</p>
-    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER, también en Productos, Existencias y Recepciones aunque el nombre del producto diga SUELTA, porque se busca además por el nombre de su carta técnica o presentación— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; <strong>Actualizar</strong> limpia la búsqueda y vuelve a la primera página. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
+    <h3>Botones originales</h3><p>La barra de accesos conserva los botones originales: <strong>Movimientos</strong>, <strong>Reportes</strong> y <strong>Caja</strong> abren su menú de módulos, <strong>Existencias</strong> abre las existencias por departamento y producto; <strong>Punto de venta</strong>, <strong>Recepciones</strong>, <strong>Transferencias</strong>, <strong>Ventas</strong> y <strong>Salidas</strong> abren directamente su módulo original. Los datos se revisan y actualizan automáticamente cada <strong>45 segundos</strong>.</p>
+    <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER, también en Productos, Existencias y Recepciones aunque el nombre del producto diga SUELTA, porque se busca además por el nombre de su carta técnica o presentación— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; la actualización automática cada <strong>45 segundos</strong> conserva tu búsqueda, tus filtros y la página que estás viendo. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver las líneas del documento.</p>
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan. En las listas de productos aparece toda la información disponible en la base: <strong>código, familia y departamento</strong> —en Productos y en Stock de productos la columna Departamento muestra la existencia en cada departamento, y en Existencias e IPV cada fila es un departamento—; el Submayor también identifica código, producto, familia y departamento en cada movimiento.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso Salidas puede mostrar 13 documentos y Salidas por período 12.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten; la primera columna queda fija para no perder de vista el registro. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
@@ -756,7 +756,7 @@ async function openModule(id){
     <h3>Tasas de cambio</h3><p>En <strong>Ajustes → Tasas de cambio</strong> estableces la tasa entre el peso cubano (CUP), el dólar (USD), el euro (EUR) y el CUC (y la MLC si la usas). Si eliges <strong>Automática · elTOQUE</strong>, el servidor revisa la página de elTOQUE todos los días a las <strong>6:00 a. m. hora de Cuba</strong> y tu tasa USD y EUR se actualiza sola con la de elTOQUE; si un día elTOQUE no responde, se conserva el último valor válido. El CUC ya no lo cotiza elTOQUE, así que su tasa la estableces a mano en ambos modos. Si eliges <strong>Manual</strong>, valen las tasas que escribas. Pulsa <strong>Guardar tasas</strong> para aplicarlas al negocio abierto; se ven igual en la web y en la aplicación móvil, que se actualiza sola sin reinstalar. En la misma sección puedes convertir cantidades entre CUP, USD, EUR, CUC y MLC con la tasa vigente.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Cada negocio puede tener su <strong>interfaz personalizada</strong> —colores propios y funciones del negocio como listados y avisos definidos en su configuración—; si el negocio no tiene una, usa la de su cadena y, en último caso, la estándar. La interfaz personalizada se aplica igual en la web y en la aplicación móvil, que la descarga del servidor sin reinstalar, y no cambia la lógica ni los datos del servidor. En <strong>la administración de cuentas</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres el <strong>panel de control</strong> —también entrando en la pantalla de acceso con la cuenta <strong>panel de control</strong>— donde se ven todas las cadenas y sus negocios, se editan nombres, se restablecen contraseñas olvidadas, se borran cadenas o negocios completos y se consulta cuánto espacio ocupa cada cadena y cuánto queda disponible en Supabase y en Hugging Face. Ahí también está el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—.  En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar, la conexión desaparece del menú de conexiones y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
     <h3>Si se cae la conexión</h3><p>Si la conexión se interrumpe, la página se queda mostrando la <strong>última actualización</strong>, avisa que está sin conexión y sigue reintentando sola; cuando la red vuelve, se actualiza sin perder tu sesión. La primera carga en un navegador nuevo sí necesita conexión.</p>
-    <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar o pulsa Actualizar. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
+    <h3>Problemas frecuentes</h3><p>Si un módulo tarda, espera a que termine de cargar; el sistema reintenta y revisa actualizaciones cada 45 segundos. Si una búsqueda no da resultados, prueba con parte del nombre del producto o limpia la búsqueda. Si la gráfica sale vacía, revisa que marcaste elementos del filtro y que el período tenga ventas. Si olvidaste tu contraseña, usa la recuperación de la pantalla de acceso o pide ayuda al administrador de tu cadena.</p>
     </div>`;
     $('moduleCount').textContent='';
   }else{
@@ -1385,6 +1385,40 @@ async function postDocument(type,id){
 }
 function pageBy(n){const next=offset+n*pageSize;if(next<0||next>=Math.max(totalRows,1))return;offset=next;loadTable()}
 function refreshCurrent(){$('searchBox').value='';offset=0;if(currentModule){loadTable();if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none'){setSalesChartSelection(false);const f=$('salesChartFrom'),t=$('salesChartTo'),q=$('salesChartSearch');if(f)f.value='';if(t)t.value='';if(q)q.value='';filterSalesChartChoices();loadSalesChart()}}else init()}
+const AUTO_REFRESH_MS=45000;
+let autoRefreshTimer=null,autoRefreshRunning=false;
+function autoRefreshBlocked(){
+ if(!accessGranted||!businessSelected||!authToken||document.hidden)return true;
+ const active=document.activeElement;
+ if(active&&(active.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(active.tagName)))return true;
+ if($('settingsScreen')?.classList.contains('open'))return true;
+ if(document.querySelector('details.menu[open],details.settings-menu[open]'))return true;
+ return ['loginVeil','businessVeil','editorVeil','cs240PlatformConsole','cs240DesktopBox','cs240AiConnectBox'].some(id=>{const el=$(id);return el&&getComputedStyle(el).display!=='none'});
+}
+async function refreshViewPreservingState(){
+ const area=$('tableArea'),scrollTop=area?.scrollTop||0,scrollLeft=area?.scrollLeft||0,windowY=window.scrollY;
+ if(currentModule){
+  await loadTable();
+  if(currentTable==='__sales'&&$('salesChartPanel')?.style.display!=='none'&&document.querySelector('#salesChartChoices input[type="checkbox"]:checked'))await loadSalesChart();
+ }else{
+  await init();
+ }
+ if(area){area.scrollTop=scrollTop;area.scrollLeft=scrollLeft}
+ window.scrollTo(window.scrollX,windowY);
+}
+async function autoRefreshCurrent(){
+ if(autoRefreshRunning||autoRefreshBlocked())return;
+ autoRefreshRunning=true;
+ try{
+  const restored=await checkAutomaticRestore();
+  if(!restored&&!autoRefreshBlocked())await refreshViewPreservingState();
+ }catch(e){/* La persistencia offline y el próximo ciclo de 45 segundos reintentan. */}
+ finally{autoRefreshRunning=false}
+}
+function startAutoRefresh(){
+ if(autoRefreshTimer)clearInterval(autoRefreshTimer);
+ autoRefreshTimer=setInterval(autoRefreshCurrent,AUTO_REFRESH_MS);
+}
 function showHome(){retryAction=()=>init();loadSeq++;currentModule=null;currentTable=null;document.querySelectorAll('details.menu[open]').forEach(menu=>menu.open=false);if($('settingsScreen')?.classList.contains('open'))closeSettings();applySectionTheme();$('modulePanel').style.display='none';$('homePanel').style.display='block';$('salesChartPanel').style.display='none';$('moduleTitle').textContent='Módulo';$('tableArea').innerHTML='<div class="empty">Seleccione una tabla disponible.</div>'}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Validando…';try{const r=await fetch(apiUrl('auth/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value,password:$('loginPassword').value})});const data=await r.json();if(!r.ok)throw new Error(spanishErrorMessage(r.status,data.detail||data.message));if(data.mode==='panel_control'&&data.access_token){setAccessGranted(true);sessionStorage.setItem('cs240_platform_admin_token',data.access_token);$('loginPassword').value='';$('loginError').textContent='';document.getElementById('cs240PlatformLauncher').click();return}authToken=data.access_token;businessSelected=false;setAccessGranted(true);localStorage.setItem('cs240_access_token',authToken);$('loginError').textContent='';$('loginPassword').value='';await showBusinessPicker(data.businesses||[])}catch(err){$('loginError').textContent=err.message}});
 async function logout(){try{await api('auth/logout',{method:'POST'})}catch(e){}salesChartCatalogCache={};salesChartCatalogSeq++;authToken='';clearDataCache();localStorage.removeItem('cs240_access_token');sessionStorage.removeItem('cs240_access_token');$('loginError').textContent='';$('loginPassword').value='';businessSelected=false;closeSettings();$('userLabel').textContent='Sesión de trabajo';clearCustomInterface();showHome();setAccessGranted(false)}
@@ -1668,10 +1702,10 @@ if('serviceWorker' in navigator){
 
 let autoRestoreTimer=null,autoRestoreCheckRunning=false,lastAutoRestoreFingerprint=null;
 async function checkAutomaticRestore(){
- if(autoRestoreCheckRunning)return;
+ if(autoRestoreCheckRunning)return false;
  // A cached offline-session flag is not an authentication credential. The
  // server can only restore a tenant after validating the real access token.
- if(!accessGranted||!businessSelected||!authToken)return;
+ if(!accessGranted||!businessSelected||!authToken)return false;
  autoRestoreCheckRunning=true;
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
  try{
@@ -1682,19 +1716,19 @@ async function checkAutomaticRestore(){
   const response=await fetch(apiUrl('legacy/status'),{method:'GET',headers,cache:'no-store',signal:controller.signal});
   if(response.status===401){
    $('connection').textContent='La sesión caducó. Inicia sesión para reanudar la recuperación automática.';
-   return;
+   return false;
   }
   if(!response.ok){
    if(lastAutoRestoreFingerprint===null||response.status===503)lastAutoRestoreFingerprint='missing';
-   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 60 segundos…':'No se pudo comprobar la restauración. Se reintentará en 60 segundos…';
-   return;
+   $('connection').textContent=response.status===503?'Restauración pendiente. Se reintentará en 45 segundos…':'No se pudo comprobar la restauración. Se reintentará en 45 segundos…';
+   return false;
   }
   const status=await response.json();
   if(!status.available||!status.imported){
    $('connection').textContent='Base de datos aún no cargada. Recuperación automática en curso…';
    $('moduleInfo').textContent='El sistema volverá a intentar recuperar los datos sin intervención manual.';
    lastAutoRestoreFingerprint='missing';
-   return;
+   return false;
   }
   const fingerprint=status.database_fingerprint||status.sha256||status.imported_at||'ready';
   const changed=lastAutoRestoreFingerprint!==null&&lastAutoRestoreFingerprint!==fingerprint;
@@ -1702,11 +1736,13 @@ async function checkAutomaticRestore(){
   if(offlineStale){retryNow()}else{$('connection').textContent='Servidor conectado · base de datos cargada ('+status.table_count+' tablas)'}
   if(changed){
    $('moduleInfo').textContent='Se detectaron cambios en la base de datos. Actualizando la vista…';
-   void refreshCurrent();
+   await refreshViewPreservingState();
+   return true;
   }
  }catch(error){
   if(lastAutoRestoreFingerprint===null)lastAutoRestoreFingerprint='missing';
-  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 60 segundos…';
+  $('connection').textContent='Sin conexión o servidor iniciando. Reintento automático en 45 segundos…';
+  return false;
  }finally{
   clearTimeout(timeout);
   autoRestoreCheckRunning=false;
@@ -1715,7 +1751,7 @@ async function checkAutomaticRestore(){
 function startAutomaticRestore(){
  if(autoRestoreTimer)clearInterval(autoRestoreTimer);
  checkAutomaticRestore();
- autoRestoreTimer=setInterval(checkAutomaticRestore,60000);
+ autoRestoreTimer=setInterval(checkAutomaticRestore,AUTO_REFRESH_MS);
  window.addEventListener('online',checkAutomaticRestore);
  window.addEventListener('focus',checkAutomaticRestore);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAutomaticRestore()});
@@ -1723,6 +1759,7 @@ function startAutomaticRestore(){
 setAccessGranted(false);
 init();
 startAutomaticRestore();
+startAutoRefresh();
 </script>
 <style>
 #cs240PlatformLauncher{position:fixed;right:18px;bottom:18px;z-index:90;border:0;border-radius:999px;padding:12px 17px;background:#173b5b;color:white;font-weight:700;box-shadow:0 8px 26px #10243b44;cursor:pointer}

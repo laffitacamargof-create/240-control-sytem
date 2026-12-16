@@ -1,4 +1,4 @@
-"""Regresión: sin botón Aplicaciones y botones originales en la barra."""
+"""Regresión: botones originales, Caja directo y autoactualización cada 45 segundos."""
 from pathlib import Path
 import re
 
@@ -17,13 +17,13 @@ def test_botones_originales_en_orden():
     esperado = [
         "openGroup('Movimientos',event)\">Movimientos",
         "openGroup('Reportes',event)\">Reportes",
+        "openGroup('Caja',event)\">Caja",
         "openModule('existencias')\">Existencias",
         "openModule('punto-venta')\">Punto de venta",
         "openModule('recepciones')\">Recepciones",
         "openModule('transferencias')\">Transferencias",
         "openModule('ventas')\">Ventas",
         "openModule('salidas')\">Salidas",
-        "refreshCurrent()\">Actualizar",
     ]
     posiciones = [barra.index(e) for e in esperado]
     assert posiciones == sorted(posiciones)
@@ -33,6 +33,7 @@ def test_open_group_definida_y_apunta_a_grupos():
     assert "function openGroup(name,event)" in HTML
     assert 'data-group="Movimientos"' in HTML
     assert 'data-group="Reportes"' in HTML
+    assert 'data-group="Caja"' in HTML
 
 
 def test_todos_los_handlers_definidos():
@@ -42,4 +43,23 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v45" in SW
+    assert "v46" in SW
+
+
+def test_sin_boton_actualizar_y_autoactualizacion_45_segundos():
+    assert 'onclick="refreshCurrent()">Actualizar' not in HTML
+    assert "const AUTO_REFRESH_MS=45000;" in HTML
+    assert "autoRefreshTimer=setInterval(autoRefreshCurrent,AUTO_REFRESH_MS);" in HTML
+    assert "autoRestoreTimer=setInterval(checkAutomaticRestore,AUTO_REFRESH_MS);" in HTML
+    assert "startAutoRefresh();" in HTML
+    assert "45 segundos" in HTML
+
+
+def test_autoactualizacion_no_interrumpe_ni_borra_estado():
+    assert "function autoRefreshBlocked()" in HTML
+    assert "['INPUT','SELECT','TEXTAREA'].includes(active.tagName)" in HTML
+    assert "async function refreshViewPreservingState()" in HTML
+    bloque = HTML.split("async function refreshViewPreservingState()", 1)[1].split("async function autoRefreshCurrent()", 1)[0]
+    assert "$('searchBox').value=''" not in bloque
+    assert "offset=0" not in bloque
+    assert "reportFilters={}" not in bloque
