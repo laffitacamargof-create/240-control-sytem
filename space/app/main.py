@@ -1682,6 +1682,8 @@ def original_master_list(master_type: str):
     table,id_col=config[master_type]
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone(): return []
+        if master_type=="red-cajas" and c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Departamentos'").fetchone():
+            return [dict(x) for x in c.execute('SELECT r.*,d.Departamento AS DepartamentoNombre FROM legacy__RedCajas r LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT) ORDER BY CAST(r.IdCaja AS INTEGER)')]
         return [dict(x) for x in c.execute(f'SELECT * FROM legacy__{table} ORDER BY CAST("{id_col}" AS INTEGER)')]
 
 @app.post("/api/original/master/{master_type}",status_code=201)
@@ -1852,14 +1854,14 @@ def database_restore(request: Request):
 def original_report(report_type: str, year: int | None = None, month: int | None = None,
                     department_id: int | None = None, code: int | None = None,
                     product_id: int | None = None, date_from: str | None = None,
-                    date_to: str | None = None, limit: int = 100):
+                    date_to: str | None = None, limit: int = 100, q: str = ""):
     if date_from and date_to and date_from > date_to:
         raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     with db() as c:
         if report_type == "ventas-periodo":
-            return sales_period(c, year, month, department_id, product_id, date_from, date_to, code=code)
+            return sales_period(c, year, month, department_id, product_id, date_from, date_to, code=code, q=q)
         if report_type == "compras-periodo":
-            return purchases_period(c, year, month, department_id, code, date_from, date_to)
+            return purchases_period(c, year, month, department_id, code, date_from, date_to, q=q)
         if report_type == "top-ventas":
             return top_sales(c, limit, date_from, date_to, department_id, code)
         if report_type in {"ipv", "stock-productos", "existencias"}:
@@ -1875,7 +1877,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
                 date_to=date_to, limit=limit
             )
         if report_type == "salidas-periodo":
-            where = ["lower(COALESCE(h.Inventariada,'')) IN ('true','1','-1','yes')"]
+            where = ["lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí')"]
             params = []
             if department_id is not None:
                 where.append("CAST(h.Departamento AS INTEGER)=?")
@@ -1883,6 +1885,13 @@ def original_report(report_type: str, year: int | None = None, month: int | None
             if code is not None:
                 where.append("CAST(x.Codigo AS INTEGER)=?")
                 params.append(code)
+            query=str(q or "").strip()
+            if query.isdigit() and code is None:
+                where.append("CAST(x.Codigo AS INTEGER)=?"); params.append(int(query))
+            elif query:
+                for token in query.lower().split():
+                    where.append("(lower(COALESCE(p.Nombre,'')) LIKE ? OR CAST(x.Codigo AS TEXT)=?)")
+                    params += [f"%{token}%", token]
             rows = c.execute('''SELECT h.Fecha AS FechaRaw,d.Departamento AS Departamento,
               COUNT(DISTINCT h.IdSalida) AS Documentos,
               SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
@@ -1890,6 +1899,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
               FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
+              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
               WHERE ''' + " AND ".join(where) + '''
               GROUP BY h.Fecha,d.Departamento ORDER BY h.Fecha DESC''', params).fetchall()
             from .original_reports import _normalize_legacy_date, _date_in_range
@@ -2044,7 +2054,10 @@ def original_elaborations(limit: int = 100):
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Elaboraciones_Hechas'").fetchone():
             return []
         rows=c.execute('''SELECT h.*,p.Nombre AS Producto,d.Departamento AS DepartamentoNombre,
-          (SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Lineas
+          (SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Lineas,
+          COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST(pp.PCosto AS REAL)) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.Codigo AS TEXT)=CAST(x.Codigo AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)),0) AS Importe,
+          (SELECT GROUP_CONCAT(DISTINCT pp.Nombre) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.Codigo AS TEXT)=CAST(x.Codigo AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS Productos,
+          (SELECT GROUP_CONCAT(DISTINCT CAST(x.Codigo AS INTEGER)) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)) AS CodigosProducto
           FROM legacy__Elaboraciones_Hechas h
           LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(h.Codigo AS TEXT)
           LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
@@ -2054,12 +2067,13 @@ def original_elaborations(limit: int = 100):
 @app.get("/api/original/elaborations/{elaboration_id}")
 def original_elaboration_detail(elaboration_id: int):
     with db() as c:
-        header=c.execute("SELECT * FROM legacy__Elaboraciones_Hechas WHERE CAST(IdEH AS INTEGER)=?",(elaboration_id,)).fetchone()
+        header=c.execute("SELECT h.*,p.Nombre AS Producto,d.Departamento AS DepartamentoNombre FROM legacy__Elaboraciones_Hechas h LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(h.Codigo AS TEXT) LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT) WHERE CAST(h.IdEH AS INTEGER)=?",(elaboration_id,)).fetchone()
         if not header: raise HTTPException(404,"Elaboración no encontrada.")
-        items=c.execute('''SELECT x.*,p.Nombre,p.PCosto,u.UM AS Unidad,d.Departamento AS DepartamentoNombre
+        items=c.execute('''SELECT x.*,p.Nombre,f.Familia,x.Codigo AS CodigosProducto,p.PCosto,u.UM AS Unidad,d.Departamento AS DepartamentoNombre,CAST(x.Cantidad AS REAL)*CAST(p.PCosto AS REAL) AS Importe
           FROM legacy__Elaboraciones_Hechas_Detalle x
           LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
           LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+          LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
           LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)
           WHERE CAST(x.IdEH AS INTEGER)=?''',(elaboration_id,)).fetchall()
         return {"header":dict(header),"items":[dict(x) for x in items]}
@@ -2098,8 +2112,13 @@ def original_recipe_docs(doc_type: str, limit: int = 100):
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
             return []
+        price_expr="COALESCE(NULLIF(CAST(x.PVenta AS REAL),0),CAST(r.PVenta AS REAL))" if doc_type=="cuentas-casa" else "CAST(r.PVenta AS REAL)"
         rows=c.execute(f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
-          (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas
+          (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas,
+          COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)),0) AS Cantidad,
+          COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*({price_expr})) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)),0) AS Importe,
+          (SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Productos,
+          (SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS CodigosProducto
           FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
           ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2119,8 +2138,23 @@ def original_recipe_doc_detail(doc_type: str, doc_id: int):
         if not header: raise HTTPException(404,"Documento no encontrado.")
         items=[]
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+detail_table,)).fetchone():
-            items=c.execute(f"""SELECT x.*,r.Codigo,r.Nombre FROM legacy__{detail_table} x
+            codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
+            _detail_cols={r[1] for r in c.execute(f'PRAGMA table_info("legacy__{detail_table}")')}
+            _recipe_cols={r[1] for r in c.execute('PRAGMA table_info("legacy__CartasTecnicas")')}
+            _tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            _fam_expr="f.Familia" if "legacy__Familias" in _tables and "Familia" in _recipe_cols else "NULL AS Familia"
+            _dept_expr="d.Departamento AS DepartamentoNombre" if "legacy__Departamentos" in _tables and "Departamento" in _recipe_cols else "NULL AS DepartamentoNombre"
+            _fam_join="LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)" if "legacy__Familias" in _tables and "Familia" in _recipe_cols else ""
+            _dept_join="LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)" if "legacy__Departamentos" in _tables and "Departamento" in _recipe_cols else ""
+            _recipe_price="CAST(r.PVenta AS REAL)" if "PVenta" in _recipe_cols else "0"
+            price_expr=(f"COALESCE(NULLIF(CAST(x.PVenta AS REAL),0),{_recipe_price})" if "PVenta" in _detail_cols else _recipe_price) if doc_type=="cuentas-casa" else _recipe_price
+            items=c.execute(f"""SELECT x.*,r.Codigo,r.Nombre,{_fam_expr},{_dept_expr},
+              {codes_expr} AS CodigosProducto,
+              CAST(x.Cantidad AS REAL)*({price_expr}) AS Importe
+              FROM legacy__{detail_table} x
               LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+              {_fam_join}
+              {_dept_join}
               WHERE CAST(x.{id_col} AS INTEGER)=?""",(doc_id,)).fetchall()
         return {"header":dict(header),"items":[dict(x) for x in items]}
 
@@ -2158,7 +2192,11 @@ def original_stock_docs(doc_type: str, limit: int = 100):
             return []
         if doc_type=="transferencias":
             sql='''SELECT h.*,o.Departamento AS OrigenNombre,d.Departamento AS DestinoNombre,
-              (SELECT COUNT(*) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS Lineas
+              (SELECT COUNT(*) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS Lineas,
+              COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia),0) AS Cantidad,
+              COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST(x.PCosto AS REAL)) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia),0) AS Importe,
+              (SELECT GROUP_CONCAT(DISTINCT p.Nombre) FROM legacy__Transferencias_Detalle x LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT) WHERE x.IdTransferencia=h.IdTransferencia) AS Productos,
+              (SELECT GROUP_CONCAT(DISTINCT CAST(x.Codigo AS INTEGER)) FROM legacy__Transferencias_Detalle x WHERE x.IdTransferencia=h.IdTransferencia) AS CodigosProducto
               FROM legacy__Transferencias h
               LEFT JOIN legacy__Departamentos o ON CAST(o.IdDpto AS TEXT)=CAST(h.Origen AS TEXT)
               LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
@@ -2167,7 +2205,9 @@ def original_stock_docs(doc_type: str, limit: int = 100):
             sql=f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
               (SELECT COUNT(*) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS Lineas,
               COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}),0) AS Cantidad,
-              COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST(x.PCosto AS REAL)) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}),0) AS Importe
+              COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST(x.PCosto AS REAL)) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}),0) AS Importe,
+              (SELECT GROUP_CONCAT(DISTINCT p.Nombre) FROM legacy__{table}_Detalle x LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT) WHERE x.{id_col}=h.{id_col}) AS Productos,
+              (SELECT GROUP_CONCAT(DISTINCT CAST(x.Codigo AS INTEGER)) FROM legacy__{table}_Detalle x WHERE x.{id_col}=h.{id_col}) AS CodigosProducto
               FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
               ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
               ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?'''
@@ -2182,12 +2222,23 @@ def original_stock_doc_detail(doc_type: str, doc_id: int):
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
             raise HTTPException(404,"Documento no encontrado.")
-        header=c.execute(f"SELECT * FROM legacy__{table} WHERE CAST({id_col} AS INTEGER)=?",(doc_id,)).fetchone()
+        header=c.execute(f"SELECT h.*,d.Departamento AS DepartamentoNombre,o.Departamento AS OrigenNombre FROM legacy__{table} h LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT) LEFT JOIN legacy__Departamentos o ON CAST(o.IdDpto AS TEXT)=CAST(h.Origen AS TEXT) WHERE CAST(h.{id_col} AS INTEGER)=?",(doc_id,)).fetchone() if doc_type=="transferencias" else c.execute(f"SELECT h.*,d.Departamento AS DepartamentoNombre FROM legacy__{table} h LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT) WHERE CAST(h.{id_col} AS INTEGER)=?",(doc_id,)).fetchone()
         if not header: raise HTTPException(404,"Documento no encontrado.")
         items=[]
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table+"_Detalle",)).fetchone():
-            items=c.execute(f"""SELECT x.*,p.Nombre FROM legacy__{table}_Detalle x
+            _tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            _prod_cols={r[1] for r in c.execute('PRAGMA table_info("legacy__Productos")')}
+            _fam="f.Familia" if "legacy__Familias" in _tables and "IdFamilia" in _prod_cols else "NULL AS Familia"
+            _um="u.UM AS Unidad" if "legacy__UM" in _tables and "UM" in _prod_cols else "NULL AS Unidad"
+            _fam_join="LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)" if "legacy__Familias" in _tables and "IdFamilia" in _prod_cols else ""
+            _um_join="LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)" if "legacy__UM" in _tables and "UM" in _prod_cols else ""
+            _detail_cols={r[1] for r in c.execute(f'PRAGMA table_info("legacy__{table}_Detalle")')} if "rebuild"=="rebuild" else {r[1] for r in c.execute(f'PRAGMA table_info("legacy__{detail_table}")')}
+            _cost="x.PCosto" if "PCosto" in _detail_cols else ("p.PCosto" if "PCosto" in _prod_cols else "0")
+            items=c.execute(f"""SELECT x.*,p.Nombre,{_fam},x.Codigo AS CodigosProducto,{_um},
+              CAST(x.Cantidad AS REAL)*CAST({_cost} AS REAL) AS Importe
+              FROM legacy__{table}_Detalle x
               LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+              {_fam_join} {_um_join}
               WHERE CAST(x.{id_col} AS INTEGER)=?""",(doc_id,)).fetchall()
         return {"header":dict(header),"items":[dict(x) for x in items]}
 
@@ -2276,6 +2327,8 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Importe,
           COALESCE((SELECT SUM(CAST(e.Cantidad AS REAL))
             FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Extracciones,
+          (SELECT COUNT(*) FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Lineas,
+          COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Cantidad,
           (SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__Ventas_Detalle x
              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
              WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Productos,
@@ -2288,21 +2341,28 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             item=dict(row)
             if year is not None and str(item.get("Fecha",""))[:4] != str(year): continue
             if month is not None and int(str(item.get("Fecha",""))[5:7] or 0) != month: continue
-            item["Importe"]=round(float(item["Importe"] or 0),2)
-            item["Extracciones"]=round(float(item["Extracciones"] or 0),2)
-            item["TOTAL"]=round(item["Importe"]-item["Extracciones"],2)
+            # Sin redondear por documento: el TOTAL del conjunto debe
+            # coincidir al centavo con dashboard/detallado/período.
+            item["Importe"]=float(item["Importe"] or 0)
+            item["Extracciones"]=float(item["Extracciones"] or 0)
+            item["TOTAL"]=item["Importe"]-item["Extracciones"]
             result.append(item)
         return result
 
 @app.get("/api/original/sales/{sale_id}")
 def original_sale_detail(sale_id: int):
     with db() as c:
-        header=c.execute("SELECT * FROM legacy__Ventas WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
+        header=c.execute("SELECT v.*,d.Departamento AS DepartamentoNombre FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT) WHERE CAST(v.IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
         if not header:
             raise HTTPException(404,"Venta no encontrada.")
-        items=c.execute('''SELECT x.*,r.Codigo,r.Nombre,r.SalarioUnidad,r.SalarioPorciento
+        codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
+        items=c.execute(f'''SELECT x.*,r.Codigo,r.Nombre,f.Familia,d.Departamento AS DepartamentoNombre,
+          {codes_expr} AS CodigosProducto,
+          CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,r.SalarioUnidad,r.SalarioPorciento
           FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r
           ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
+          LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
+          LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
           WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
         extractions=[]
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone():
@@ -2386,12 +2446,14 @@ def original_receipts(limit: int = 100):
 @app.get("/api/original/receipts/{receipt_id}")
 def original_receipt_detail(receipt_id: int):
     with db() as c:
-        header=c.execute("SELECT * FROM legacy__Recepciones WHERE CAST(IdRecepcion AS INTEGER)=?",(receipt_id,)).fetchone()
+        header=c.execute("SELECT r.*,d.Departamento AS DepartamentoNombre FROM legacy__Recepciones r LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT) WHERE CAST(r.IdRecepcion AS INTEGER)=?",(receipt_id,)).fetchone()
         if not header:
             raise HTTPException(404,"Recepción no encontrada.")
-        details=c.execute('''SELECT d.*,p.Nombre,p.UM,u.UM AS Unidad
+        details=c.execute('''SELECT d.*,p.Nombre,f.Familia,d.Codigo AS CodigosProducto,u.UM AS Unidad,
+          CAST(d.Cantidad AS REAL)*CAST(d.PCosto AS REAL) AS Importe
           FROM legacy__Recepciones_Detalle d LEFT JOIN legacy__Productos p
           ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+          LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
           LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
           WHERE CAST(d.IdRecepcion AS INTEGER)=?''',(receipt_id,)).fetchall()
         return {"header":dict(header),"items":[dict(x) for x in details]}
@@ -2455,6 +2517,25 @@ def legacy_tables():
     with db() as c:
         return [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
 
+def _legacy_totals(connection, quoted, columns, where, params):
+    """Totales del conjunto filtrado completo para columnas de cantidad/dinero."""
+    import re as _re
+    fields=[]
+    for col in columns:
+        low=str(col).lower()
+        if low.startswith("id") or low in {"codigo","tc","tceu"} or "porciento" in low:
+            continue
+        if _re.search(r"cantidad|importe|monto|total|pventa|pcosto|salario|existencia|stock|unidades|lineas|documentos|ventas|efectivo|transferencia|devuelt|extracciones|valor|b\d+cup|usdcantidad|mlccantidad", low):
+            fields.append(col)
+    if not fields:
+        return {}
+    expr=", ".join('COALESCE(SUM(CAST("'+str(f).replace('"','""')+'" AS REAL)),0)' for f in fields)
+    try:
+        row=connection.execute(f"SELECT {expr} FROM {quoted}{where}", params).fetchone()
+    except Exception:
+        return {}
+    return {f: round(float(row[i] or 0),6) for i,f in enumerate(fields)}
+
 @app.get("/api/legacy/tables/{table_name}")
 def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int = 100):
     with db() as c:
@@ -2473,12 +2554,13 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
             fragment, params = _like_token_params(cols, q)
             where = " WHERE " + fragment if fragment else ""
         total = c.execute(f"SELECT COUNT(*) FROM {quoted}{where}", params).fetchone()[0]
-        safe_limit = max(1, min(limit, 250))
+        safe_limit = max(1, min(limit, 100000))
         safe_offset = max(0, offset)
         rows = c.execute(f"SELECT * FROM {quoted}{where} LIMIT ? OFFSET ?",
                          params + [safe_limit, safe_offset]).fetchall()
         return {"table": table_name, "columns": cols, "rows": [dict(r) for r in rows],
-                "total": total, "offset": safe_offset, "limit": safe_limit}
+                "total": total, "offset": safe_offset, "limit": safe_limit,
+                "totals": _legacy_totals(c, quoted, cols, where, params)}
 
 
 @app.get("/api/search")
@@ -2571,7 +2653,8 @@ def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int =
             "table": table_name, "columns": columns,
             "rows": [dict(row) for row in rows],
             "total": total, "offset": safe_offset, "limit": safe_limit,
-            "has_more": safe_offset + len(rows) < total
+            "has_more": safe_offset + len(rows) < total,
+            "totals": _legacy_totals(connection, quoted, columns, where, params)
         }
 
 def _mcp_tools():
@@ -2615,6 +2698,9 @@ def _mcp_tools():
                     "month": {"type": "integer", "minimum": 1, "maximum": 12},
                     "department_id": {"type": "integer"},
                     "code": {"type": "integer"},
+                    "q": {"type": "string", "default": ""},
+                    "date_from": {"type": "string"},
+                    "date_to": {"type": "string"},
                     "offset": {"type": "integer", "minimum": 0, "default": 0},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}
                 },
@@ -2684,11 +2770,16 @@ def _mcp_tool_call(name: str, arguments: dict, request: Request | None = None):
         if report_type not in allowed:
             raise ValueError("Tipo de informe no permitido.")
         _require_ai_scope(request, _report_scope(report_type))
-        return _original_report_page(
-            report_type, arguments.get("year"), arguments.get("month"),
-            arguments.get("department_id"), arguments.get("code"),
-            int(arguments.get("offset", 0)), int(arguments.get("limit", 100))
-        )
+        try:
+            return _original_report_page(
+                report_type, arguments.get("year"), arguments.get("month"),
+                arguments.get("department_id"), arguments.get("code"),
+                int(arguments.get("offset", 0)), int(arguments.get("limit", 100)),
+                date_from=arguments.get("date_from"), date_to=arguments.get("date_to"),
+                q=str(arguments.get("q", ""))
+            )
+        except HTTPException as exc:
+            raise ValueError(str(exc.detail)) from exc
     raise ValueError("Herramienta MCP desconocida.")
 
 class BusinessUiUpdateIn(BaseModel):
@@ -2863,9 +2954,23 @@ def _original_report_page(report_type: str, year: int | None = None,
     else:
         result = original_report(report_type, year=year, month=month,
             department_id=department_id, code=code, date_from=date_from,
-            date_to=date_to, limit=100000)
+            date_to=date_to, limit=100000, q=q)
         if not isinstance(result, list):
-            return {"rows": result, "total": 1, "offset": 0, "limit": 1, "has_more": False}
+            rows = result.get("rows") if isinstance(result, dict) else None
+            if not isinstance(rows, list):
+                rows = [result] if result not in (None, {}) else []
+            fields0 = {"ventas-periodo-detallado": ("Cantidad", "Importe"),
+              "top-ventas": ("Cantidad", "Importe", "Ventas"),
+              "ventas-periodo": ("Documentos", "Importe", "Extracciones", "TOTAL"),
+              "compras-periodo": ("Documentos", "Importe", "Unidades"),
+              "salidas-periodo": ("Documentos", "Valor", "Unidades"),
+              "submayor": ("Cantidad",),
+              "existencias": ("stock", "stock_value"),
+              "ipv": ("stock", "stock_value"),
+              "stock-productos": ("stock", "stock_value")}.get(report_type, ())
+            totals0 = {f: round(sum(float(r.get(f) or 0) for r in rows if isinstance(r, dict)), 6) for f in fields0}
+            return {"rows": rows, "total": len(rows), "offset": 0, "limit": max(len(rows),1),
+                    "has_more": False, "totals": totals0}
     if report_type == "stock-productos" and isinstance(result, list):
         # Stock de productos es por producto (186), no por departamento
         # (374 como Existencias/IPV): la IA debe ver lo mismo que el usuario.
@@ -2884,7 +2989,10 @@ def _original_report_page(report_type: str, year: int | None = None,
         for item in grouped.values():
             item["department"] = " · ".join(item.pop("_departments"))
         result = [row for row in grouped.values() if row.get("active", True)]
-    result = _filter_report_rows(result, q)
+    if report_type == "existencias" and isinstance(result, list):
+        result = [row for row in result if row.get("active", True)]
+    if report_type not in {"ventas-periodo", "compras-periodo", "salidas-periodo"}:
+        result = _filter_report_rows(result, q)
     if report_type == "top-ventas":
         result = result[:20]
     total = len(result)
@@ -2893,7 +3001,7 @@ def _original_report_page(report_type: str, year: int | None = None,
     # dinero y cantidad al final de Ventas detallado/Existencias/IPV/Stock.
     totals = {}
     fields = {"ventas-periodo-detallado": ("Cantidad", "Importe"),
-              "top-ventas": ("Cantidad", "Importe"),
+              "top-ventas": ("Cantidad", "Importe", "Ventas"),
               "ventas-periodo": ("Documentos", "Importe", "Extracciones", "TOTAL"),
               "compras-periodo": ("Documentos", "Importe", "Unidades"),
               "salidas-periodo": ("Documentos", "Valor", "Unidades"),
@@ -2902,7 +3010,7 @@ def _original_report_page(report_type: str, year: int | None = None,
               "ipv": ("stock", "stock_value"),
               "stock-productos": ("stock", "stock_value")}.get(report_type, ())
     for field in fields:
-        totals[field] = round(sum(float(row.get(field) or 0) for row in result), 4)
+        totals[field] = round(sum(float(row.get(field) or 0) for row in result), 6)
     return {"rows": page, "total": total, "offset": safe_offset,
         "limit": safe_limit, "has_more": safe_offset + len(page) < total,
         "totals": totals}

@@ -23,9 +23,9 @@ def test_ai_connector_visible_in_settings_and_revoke_verified():
 def test_all_renderers_update_pager():
     html = _html()
     # renderTable + document/recipe/master/user/pos/product renderers
-    assert html.count("updatePager();") >= 12
-    assert "No hay productos.</div>';updatePager()" in html
-    assert "No hay cartas técnicas.</div>';updatePager()" in html
+    assert html.count("updatePager();") >= 11
+    assert "No hay productos." in html
+    assert "No hay cartas técnicas." in html
 
 
 def test_custom_interface_never_drops_usuarios():

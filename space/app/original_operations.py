@@ -115,7 +115,7 @@ def list_recipes(c, department_id: int | None = None) -> list[dict]:
     if not exists(c,"CartasTecnicas"):
         return []
     sql='''SELECT r.IdCartaTecnica,r.Codigo,r.Departamento,d.Departamento AS DepartamentoNombre,
-      r.Familia,f.Familia AS FamiliaNombre,r.Nombre,r.PVenta,r.SalarioUnidad,r.SalarioPorciento,
+      r.Familia,f.Familia AS FamiliaNombre,r.Nombre,r.PVenta,r.Printer,r.SalarioUnidad,r.SalarioPorciento,
       r.Cocina,r.Activa
       FROM legacy__CartasTecnicas r
       LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
@@ -535,19 +535,30 @@ def return_pos_sale(c, sale_id: int, *, doc_date: str, total_cash: float,
                   (qty,sale_id,code))
 
 def list_pos_sales(c, limit: int=200) -> list[dict]:
-    rows=c.execute('''SELECT p.*,
+    detail_cols={r[1] for r in c.execute('PRAGMA table_info("legacy__POS_Detalle")')} if exists(c,"POS_Detalle") else set()
+    has_code="Codigo" in detail_cols
+    productos_expr="(SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__POS_Detalle d LEFT JOIN legacy__CartasTecnicas r ON CAST(r.Codigo AS TEXT)=CAST(d.Codigo AS TEXT) WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER))" if has_code and exists(c,"CartasTecnicas") else "NULL"
+    codigos_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(d.Codigo AS TEXT)) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER))" if has_code else "NULL"
+    rows=c.execute(f'''SELECT p.*,
       COALESCE((SELECT SUM(CAST(d.PVenta AS REAL)*CAST(d.Cantidad AS REAL)) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS Importe,
       COALESCE((SELECT SUM(CAST(r.TotalEfectivo AS REAL)) FROM legacy__POS_Devolucion r WHERE CAST(r.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS EfectivoDevuelto,
       COALESCE((SELECT SUM(CAST(r.TotalTransferencia AS REAL)) FROM legacy__POS_Devolucion r WHERE CAST(r.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS TransferenciaDevuelta,
-      (SELECT COUNT(*) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)) AS Lineas
+      (SELECT COUNT(*) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)) AS Lineas,
+      COALESCE((SELECT SUM(CAST(d.Cantidad AS REAL)) FROM legacy__POS_Detalle d WHERE CAST(d.IdVenta AS INTEGER)=CAST(p.IdVenta AS INTEGER)),0) AS Cantidad,
+      {productos_expr} AS Productos,
+      {codigos_expr} AS CodigosProducto
       FROM legacy__POS p ORDER BY CAST(p.IdVenta AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
     return [dict(x) for x in rows]
 
 def pos_sale_detail(c, sale_id: int) -> dict | None:
     header=c.execute("SELECT * FROM legacy__POS WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
     if not header: return None
-    items=c.execute('''SELECT d.*,r.Nombre FROM legacy__POS_Detalle d
-      LEFT JOIN legacy__CartasTecnicas r ON r.Codigo=d.Codigo
+    items=c.execute('''SELECT d.*,r.Nombre,f.Familia,dep.Departamento AS DepartamentoNombre,
+      d.Codigo AS CodigosProducto,CAST(d.PVenta AS REAL)*CAST(d.Cantidad AS REAL) AS Importe
+      FROM legacy__POS_Detalle d
+      LEFT JOIN legacy__CartasTecnicas r ON CAST(r.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+      LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
+      LEFT JOIN legacy__Departamentos dep ON CAST(dep.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)
       WHERE CAST(d.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
     returns=c.execute("SELECT * FROM legacy__POS_Devolucion WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
     return {"header":dict(header),"items":[dict(x) for x in items],"returns":[dict(x) for x in returns]}

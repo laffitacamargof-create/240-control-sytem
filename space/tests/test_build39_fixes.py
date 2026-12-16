@@ -53,4 +53,4 @@ def test_top_and_chart_all_dimensions():
         expected = {'2026-08-23','2026-08-24','2026-09-01'} if group=='family' else {'2026-08-23','2026-09-01'}
         assert {r['Periodo'] for r in rows} == expected, (group, rows)
     rows = sales_quantity_timeseries(c, group_by='product', recipe_ids=[10], date_from='2026-09-01')
-    assert len(rows) == 1 and rows[0]['Serie'] == 'ACEITE OLIVA'
+    assert len(rows) == 1 and rows[0]['Serie'] == '438703 · ACEITE OLIVA'

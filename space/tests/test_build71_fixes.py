@@ -10,8 +10,8 @@ def test_total_dinero_redondea_a_centavos():
 
 def test_detalle_formatea_dinero_como_texto():
     # TotalEfectivo llega como texto "1358000.0000": debe salir formateado.
-    assert "efectivo|transferencia|devuelt|consignacion|pagado|usd|cup" in HTML
-    assert "(moneyCol&&/^-?\\d+(\\.\\d+)?$/.test(String(v).trim()))" in HTML
+    assert "efectivo|transferencia|devuelt|consignacion|pagado|entregado|^tc$|tasa|usd|cup" in HTML
+    assert "moneyCol||/cantidad|existencia" in HTML
 
 def test_placeholder_arqueo_por_venta():
     assert "'arqueo-cup':'Buscar por venta (número)…'" in HTML
