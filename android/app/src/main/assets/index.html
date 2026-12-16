@@ -665,7 +665,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <h3>Nomencladores</h3><p>Catálogos base del negocio: Departamentos, Red de cajas, Familias, Productos, Unidades de medida, Cartas técnicas, Razones de gastos y Usuarios. Solo se consultan. En las listas de productos aparece toda la información disponible en la base: <strong>código, familia y departamento</strong> —en Productos y en Stock de productos la columna Departamento muestra la existencia en cada departamento, y en Existencias e IPV cada fila es un departamento—; el Submayor también identifica código, producto, familia y departamento en cada movimiento.</p>
     <h3>Movimientos</h3><p>Recepciones, Elaboraciones, Transferencias, Ventas, Cuentas casa, Salidas, Mermas, Ajustes, Otros gastos, Mermas de cartas técnicas y Punto de venta. Cada uno muestra sus documentos y, cuando aplica, su detalle por producto. Los documentos no inventariados se muestran con «Inventariada: No» y no entran en los reportes por período; por eso un módulo puede mostrar un documento más que su reporte.</p>
     <h3>Ventas y sus gráficas</h3><p>Las gráficas están <strong>dentro de Ventas</strong>, no en una pestaña aparte, y no se muestran todo de golpe. Para verlas: 1) en «Ver ventas por» elige <strong>Producto</strong>, <strong>Familia</strong> o <strong>Departamento</strong>; 2) busca y marca los elementos que quieres comparar (máximo 12 para que se vea bien); 3) si quieres, pon fechas Desde y Hasta; 4) pulsa <strong>Mostrar gráfica</strong>. Verás la cantidad vendida en unidades por día, con las fechas del eje en formato día/mes/año, y la lista de mayor a menor venta del período. En el móvil, desliza la tabla hacia los lados para ver todas las columnas sin que se aplasten; la primera columna queda fija para no perder de vista el registro. Con <strong>Limpiar selección</strong> quitas el filtro. Un elemento marcado sin ventas en el período se muestra como serie en cero, no desaparece.</p>
-    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica; si un mismo número es código de un producto y de otra carta, manda el producto y no se mezclan, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. En <strong>Ventas, Recepciones, Salidas, Compras/Ventas/Salidas por período, Ventas detallado, Top ventas, Submayor, Existencias, IPV, Stock, Productos, Cartas técnicas, Punto de venta, Otros gastos, Elaboraciones, Cuentas casa, Ajustes, Mermas, Mermas de cartas técnicas, Transferencias, Arqueo y el detalle de cada documento</strong> aparece la fila <strong>TOTAL</strong> con las cantidades, costos, precios e importes del conjunto filtrado completo, no solo de la página visible; queda fija al pie de la tabla en web y móvil, y si un filtro no da resultados se muestra TOTAL 0,00. Los nombres y cifras completos se ven deslizando la tabla a los lados. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos. En <strong>Ventas por período</strong>, la columna <strong>Importe − extracciones</strong> resta las extracciones de caja del importe; las extracciones son del documento completo, así que al filtrar por código quedan en cero y no se mezclan con el importe del producto.</p>
+    <h3>Reportes</h3><p>Existencias, IPV, Compras por período, Ventas por período, Ventas por período detallado, Salidas por período, Stock de productos, Top ventas (las 20 mayores por importe) y Submayor. En cada reporte puedes combinar departamento, código y fechas Desde/Hasta y pulsa <strong>Aplicar filtros</strong>; el código puede ser el del producto o el de su carta técnica; si un mismo número es código de un producto y de otra carta, manda el producto y no se mezclan, y el buscador superior también filtra por producto dentro del reporte antes de quedarse con las 20 mayores. Los filtros no se arrastran de un reporte a otro y <strong>Limpiar</strong> vuelve a mostrar todo. En <strong>Ventas</strong> y <strong>Recepciones</strong> el buscador encuentra documentos por nombre o código de producto de sus líneas. En <strong>Ventas, Recepciones, Salidas, Compras/Ventas/Salidas por período, Ventas detallado, Top ventas, Submayor, Existencias, IPV, Stock, Productos, Cartas técnicas, Punto de venta, Otros gastos, Elaboraciones, Cuentas casa, Ajustes, Mermas, Mermas de cartas técnicas, Transferencias, Arqueo y el detalle de cada documento</strong> aparece la fila <strong>TOTAL</strong> con las cantidades, costos, precios e importes del conjunto filtrado completo, no solo de la página visible; queda fija al pie de la tabla en web y móvil y suma todos los datos del filtro, también los de las páginas siguientes, no solo los de la página visible; si un filtro no da resultados se muestra TOTAL 0,00. Los nombres y cifras completos se ven deslizando la tabla a los lados. El <strong>Submayor</strong> necesita código de producto (no el de la carta técnica) y departamento a la vez. Existencias y Stock son una foto del inventario actual, por eso las fechas no los cambian; el IPV incluye también los productos inactivos. En <strong>Ventas por período</strong>, la columna <strong>Importe − extracciones</strong> resta las extracciones de caja del importe; las extracciones son del documento completo, así que al filtrar por código quedan en cero y no se mezclan con el importe del producto.</p>
     <h3>Caja</h3><p>En <strong>Arqueo CUP</strong> consultas el arqueo de caja por denominaciones: cada fila calcula su <strong>Total CUP</strong> (denominación por cantidad), el <strong>USD en CUP</strong> (cantidad USD por tasa de cambio) y el <strong>Total general CUP</strong>, con la fila TOTAL al final, incluidos el total de billetes y monedas por denominación y la cantidad USD.</p>
     <h3>Tasas de cambio</h3><p>En <strong>Ajustes → Tasas de cambio</strong> estableces la tasa entre el peso cubano (CUP), el dólar (USD), el euro (EUR) y el CUC (y la MLC si la usas). Si eliges <strong>Automática · elTOQUE</strong>, el servidor revisa la página de elTOQUE todos los días a las <strong>6:00 a. m. hora de Cuba</strong> y tu tasa USD y EUR se actualiza sola con la de elTOQUE; si un día elTOQUE no responde, se conserva el último valor válido. El CUC ya no lo cotiza elTOQUE, así que su tasa la estableces a mano en ambos modos. Si eliges <strong>Manual</strong>, valen las tasas que escribas. Pulsa <strong>Guardar tasas</strong> para aplicarlas al negocio abierto; se ven igual en la web y en la aplicación móvil, que se actualiza sola sin reinstalar. En la misma sección puedes convertir cantidades entre CUP, USD, EUR, CUC y MLC con la tasa vigente.</p>
     <h3>Ajustes, administrador y sincronizador</h3><p>En <strong>Ajustes</strong> cambias el tema de la interfaz. Cada negocio puede tener su <strong>interfaz personalizada</strong> —colores propios y funciones del negocio como listados y avisos definidos en su configuración—; si el negocio no tiene una, usa la de su cadena y, en último caso, la estándar. La interfaz personalizada se aplica igual en la web y en la aplicación móvil, que la descarga del servidor sin reinstalar, y no cambia la lógica ni los datos del servidor. En <strong>la administración de cuentas, cadenas y negocios</strong> puedes cambiar el nombre de tu cadena, el nombre del negocio abierto y la contraseña de la cadena (te pide la contraseña actual; las demás sesiones se cierran). Ahí también abres el <strong>panel de control</strong> —también entrando en la pantalla de acceso con la cuenta <strong>panel de control</strong>— donde se ven todas las cadenas y sus negocios, se editan nombres, se restablecen contraseñas olvidadas, se borran cadenas o negocios completos y se consulta cuánto espacio ocupa cada cadena y cuánto queda disponible en Supabase y en Hugging Face. Ahí también está el <strong>sincronizador de escritorio</strong> para generar o revocar el token del sincronizador de Windows —al revocarlo pulsa <strong>Revocar token</strong> y después <strong>Confirmar revocación</strong>; verás el mensaje de confirmación y el token desaparecerá de la pantalla—; la aplicación móvil es la ventana de la plataforma: busca conexión y se actualiza sola cuando el servidor publica un cambio —al abrirla, al volver a ella y periódicamente—, descargándolo y aplicándolo sin que haya que reinstalarla; la interfaz no muestra datos técnicos del servidor ni de la base; si estás escribiendo, la actualización se guarda y se aplica al volver a la app, sin interrumpirte. El sincronizador también se actualiza solo, y la móvil avisa con una notificación y un mini informe cuando se actualiza la información del negocio, con avisos de stock mínimo y productos agotados. En Ajustes también está el <strong>Conector de IA · Servicios externos MCP</strong>: crea una clave para que un asistente de IA consulte tu negocio con permisos solo de lectura; la IA ve lo mismo que tú —panel, tablas, los nueve reportes, la gráfica de Ventas, el mini informe general y las tasas de cambio— y no puede escribir ni sobreescribir. La clave puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong> hasta que la revoques. Para quitarle el acceso pulsa <strong>Revocar</strong> y después <strong>Confirmar revocación</strong> en la misma fila; el mensaje de resultado aparece junto a la lista de conexiones y desde ese momento deja de funcionar, la conexión desaparece del menú de conexiones y el token deja de mostrarse en pantalla. Guarda cada clave como una contraseña y no la compartas en chats.</p>
@@ -950,6 +950,22 @@ async function deleteProduct(code){
  try{await api('original/products/'+code,{method:'DELETE'});$('moduleInfo').textContent='Producto eliminado.';loadTable()}
  catch(e){$('moduleInfo').textContent='No se pudo eliminar: '+e.message}
 }
+
+async function fetchAllPages(makeUrl,first){
+ // Trae todas las paginas (tambien las siguientes) para que el TOTAL
+ // sume todos los datos filtrados, no solo los de la pagina visible.
+ const rows=[...(first.rows||[])];const total=Number(first.total??rows.length);
+ let guard=0;
+ while(rows.length<total&&guard++<10000){
+  const next=await api(makeUrl(rows.length,1000));
+  const batch=next.rows||[];if(!batch.length)break;
+  rows.push(...batch);
+ }
+ return rows;
+}
+function sumFields(rows,fields){
+ const out={};for(const f of fields)out[f]=rows.reduce((a,r)=>a+(Number(r[f])||0),0);return out;
+}
 async function loadTable(){
  if(!currentModule)return;
  if(currentTable==='__help'){const q=normalizeSearchText(($('searchBox').value||'').trim());const area=$('tableArea');if(!area.querySelector('h2'))area.innerHTML=helpHtml();area.querySelectorAll('h3,p').forEach(el=>{el.style.display=(!q||normalizeSearchText(el.textContent).includes(q))?'':'none'});$('moduleCount').textContent=q?'Guía filtrada por «'+q+'»':'';return}
@@ -1015,13 +1031,14 @@ async function loadTable(){
       $('tableArea').innerHTML='<div class="empty">El submayor es por producto y departamento: escribe el código y el departamento en los filtros y pulsa «Aplicar filtros».</div>';
       return;
     }
-    let url='original/reports/'+type+'/page?offset='+offset+'&limit='+pageSize;
-    if(reportFilters.code)url+='&code='+encodeURIComponent(reportFilters.code);
-    if(reportFilters.department_id)url+='&department_id='+encodeURIComponent(reportFilters.department_id);
-    if(reportFilters.date_from)url+='&date_from='+encodeURIComponent(reportFilters.date_from);
-    if(reportFilters.date_to)url+='&date_to='+encodeURIComponent(reportFilters.date_to);
-    if(q)url+='&q='+encodeURIComponent(q);
-    const result=await api(url); if(seq!==loadSeq)return;
+    let params='';
+    if(reportFilters.code)params+='&code='+encodeURIComponent(reportFilters.code);
+    if(reportFilters.department_id)params+='&department_id='+encodeURIComponent(reportFilters.department_id);
+    if(reportFilters.date_from)params+='&date_from='+encodeURIComponent(reportFilters.date_from);
+    if(reportFilters.date_to)params+='&date_to='+encodeURIComponent(reportFilters.date_to);
+    if(q)params+='&q='+encodeURIComponent(q);
+    const reportUrl=(off,lim)=>'original/reports/'+type+'/page?offset='+off+'&limit='+lim+params;
+    const result=await api(reportUrl(offset,pageSize)); if(seq!==loadSeq)return;
     const rows=result.rows||[];
     const mapped=rows.map(r=>{
       const x={...r};
@@ -1031,7 +1048,19 @@ async function loadTable(){
     });
     const REPORT_TOTALS={'compras-periodo':['Documentos','Importe','Unidades'],'ventas-periodo':['Documentos','Importe','Extracciones','TOTAL'],'salidas-periodo':['Documentos','Valor','Unidades'],'submayor':['Cantidad','Saldo'],'top-ventas':['Cantidad','Importe','Ventas'],'ventas-periodo-detallado':['Cantidad','Importe']};
     const REPORT_COLUMNS={'compras-periodo':['Periodo','Departamento','Documentos','Importe','Unidades'],'ventas-periodo':['Periodo','Departamento','Documentos','Importe','Extracciones','TOTAL'],'salidas-periodo':['Periodo','Departamento','Documentos','Valor','Unidades'],'submayor':['Código','Producto','Familia','Departamento','Fecha','Documento','Tipo','Cantidad','Costo unitario','Saldo'],'top-ventas':['Nombre','Familia','Codigo','CodigosProducto','Departamento','Cantidad','Importe','Ventas','PrecioMaximo','PrecioPromedio'],'ventas-periodo-detallado':['Fecha','Departamento','Familia','Codigo','CodigosProducto','Nombre','Cantidad','Precio','Importe'],'ipv':['Producto','Código','Familia','Departamento','Unidad','Existencia','Stock mínimo','Costo unitario','Valor','Activo'],'existencias':['Producto','Código','Familia','Departamento','Unidad','Existencia','Stock mínimo','Costo unitario','Valor','Activo'],'stock-productos':['Producto','Código','Familia','Departamento','Unidad','Existencia','Stock mínimo','Costo unitario','Valor','Activo']};
-    const rt=result.totals||{};const totals=['ipv','existencias','stock-productos'].includes(type)?{Existencia:rt.stock??0,Valor:rt.stock_value??0}:Object.fromEntries((REPORT_TOTALS[type]||[]).map(f=>[f,rt[f]??0]));
+    const rt=result.totals||{};
+    const needFields=['ipv','existencias','stock-productos'].includes(type)?['stock','stock_value']:(REPORT_TOTALS[type]||[]);
+    if(needFields.length&&needFields.some(f=>rt[f]===undefined||rt[f]===null)){
+      // El servidor no mando los totales: se suman TODAS las paginas del
+      // conjunto filtrado (tambien las siguientes), no solo la visible.
+      const allRows=await fetchAllPages(reportUrl,{rows:offset===0?rows:[],total:result.total??rows.length});
+      if(seq!==loadSeq)return;
+      if(type==='submayor'){
+        rt.Cantidad=allRows.filter(r=>r.Tipo!=='Saldo inicial').reduce((a,r)=>a+(Number(r.Cantidad)||0),0);
+        rt.Saldo=allRows.length?(Number(allRows[allRows.length-1].Saldo)||0):0;
+      }else Object.assign(rt,sumFields(allRows,needFields));
+    }
+    const totals=['ipv','existencias','stock-productos'].includes(type)?{Existencia:rt.stock??0,Valor:rt.stock_value??0}:Object.fromEntries((REPORT_TOTALS[type]||[]).map(f=>[f,rt[f]??0]));
     const cols=Object.keys(mapped[0]||{});if(!cols.length)cols.push(...(REPORT_COLUMNS[type]||['Información']));
     renderTable(cols,mapped,result.total??mapped.length,totals);return;
   }
@@ -1070,7 +1099,9 @@ async function loadTable(){
     renderDocumentTable(type,rows,cols,{Lineas:rows.reduce((a,r)=>a+(Number(r.Lineas)||0),0),Cantidad:rows.reduce((a,r)=>a+(Number(r.Cantidad)||0),0),Importe:rows.reduce((a,r)=>a+(Number(r.Importe)||0),0)});return;
   }
   if(currentModule.id==='arqueo-cup'){
-    const d=await api('legacy/tables/Ventas_BilletesMonedas?q='+encodeURIComponent($('searchBox').value||'')+'&offset=0&limit=100000'); if(seq!==loadSeq)return;
+    const arqueoUrl=(off,lim)=>'legacy/tables/Ventas_BilletesMonedas?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+off+'&limit='+lim;
+    const d=await api(arqueoUrl(0,100000)); if(seq!==loadSeq)return;
+    if((d.total??0)>(d.rows||[]).length){d.rows=await fetchAllPages(arqueoUrl,d);if(seq!==loadSeq)return}
     const denominations=[[5000,'B5000CUP'],[2000,'B2000CUP'],[1000,'B1000CUP'],[500,'B500CUP'],[200,'B200CUP'],[100,'B100CUP'],[50,'B50CUP'],[20,'B20CUP'],[10,'B10CUP'],[5,'B5CUP'],[3,'B3CUP'],[1,'B1CUP']];
     const rows=(d.rows||[]).map(r=>{const totalCup=denominations.reduce((sum,[value,field])=>sum+value*(Number(r[field])||0),0);const usdEnCup=(Number(r.USDCantidad)||0)*(Number(r.TC)||0);return {...r,TotalCUP:totalCup,USDEnCUP:usdEnCup,TotalGeneralCUP:totalCup+usdEnCup}});
     const totals={TotalCUP:rows.reduce((a,r)=>a+r.TotalCUP,0),USDEnCUP:rows.reduce((a,r)=>a+r.USDEnCUP,0),TotalGeneralCUP:rows.reduce((a,r)=>a+r.TotalGeneralCUP,0),USDCantidad:rows.reduce((a,r)=>a+(Number(r.USDCantidad)||0),0)};
@@ -1079,8 +1110,18 @@ async function loadTable(){
     renderTable([...(d.columns&&d.columns.length?d.columns:['IdVenta',...denominations.map(x=>x[1]),'USDCantidad','TC']),'TotalCUP','USDEnCUP','TotalGeneralCUP'],rows.slice(offset,offset+pageSize),d.total??rows.length,totals);return;
   }
   currentTable=$('tableSelect').value||currentTable;if(!currentTable)return;
-  const d=await api('legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+offset+'&limit='+pageSize); if(seq!==loadSeq)return;
-  renderTable(d.columns,d.rows,d.total,d.totals||null);
+  const legacyUrl=(off,lim)=>'legacy/tables/'+encodeURIComponent(currentTable)+'?q='+encodeURIComponent($('searchBox').value||'')+'&offset='+off+'&limit='+lim;
+  const d=await api(legacyUrl(offset,pageSize)); if(seq!==loadSeq)return;
+  let legacyTotals=d.totals&&Object.keys(d.totals).length?d.totals:null;
+  if(!legacyTotals){
+    const fields=(d.columns||[]).filter(c=>{const low=String(c).toLowerCase();return !low.startsWith('id')&&!['codigo','tc','tceu'].includes(low)&&!low.includes('porciento')&&/cantidad|importe|monto|total|pventa|pcosto|salario|existencia|stock|unidades|lineas|documentos|ventas|efectivo|transferencia|devuelt|extracciones|valor|b\d+cup|usdcantidad|mlccantidad/.test(low)});
+    if(fields.length){
+      const allRows=await fetchAllPages(legacyUrl,{rows:offset===0?d.rows:[],total:d.total??d.rows.length});
+      if(seq!==loadSeq)return;
+      legacyTotals=sumFields(allRows,fields);
+    }
+  }
+  renderTable(d.columns,d.rows,d.total,legacyTotals);
  }catch(e){if(seq!==loadSeq)return;
   if(e.network)scheduleRetry(()=>loadTable());
   const hasVisibleData=$('tableArea').querySelector('table');

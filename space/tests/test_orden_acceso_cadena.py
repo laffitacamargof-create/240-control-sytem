@@ -27,4 +27,4 @@ def test_orden_acceder_selector_negocio_y_volver_sin_contrasena():
 
 def test_sin_cache_auth_y_cache_shell_actualizada():
     assert "!p.startsWith('auth/')" in HTML
-    assert "offline-v52" in SW
+    assert "offline-v53" in SW
