@@ -33,12 +33,13 @@ def test_kpi_importe_ancho_completo_y_tactil():
 
 def test_ayuda_y_cache_actualizadas():
     assert "<h3>En el teléfono</h3>" in HTML
-    assert "v39" in SW
+    assert "v41" in SW
 
 
 def test_ninguna_funcion_se_quita():
-    for texto in ("Volver a tu cadena", "Cerrar sesión", "Aplicaciones",
-                  "Ajustes", "Punto de venta", "Mostrar gráfica"):
+    for texto in ("Volver a tu cadena", "Cerrar sesión", "Movimientos",
+                  "Reportes", "Existencias", "Ajustes", "Punto de venta",
+                  "Mostrar gráfica"):
         assert texto in HTML
     assert "Descargar PDF" not in HTML
 

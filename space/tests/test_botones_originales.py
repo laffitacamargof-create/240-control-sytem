@@ -38,4 +38,4 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v40" in SW
+    assert "v41" in SW

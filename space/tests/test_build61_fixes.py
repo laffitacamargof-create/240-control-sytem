@@ -55,7 +55,7 @@ def test_selected_family_and_product_without_sales_are_zero_series():
     rows = sales_quantity_timeseries(_db(), group_by='family', family_ids=['1', '2'])
     assert {row['Serie']: row['Cantidad'] for row in rows} == {'MERCADO': 15, 'ASEO': 0}
     rows = sales_quantity_timeseries(_db(), group_by='product', recipe_ids=[100, 999])
-    assert {row['Serie']: row['Cantidad'] for row in rows} == {'AGUA': 10, '999': 0}
+    assert {row['Serie']: row['Cantidad'] for row in rows} == {'1 · AGUA': 10, '999': 0}
 
 
 def test_arqueo_token_labels_and_help_contracts():

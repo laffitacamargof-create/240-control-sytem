@@ -149,9 +149,11 @@ def list_original_products(c) -> list[dict[str, Any]]:
     aliases = _product_aliases(c)
     stock = calculate_stock(c)
     stock_by_code = {}
+    value_by_code = {}
     departments_by_code = {}
     for item in stock:
         stock_by_code[item["code"]] = stock_by_code.get(item["code"],0.0)+item["stock"]
+        value_by_code[item["code"]] = value_by_code.get(item["code"],0.0)+item.get("stock_value",0.0)
         departments_by_code.setdefault(item["code"], []).append(
             {"department": item["department"], "stock": round(item["stock"],4)})
     rows = []
@@ -165,7 +167,7 @@ def list_original_products(c) -> list[dict[str, Any]]:
         item.update({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
                      "family_id":r["IdFamilia"],"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
                      "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
-                     "stock_total":round(stock_by_code.get(code,0.0),4),
+                     "stock_total":round(stock_by_code.get(code,0.0),6),"stock_value":round(value_by_code.get(code,0.0),2),"sale_price": next((_num(r[k]) for k in ("PVenta","PrecioVenta","Precio") if k in r.keys() and r[k] not in (None,"")), None),
                      "department_stock":departments_by_code.get(code, []),
                      "departments":" · ".join(
                          f"{d['department']}: {d['stock']:g}"

@@ -60,8 +60,8 @@ def test_sales_quantity_series_by_family_and_department():
     department_rows = sales_quantity_timeseries(connection, group_by="department")
     department_values = {(row["Periodo"], row["Serie"]): row["Cantidad"] for row in department_rows}
     assert department_values[("2026-01-05", "Bebidas")] == 3
-    assert department_values[("2026-02-05", "Bebidas")] == 2
-    assert department_values[("2026-02-05", "Panaderia")] == 4
+    # El departamento es el del documento de venta, no el de la carta.
+    assert department_values[("2026-02-05", "Panaderia")] == 6
 
 
 def test_sales_quantity_series_respects_date_filter():
@@ -110,7 +110,7 @@ def test_sales_quantity_series_includes_all_selected_products_beyond_eight():
     rows = sales_quantity_timeseries(connection, group_by="product", limit=100000)
     product_ids = {row["SerieId"] for row in rows}
     assert len(product_ids) == 13
-    assert all(str(200 + index) in product_ids for index in range(10))
+    assert all(200 + index in product_ids for index in range(10))
 
 
 
@@ -145,12 +145,12 @@ def test_sales_quantity_series_filters_multiple_departments_families_and_product
     departments = sales_quantity_timeseries(
         connection, group_by="department", department_ids=[1, 2]
     )
-    assert {row["SerieId"] for row in departments} == {"1", "2"}
+    assert {row["SerieId"] for row in departments} == {1, 2}
 
     families = sales_quantity_timeseries(
         connection, group_by="family", family_ids=["5", "6"]
     )
-    assert {row["SerieId"] for row in families} == {"5", "6"}
+    assert {row["SerieId"] for row in families} == {5, 6}
 
     products = sales_quantity_timeseries(
         connection, group_by="product", codes=[1001, 1002]

@@ -38,7 +38,7 @@ def test_automatic_retry_backoff_and_online_recovery():
 
 def test_no_session_or_screen_loss_on_network_failure():
     # Network error with a session must not bounce to the login veil.
-    assert "if(e.network&&authToken){$('loginVeil').style.display='none'" in HTML
+    assert "if(e.network&&authToken&&accessGranted&&businessSelected){$('loginVeil').style.display='none'" in HTML
     # Visible table is kept instead of being wiped by an error box.
     assert "hasVisibleData" in HTML
     assert "se mantiene la última actualización visible" in HTML
@@ -48,7 +48,7 @@ def test_no_session_or_screen_loss_on_network_failure():
 
 
 def test_service_worker_shell_survives_hanging_network():
-    assert "240-control-system-shell-offline-v36" in SW
+    assert "240-control-system-shell-offline-v41" in SW
     assert "setTimeout(() => controller.abort(), 5000)" in SW
     assert "return caches.match(BASE)" in SW
     # Business API responses are still never cached by the service worker.

@@ -16,10 +16,10 @@ def test_detail_modal_wide_not_truncated():
 
 def test_totals_recepciones_and_top():
     assert "AS Cantidad" in MAIN and "AS Importe" in MAIN
-    assert '"top-ventas": ("Cantidad", "Importe")' in MAIN
+    assert '"top-ventas": ("Cantidad", "Importe", "Ventas")' in MAIN
     assert "'Cantidad','Importe','Inventariada'" in HTML
-    assert "['ventas-periodo-detallado','top-ventas']" in HTML
-    assert "Recepciones</strong>, <strong>Top ventas" in HTML  # Ayuda
+    assert "REPORT_TOTALS" in HTML
+    assert "Top ventas, Submayor" in HTML  # Ayuda
 
 def test_receipt_totals_math():
     c = sqlite3.connect(":memory:")
