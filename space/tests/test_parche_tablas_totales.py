@@ -59,12 +59,14 @@ def test_frontend_totales_todas_las_tablas_y_vacio():
                  "tfoot td{position:sticky;bottom:0", "#salesChartPanel{max-height:42dvh",
                  "Valor existencia", "totals[field]", "d.totals||null"):
         assert text in INDEX, text
-    assert "offline-v41" in SW
+    assert "offline-v42" in SW
     assert "^tc$" in INDEX  # TC con 2 decimales, no 665.0000
     assert "queda fija al pie de la tabla" in INDEX
     for boton in ("Movimientos", "Reportes", "Existencias", "Punto de venta", "Actualizar"):
         assert boton in INDEX, boton
     assert ">Aplicaciones<" not in INDEX
+    assert "openGroup('Reportes',event)" in INDEX
+    assert "event.stopPropagation()" in INDEX
 
 
 def test_productos_valor_existencia_y_departamento():
