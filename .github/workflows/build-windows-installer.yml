@@ -23,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión a publicar, por ejemplo 0.1.1"
+        description: "Versión a publicar, por ejemplo 0.3.3"
         required: true
-        default: "0.1.1"
+        default: "0.3.3"
         type: string
 
 concurrency:
@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          architecture: "x64"
       - name: Install build dependencies
         run: python -m pip install --upgrade pyinstaller requests pywin32 pytest
       - name: Test single-writer coordination
@@ -50,7 +51,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($file in @("desktop_sync/install.ps1", "desktop_sync/update.ps1", "desktop_sync/run-sync.ps1", "desktop_sync/reconfigure.ps1")) {
+          foreach ($file in @("desktop_sync/install.ps1", "desktop_sync/update.ps1", "desktop_sync/run-sync.ps1", "desktop_sync/reconfigure.ps1", "desktop_sync/build-installer.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
@@ -64,18 +65,33 @@ jobs:
         run: pyinstaller --noconfirm --clean --onefile --windowed --icon app.ico --name ControlSystem240Onboarding --hidden-import win32crypt --hidden-import pywintypes --paths desktop_sync desktop_sync/onboarding.py
       - name: Validate Python sources
         run: python -m py_compile space/app/main.py desktop_sync/onboarding.py desktop_sync/manager.py desktop_sync/sync_client.py
+      - name: Verify payload executables are x64
+        shell: pwsh
+        run: |
+          foreach ($exe in @("dist/ControlSystem240.exe", "dist/ControlSystem240Manager.exe", "dist/ControlSystem240Onboarding.exe")) {
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+            $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
+            if ($machine -ne 0x8664) { throw "$exe no es x64" }
+          }
       - name: Write installer version
         shell: pwsh
         run: |
-          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } elseif ("${{ github.event.head_commit.message }}".Contains("[release-desktop]")) { "0.1.2" } else { "0.1.0" }
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".Replace("desktop-v", "") } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.version }}" } elseif ("${{ github.event.head_commit.message }}".Contains("[release-desktop]")) { "0.3.3" } else { "0.3.3" }
           Set-Content -Path dist/version.txt -Value $version -NoNewline
-      - name: Install Inno Setup
-        run: choco install innosetup --yes --no-progress
-      - name: Build Setup.exe
+      # Instalador nativo x64 (desktop_sync/installer.c). Inno Setup se
+      # retiro: su cargador es siempre de 32 bits y no corre en Wine 64
+      # sin WoW64 ni en entornos sin soporte de 32 bits.
+      - name: Build Setup.exe (native x64)
+        shell: pwsh
+        run: ./desktop_sync/build-installer.ps1
+      - name: Build portable x64 zip
         shell: pwsh
         run: |
-          $env:CS240_APP_VERSION = (Get-Content dist/version.txt -Raw).Trim()
-          iscc desktop_sync/ControlSystem240.iss
+          $portable = "dist/portable"
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          Copy-Item dist/ControlSystem240.exe, dist/ControlSystem240Manager.exe, dist/ControlSystem240Onboarding.exe, dist/version.txt $portable
+          Copy-Item desktop_sync/install.ps1, desktop_sync/update.ps1, desktop_sync/run-sync.ps1, desktop_sync/reconfigure.ps1, desktop_sync/README.md $portable
+          Compress-Archive -Path "$portable/*" -DestinationPath "dist/setup/ControlSystem240-Portable-x64.zip" -Force
       - name: Smoke-test installed executable and uninstaller
         shell: pwsh
         run: |
@@ -110,13 +126,18 @@ jobs:
           if (-not (Test-Path $exe)) { throw "The installer did not install ControlSystem240.exe" }
           $manager = Join-Path $root "ControlSystem240Manager.exe"
           if (-not (Test-Path $manager)) { throw "The installer did not install ControlSystem240Manager.exe" }
+          $setupBytes = [System.IO.File]::ReadAllBytes($setup)
+          $setupMachine = [BitConverter]::ToUInt16($setupBytes, [BitConverter]::ToInt32($setupBytes, 0x3C) + 4)
+          if ($setupMachine -ne 0x8664) { throw "Setup.exe no es x64" }
+          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\240 Control System\Administrador de escritorio.lnk"
+          if (-not (Test-Path $shortcut)) { throw "Start menu shortcut missing after installation" }
           $installedVersion = (& $exe --version).Trim()
           $expectedVersion = (Get-Content (Join-Path $root "version.txt") -Raw).Trim()
           if ($installedVersion -ne $expectedVersion) { throw "Installed version mismatch: $installedVersion != $expectedVersion" }
           if (-not (Test-Path (Join-Path $root "update.ps1"))) { throw "Updater script missing after installation" }
           # Updater is syntax-checked above; do not call the live update service from an installer smoke test.
           $uninstaller = Join-Path $root "unins000.exe"
-          if (-not (Test-Path $uninstaller)) { throw "Inno Setup uninstaller missing" }
+          if (-not (Test-Path $uninstaller)) { throw "Uninstaller missing" }
           Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
           if (Test-Path $exe) { throw "Uninstall smoke test left the application executable behind" }
       - name: Generate installer checksum
@@ -128,6 +149,7 @@ jobs:
           name: ControlSystem240-Windows-Installer
           path: |
             dist/setup/ControlSystem240-Setup.exe
+            dist/setup/ControlSystem240-Portable-x64.zip
             dist/setup/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -135,10 +157,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-desktop]')
         uses: softprops/action-gh-release@v2
         with:
-          name: 240 Control System ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.2') }}
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.1.2') }}
+          name: 240 Control System ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.3.3') }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || format('desktop-v{0}', inputs.version || '0.3.3') }}
           target_commitish: ${{ github.sha }}
           overwrite_files: true
           files: |
             dist/setup/ControlSystem240-Setup.exe
+            dist/setup/ControlSystem240-Portable-x64.zip
             dist/setup/SHA256SUMS.txt
