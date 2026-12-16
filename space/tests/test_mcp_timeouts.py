@@ -34,7 +34,8 @@ def test_mcp_ia_valida_una_sola_vez_sin_rpc_de_sesion(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
     ensure = getattr(main, "_ensure_business_db_loaded", None)
     if ensure is not None:
-        monkeypatch.setattr(main, "_ensure_business_db_loaded", lambda business_id: None)
+        monkeypatch.setattr(main, "_ensure_business_db_loaded", lambda business_id: True)
+    monkeypatch.setattr(main, "ensure_business_database_loaded", lambda business_id, session_token=None: True, raising=False)
     with TestClient(main.app) as client:
         response = client.post(
             "/mcp", headers={"Authorization": "Bearer token-ia-prueba"},
@@ -72,4 +73,4 @@ def test_totales_mcp_periodos_y_submayor(monkeypatch):
         "Documentos": 14.0, "Importe": 100.0, "Extracciones": 30.0, "TOTAL": 70.0}
     assert main._original_report_page("compras-periodo")["totals"]["Importe"] == 200.0
     assert main._original_report_page("salidas-periodo")["totals"]["Valor"] == 40.0
-    assert main._original_report_page("submayor")["totals"] == {"Cantidad": 7.0}
+    assert main._original_report_page("submayor")["totals"] == {"Cantidad": 7.0, "Saldo": 7.0}

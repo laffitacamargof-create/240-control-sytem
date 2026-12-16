@@ -52,7 +52,18 @@ object BusinessNotifications {
 
     fun clearAuth(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(KEY_AUTH).apply()
+            .edit().clear().apply()
+    }
+
+    /** Al cambiar de negocio, la foto anterior no debe disparar avisos. */
+    fun resetBusinessState(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_FINGERPRINT)
+            .remove(KEY_ALERT_STATE)
+            .remove(KEY_REPORT_FINGERPRINT)
+            .remove(KEY_REPORT_STOCK_STATE)
+            .apply()
     }
 
     fun schedule(context: Context, force: Boolean = false) {
@@ -291,8 +302,9 @@ object BusinessNotifications {
             PackageManager.PERMISSION_GRANTED
         ) return
         createChannels(context)
+        val uniqueId = id * 100000 + (System.currentTimeMillis() % 100000L).toInt()
         val open = PendingIntent.getActivity(
-            context, id,
+            context, uniqueId,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -310,7 +322,7 @@ object BusinessNotifications {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        context.getSystemService(NotificationManager::class.java).notify(id, notification)
+        context.getSystemService(NotificationManager::class.java).notify(uniqueId, notification)
     }
 }
 

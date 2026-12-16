@@ -13,7 +13,7 @@ import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, list_original_products
-from .original_reports import sales_period, purchases_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger, general_report
+from .original_reports import sales_period, purchases_period, outputs_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger, general_report
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
@@ -1579,10 +1579,21 @@ def dashboard():
     with db() as c:
         original = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Productos'").fetchone()
         if original:
-            products = list_original_products(c)
-            sales_count = c.execute("SELECT COUNT(*) FROM legacy__Ventas").fetchone()[0]
-            sales_total = c.execute("SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0) FROM legacy__Ventas_Detalle").fetchone()[0]
-            stock_units = sum(x["stock"] for x in calculate_stock(c))
+            try:
+                products = list_original_products(c)
+            except Exception:
+                products = []
+            tables = {row[0] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            sales_count = c.execute("SELECT COUNT(*) FROM legacy__Ventas").fetchone()[0] if "legacy__Ventas" in tables else 0
+            sales_total = 0
+            if "legacy__Ventas_Detalle" in tables:
+                detail_cols = {row[1] for row in c.execute('PRAGMA table_info("legacy__Ventas_Detalle")')}
+                if {"PVenta", "Cantidad"}.issubset(detail_cols):
+                    sales_total = c.execute("SELECT COALESCE(SUM(CAST(PVenta AS REAL)*CAST(Cantidad AS REAL)),0) FROM legacy__Ventas_Detalle").fetchone()[0]
+            try:
+                stock_units = sum(x["stock"] for x in calculate_stock(c))
+            except Exception:
+                stock_units = 0
             return {"products":sum(1 for p in products if p["active"]), "sales_count":sales_count,
                     "sales_total":round(float(sales_total or 0),2), "stock_units":round(stock_units,3),
                     "source":"data.CAB"}
@@ -1877,47 +1888,7 @@ def original_report(report_type: str, year: int | None = None, month: int | None
                 date_to=date_to, limit=limit
             )
         if report_type == "salidas-periodo":
-            where = ["lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí')"]
-            params = []
-            if department_id is not None:
-                where.append("CAST(h.Departamento AS INTEGER)=?")
-                params.append(department_id)
-            if code is not None:
-                where.append("CAST(x.Codigo AS INTEGER)=?")
-                params.append(code)
-            query=str(q or "").strip()
-            if query.isdigit() and code is None:
-                where.append("CAST(x.Codigo AS INTEGER)=?"); params.append(int(query))
-            elif query:
-                for token in query.lower().split():
-                    where.append("(lower(COALESCE(p.Nombre,'')) LIKE ? OR CAST(x.Codigo AS TEXT)=?)")
-                    params += [f"%{token}%", token]
-            rows = c.execute('''SELECT h.Fecha AS FechaRaw,d.Departamento AS Departamento,
-              COUNT(DISTINCT h.IdSalida) AS Documentos,
-              SUM(CAST(x.PCosto AS REAL)*CAST(x.Cantidad AS REAL)) AS Valor,
-              SUM(CAST(x.Cantidad AS REAL)) AS Unidades
-              FROM legacy__Salidas h LEFT JOIN legacy__Departamentos d
-              ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
-              LEFT JOIN legacy__Salidas_Detalle x ON CAST(x.IdSalida AS INTEGER)=CAST(h.IdSalida AS INTEGER)
-              LEFT JOIN legacy__Productos p ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
-              WHERE ''' + " AND ".join(where) + '''
-              GROUP BY h.Fecha,d.Departamento ORDER BY h.Fecha DESC''', params).fetchall()
-            from .original_reports import _normalize_legacy_date, _date_in_range
-            grouped = {}
-            for row in rows:
-                iso = _normalize_legacy_date(row["FechaRaw"])
-                if not iso or not _date_in_range(iso, date_from, date_to):
-                    continue
-                if year is not None and iso[:4] != str(year):
-                    continue
-                if month is not None and int(iso[5:7]) != int(month):
-                    continue
-                key = (iso[:7], row["Departamento"])
-                item = grouped.setdefault(key, {"Periodo": iso[:7], "Departamento": row["Departamento"], "Documentos": 0, "Valor": 0.0, "Unidades": 0.0})
-                item["Documentos"] += int(row["Documentos"] or 0)
-                item["Valor"] += float(row["Valor"] or 0)
-                item["Unidades"] += float(row["Unidades"] or 0)
-            return sorted(grouped.values(), key=lambda x: (x["Periodo"], str(x["Departamento"] or "")), reverse=True)
+            return outputs_period(c, year, month, department_id, code, date_from, date_to, q=q)
     raise HTTPException(404, "Informe no encontrado.")
 
 
@@ -2657,6 +2628,60 @@ def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int =
             "totals": _legacy_totals(connection, quoted, columns, where, params)
         }
 
+
+def _ai_token_inactive(row) -> bool:
+    if not isinstance(row, dict):
+        return False
+    if row.get("revoked") or row.get("revoked_at") or row.get("status") in {"revoked", "expired"}:
+        return True
+    expires = row.get("expires_at")
+    if not expires:
+        return False
+    try:
+        parsed = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        return False
+
+def _mcp_exchange_rates(request: Request | None = None):
+    """Tasas que ve el usuario: elTOQUE diario y configuración del negocio."""
+    result = {"eltoque": get_exchange_rates(), "business_settings": None}
+    token = getattr(request.state, "supabase_token", None) if request is not None else None
+    # Con sesión de usuario se puede leer la configuración del negocio;
+    # con token IA la RPC de sesión no aplica y se devuelve solo elTOQUE.
+    if token and not (request is not None and hasattr(request.state, "ai_access")):
+        try:
+            context = supabase_rpc("cs240_get_context_settings", {}, token)
+            if isinstance(context, dict) and not context.get("error"):
+                result["business_settings"] = {
+                    "currency_mode": context.get("currency_mode"),
+                    "exchange_rates": context.get("exchange_rates"),
+                }
+        except Exception:
+            pass
+    return result
+
+def _mcp_sales_series(arguments: dict):
+    with db() as connection:
+        return sales_quantity_timeseries(
+            connection,
+            group_by=str(arguments.get("group_by") or "product"),
+            date_from=arguments.get("date_from"), date_to=arguments.get("date_to"),
+            department_id=arguments.get("department_id"), code=arguments.get("code"),
+            family_id=arguments.get("family_id"),
+            department_ids=arguments.get("department_ids") or [],
+            family_ids=arguments.get("family_ids") or [],
+            codes=arguments.get("codes") or [],
+            recipe_ids=arguments.get("recipe_ids") or [],
+            limit=int(arguments.get("limit", 100000)),
+        )
+
+def _mcp_general_report(arguments: dict):
+    with db() as connection:
+        return general_report(connection, arguments.get("date"))
+
 def _mcp_tools():
     return [
         {
@@ -2706,6 +2731,39 @@ def _mcp_tools():
                 },
                 "required": ["report_type"], "additionalProperties": False
             }
+        },
+        {
+            "name": "get_exchange_rates",
+            "description": "Obtiene las tasas de cambio CUP/USD/EUR/MLC de elTOQUE revisadas a diario a las 06:00 de Cuba y, con sesión de usuario, el modo y tasas manuales del negocio. Solo lectura.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}
+        },
+        {
+            "name": "get_sales_quantity_series",
+            "description": "Serie diaria de cantidad vendida por producto, familia o departamento, igual que la gráfica dentro de Ventas. Solo lectura.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "group_by": {"type": "string", "enum": ["product", "family", "department"], "default": "product"},
+                    "date_from": {"type": "string"}, "date_to": {"type": "string"},
+                    "department_id": {"type": "integer"}, "code": {"type": "integer"},
+                    "family_id": {"type": "string"},
+                    "department_ids": {"type": "array", "items": {"type": "integer"}},
+                    "family_ids": {"type": "array", "items": {"type": "string"}},
+                    "codes": {"type": "array", "items": {"type": "integer"}},
+                    "recipe_ids": {"type": "array", "items": {"type": "integer"}},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 100000, "default": 100000}
+                },
+                "additionalProperties": False
+            }
+        },
+        {
+            "name": "get_general_report",
+            "description": "Mini informe general del negocio calculado en servidor: ventas, compras, salidas, movimientos, existencias, stock mínimo y agotados. Solo lectura.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"date": {"type": "string"}},
+                "additionalProperties": False
+            }
         }
     ]
 
@@ -2723,14 +2781,25 @@ def _require_ai_scope(request: Request | None, scope: str):
         raise ValueError("La autorización de esta IA no incluye el permiso " + scope + ".")
 
 def _table_scope(table_name: str) -> str:
+    # Mapa explícito: por subcadena, Transferencias y CuentasCasa caían en
+    # finanzas aunque son operaciones de inventario/negocio.
+    exact = {
+        "transferencias": "read:operations", "transferencias_detalle": "read:operations",
+        "cuentascasa": "read:operations", "cuentascasa_detalle": "read:operations",
+        "cuentascasa_detalle_codigos": "read:operations",
+        "ventas_billetesmonedas": "read:finance", "ventas_extracciones": "read:finance",
+        "otrosgastos": "read:finance", "razonesgastos": "read:finance",
+    }
     name = table_name.lower()
-    if any(term in name for term in ("producto", "existencia", "stock", "familia", "um", "departamento", "carta")):
+    if name in exact:
+        return exact[name]
+    if any(term in name for term in ("producto", "existencia", "stock", "familia", "departamento", "carta")) or name == "um":
         return "read:inventory"
     if any(term in name for term in ("venta", "pos", "devolucion", "caja")):
         return "read:sales"
     if any(term in name for term in ("compra", "recepcion", "proveedor")):
         return "read:purchases"
-    if any(term in name for term in ("gasto", "ingreso", "pago", "efectivo", "transferencia", "cuenta")):
+    if any(term in name for term in ("gasto", "ingreso", "pago", "efectivo")):
         return "read:finance"
     return "read:operations"
 
@@ -2780,6 +2849,16 @@ def _mcp_tool_call(name: str, arguments: dict, request: Request | None = None):
             )
         except HTTPException as exc:
             raise ValueError(str(exc.detail)) from exc
+    if name == "get_exchange_rates":
+        _require_ai_scope(request, "read:finance")
+        return _mcp_exchange_rates(request)
+    if name == "get_sales_quantity_series":
+        _require_ai_scope(request, "read:sales")
+        return _mcp_sales_series(arguments)
+    if name == "get_general_report":
+        for scope in ("read:dashboard", "read:inventory", "read:sales", "read:purchases", "read:operations"):
+            _require_ai_scope(request, scope)
+        return _mcp_general_report(arguments)
     raise ValueError("Herramienta MCP desconocida.")
 
 class BusinessUiUpdateIn(BaseModel):
@@ -2872,9 +2951,7 @@ def admin_list_ai_tokens(request: Request):
         if isinstance(rows, list):
             result[key] = [
                 row for row in rows
-                if not (isinstance(row, dict) and (
-                    row.get("revoked") or row.get("revoked_at")
-                    or row.get("status") == "revoked"))
+                if not _ai_token_inactive(row)
             ]
     return result
 
@@ -2969,6 +3046,11 @@ def _original_report_page(report_type: str, year: int | None = None,
               "ipv": ("stock", "stock_value"),
               "stock-productos": ("stock", "stock_value")}.get(report_type, ())
             totals0 = {f: round(sum(float(r.get(f) or 0) for r in rows if isinstance(r, dict)), 6) for f in fields0}
+            if report_type == "submayor":
+                totals0 = {
+                    "Cantidad": round(sum(float(r.get("Cantidad") or 0) for r in rows if isinstance(r, dict) and r.get("Tipo") != "Saldo inicial"), 6),
+                    "Saldo": round(float(rows[-1].get("Saldo") or 0), 6) if rows and isinstance(rows[-1], dict) else 0.0,
+                }
             return {"rows": rows, "total": len(rows), "offset": 0, "limit": max(len(rows),1),
                     "has_more": False, "totals": totals0}
     if report_type == "stock-productos" and isinstance(result, list):
@@ -3011,6 +3093,13 @@ def _original_report_page(report_type: str, year: int | None = None,
               "stock-productos": ("stock", "stock_value")}.get(report_type, ())
     for field in fields:
         totals[field] = round(sum(float(row.get(field) or 0) for row in result), 6)
+    if report_type == "submayor":
+        # TOTAL Cantidad = suma de movimientos del período (sin contar el
+        # saldo inicial dos veces); Saldo = saldo final del submayor.
+        totals = {
+            "Cantidad": round(sum(float(row.get("Cantidad") or 0) for row in result if row.get("Tipo") != "Saldo inicial"), 6),
+            "Saldo": round(float(result[-1].get("Saldo") or 0), 6) if result else 0.0,
+        }
     return {"rows": page, "total": total, "offset": safe_offset,
         "limit": safe_limit, "has_more": safe_offset + len(page) < total,
         "totals": totals}
@@ -3171,7 +3260,13 @@ async def mcp_endpoint(request: Request):
                             "username": ai_access["label"], "admin": False,
                             "selected_business_id": validated.get("business_id")
                         }
+                        _REQUEST_DB_PATH.set(
+                            DATA_DIR / "businesses" / str(validated.get("business_id")) / "controlsystem240.sqlite3"
+                        )
                         await asyncio.to_thread(_ensure_business_db_loaded, str(validated.get("business_id")))
+                        _REQUEST_DB_PATH.set(
+                            DATA_DIR / "businesses" / str(validated.get("business_id")) / "controlsystem240.sqlite3"
+                        )
                 # A revoked/expired/unknown AI token must never fall through
                 # to an unscoped tool call against the default database.
                 if (os.getenv("CS240_AUTH_REQUIRED", "1") == "1"

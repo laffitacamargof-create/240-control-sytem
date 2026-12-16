@@ -43,12 +43,12 @@ def test_no_session_or_screen_loss_on_network_failure():
     assert "hasVisibleData" in HTML
     assert "se mantiene la última actualización visible" in HTML
     # Cached data is dropped on logout and on 401.
-    assert "clearDataCache();localStorage.removeItem('cs240_access_token')" in HTML
+    assert "clearDataCache();currentBusinessCacheKey='';localStorage.removeItem('cs240_access_token')" in HTML
     assert "if(r.status===401)clearDataCache()" in HTML
 
 
 def test_service_worker_shell_survives_hanging_network():
-    assert "240-control-system-shell-offline-v49" in SW
+    assert "240-control-system-shell-offline-v51" in SW
     assert "setTimeout(() => controller.abort(), 5000)" in SW
     assert "return caches.match(BASE)" in SW
     # Business API responses are still never cached by the service worker.

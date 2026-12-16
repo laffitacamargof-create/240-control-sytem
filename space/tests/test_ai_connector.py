@@ -112,6 +112,7 @@ def test_mcp_gateway_uses_forwarded_ai_bearer_instead_of_space_token(monkeypatch
         raise AssertionError(name)
 
     monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(main, "ensure_business_database_loaded", lambda business_id, session_token=None: True, raising=False)
     ai_token = "240ai_gateway_test"
     with TestClient(main.app) as client:
         response = client.post(

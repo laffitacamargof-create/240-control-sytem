@@ -65,6 +65,7 @@ def test_mcp_ai_token_is_business_scoped_and_requires_tool_scope(monkeypatch, tm
         }
 
     monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
+    monkeypatch.setattr(main, "ensure_business_database_loaded", lambda business_id, session_token=None: True, raising=False)
     with TestClient(main.app) as client:
         response = client.post(
             "/mcp",

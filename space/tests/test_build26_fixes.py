@@ -51,7 +51,7 @@ def test_product_search_exact_code_and_document_products():
 
 def test_refresh_clears_search_and_status_wording():
     html = _html()
-    assert "function refreshCurrent(){$('searchBox').value='';offset=0;" in html
+    assert "function refreshCurrent(){if(currentModule){loadTable();" in html
     assert "base de datos restablecida" not in html
     assert "base de datos cargada" in html
 

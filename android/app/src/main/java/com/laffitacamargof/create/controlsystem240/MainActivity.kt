@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val io = Executors.newCachedThreadPool()
     private var currentInterfaceHash: String = ""
+    private var currentInterfaceBuild: Int = 0
     private var lastUpdateCheckMs: Long = 0L
     private var pendingInterfaceUpdate: Boolean = false
     private val updateHandler = Handler(Looper.getMainLooper())
@@ -216,9 +217,26 @@ class MainActivity : Activity() {
 
     private fun currentInterface(): String {
         // La interfaz más nueva manda: la descargada del servidor o la que
-        // trae el APK recién instalado, la que tenga el Build mayor.
+        // trae el APK recién instalado, la que tenga el Build mayor. La
+        // empaquetada no lleva número Build: si el APK se actualizó, se
+        // descarta la guardada para no retroceder a una interfaz vieja y
+        // la comprobación del servidor descarga enseguida la última.
         val bundled = bundledInterface()
         val saved = interfaceFile()
+        try {
+            val prefs = getSharedPreferences("cs240_app", Context.MODE_PRIVATE)
+            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageManager.getPackageInfo(packageName, 0).longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+            }
+            if (versionCode > prefs.getLong("interface_version_code", 0L)) {
+                saved.delete()
+                prefs.edit().putLong("interface_version_code", versionCode).apply()
+            }
+        } catch (_: Exception) {
+        }
         if (saved.exists() && saved.length() in 1..MAX_INTERFACE_BYTES.toLong()) {
             val text = saved.readText(Charsets.UTF_8)
             if (looksLikeInterface(text) && buildNumber(text) >= buildNumber(bundled)) {
@@ -239,6 +257,7 @@ class MainActivity : Activity() {
     private fun loadInterface() {
         val html = currentInterface()
         currentInterfaceHash = sha256(html)
+        currentInterfaceBuild = buildNumber(html)
         webView.loadDataWithBaseURL(APP_ORIGIN, injectBridge(html), "text/html", "UTF-8", null)
     }
 
@@ -264,6 +283,8 @@ class MainActivity : Activity() {
                 val html = String(bytes, Charsets.UTF_8)
                 if (!looksLikeInterface(html)) return@execute
                 if (sha256(html) == currentInterfaceHash) return@execute
+                val downloadedBuild = buildNumber(html)
+                if (downloadedBuild in 1 until currentInterfaceBuild) return@execute
                 val tmp = File(filesDir, "interface.html.tmp")
                 tmp.writeText(html, Charsets.UTF_8)
                 if (!tmp.renameTo(interfaceFile())) {
@@ -383,6 +404,9 @@ class MainActivity : Activity() {
                     val respHeaders = JSONObject()
                     conn.headerFields.forEach { (k, v) ->
                         if (k != null && v.isNotEmpty()) respHeaders.put(k, v.joinToString(","))
+                    }
+                    if (apiPath == "/api/auth/select-business" && status == 200) {
+                        BusinessNotifications.resetBusinessState(this@MainActivity)
                     }
                     if (apiPath == "/api/auth/logout" || status == 401) {
                         BusinessNotifications.clearAuth(this@MainActivity)

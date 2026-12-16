@@ -157,13 +157,14 @@ def list_original_products(c) -> list[dict[str, Any]]:
         departments_by_code.setdefault(item["code"], []).append(
             {"department": item["department"], "stock": round(item["stock"],4)})
     rows = []
-    for r in c.execute('''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,p.IdFamilia,
-      f.Familia,u.UM AS Unidad FROM legacy__Productos p
+    for r in c.execute('''SELECT p.*,f.Familia,u.UM AS Unidad
+      FROM legacy__Productos p
       LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
       LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
       ORDER BY CAST(p.Codigo AS INTEGER)'''):
         code=int(_num(r["Codigo"]))
-        rows.append({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
+        item=dict(r)  # retain every field present in the original Access Productos table
+        item.update({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
                      "family_id":r["IdFamilia"],"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
                      "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
                      "stock_total":round(stock_by_code.get(code,0.0),6),"stock_value":round(value_by_code.get(code,0.0),2),"sale_price": next((_num(r[k]) for k in ("PVenta","PrecioVenta","Precio") if k in r.keys() and r[k] not in (None,"")), None),
@@ -172,4 +173,5 @@ def list_original_products(c) -> list[dict[str, Any]]:
                          f"{d['department']}: {d['stock']:g}"
                          for d in departments_by_code.get(code, [])),
                      "aliases":aliases.get(code, "")})
+        rows.append(item)
     return rows

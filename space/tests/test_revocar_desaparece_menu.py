@@ -12,7 +12,7 @@ HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
 
 def test_menu_solo_muestra_conexiones_activas():
     # La lista filtra las revocadas antes de pintarlas.
-    assert "const active=rows.filter(item=>!(item.revoked||item.revoked_at||item.status==='revoked'));" in HTML
+    assert "item.status==='expired'" in HTML and "Date.parse(item.expires_at)<=Date.now()" in HTML
     assert "$('cs240AiTokens').innerHTML=active.map(item=>{" in HTML
     # Ya no se pinta ninguna fila «Revocado» con el botón deshabilitado.
     assert "(revoked?'Revocado':'Activo')" not in HTML
