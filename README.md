@@ -1,51 +1,59 @@
 # 240 Control System
 
-Plataforma empresarial multinegocio para consultar y sincronizar información del sistema de ventas OptimaVentas, preservando la aplicación heredada.
+**Plataforma de gestión comercial multinegocio, de solo consulta, construida sobre la lógica empresarial original de OptimaVentas.**
 
-## Componentes
-- Interfaz web para navegador: `space/static/`
-- Backend FastAPI: `space/app/`
-- Acceso desde Android mediante el navegador; no se distribuye APK ni instalador móvil.
-- Aplicación Windows de consulta web: `desktop_web/`
-- Cliente Windows de sincronización local: `desktop_sync/`
-- Migraciones y seguridad de datos: `supabase/migrations/`
-- Código heredado y recursos disponibles: `legacy/OptimaVentas/`
-- Manual y arquitectura: `docs/`
+240 Control System permite a las cadenas de negocios consultar desde la web y el teléfono la información que su programa local de ventas ya produce, sin tocarla: las aplicaciones leen, nunca editan los datos del negocio. Un sincronizador de escritorio detecta los cambios en la base de datos local y los publica automáticamente; la web, la app Android y el conector de IA muestran siempre la última actualización.
 
-## Acceso web principal
+- **Aplicación web:** https://laffitacamargof-create.github.io/240-control-sytem/
+- **Página corporativa:** https://laffitacamargof-create.github.io/240-control-sytem/corporativa.html
 
-Abre la interfaz original directamente desde el navegador del teléfono o de la computadora:
+## Qué hace
 
-https://huggingface.co/spaces/francilaffita1027/controlsystem240
+- **Consulta completa del negocio:** nomencladores, movimientos, reportes y caja, con las mismas tablas, columnas y totales que la base de datos original. Los totales suman siempre todo el conjunto filtrado, también las filas de páginas aún no mostradas.
+- **Gráficas dentro de Ventas**, filtrables por producto, familia y departamento; el usuario elige qué comparar antes de dibujar.
+- **Búsqueda por productos** en todos los módulos, con familia, departamento y código visibles en las listas.
+- **Tasas de cambio** USD/EUR/MLC frente a CUP con actualización automática diaria o modo manual por negocio; el CUC se mantiene manual.
+- **Conector de IA de solo consulta** (servicios externos MCP): una IA autorizada ve exactamente lo mismo que el usuario, con periodos de 7/30/60/90 días o permanente revocable. Al revocar, la conexión desaparece del menú y la clave deja de funcionar.
+- **Persistencia ante caídas de conexión:** si la red se cae, la última actualización queda visible, la sesión no se pierde y el sistema reintenta solo hasta recuperarse.
+- **Autoactualización:** la interfaz comprueba novedades cada 30 segundos; la app Android descarga la última interfaz del servidor sin reinstalar.
+- **Notificaciones al teléfono** con un mini reporte de lo sucedido en el negocio: ventas, movimientos, stock mínimo y productos agotados.
 
-No necesitas instalar APK ni descargar aplicaciones. La interfaz se abre directamente en el navegador; no hay botón de instalación ni redirección a GitHub Pages. El backend y la base de datos permanecen en los servicios protegidos.
+## Arquitectura en una idea: un árbol
 
-El espacio privado del backend está aquí: https://huggingface.co/spaces/francilaffita1027/controlsystem240
+El sistema se organiza como un árbol:
 
-## Documentación
-- [Arquitectura técnica](docs/ARCHITECTURE.md)
-- [Manual de usuario y operación](docs/USER-MANUAL.md)
+- **Tronco:** la lógica empresarial común y la interfaz estándar.
+- **Ramas:** las cadenas, cada una con su nombre, su contraseña y un identificador generado automáticamente.
+- **Ramificaciones:** los negocios de cada cadena, cada uno con su identificador, su propia base de datos y, si la tiene, su interfaz personalizada; si no la tiene, usa la de su cadena.
 
-## Desarrollo
-La rama de integración activa es `rebuild/sistema-ventas-web-api`. Los flujos de GitHub Actions se encuentran en `.github/workflows/`. Consulta cada workflow y sus artefactos antes de distribuir una compilación.
+El orden de acceso es estricto: primero «Acceder al sistema» con la contraseña de la cadena, después «Seleccione el negocio» y solo al escogerlo se abre ese negocio. Nada del negocio se muestra antes.
 
-## Seguridad
-No añadas contraseñas, tokens, claves API, licencias, bases de datos empresariales ni archivos `.env` al repositorio. Mantén el Hugging Face Space que aloja datos empresariales como privado. La contraseña administrativa y la licencia general se deben provisionar como secretos del servidor y nunca escribirse en código público.
+El detalle conceptual está en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y las prácticas de ingeniería en [docs/ENGINEERING.md](docs/ENGINEERING.md).
 
-## Estado del proyecto
-Este repositorio contiene una reconstrucción y una capa de integración para el sistema original. La documentación diferencia componentes presentes de resultados verificados; no se declara paridad total ni estado de producción sin pruebas de aceptación y despliegues satisfactorios.
+## Componentes públicos de este repositorio
 
-## Secretos necesarios para activar funciones protegidas
+| Componente | Qué es |
+|---|---|
+| Interfaz web y corporativa | La ventana de consulta en el navegador; la misma interfaz se empaqueta en Android. |
+| `android/` | App móvil de solo consulta: interfaz dentro de la app, lógica y datos en el servidor, autoactualización sin reinstalar y persistencia sin conexión. |
+| `desktop_sync/` | Sincronizador de Windows (64 bits): alta por pantallas separadas —licencia general, crear el negocio, escoger o crear la cadena— y sincronización automática de la base local. |
+| `legacy/OptimaVentas/` | Código fuente original del ejecutable de Windows y la lógica empresarial de ingeniería inversa que sirve de base y referencia. |
+| `docs/` | Arquitectura, ingeniería, seguridad y manual de uso. |
 
-En **GitHub → Settings → Secrets and variables → Actions** crea estos secretos del repositorio:
+La implementación del servidor, su lógica interna y los datos de los negocios **no forman parte de la superficie pública** de este proyecto: aquí se documentan las aplicaciones, la arquitectura conceptual y la evidencia del trabajo. Ver [docs/SECURITY.md](docs/SECURITY.md).
 
-- `ELTOQUE_API_TOKEN`: token privado emitido por elTOQUE para habilitar la tasa automática.
-- `CS240_GENERAL_LICENSE`: licencia general privada del sincronizador Windows.
+## Principios de diseño
 
-El workflow de despliegue copia esos valores directamente a los secretos del Hugging Face Space sin imprimirlos. Cuando detecta la licencia, activa también `CS240_REQUIRE_GENERAL_LICENSE=1`. No introduzcas estos valores en archivos, commits, issues ni mensajes públicos.
+1. **Solo consulta.** Ninguna aplicación crea, edita ni borra registros del negocio. La única escritura es la sincronización automática desde la computadora local del negocio y la administración de cuentas (nombre y contraseña de cadena y negocio).
+2. **La base original manda.** Todo lo que se muestra se contrasta contra la base de datos Microsoft Access del programa original: tablas, filas, columnas y celdas. Si la interfaz y la base difieren, el error es de la interfaz.
+3. **Lógica general, no apaño de demo.** El sistema funciona para cualquier base de datos y cualquier negocio que se conecte, no solo para los datos de ejemplo.
+4. **Automático de principio a fin.** Alta de cadenas y negocios, sincronización, actualizaciones y tasas funcionan sin pasos manuales ni migraciones por cada negocio nuevo.
+5. **Pensado para conexiones inestables.** Última actualización visible sin conexión, reintentos automáticos y actualizaciones que no gastan megas en reinstalar.
 
-## Alcance real del Windows Desktop Manager
+## Calidad y verificación
 
-El paquete Windows incluye una interfaz de administración y un agente de sincronización complementario. El agente espera a que OptimaVentas cierre y sube una copia estable de data.CAB; no modifica ni reemplaza el archivo Access y todavía no realiza sincronización bidireccional de escrituras web hacia Jet/ACE. Puede abrir una instalación existente de OptimaVentas. No debe confundirse con una migración completa del ERP.
+Cada ciclo de revisión prueba el sistema de extremo a extremo: primero como IA por el conector de servicios externos y después como usuario en web PC, web móvil y app Android, en todos los negocios de prueba, contrastando tablas y totales contra la base original. Cada error encontrado se aísla, se corrige, se publica y la revisión total vuelve a empezar desde el principio. El método está descrito en [docs/ENGINEERING.md](docs/ENGINEERING.md).
 
-El código C# recuperado está en legacy/OptimaVentas/source. El paquete original tenía vacíos RedCajas.cs y TasaCambio.cs; además faltan los ensamblados comerciales DevExpress 11.1. Se reconstruyó el punto de entrada mínimo, pero la compilación completa y la equivalencia funcional todavía requieren recuperar esas piezas y probar con una copia de data.CAB.
+## Autor
+
+Proyecto diseñado y construido por **Franci Lafita Camargo** (Universidad de La Habana), a partir de la ingeniería inversa del sistema de ventas original y de su lógica empresarial.
