@@ -43,7 +43,7 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v47" in SW
+    assert "v48" in SW
 
 
 def test_sin_boton_actualizar_y_autoactualizacion_45_segundos():
@@ -73,3 +73,13 @@ def test_movimientos_reportes_solo_abajo_sin_repetidos():
     assert HTML.count('<summary class="tool">Reportes</summary>') == 1
     assert HTML.count('data-group="Movimientos"') == 1
     assert HTML.count('data-group="Reportes"') == 1
+
+
+def test_ayuda_arriba_junto_cerrar_sesion_sin_repetirse_abajo():
+    header = re.search(r'<header class="titlebar">(.*?)</header>', HTML, re.S).group(1)
+    menubar = re.search(r'<nav class="menubar" id="menubar">(.*?)</nav>', HTML, re.S).group(1)
+    assert 'id="helpButton"' in header
+    assert header.index('id="helpButton"') < header.index('id="logoutButton"')
+    assert "Ayuda" not in menubar
+    assert HTML.count('id="helpButton"') == 1
+    assert HTML.count('data-group="Ayuda"') == 1
