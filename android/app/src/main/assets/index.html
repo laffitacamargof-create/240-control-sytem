@@ -352,10 +352,10 @@ tr:hover td{background:#f1f6ff}
     </div>
     <p id="currencyAutoInfo" role="status">Consultando la tasa de elTOQUE…</p>
     <div class="currency-manual">
-     <label>1 USD = CUP<input id="rateUSD" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 970"></label>
-     <label>1 EUR = CUP<input id="rateEUR" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 1010"></label>
-     <label>1 CUC = CUP<input id="rateCUC" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 25"></label>
-     <label>1 MLC = CUP<input id="rateMLC" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Opcional"></label>
+     <label>1 USD = CUP<input id="rateUSD" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 970" oninput="convertCurrency()"></label>
+     <label>1 EUR = CUP<input id="rateEUR" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 1010" oninput="convertCurrency()"></label>
+     <label>1 CUC = CUP<input id="rateCUC" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 25" oninput="convertCurrency()"></label>
+     <label>1 MLC = CUP<input id="rateMLC" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Opcional" oninput="convertCurrency()"></label>
     </div>
     <div class="currency-convert">
      <label>Cantidad<input id="convertAmount" type="number" min="0" step="0.01" inputmode="decimal" value="1" oninput="convertCurrency()"></label>
