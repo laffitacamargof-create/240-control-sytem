@@ -15,10 +15,14 @@ def test_sin_boton_aplicaciones():
 def test_botones_originales_en_orden():
     barra = re.search(r'<div class="toolbar">(.*?)</div>', HTML, re.S).group(1)
     esperado = [
-        "openGroup('Movimientos')\">Movimientos",
-        "openGroup('Reportes')\">Reportes",
+        "openGroup('Movimientos',event)\">Movimientos",
+        "openGroup('Reportes',event)\">Reportes",
         "openModule('existencias')\">Existencias",
         "openModule('punto-venta')\">Punto de venta",
+        "openModule('recepciones')\">Recepciones",
+        "openModule('transferencias')\">Transferencias",
+        "openModule('ventas')\">Ventas",
+        "openModule('salidas')\">Salidas",
         "refreshCurrent()\">Actualizar",
     ]
     posiciones = [barra.index(e) for e in esperado]
@@ -26,7 +30,7 @@ def test_botones_originales_en_orden():
 
 
 def test_open_group_definida_y_apunta_a_grupos():
-    assert "function openGroup(name)" in HTML
+    assert "function openGroup(name,event)" in HTML
     assert 'data-group="Movimientos"' in HTML
     assert 'data-group="Reportes"' in HTML
 
@@ -38,4 +42,4 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v41" in SW
+    assert "v45" in SW

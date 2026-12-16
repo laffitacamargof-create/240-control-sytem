@@ -25,8 +25,9 @@ def test_enlaces_de_todas_las_aplicaciones():
     assert "https://github.com/laffitacamargof-create/240-control-sytem/releases\"" not in SYNC
 
 
-def test_corporativa_enlazada_desde_la_app_y_ayuda():
-    assert 'href="./corporativa.html"' in HTML
+def test_corporativa_en_ayuda_sin_boton_aplicaciones():
+    assert 'href="./corporativa.html"' not in HTML
+    assert ">Aplicaciones<" not in HTML
     assert "Página corporativa y aplicaciones" in HTML
     assert "capacidades" in HTML and "conector de IA" in HTML
     for pagina in ("corporativa.html", "capacidades.html", "conector-ia.html", "sincronizador.html"):
