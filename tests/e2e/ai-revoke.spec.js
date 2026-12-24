@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 test('AI revoke button does not claim success when server returns success=false', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('cs240_access_token', 'qa-session'));
+  await page.addInitScript(() => localStorage.setItem('cs240_access_token', 'qa-session'));
 
   await page.route('**/functions/v1/cs240-api**', async route => {
     const request = route.request();
@@ -42,7 +42,7 @@ test('AI revoke button does not claim success when server returns success=false'
 
 
 test('AI revoke success is reflected in the connection list', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('cs240_access_token', 'qa-session'));
+  await page.addInitScript(() => localStorage.setItem('cs240_access_token', 'qa-session'));
   let revoked = false;
 
   await page.route('**/functions/v1/cs240-api**', async route => {

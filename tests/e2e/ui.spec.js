@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 async function mockAuthenticatedSession(page) {
-  await page.addInitScript(() => sessionStorage.setItem('cs240_access_token', 'qa-session'));
+  await page.addInitScript(() => localStorage.setItem('cs240_access_token', 'qa-session'));
   await page.route('**/functions/v1/cs240-api**', async route => {
     const url = new URL(route.request().url());
     const path = url.searchParams.get('path');
