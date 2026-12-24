@@ -2437,10 +2437,11 @@ def original_sale_detail(sale_id: int):
         header=c.execute("SELECT v.*,d.Departamento AS DepartamentoNombre FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT) WHERE CAST(v.IdVenta AS INTEGER)=?",(sale_id,)).fetchone()
         if not header:
             raise HTTPException(404,"Venta no encontrada.")
+        _precio_carta="CAST(r.PVenta AS REAL)" if "PVenta" in {row[1] for row in c.execute("PRAGMA table_info(legacy__CartasTecnicas)")} else "0"
         codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
         items=c.execute(f'''SELECT x.*,r.Codigo,r.Nombre,f.Familia,d.Departamento AS DepartamentoNombre,
           {codes_expr} AS CodigosProducto,
-          CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,r.SalarioUnidad,r.SalarioPorciento,'carta técnica' AS Unidad,r.PVenta AS PrecioCarta
+          CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,r.SalarioUnidad,r.SalarioPorciento,'carta técnica' AS Unidad,{_precio_carta} AS PrecioCarta
           FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r
           ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
           LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
