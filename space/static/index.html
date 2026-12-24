@@ -778,7 +778,7 @@ function renderTable(columns,rows,total,totals=null){
  if(total>0&&offset>=total){offset=Math.floor((total-1)/pageSize)*pageSize;loadTable();return}
  totalRows=total;$('moduleCount').textContent=totalRows+(totalRows===1?' registro':' registros');
  $('pageLabel').textContent=(totalRows?offset+1:0)+'–'+Math.min(offset+pageSize,totalRows)+' de '+totalRows;
- const foot=totals&&Object.keys(totals).length?'<tfoot><tr>'+columns.map((c,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[c]!==undefined?fmtValue(c,totals[c]??0):''))+'</strong></td>').join('')+'</tr></tfoot>':'';
+ const foot=totals&&Object.keys(totals).length?'<tfoot class="dfoot"><tr>'+columns.map((c,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[c]!==undefined?fmtValue(c,totals[c]??0):''))+'</strong></td>').join('')+'</tr></tfoot>':'';
  const body=rows.length?rows.map(row=>'<tr>'+columns.map(c=>'<td'+(/fecha|periodo/i.test(c)?' style="min-width:104px;overflow:visible;text-overflow:clip"':'')+' title="'+esc(row[c])+'">'+esc(fmtValue(c,row[c]))+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+Math.max(columns.length,1)+'" class="empty">No hay registros para mostrar.</td></tr>';
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody>'+foot+'</table>';
  updatePager();
@@ -791,7 +791,7 @@ function renderDocumentTable(type,rows,columns,totals=null){
   const idField={sales:'IdVenta',receipts:'IdRecepcion',salidas:'IdSalida',mermas:'IdMerma',transferencias:'IdTransferencia','cuentas-casa':'IdCuentaCasa','mermas-ct':'IdMermaCT',elaboraciones:'IdEH'}[type];const id=r[idField];
   return '<tr>'+columns.map(c=>'<td title="'+esc(r[c])+'">'+esc(fmtValue(c,r[c]))+'</td>').join('')+'<td><button class="actionbtn" onclick="openDocumentDetail(\''+type+'\','+Number(id)+')">Ver detalle</button></td></tr>';
  }).join('')||'<tr><td colspan="'+(columns.length+1)+'" class="empty">No hay documentos.</td></tr>';
- const foot=totals&&Object.keys(totals).length?'<tfoot><tr>'+columns.map((c,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[c]!==undefined?fmtValue(c,totals[c]??0):''))+'</strong></td>').join('')+'<td></td></tr></tfoot>':'';
+ const foot=totals&&Object.keys(totals).length?'<tfoot class="dfoot"><tr>'+columns.map((c,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[c]!==undefined?fmtValue(c,totals[c]??0):''))+'</strong></td>').join('')+'<td></td></tr></tfoot>':'';
  $('tableArea').innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(columnLabel(c))+'</th>').join('')+'<th>Acción</th></tr></thead><tbody>'+body+'</tbody>'+foot+'</table>';updatePager();
 }
 function renderRecipeTable(rows){
@@ -1414,7 +1414,7 @@ function detailTableHtml(title,rows,emptyText){
   if(!cols.length)return '<div class="wide"><h3>'+esc(title)+'</h3><div class="empty">'+esc(emptyText||'Sin líneas de detalle.')+'</div></div>';
   const body=list.length?list.map(row=>'<tr>'+cols.map(k=>'<td title="'+esc(row[k])+'">'+esc(fmtValue(k,row[k]))+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'" class="empty">'+esc(emptyText||'Sin líneas de detalle.')+'</td></tr>';
   const totals={};for(const k of cols){if(/^(cantidad|importe|extraccion|extracciones|total|valor|costo|precio|pventa|pcosto)$/i.test(k))totals[k]=list.reduce((a,r)=>a+(Number(r[k])||0),0)}
-  const foot='<tfoot><tr>'+cols.map((k,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[k]!==undefined?fmtValue(k,totals[k]):''))+'</strong></td>').join('')+'</tr></tfoot>';
+  const foot='<tfoot class="dfoot"><tr>'+cols.map((k,i)=>'<td><strong>'+esc(i===0?'TOTAL':(totals[k]!==undefined?fmtValue(k,totals[k]):''))+'</strong></td>').join('')+'</tr></tfoot>';
   return '<div class="wide"><h3>'+esc(title)+'</h3><div class="detail-table"><table><thead><tr>'+cols.map(k=>'<th>'+esc(columnLabel(k))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody>'+foot+'</table></div></div>';
 }
 async function openDocumentDetail(type,id){
