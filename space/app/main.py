@@ -580,7 +580,8 @@ async def require_original_user(request: Request, call_next):
             _REQUEST_DB_PATH.set(demo_path)
             if (path.startswith("/api/") and path not in {"/api/health", "/api/auth/login"}
                     and not path.startswith("/api/platform/")
-                    and path != "/api/desktop/sync"):
+                    and path != "/api/desktop/sync"
+                    and not path.startswith("/api/desktop/provision/")):
                 try:
                     if not await asyncio.to_thread(ensure_business_database_loaded, demo_id):
                         return JSONResponse({"detail":"Los datos de demostración aún se están restaurando."}, status_code=503)

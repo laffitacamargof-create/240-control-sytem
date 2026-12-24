@@ -58,7 +58,7 @@ test('AI revoke success is reflected in the connection list', async ({ page }) =
     else if (path === '/api/legacy/status') body = { ready: true, table_count: 0 };
     else if (path === '/api/modules') body = [];
     else if (path === '/api/admin/ai-tokens' && method === 'GET') {
-      body = { tokens: [{ id: 'fake-grant-success', label: 'AI de prueba', scopes: ['read:catalog'], expires_at: '2099-01-01', revoked_at: revoked ? '2026-12-08T00:00:00Z' : null }] };
+      body = { tokens: revoked ? [] : [{ id: 'fake-grant-success', label: 'AI de prueba', scopes: ['read:catalog'], expires_at: '2099-01-01', revoked_at: null }] };
     } else if (path === '/api/admin/ai-tokens/fake-grant-success' && method === 'DELETE') {
       revoked = true;
       body = { success: true };
@@ -77,6 +77,6 @@ test('AI revoke success is reflected in the connection list', async ({ page }) =
   await revoke.click();
 
   await expect(page.locator('#cs240AiStatus')).toContainText('Autorización revocada');
-  await expect(page.locator('#cs240AiTokens')).toContainText('Revocado');
-  await expect(page.locator('[data-ai-revoke="fake-grant-success"]')).toBeDisabled();
+  await expect(page.locator('[data-ai-revoke="fake-grant-success"]')).toHaveCount(0);
+  await expect(page.locator('#cs240AiTokens')).not.toContainText('Revocado');
 });
