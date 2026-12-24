@@ -14,7 +14,7 @@ def test_panel_solo_como_cadena_fuera_de_ajustes():
     assert "#cs240DesktopLink,#cs240PlatformLauncher{display:none!important}" in HTML
     assert "data.mode==='panel_control'" in HTML
     assert "document.getElementById('cs240PlatformLauncher').click()" in HTML
-    assert 'credentials.username.strip().casefold() == "panel de control"' in MAIN
+    assert '_normalized_panel_username(credentials.username) == "panel de control"' in MAIN
     assert '"mode": "panel_control"' in MAIN
     assert "se abre solo entrando en la pantalla de acceso como si fuera una cadena" in HTML
     assert "no está en Ajustes" in HTML
