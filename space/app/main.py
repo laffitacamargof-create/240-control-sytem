@@ -2249,7 +2249,7 @@ def original_recipe_doc_detail(doc_type: str, doc_id: int):
             _dept_join="LEFT JOIN legacy__Departamentos dep ON CAST(dep.IdDpto AS TEXT)=CAST(ct.Departamento AS TEXT)" if "legacy__Departamentos" in _tables and "Departamento" in _recipe_cols else ""
             _recipe_price="CAST(ct.PVenta AS REAL)" if "PVenta" in _recipe_cols else "0"
             price_expr=(f"COALESCE(NULLIF(CAST(d.PVenta AS REAL),0),{_recipe_price})" if "PVenta" in _detail_cols else _recipe_price) if doc_type=="cuentas-casa" else _recipe_price
-            details=[dict(x) for x in c.execute(f'''SELECT d.*,ct.Nombre,ct.Codigo,ct.Nombre AS CartaTecnicaNombre,ct.Codigo AS CartaTecnicaCodigo,ct.PVenta,{_fam_expr},{_dept_expr},
+            details=[dict(x) for x in c.execute(f'''SELECT d.*,ct.Nombre,ct.Codigo,ct.Nombre AS CartaTecnicaNombre,ct.Codigo AS CartaTecnicaCodigo,{_recipe_price} AS PVenta,{price_expr} AS PrecioCarta,'carta técnica' AS Unidad,{_fam_expr},{_dept_expr},
                 {codes_expr} AS CodigosProducto,
                 CAST(d.Cantidad AS REAL)*({price_expr}) AS Importe
                 FROM legacy__{detail_table} d LEFT JOIN legacy__CartasTecnicas ct
@@ -2345,10 +2345,17 @@ def original_stock_doc_detail(doc_type: str, doc_id: int):
             _um_join="LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)" if "legacy__UM" in _tables and "UM" in _prod_cols else ""
             _detail_cols={r[1] for r in c.execute(f'PRAGMA table_info("legacy__{detail_table}_Detalle")')} if "integration"=="rebuild" else {r[1] for r in c.execute(f'PRAGMA table_info("legacy__{detail_table}")')}
             _cost="x.PCosto" if "PCosto" in _detail_cols else ("p.PCosto" if "PCosto" in _prod_cols else "0")
+            _header_cols={r[1] for r in c.execute(f'PRAGMA table_info("legacy__{table}")')}
+            _org_expr="org.Departamento AS OrigenNombre" if "Origen" in _header_cols else "NULL AS OrigenNombre"
+            _org_join="LEFT JOIN legacy__Departamentos org ON CAST(org.IdDpto AS TEXT)=CAST(h.Origen AS TEXT)" if "Origen" in _header_cols else ""
             details=[dict(x) for x in c.execute(f'''SELECT x.*,p.Nombre,p.Nombre AS ProductoNombre,{_fam},x.Codigo AS CodigosProducto,{_um},
+                h.Departamento AS Departamento,dep.Departamento AS DepartamentoNombre,dep.Departamento AS DestinoNombre,{_org_expr},
                 CAST(x.Cantidad AS REAL)*CAST({_cost} AS REAL) AS Importe
                 FROM legacy__{detail_table} x LEFT JOIN legacy__Productos p
                 ON CAST(p.Codigo AS TEXT)=CAST(x.Codigo AS TEXT)
+                LEFT JOIN legacy__{table} h ON CAST(h.{id_col} AS INTEGER)=CAST(x.{id_col} AS INTEGER)
+                LEFT JOIN legacy__Departamentos dep ON CAST(dep.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
+                {_org_join}
                 {_fam_join} {_um_join}
                 WHERE CAST(x.{id_col} AS INTEGER)=?''',(doc_id,)).fetchall()]
         return {"header":dict(header),"items":details,"type":doc_type}
@@ -2433,7 +2440,7 @@ def original_sale_detail(sale_id: int):
         codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
         items=c.execute(f'''SELECT x.*,r.Codigo,r.Nombre,f.Familia,d.Departamento AS DepartamentoNombre,
           {codes_expr} AS CodigosProducto,
-          CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,r.SalarioUnidad,r.SalarioPorciento
+          CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,r.SalarioUnidad,r.SalarioPorciento,'carta técnica' AS Unidad,r.PVenta AS PrecioCarta
           FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r
           ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
           LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)
@@ -2573,9 +2580,12 @@ def original_receipt_detail(receipt_id: int):
         if not header:
             raise HTTPException(404,"Recepción no encontrada.")
         details=c.execute('''SELECT d.*,p.Nombre,f.Familia,d.Codigo AS CodigosProducto,u.UM AS Unidad,
+          h.Departamento AS Departamento,dep.Departamento AS DepartamentoNombre,
           CAST(d.Cantidad AS REAL)*CAST(d.PCosto AS REAL) AS Importe
           FROM legacy__Recepciones_Detalle d LEFT JOIN legacy__Productos p
           ON CAST(p.Codigo AS TEXT)=CAST(d.Codigo AS TEXT)
+          LEFT JOIN legacy__Recepciones h ON CAST(h.IdRecepcion AS INTEGER)=CAST(d.IdRecepcion AS INTEGER)
+          LEFT JOIN legacy__Departamentos dep ON CAST(dep.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
           LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
           LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
           WHERE CAST(d.IdRecepcion AS INTEGER)=?''',(receipt_id,)).fetchall()
