@@ -1,12 +1,12 @@
 name: Publish Control System interface to GitHub Pages
 
+# Expected environment protection: the github-pages environment only
+# allows the rebuild branch to deploy, so a push trigger on integration
+# always fails protection and turns CI red for a non-error. The real
+# Pages site is published by the rebuild copy of this workflow (which
+# checks out integration content). Keep this copy manual-only.
 on:
-  push:
-    branches:
-      - integration/240-control-system-release-2026-12-09
-    paths:
-      - "space/static/**"
-      - ".github/workflows/deploy-static-to-pages.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
