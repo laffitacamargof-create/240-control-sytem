@@ -19,6 +19,10 @@ import httpx
 SOURCE_URL = "https://eltoque.com/tasas-de-cambio-cuba"
 SOURCE_FALLBACK_URL = "https://eltoque.com/"
 SOURCE_URLS = (SOURCE_URL, SOURCE_FALLBACK_URL)
+# Respaldo público verificable sin clave: Puente 90 republica el corte de
+# elTOQUE citando la fuente. Solo se usa si elTOQUE directo responde 403
+# anti-bot al servidor; su MLC puede venir en revisión y no se toma.
+MIRROR_URL = "https://www.puente90.com/tasa-de-cambio/"
 # Vía oficial y estable: API TRMI de elTOQUE con clave por aplicación.
 # La clave vive solo en el entorno del servidor (ELTOQUE_API_TOKEN o
 # ELTOQUE_API_KEY), nunca en el repositorio ni en el chat. Sin clave se
@@ -29,6 +33,7 @@ DAILY_HOUR = 6
 _initial_refresh_guard = Lock()
 _initial_refresh_started = False
 _scheduler_guard = Lock()
+_refresh_guard = Lock()
 _scheduler_started = False
 CACHE_PATH = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data")) / "eltoque_rates.json"
 _state = {
@@ -95,6 +100,39 @@ def parse_public_rates(page: str):
     if usd is None or eur is None:
         raise ValueError("No se pudieron identificar ambas tasas USD y EUR en las filas públicas de elTOQUE.")
     return usd, eur, _rate_from_currency_row(text, "MLC")
+
+def _spanish_number(raw: str):
+    raw = raw.strip()
+    if "," in raw:
+        raw = raw.replace(".", "").replace(",", ".")
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return round(value, 2) if 10 <= value <= 10000 else None
+
+
+def parse_mirror_rates(page: str):
+    """USD/EUR del corte elTOQUE republicado por Puente 90 (sin clave).
+
+    Exige la cita explícita de la fuente y las filas en efectivo; la MLC
+    del espejo puede estar en revisión de otro día y nunca se toma.
+    """
+    text = html.unescape(page or "")
+    text = re.sub(r"<script\b[^>]*>.*?</script>", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if "Fuente: elTOQUE" not in text:
+        raise ValueError("El espejo público no cita a elTOQUE como fuente.")
+    found = {}
+    for currency, label in (("USD", "USD en efectivo"), ("EUR", "EUR en efectivo")):
+        match = re.search(rf"{label}\s+([0-9][0-9.,]*)\s*CUP\b", text, flags=re.IGNORECASE)
+        value = _spanish_number(match.group(1)) if match else None
+        if value is None:
+            raise ValueError(f"El espejo público no trae la tasa {currency} de elTOQUE.")
+        found[currency] = value
+    return found["USD"], found["EUR"], None
 
 
 def _api_token() -> str:
@@ -181,7 +219,7 @@ def _save_state():
             _state["remote_persistence"] = "temporarily_unavailable"
 
 
-def refresh_once():
+def _refresh_once_locked():
     now = datetime.now(timezone.utc).isoformat()
     errors = []
     if _api_token():
@@ -222,6 +260,29 @@ def refresh_once():
             return dict(_state)
         except Exception as exc:
             errors.append(f"{source_url}: {type(exc).__name__}: {str(exc)[:120]}")
+    try:
+        response = httpx.get(
+            MIRROR_URL,
+            headers={
+                "User-Agent": "Mozilla/5.0 (compatible; ControlSystem240/1.0)",
+                "Accept": "text/html,application/xhtml+xml",
+                "Accept-Language": "es,en;q=0.8",
+            },
+            timeout=25.0, follow_redirects=True
+        )
+        response.raise_for_status()
+        usd, eur, mlc = parse_mirror_rates(response.text)
+        _state.update({
+            "source": MIRROR_URL, "usd_cup": usd, "eur_cup": eur,
+            "mlc_cup": mlc, "cuc_cup": None,
+            "updated_at": now, "checked_at": now, "status": "ok",
+            "message": "Tasas de elTOQUE obtenidas del corte público republicado por Puente 90 (fuente: elTOQUE), sin clave; elTOQUE directo bloqueó al servidor."
+        })
+        _state.pop("last_error", None)
+        _save_state()
+        return dict(_state)
+    except Exception as exc:
+        errors.append(f"{MIRROR_URL}: {type(exc).__name__}: {str(exc)[:120]}")
     _state["checked_at"] = now
     _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
     _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
@@ -231,6 +292,20 @@ def refresh_once():
     except OSError:
         pass
     return dict(_state)
+
+
+def refresh_once():
+    """Una sola revisión a la vez; las demás devuelven el estado vigente."""
+    if not _refresh_guard.acquire(blocking=False):
+        return dict(_state)
+    try:
+        return _refresh_once_locked()
+    finally:
+        _refresh_guard.release()
+
+
+def _refresh_in_background():
+    Thread(target=refresh_once, name="cs240-eltoque-refresh", daemon=True).start()
 
 
 def _checked_cuba_date():
@@ -253,7 +328,7 @@ def daily_due(now_cuba: datetime | None = None) -> bool:
     return True
 
 
-def _daily_loop(poll_seconds: int = 600):
+def _daily_loop(poll_seconds: int = 60):
     while True:
         try:
             if daily_due():
@@ -282,16 +357,18 @@ def load_cache():
     """Load the durable quote and fetch once on startup if no valid cache exists."""
     global _initial_refresh_started
     _read_cache()
-    if _state.get("usd_cup") and _state.get("eur_cup"):
+    if _state.get("usd_cup") and _state.get("eur_cup") and not daily_due():
         return
     with _initial_refresh_guard:
         if _initial_refresh_started:
             return
         _initial_refresh_started = True
-        Thread(target=refresh_once, name="cs240-eltoque-initial-fetch", daemon=True).start()
+        _refresh_in_background()
 
 
 def get_rates():
+    if daily_due():
+        _refresh_in_background()
     result = dict(_state)
     result["cuba_now"] = datetime.now(CUBA_TZ).isoformat()
     result["daily_due"] = daily_due()

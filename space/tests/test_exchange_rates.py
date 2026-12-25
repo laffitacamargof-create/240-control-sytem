@@ -90,3 +90,20 @@ def test_ai_exchange_settings_logic_present():
     ).read_text(encoding="utf-8")
     assert "'read:finance' = any(scopes)" in migration
     assert "revoked_at is null" in migration
+
+
+def test_parse_mirror_rates_puente90_eltoque_sin_clave():
+    from app.exchange_rates import parse_mirror_rates
+    page = """
+    <p>Mercado informal · último corte Fuente: elTOQUE 1 USD = 970 CUP</p>
+    <p>Dólar estadounidense USD en efectivo 970 CUP sin cambio</p>
+    <p>Euro EUR en efectivo 1.013,70 CUP −1,30</p>
+    <p>MLC Saldo en tarjeta 701,41 CUP en revisión</p>
+    """
+    assert parse_mirror_rates(page) == (970.0, 1013.7, None)
+
+
+def test_parse_mirror_rates_exige_fuente_eltoque():
+    from app.exchange_rates import parse_mirror_rates
+    with pytest.raises(ValueError):
+        parse_mirror_rates("<p>USD en efectivo 970 CUP EUR en efectivo 1010 CUP</p>")
