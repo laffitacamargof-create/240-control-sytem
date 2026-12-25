@@ -1562,7 +1562,7 @@ def health():
     # Service health is independent of whether a tenant has completed its first data sync.
     return {"ok":True,"status":"ok","service":"240 Control System",
             "version":app.version,"database":"sqlite","source":ACCESS_DB_PATH.name if ACCESS_DB_PATH.exists() else None,
-            "data_ready":ready,"tables":tables,"products":products,"import":LEGACY_IMPORT_STATUS,"persistence":dict(PERSISTENCE_STATUS)}
+            "data_ready":ready,"tables":tables,"products":products,"import":{k:LEGACY_IMPORT_STATUS.get(k) for k in ("available","table_count","already_current","imported") if k in LEGACY_IMPORT_STATUS},"persistence":{k:PERSISTENCE_STATUS.get(k) for k in ("provider","enabled") if k in PERSISTENCE_STATUS}}
 
 @app.get("/api/products")
 def list_products(q: str = ""):
