@@ -10,8 +10,8 @@ El instalador incluye dos componentes: un sincronizador en segundo plano y **Con
 2. Ejecuta el instalador (64 bits). No necesita instalar Python y se instala en el perfil del usuario, sin pedir permisos de administrador.
 3. El alta va por pantallas separadas:
    - **Pantalla 1 · Licencia general:** solo la licencia. No se pide usuario ni contraseña de plataforma. La licencia se verifica en el servidor y no se guarda.
-   - **Pantalla 2 · Crear negocio:** nombre del negocio, nombre de la cuenta local, contraseña local y su confirmación, y selección del archivo `data.CAB`. La cuenta local solo abre el sincronizador en este Windows si hay que cambiar algo; se queda local y nunca se valida en el servidor.
-   - **Pantalla 3 · Cadena:** si tu cadena ya existe, búscala entre las que aparecen y escoge la tuya; si no existe, créala ahí. El negocio se añade automáticamente a esa cadena y su token de sincronización se emite solo: no hay que buscar ningún token.
+   - **Pantalla 2 · Crear establecimiento del negocio:** nombre del establecimiento del negocio, nombre de la cuenta local, contraseña local y su confirmación, y selección del archivo `data.CAB`. La cuenta local solo abre el sincronizador en este Windows si hay que cambiar algo; se queda local y nunca se valida en el servidor.
+   - **Pantalla 3 · Negocio:** si tu negocio ya existe, búscalo entre los que aparecen y escoge el tuyo; si no existe, créalo ahí. El establecimiento del negocio se añade automáticamente a ese negocio y su token de sincronización se emite solo: no hay que buscar ningún token.
 4. Al terminar la instalación se registran dos tareas del Programador de tareas y la sincronización de la base seleccionada empieza **automáticamente** (no hay botón de sincronizar):
    - **240 Control System - Desktop Sync**: vigila el archivo y sincroniza una copia cuando está cerrado y estable.
    - **240 Control System - Actualizaciones**: comprueba diariamente si existe una versión nueva y la instala automáticamente.
@@ -33,7 +33,7 @@ El instalador incluye dos componentes: un sincronizador en segundo plano y **Con
 - Para revisar actualizaciones, consulta `%LOCALAPPDATA%\ControlSystem240\updater.log`.
 - Para una prueba puntual, abre PowerShell y ejecuta `ControlSystem240.exe --once` desde la carpeta de instalación.
 - La desinstalación elimina las dos tareas programadas y el programa. El archivo `data.CAB` nunca se modifica ni se elimina.
-- Si el token se revoca, se pierde el perfil Windows o se cambia de negocio, vuelve a vincular el escritorio desde la web y configura de nuevo el token.
+- Si el token se revoca, se pierde el perfil Windows o se cambia de establecimiento del negocio, vuelve a vincular el escritorio desde la web y configura de nuevo el token.
 
 ## Alcance de esta primera versión
 

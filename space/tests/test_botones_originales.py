@@ -85,7 +85,7 @@ def test_ayuda_arriba_junto_cerrar_sesion_sin_repetirse_abajo():
     assert "Ayuda" not in menubar
     assert HTML.count('id="helpButton"') == 1
     assert HTML.count('data-group="Ayuda"') == 1
-    # Mismo color azul arriba que Ajustes/Volver a tu cadena.
+    # Mismo color azul arriba que Ajustes/Volver a tu negocio.
     assert ".titlebar .titlebar-menu>summary{" in HTML
     ayuda_css = HTML.split(".titlebar .titlebar-menu>summary{", 1)[1].split("}", 1)[0]
     assert "color:#fff" in ayuda_css

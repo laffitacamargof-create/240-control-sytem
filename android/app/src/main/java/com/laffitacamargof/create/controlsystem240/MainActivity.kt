@@ -396,14 +396,14 @@ class MainActivity : Activity() {
             "Método no permitido"
         }
         if (verb !in setOf("GET", "HEAD")) {
-            // Solo consulta de datos del negocio. Las escrituras permitidas
+            // Solo consulta de datos del establecimiento del negocio. Las escrituras permitidas
             // son cuenta, administrador, conector IA y sincronizador.
             val denied = listOf(
                 "/api/original/", "/api/products", "/api/sales",
                 "/api/admin/users", "/api/admin/database"
             )
             require(denied.none { apiPath == it || apiPath.startsWith(it) }) {
-                "La aplicación es solo de consulta para los datos del negocio"
+                "La aplicación es solo de consulta para los datos del establecimiento del negocio"
             }
         }
         return apiPath

@@ -1,17 +1,17 @@
 # 240 Control System — conector de IA y API de lectura
 
-## Conectar el asistente de IA del negocio
+## Conectar el asistente de IA del establecimiento del negocio
 
 El propietario o administrador autorizado puede emitir, administrar y revocar conexiones desde la aplicación web:
 
 1. Iniciar sesión en **240 Control System**.
-2. Abrir el negocio que se desea conectar.
+2. Abrir el establecimiento del negocio que se desea conectar.
 3. Pulsar **Conectar IA**.
 4. Asignar un nombre, elegir vencimiento y marcar únicamente los permisos necesarios.
 5. Crear la autorización y copiar el token. El token completo se muestra una sola vez.
 6. En el cliente MCP del asistente, registrar la dirección y los encabezados que muestra la interfaz.
 
-La autorización se vincula al negocio activo. Cada token tiene su propia lista de permisos y fecha de vencimiento. El propietario puede consultar las conexiones activas y revocarlas desde el mismo panel.
+La autorización se vincula al establecimiento del negocio activo. Cada token tiene su propia lista de permisos y fecha de vencimiento. El propietario puede consultar las conexiones activas y revocarlas desde el mismo panel.
 
 ### Endpoint público del gateway
 
@@ -75,7 +75,7 @@ Las consultas usan paginación con \`offset\`, \`limit\`, \`total\` y \`has_more
 - \`GET /api/v1/tables/{table_name}\`
 - \`GET /api/v1/reports/{report_type}\`
 
-Todas las rutas verifican el token, el negocio asociado y los permisos. La aplicación web, la móvil y el conector IA no modifican \`data.CAB\`. Las escrituras empresariales y la sincronización del archivo original corresponden al cliente Windows autorizado.
+Todas las rutas verifican el token, el establecimiento del negocio asociado y los permisos. La aplicación web, la móvil y el conector IA no modifican \`data.CAB\`. Las escrituras empresariales y la sincronización del archivo original corresponden al cliente Windows autorizado.
 
 ## Auditoría y revocación
 

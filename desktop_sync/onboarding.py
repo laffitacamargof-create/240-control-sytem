@@ -1,10 +1,10 @@
 """Alta del sincronizador por pantallas separadas.
 
 1. SOLO licencia general (sin usuario ni contrasena de plataforma).
-2. Crear negocio: nombre, cuenta local, contrasena local + confirmar y
+2. Crear establecimiento del negocio: nombre, cuenta local, contrasena local + confirmar y
    seleccion de data.CAB. La cuenta local se queda en este equipo.
-3. Cadena: escoger una existente o crearla. El servidor crea el negocio
-   dentro de esa cadena y emite su token automaticamente.
+3. Negocio: escoger uno existente o crearlo. El servidor crea el establecimiento del negocio
+   dentro de ese negocio y emite su token automaticamente.
 La sincronizacion posterior es automatica (tarea programada), no manual.
 """
 from __future__ import annotations
@@ -116,14 +116,14 @@ class Onboarding:
     def _show(self, step):
         self.step = step
         titles = ["Pantalla 1 de 3 · Licencia general",
-                  "Pantalla 2 de 3 · Crear negocio",
-                  "Pantalla 3 de 3 · Cadena"]
+                  "Pantalla 2 de 3 · Crear establecimiento del negocio",
+                  "Pantalla 3 de 3 · Negocio"]
         self.step_label.configure(text=titles[step])
         for i, screen in enumerate(self.screens):
             screen.pack(fill="both", expand=True) if i == step else screen.pack_forget()
         self.back_button.configure(state="normal" if step > 0 else "disabled")
         self.next_button.configure(
-            text="Crear negocio y sincronizar automáticamente" if step == 2 else "Continuar",
+            text="Crear establecimiento del negocio y sincronizar automáticamente" if step == 2 else "Continuar",
             state="normal")
 
     def _screen_license(self, outer):
@@ -147,7 +147,7 @@ class Onboarding:
 
     def _screen_business(self, outer):
         frame = ttk.Frame(outer)
-        ttk.Label(frame, text="Crear negocio",
+        ttk.Label(frame, text="Crear establecimiento del negocio",
                   font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 8))
         ttk.Label(frame, wraplength=680, text=(
             "La cuenta local solo sirve para abrir el sincronizador en este "
@@ -156,7 +156,7 @@ class Onboarding:
         ).pack(anchor="w", pady=(0, 14))
         box = ttk.Frame(frame)
         box.pack(fill="x")
-        self._entry(box, "Nombre del negocio", self.business_name, 0)
+        self._entry(box, "Nombre del establecimiento del negocio", self.business_name, 0)
         self._entry(box, "Nombre de la cuenta local", self.local_account, 1)
         self._entry(box, "Contraseña local", self.local_password, 2, secret=True)
         self._entry(box, "Confirmar contraseña local", self.local_confirm, 3, secret=True)
@@ -170,35 +170,35 @@ class Onboarding:
 
     def _screen_chain(self, outer):
         frame = ttk.Frame(outer)
-        ttk.Label(frame, text="Cadena",
+        ttk.Label(frame, text="Negocio",
                   font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 8))
         ttk.Label(frame, wraplength=680, text=(
-            "Si tu cadena ya existe, búscala entre las que aparecen y escoge "
-            "la tuya. Si no existe, créala aquí. El negocio se añadirá "
-            "automáticamente a esa cadena y su token se emitirá solo.")
+            "Si tu negocio ya existe, búscalo entre los que aparecen y escoge "
+            "el tuyo. Si no existe, créalo aquí. El establecimiento del negocio se añadirá "
+            "automáticamente a ese negocio y su token se emitirá solo.")
         ).pack(anchor="w", pady=(0, 14))
-        ttk.Radiobutton(frame, text="Escoger una cadena existente",
+        ttk.Radiobutton(frame, text="Escoger un negocio existente",
                         variable=self.mode, value="existing",
                         command=self._mode).pack(anchor="w")
         box = ttk.Frame(frame)
         box.pack(fill="x", padx=(22, 0))
-        self._entry(box, "Buscar cadena", self.chain_search, 0)
+        self._entry(box, "Buscar negocio", self.chain_search, 0)
         self.chain_search.trace_add("write", lambda *_: self._filter_chains())
-        ttk.Label(box, text="Cadenas").grid(row=1, column=0, sticky="nw", pady=6)
+        ttk.Label(box, text="Negocios").grid(row=1, column=0, sticky="nw", pady=6)
         self.chain_list = tk.Listbox(box, height=8, exportselection=False)
         self.chain_list.grid(row=1, column=1, sticky="ew", padx=8, pady=6)
         self.chain_list.bind("<<ListboxSelect>>", self._select_chain)
         box.columnconfigure(1, weight=1)
-        ttk.Radiobutton(frame, text="Crear una cadena nueva",
+        ttk.Radiobutton(frame, text="Crear un negocio nuevo",
                         variable=self.mode, value="new",
                         command=self._mode).pack(anchor="w", pady=(10, 0))
         box2 = ttk.Frame(frame)
         box2.pack(fill="x", padx=(22, 0))
         self.chain_name_entry = self._entry(
-            box2, "Nombre de la nueva cadena", self.chain_name, 0)
-        self._entry(frame, "Contraseña de la cadena", self.chain_password, 0, secret=True)
-        ttk.Label(frame, text="Rama del sistema: nombre y contraseña de la cadena. "
-                  "Si escoges una existente, escribe su contraseña; si la creas, "
+            box2, "Nombre del nuevo negocio", self.chain_name, 0)
+        self._entry(frame, "Contraseña del negocio", self.chain_password, 0, secret=True)
+        ttk.Label(frame, text="Rama del sistema: nombre y contraseña del negocio. "
+                  "Si escoges uno existente, escribe su contraseña; si lo creas, "
                   "esta será su contraseña de acceso.", wraplength=620).pack(anchor="w", pady=6)
         return frame
 
@@ -282,7 +282,7 @@ class Onboarding:
                     self._filter_chains()
                     self.status.set(
                         "Licencia verificada." if chains else
-                        "Licencia verificada. Todavía no hay cadenas: crearás la primera.")
+                        "Licencia verificada. Todavía no hay negocios: crearás el primero.")
                     self._show(1)
 
                 self.root.after(0, done)
@@ -301,7 +301,7 @@ class Onboarding:
     def _validate_business(self) -> bool:
         try:
             if len(self.business_name.get().strip()) < 2:
-                raise RuntimeError("Escribe el nombre del negocio.")
+                raise RuntimeError("Escribe el nombre del establecimiento del negocio.")
             if len(self.local_account.get().strip()) < 2:
                 raise RuntimeError("Escribe el nombre de la cuenta local.")
             local_password = self.local_password.get()
@@ -314,7 +314,7 @@ class Onboarding:
                 raise RuntimeError("Selecciona un archivo data.CAB válido.")
             return True
         except Exception as exc:
-            messagebox.showerror("Crear negocio", str(exc))
+            messagebox.showerror("Crear establecimiento del negocio", str(exc))
             return False
 
     def complete(self):
@@ -335,27 +335,27 @@ class Onboarding:
                 self._show(1)
                 return
             if mode == "new" and len(chain_name) < 2:
-                raise RuntimeError("Escribe el nombre de la cadena nueva.")
+                raise RuntimeError("Escribe el nombre del negocio nuevo.")
             if len(chain_password) < 8:
-                raise RuntimeError("La contraseña de la cadena debe tener al menos 8 caracteres.")
+                raise RuntimeError("La contraseña del negocio debe tener al menos 8 caracteres.")
             if mode == "existing" and not chain_id:
-                raise RuntimeError("Escoge tu cadena de la lista o crea una nueva.")
+                raise RuntimeError("Escoge tu negocio de la lista o crea uno nuevo.")
         except Exception as exc:
-            messagebox.showerror("Cadena", str(exc))
+            messagebox.showerror("Negocio", str(exc))
             return
         summary = (
-            "Revisa los datos antes de crear el negocio.\n\n"
-            f"Negocio: {business_name}\n"
+            "Revisa los datos antes de crear el establecimiento del negocio.\n\n"
+            f"Establecimiento del negocio: {business_name}\n"
             f"Cuenta local: {local_account} (solo en este equipo)\n"
             f"Archivo data.CAB: {cab}\n"
-            f"Cadena: {chain_summary if mode == 'existing' else chain_name + ' (nueva)'}\n\n"
-            "Al continuar, el servidor creará el negocio dentro de esa cadena, "
+            f"Negocio: {chain_summary if mode == 'existing' else chain_name + ' (nuevo)'}\n\n"
+            "Al continuar, el servidor creará el establecimiento dentro de ese negocio, "
             "emitirá su token automáticamente y la sincronización de esta base "
             "empezará sola al terminar la instalación.")
         if not messagebox.askokcancel("Confirmar alta de 240 Control System", summary):
             return
         self.next_button.configure(state="disabled")
-        self.status.set("Creando el negocio en su cadena…")
+        self.status.set("Creando el establecimiento en su negocio…")
 
         def worker():
             try:
@@ -395,7 +395,7 @@ class Onboarding:
                     self.completed = True
                     messagebox.showinfo(
                         "240 Control System",
-                        "Negocio creado en su cadena y token emitido automáticamente.\n\n"
+                        "Establecimiento creado en su negocio y token emitido automáticamente.\n\n"
                         "La cuenta local quedó solo en este equipo. Al terminar la "
                         "instalación, la sincronización de tu data.CAB empezará sola.")
                     self.root.destroy()

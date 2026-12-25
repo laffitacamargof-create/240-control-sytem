@@ -1,4 +1,4 @@
-"""Volver a tu cadena: cambiar de negocio sin contraseña (web y móvil)."""
+"""Volver a tu negocio: cambiar de establecimiento del negocio sin contraseña (web y móvil)."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -7,7 +7,7 @@ HTML = (ROOT / "space/static/index.html").read_text("utf-8")
 
 def test_boton_junto_a_cerrar_sesion():
     assert 'id="chainButton"' in HTML
-    assert ">Volver a tu cadena</button>" in HTML
+    assert ">Volver a tu negocio</button>" in HTML
     assert HTML.index('id="chainButton"') < HTML.index('id="logoutButton"')
 
 
@@ -18,7 +18,7 @@ def test_volver_no_pide_contrasena():
     assert "loginPassword" not in bloque
 
 
-def test_cambiar_limpia_negocio_anterior():
+def test_cambiar_limpia_establecimiento_anterior():
     bloque = HTML.split("async function chooseBusiness(id)")[1].split("function renderCustomInterface")[0]
     assert "auth/select-business" in bloque
     assert "currentBusinessCacheKey=String(id)" in bloque
@@ -26,14 +26,14 @@ def test_cambiar_limpia_negocio_anterior():
     assert "businessSelected=true" in bloque
 
 
-def test_quedarme_en_este_negocio():
+def test_quedarme_en_este_establecimiento():
     assert 'id="businessCancel"' in HTML
-    assert "Quedarme en este negocio" in HTML
+    assert "Quedarme en este establecimiento del negocio" in HTML
     assert "businessSelected?'inline-block':'none'" in HTML
 
 
 def test_ayuda_explica_cambio_sin_contrasena():
-    assert "Volver a tu cadena" in HTML
+    assert "Volver a tu negocio" in HTML
     assert "sin volver a escribir tu contraseña" in HTML
 
 

@@ -17,13 +17,13 @@ import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 /**
- * Notificaciones locales del negocio.
+ * Notificaciones locales del establecimiento del negocio.
  *
  * Sin servidor push ni claves de terceros: la app consulta periódicamente
  * el mismo servidor oficial con la sesión del usuario, compara con la
  * última foto guardada y avisa en el teléfono de cada actualización del
- * negocio, de productos en stock mínimo y de productos agotados.
- * Solo lectura: nunca escribe datos del negocio.
+ * establecimiento del negocio, de productos en stock mínimo y de productos agotados.
+ * Solo lectura: nunca escribe datos del establecimiento del negocio.
  */
 object BusinessNotifications {
     private const val PREFS = "cs240_notifications"
@@ -53,7 +53,7 @@ object BusinessNotifications {
             .edit().clear().apply()
     }
 
-    /** Al cambiar de negocio, la foto anterior no debe disparar avisos. */
+    /** Al cambiar de establecimiento del negocio, la foto anterior no debe disparar avisos. */
     fun resetBusinessState(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -109,7 +109,7 @@ object BusinessNotifications {
         val auth = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_AUTH, null) ?: return
         // Mini informe general calculado en servidor: si cambió algo del
-        // negocio, la notificación resume lo sucedido hoy; el detalle se
+        // establecimiento del negocio, la notificación resume lo sucedido hoy; el detalle se
         // consulta en la app cosa por cosa.
         val result = fetch(context, "/api/general-report", auth)
         if (result?.first == 401) {
@@ -197,7 +197,7 @@ object BusinessNotifications {
         miniLines += "Abre la app para ver el detalle cosa por cosa."
         val mini = miniLines.joinToString("\n")
         if (previous != null && previous != fingerprint) {
-            notify(context, CHANNEL_UPDATES, ID_UPDATE, "Negocio actualizado · mini informe", mini)
+            notify(context, CHANNEL_UPDATES, ID_UPDATE, "Establecimiento del negocio actualizado · mini informe", mini)
         }
         // Alertas por transición: avisa la primera foto y cada producto
         // que entra nuevo en stock mínimo o agotado, sin repetir estados.
@@ -295,9 +295,9 @@ object BusinessNotifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_UPDATES, "Actualizaciones del negocio",
+                CHANNEL_UPDATES, "Actualizaciones del establecimiento del negocio",
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Avisa cuando cambian los datos del negocio" }
+            ).apply { description = "Avisa cuando cambian los datos del establecimiento del negocio" }
         )
         manager.createNotificationChannel(
             NotificationChannel(

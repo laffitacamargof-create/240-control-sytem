@@ -37,7 +37,7 @@ def test_ayuda_y_cache_actualizadas():
 
 
 def test_ninguna_funcion_se_quita():
-    for texto in ("Volver a tu cadena", "Cerrar sesión", "Movimientos",
+    for texto in ("Volver a tu negocio", "Cerrar sesión", "Movimientos",
                   "Reportes", "Existencias", "Ajustes", "Punto de venta",
                   "Mostrar gráfica"):
         assert texto in HTML

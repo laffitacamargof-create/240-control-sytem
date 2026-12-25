@@ -12,8 +12,8 @@ def _source(name="onboarding.py"):
 def test_onboarding_is_three_separate_screens():
     source = _source()
     assert "Pantalla 1 de 3 · Licencia general" in source
-    assert "Pantalla 2 de 3 · Crear negocio" in source
-    assert "Pantalla 3 de 3 · Cadena" in source
+    assert "Pantalla 2 de 3 · Crear establecimiento del negocio" in source
+    assert "Pantalla 3 de 3 · Negocio" in source
     assert "_screen_license" in source
     assert "_screen_business" in source
     assert "_screen_chain" in source
@@ -32,11 +32,11 @@ def test_screen1_asks_only_general_license():
 def test_screen2_business_local_account_and_cab():
     source = _source()
     screen = source[source.index("def _screen_business"):source.index("def _screen_chain")]
-    for label in ('"Nombre del negocio"', '"Nombre de la cuenta local"',
+    for label in ('"Nombre del establecimiento del negocio"', '"Nombre de la cuenta local"',
                   '"Contraseña local"', '"Confirmar contraseña local"',
                   '"Archivo data.CAB"'):
         assert label in screen
-    assert "Código del negocio" not in source
+    assert "Código del establecimiento del negocio" not in source
     # La cuenta local se guarda solo en la configuracion local cifrada.
     assert '"manager_account_name": local_account' in source
     complete = source[source.index("def complete(self):"):]
@@ -48,9 +48,9 @@ def test_screen2_business_local_account_and_cab():
 def test_screen3_chain_search_or_create_and_automatic_token():
     source = _source()
     screen = source[source.index("def _screen_chain"):source.index("def _mode")]
-    assert '"Buscar cadena"' in screen
-    assert "Escoger una cadena existente" in screen
-    assert "Crear una cadena nueva" in screen
+    assert '"Buscar negocio"' in screen
+    assert "Escoger un negocio existente" in screen
+    assert "Crear un negocio nuevo" in screen
     assert 'api("/api/desktop/onboard/chains"' in source
     assert 'api("/api/desktop/onboard", "POST", activation' in source
     assert '"business_code": ""' in source  # lo genera el servidor
@@ -140,7 +140,7 @@ def test_summary_before_remote_business_creation():
     source = _source()
     complete = source[source.index("def complete(self):"):]
     assert "messagebox.askokcancel" in complete
-    assert "Cadena: {chain_summary" in complete
+    assert "Negocio: {chain_summary" in complete
     assert complete.index("messagebox.askokcancel") < complete.index('api("/api/desktop/onboard"')
 
 

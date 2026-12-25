@@ -89,7 +89,7 @@ def test_autoupdate_never_reinstalls_or_interrupts():
 def test_apk_update_never_rolls_back_interface_or_notifications():
     # APK nuevo: la interfaz empaquetada manda sobre la guardada vieja;
     # una descarga con Build menor no degrada; los avisos no se pisan y
-    # cambiar de negocio limpia la foto de notificaciones anterior.
+    # cambiar de establecimiento del negocio limpia la foto de notificaciones anterior.
     assert "interface_version_code" in MAIN
     assert "downloadedBuild in 1 until currentInterfaceBuild" in MAIN
     assert "resetBusinessState" in MAIN and "resetBusinessState" in NOTIF

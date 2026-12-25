@@ -6,7 +6,7 @@
  * de 32 bits (p. ej. Wine de 64 bits sin WoW64). Este instalador es un
  * ejecutable nativo de 64 bits de principio a fin y conserva el flujo:
  *
- *   1. Asistente de alta (licencia -> cadena -> negocio -> data.CAB)
+ *   1. Asistente de alta (licencia -> establecimiento del negocio -> negocio -> data.CAB)
  *      o, en modo silencioso, validacion de la configuracion DPAPI.
  *   2. Instalacion por usuario en %LOCALAPPDATA%\Programs\ControlSystem240.
  *   3. Accesos directos, registro de desinstalacion y unins000.exe.
@@ -510,7 +510,7 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         _snwprintf(text, 512,
             L"Instalador del sincronizador de escritorio (versión %s, 64 bits).\n\n"
             L"Primero se abrirá el asistente de configuración: licencia general, "
-            L"cadena, negocio y archivo data.CAB. Después se instalará el programa "
+            L"negocio, establecimiento del negocio y archivo data.CAB. Después se instalará el programa "
             L"en tu perfil de usuario, sin permisos de administrador.\n\n"
             L"El sincronizador nunca modifica ni sustituye tu data.CAB original.",
             CS240_VERSION);

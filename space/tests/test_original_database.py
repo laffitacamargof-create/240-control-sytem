@@ -72,7 +72,7 @@ def test_real_data_cab_bootstrap_and_read_only_original_views(monkeypatch):
         assert login.status_code == 200, login.text
         assert login.json()["user"]["username"] == user["Usuario"]
         businesses = login.json().get("businesses") or []
-        assert businesses, "La cuenta de prueba debe tener al menos un negocio."
+        assert businesses, "La cuenta de prueba debe tener al menos un establecimiento del negocio."
         access_token = login.json()["access_token"]
         monkeypatch.setenv("CS240_AUTH_REQUIRED", "1")
         auth_headers = {"Authorization": f"Bearer {access_token}"}

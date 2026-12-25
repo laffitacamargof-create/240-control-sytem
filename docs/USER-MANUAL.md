@@ -1,7 +1,7 @@
 # 240 Control System — Manual de usuario y operación
 
 ## Propósito
-Plataforma de gestión comercial para consultar información empresarial, operar con la base de datos del sistema de ventas original y administrar cadenas y negocios separados.
+Plataforma de gestión comercial para consultar información empresarial, operar con la base de datos del sistema de ventas original y administrar negocios y establecimientos del negocio separados.
 
 ## Aplicaciones previstas
 1. **Web/PWA de consulta:** interfaz web publicada y susceptible de instalarse como aplicación desde el navegador.
@@ -13,20 +13,20 @@ Plataforma de gestión comercial para consultar información empresarial, operar
 ## Inicio de uso
 1. Abrir la URL web publicada.
 2. Iniciar sesión con una cuenta provisionada por el administrador.
-3. Seleccionar la cadena y el negocio autorizado.
+3. Seleccionar el negocio y el establecimiento del negocio autorizado.
 4. Consultar los módulos habilitados.
-5. Para sincronizar el escritorio, generar un token desde el negocio correcto y completar el asistente del cliente Windows.
+5. Para sincronizar el escritorio, generar un token desde el establecimiento del negocio correcto y completar el asistente del cliente Windows.
 
 ## Informes
 Los reportes se consultan desde los módulos de informes. La visualización gráfica permite seleccionar tipo, dimensión, métrica y cantidad de registros. El botón **Descargar informe PDF** prepara una versión imprimible con los datos y, si la gráfica está visible, la incluye. En el diálogo de impresión se elige **Guardar como PDF**.
 
 ## Monedas
-El conversor admite CUP, USD y EUR en ambos sentidos. La modalidad automática consulta la API oficial de tasas de elTOQUE desde el servidor, mantiene una caché temporal y muestra la fecha de actualización. La credencial emitida por el proveedor se configura como secreto `ELTOQUE_API_TOKEN` en Hugging Face Spaces; nunca se incluye en JavaScript público. La modalidad manual permite introducir USD/CUP y EUR/CUP por separado y guarda las tasas en el navegador para el negocio activo. La tasa de elTOQUE es referencial, no oficial ni un precio garantizado de transacción.
+El conversor admite CUP, USD y EUR en ambos sentidos. La modalidad automática consulta la API oficial de tasas de elTOQUE desde el servidor, mantiene una caché temporal y muestra la fecha de actualización. La credencial emitida por el proveedor se configura como secreto `ELTOQUE_API_TOKEN` en Hugging Face Spaces; nunca se incluye en JavaScript público. La modalidad manual permite introducir USD/CUP y EUR/CUP por separado y guarda las tasas en el navegador para el establecimiento del negocio activo. La tasa de elTOQUE es referencial, no oficial ni un precio garantizado de transacción.
 
 ## Seguridad
 - No publicar contraseñas, tokens, claves API, licencias ni archivos `.env`.
 - Mantener el Space que contiene datos empresariales como privado.
-- Utilizar cuentas individuales, autorización por cadena/negocio y tokens revocables.
+- Utilizar cuentas individuales, autorización por negocio/establecimiento y tokens revocables.
 - No compartir el archivo real `data.CAB` en repositorios públicos.
 - La clave de activación del sincronizador se guarda cifrada con DPAPI en Windows y se valida en servidor cuando `CS240_GENERAL_LICENSE` está configurado. Para exigirla, configura también `CS240_REQUIRE_GENERAL_LICENSE=1` en los secretos del Space. No se incrusta como secreto en un ejecutable.
 
@@ -34,7 +34,7 @@ El conversor admite CUP, USD y EUR en ambos sentidos. La modalidad automática c
 El proyecto Android está en `android/`. El proyecto Windows de consulta web está en `desktop_web/` y su workflow genera un instalador NSIS. El flujo `.github/workflows/build-android-apk.yml` compila un APK beta de depuración. La firma de publicación requiere una keystore privada gestionada como secreto del proceso de CI.
 
 ## Instalación Windows
-El cliente está en `desktop_sync/`. El flujo `.github/workflows/build-windows-installer.yml` genera el instalador Inno Setup. Seleccionar el `data.CAB` real, vincular el equipo desde el negocio correcto y comprobar el registro del sincronizador.
+El cliente está en `desktop_sync/`. El flujo `.github/workflows/build-windows-installer.yml` genera el instalador Inno Setup. Seleccionar el `data.CAB` real, vincular el equipo desde el establecimiento del negocio correcto y comprobar el registro del sincronizador.
 
 ## Limitaciones y estado de validación
 Este documento describe la arquitectura y el uso previsto. No declara equivalencia total con cada formulario del programa original ni certifica una versión estable. La publicación debe acompañarse de resultados de pruebas reales para cada módulo, sincronización, permisos, instaladores y recuperación.

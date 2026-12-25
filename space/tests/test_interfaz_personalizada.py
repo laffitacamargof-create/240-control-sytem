@@ -1,6 +1,6 @@
-"""Interfaz personalizada por negocio: funciones ficticias sin backend.
+"""Interfaz personalizada por establecimiento del negocio: funciones ficticias sin backend.
 
-La configuración del negocio (custom_fields) puede traer listados,
+La configuración del establecimiento del negocio (custom_fields) puede traer listados,
 notificaciones y tarjetas propios; el frontend los renderiza igual en
 web y móvil, sin cambiar la lógica del servidor. Sin configuración
 personalizada se usa la interfaz estándar.

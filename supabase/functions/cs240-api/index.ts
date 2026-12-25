@@ -74,8 +74,8 @@ Deno.serve(async (req: Request) => {
 
 
   // Alta automatica del sincronizador, directa contra Supabase: la licencia
-  // general (token de activacion) autoriza listar cadenas y la transaccion
-  // atomica que crea cadena/negocio/token. Generico y reutilizable para
+  // general (token de activacion) autoriza listar negocios y la transaccion
+  // atomica que crea negocio/establecimiento/token. Generico y reutilizable para
   // cualquier alta futura, sin migraciones por usuario.
   const cleanPath = path.split("?")[0];
   const isOnboardChains = cleanPath === "/api/desktop/onboard/chains" && method === "GET";
@@ -94,8 +94,8 @@ Deno.serve(async (req: Request) => {
       catch { return json({ detail: "Solicitud de alta no válida." }, 400); }
       const mode = String(payload?.mode ?? "");
       if (mode !== "existing" && mode !== "new") return json({ detail: "Modo de alta no válido." }, 400);
-      if (mode === "existing" && !payload?.chain_id) return json({ detail: "Escoge la cadena existente." }, 400);
-      if (mode === "new" && String(payload?.chain_name ?? "").trim().length < 2) return json({ detail: "Escribe el nombre de la cadena nueva." }, 400);
+      if (mode === "existing" && !payload?.chain_id) return json({ detail: "Escoge el negocio existente." }, 400);
+      if (mode === "new" && String(payload?.chain_name ?? "").trim().length < 2) return json({ detail: "Escribe el nombre del negocio nuevo." }, 400);
       rpcName = "cs240_desktop_onboard_license";
       rpcBody = {
         p_activation_token: activation,
@@ -138,7 +138,7 @@ Deno.serve(async (req: Request) => {
     "/api/desktop/provision/recover-password",
     // Alta automatica del sincronizador: la autoriza la licencia general
     // (token de activacion), sin sesion de plataforma. Generico y
-    // reutilizable para cualquier cadena/negocio futuro.
+    // reutilizable para cualquier negocio/establecimiento futuro.
     "/api/desktop/onboard/chains",
     "/api/desktop/onboard",
   ].includes(cleanPath) && ["GET","POST"].includes(method);

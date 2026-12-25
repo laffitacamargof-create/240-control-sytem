@@ -30,7 +30,7 @@ def _business_id(request: Request) -> str:
     user = getattr(request.state, "current_user", None) or {}
     value = str(user.get("selected_business_id") or "")
     if not value or any(x in value for x in ("/", "\\", "..")):
-        raise HTTPException(409, "Seleccione un negocio válido.")
+        raise HTTPException(409, "Seleccione un establecimiento del negocio válido.")
     return value
 
 def _db_path(request: Request) -> Path:
@@ -39,7 +39,7 @@ def _db_path(request: Request) -> Path:
 def _open(request: Request):
     path = _db_path(request)
     if not path.is_file():
-        raise HTTPException(404, "Base de datos del negocio no inicializada.")
+        raise HTTPException(404, "Base de datos del establecimiento del negocio no inicializada.")
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
     return con
@@ -169,7 +169,7 @@ def archive_business_database_to_hf(business_id: str, source: Path):
     if not token or not repo:
         return {"persisted": False, "storage": "not-configured"}
     if not business_id or any(x in business_id for x in ("/", "\\\\", "..")):
-        raise ValueError("Identificador de negocio no válido.")
+        raise ValueError("Identificador de establecimiento del negocio no válido.")
     source = Path(source)
     if not source.is_file():
         return {"persisted": False, "storage": "missing-source"}
@@ -294,7 +294,7 @@ def get_interface(request: Request):
 def put_interface(payload: UIConfig, request: Request):
     user = getattr(request.state, "current_user", {}) or {}
     if not user.get("admin"):
-        raise HTTPException(403, "Solo el administrador autorizado del negocio puede personalizar la interfaz.")
+        raise HTTPException(403, "Solo el administrador autorizado del establecimiento del negocio puede personalizar la interfaz.")
     path = _ui_path(request)
     path.parent.mkdir(parents=True, exist_ok=True)
     content = payload.model_dump()
@@ -339,7 +339,7 @@ def list_business_admin_audit(request: Request, limit: int = 100, offset: int = 
         raise HTTPException(403, "Solo el administrador puede consultar el historial.")
     path = _db_path(request)
     if not path.is_file():
-        raise HTTPException(404, "Base de datos del negocio no inicializada.")
+        raise HTTPException(404, "Base de datos del establecimiento del negocio no inicializada.")
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
     try:
@@ -513,7 +513,7 @@ def general_read(resource: str, request: Request, limit: int = 100, offset: int 
 
 def _mcp_tools():
     return [
-      {"name":"list_resources","description":"Lista recursos empresariales de solo lectura autorizados para este negocio.","inputSchema":{"type":"object","properties":{},"additionalProperties":False}},
+      {"name":"list_resources","description":"Lista recursos empresariales de solo lectura autorizados para este establecimiento del negocio.","inputSchema":{"type":"object","properties":{},"additionalProperties":False}},
       {"name":"read_resource","description":"Lee catálogo, ventas, inventario o informes dentro de los permisos concedidos.","inputSchema":{"type":"object","properties":{"resource":{"type":"string","enum":["catalog","sales","inventory","reports"]},"limit":{"type":"integer","minimum":1,"maximum":250},"offset":{"type":"integer","minimum":0}},"required":["resource"],"additionalProperties":False}}
     ]
 
@@ -570,7 +570,7 @@ def _mcp_auth(request: Request, required_scope: str | None = None, require_sessi
           (session_id,digest,business_id,MCP_PROTOCOL_VERSION,now)).fetchone()
         if not row:
             con.close()
-            raise HTTPException(404,"Sesión MCP inexistente, caducada o perteneciente a otro negocio.")
+            raise HTTPException(404,"Sesión MCP inexistente, caducada o perteneciente a otro establecimiento del negocio.")
         from datetime import timedelta
         expires=(datetime.now(timezone.utc)+timedelta(seconds=MCP_SESSION_TTL_SECONDS)).isoformat()
         con.execute("UPDATE cs240_mcp_sessions SET last_seen_at=?,expires_at=? WHERE session_id=?",

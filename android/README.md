@@ -23,11 +23,11 @@ gráficas en Ventas, Ajustes, conector de IA y Ayuda.
   publica el APK en la release `android-beta-v1.0.3`).
 
 
-Notificaciones: la app pide permiso y avisa en el teléfono de cada actualización del negocio, productos en stock mínimo y productos agotados, comprobando el servidor periódicamente con la sesión del usuario.
+Notificaciones: la app pide permiso y avisa en el teléfono de cada actualización del establecimiento del negocio, productos en stock mínimo y productos agotados, comprobando el servidor periódicamente con la sesión del usuario.
 
 
 Ciclo de pruebas Android: interfaz dentro del APK y operaciones en servidor;
-solo consulta de datos del negocio (cuenta/administrador/conector/sincronizador
+solo consulta de datos del establecimiento del negocio (cuenta/administrador/conector/sincronizador
 son administración); autoactualización de interfaz al abrir, al volver y cada
 30 minutos con la app abierta; persistencia de última visualización sin
 conexión; notificaciones de actualización con mini informe general (sin
@@ -60,4 +60,4 @@ instalar en MIUI/Android 11 sin versión anterior instalada.
    desconocidas: permitir el navegador o el gestor de archivos usado.
 3. Si MIUI muestra aviso de seguridad de origen desconocido, continuar
    con «Instalar de todas formas» (es la app propia, no de Play Store).
-4. Iniciar sesión con la cuenta de cadena/negocio.
+4. Iniciar sesión con la cuenta de negocio/establecimiento.

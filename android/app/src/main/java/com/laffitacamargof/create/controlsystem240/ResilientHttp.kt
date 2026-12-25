@@ -23,7 +23,7 @@ import javax.net.ssl.SSLException
  * Aquí ese corte transitorio se reintenta en el acto con una conexión
  * nueva (Connection: close, sin reutilizar la conexión muerta del pool),
  * solo en peticiones seguras de repetir: lecturas y escrituras
- * idempotentes de cuenta/conector. Crear tokens, cadenas, negocios o
+ * idempotentes de cuenta/conector. Crear tokens, negocios, establecimientos del negocio o
  * cambiar la contraseña NUNCA se reintenta a ciegas, porque el servidor
  * pudo haberlo hecho ya y repetirlo duplicaría o daría un error falso.
  * Si tras los reintentos sigue sin red, se lanza la IOException y quien
