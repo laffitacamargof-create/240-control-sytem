@@ -2,7 +2,9 @@
 -- tasas elTOQUE: 10:00 UTC en horario de verano (UTC-4) y 11:00 UTC en
 -- horario estándar (UTC-5). El backend solo revisa si ya son las 06:00
 -- en America/Havana y aún no hubo revisión correcta hoy, así que la
--- llamada que cae a las 05:00/07:00 es inocua o de respaldo.
+-- llamada que cae a las 05:00/07:00 es inocua o de respaldo. Las de
+-- 12:00/13:00 UTC despiertan a las 08:00 de Cuba para el corte nuevo
+-- del espejo público cuando la revisión de las 06:00 usó ese respaldo.
 -- Reutiliza el comando del keepalive existente (misma URL y cabeceras)
 -- sin copiar ninguna clave en esta migración.
 do $$
@@ -19,5 +21,5 @@ begin
   if exists (select 1 from cron.job where jobname = 'cs240-eltoque-daily-6am-cuba') then
     perform cron.unschedule('cs240-eltoque-daily-6am-cuba');
   end if;
-  perform cron.schedule('cs240-eltoque-daily-6am-cuba', '0 10,11 * * *', v_command);
+  perform cron.schedule('cs240-eltoque-daily-6am-cuba', '0 10,11,12,13 * * *', v_command);
 end $$;

@@ -324,6 +324,17 @@ def daily_due(now_cuba: datetime | None = None) -> bool:
     if now_cuba.hour < DAILY_HOUR:
         return False
     if _state.get("status") == "ok" and _checked_cuba_date() == now_cuba.date():
+        # El espejo público corta a las 08:00/20:00: la revisión de las
+        # 06:00 toma el último corte y a las 08:10 se repite una vez
+        # para recoger el corte nuevo de la mañana.
+        if _state.get("source") == MIRROR_URL and now_cuba.hour >= 8:
+            checked = _state.get("checked_at")
+            try:
+                checked_hour = datetime.fromisoformat(
+                    str(checked).replace("Z", "+00:00")).astimezone(CUBA_TZ).hour
+            except (TypeError, ValueError):
+                checked_hour = 0
+            return checked_hour < 8
         return False
     return True
 
