@@ -1,19 +1,5 @@
 const { test, expect } = require('@playwright/test');
-
-async function mockAuthenticatedSession(page) {
-  await page.addInitScript(() => localStorage.setItem('cs240_access_token', 'qa-session'));
-  await page.route('**/functions/v1/cs240-api**', async route => {
-    const url = new URL(route.request().url());
-    const path = url.searchParams.get('path');
-    let body = {};
-    if (path === '/api/health') body = { ok: true, version: 'qa' };
-    else if (path === '/api/auth/me') body = { user: { username: 'qa-owner', admin: true }, business_selected: true };
-    else if (path === '/api/dashboard') body = { products: 0, sales_count: 0, sales_total: 0, stock_units: 0 };
-    else if (path === '/api/legacy/status') body = { ready: true, tables: 0 };
-    else if (path === '/api/modules') body = [];
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  });
-}
+const { mockGateway, loginAndOpenBusiness } = require('./helpers');
 
 test('loads the 240 Control System access screen without browser exceptions', async ({ page }) => {
   const pageErrors = [];
@@ -37,10 +23,8 @@ test('keeps the access screen within a mobile viewport', async ({ page }) => {
 test('settings, theme and logout controls respond without uncaught errors', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
-  await mockAuthenticatedSession(page);
-  await page.goto('/');
-  await expect(page.locator('#loginVeil')).toBeHidden();
-  await expect(page.locator('#settingsButton')).toBeVisible();
+  await mockGateway(page);
+  await loginAndOpenBusiness(page);
   await page.locator('#settingsButton').click();
   await expect(page.locator('#settingsScreen')).toHaveClass(/open/);
   const theme = page.locator('#themeSelect');
