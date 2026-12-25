@@ -56,7 +56,7 @@ El análisis estático identificó, entre otras, estas tablas y vistas:
 
 `Usuarios`, `Config`, `Departamentos`, `Productos`, `Familias`, `UM`, `CartasTecnicas`, `CartasTecnicas_Detalle`, `CartasTecnicas_Asociadas`, `Ventas`, `Ventas_Detalle`, `Ventas_Extracciones`, `Ventas_BilletesMonedas`, `POS`, `POS_Detalle`, `POS_Devolucion`, `Recepciones`, `Recepciones_Detalle`, `Salidas`, `Salidas_Detalle`, `Transferencias`, `Transferencias_Detalle`, `Mermas`, `Mermas_Detalle`, `MermasCT`, `MermasCT_Detalle`, `CuentasCasa`, `CuentasCasa_Detalle`, `Elaboraciones`, `Elaboraciones_Detalle`, `Elaboraciones_Hechas`, `OtrosGastos`, `RazonGastos`, `RedCajas`, `Movimientos`, `Submayor`, y múltiples consultas/vistas `Consulta*`.
 
-Esta lista procede de referencias SQL estáticas; no sustituye al inventario real de tablas y relaciones obtenido desde el archivo Access de cada negocio.
+Esta lista procede de referencias SQL estáticas; no sustituye al inventario real de tablas y relaciones obtenido desde el archivo Access de cada establecimiento del negocio.
 
 ## Implicaciones para la reconstrucción
 

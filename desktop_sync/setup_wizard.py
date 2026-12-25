@@ -32,7 +32,7 @@ def _request(path, activation, method="GET", payload=None):
 
 def _safe_folder(value: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9._ -]+", "_", value).strip(" .")
-    return cleaned[:80] or "Negocio"
+    return cleaned[:80] or "Establecimiento del negocio"
 
 
 def run_setup_wizard(license_endpoint, activate_license):
@@ -67,7 +67,7 @@ def run_setup_wizard(license_endpoint, activate_license):
               style="Title.TLabel").pack(anchor="w")
     ttk.Label(
         outer,
-        text="La configuración se vincula automáticamente al negocio y a su espacio privado en la nube.",
+        text="La configuración se vincula automáticamente al establecimiento del negocio y a su espacio privado en la nube.",
         style="Hint.TLabel", wraplength=690
     ).pack(anchor="w", pady=(4, 16))
 
@@ -81,11 +81,11 @@ def run_setup_wizard(license_endpoint, activate_license):
     license_status = ttk.Label(license_box, text="Pendiente de verificación", style="Hint.TLabel")
     license_status.pack(anchor="w", pady=(8, 0))
 
-    details = ttk.LabelFrame(outer, text="2. Datos del negocio", padding=12)
+    details = ttk.LabelFrame(outer, text="2. Datos del establecimiento del negocio", padding=12)
     details.pack(fill="x", pady=6)
     business_var = tk.StringVar()
     password_var = tk.StringVar()
-    ttk.Label(details, text="Nombre del negocio").grid(row=0, column=0, sticky="w")
+    ttk.Label(details, text="Nombre del establecimiento del negocio").grid(row=0, column=0, sticky="w")
     ttk.Entry(details, textvariable=business_var, width=36).grid(row=1, column=0, sticky="ew", padx=(0, 14), pady=(3, 8))
     ttk.Label(details, text="Contraseña local (mínimo 8 caracteres)").grid(row=0, column=1, sticky="w")
     ttk.Entry(details, textvariable=password_var, show="*", width=32).grid(row=1, column=1, sticky="ew", pady=(3, 8))
@@ -121,20 +121,20 @@ def run_setup_wizard(license_endpoint, activate_license):
     ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
     cab_box.columnconfigure(0, weight=1)
 
-    chain_box = ttk.LabelFrame(outer, text="4. Cadena empresarial", padding=12)
+    chain_box = ttk.LabelFrame(outer, text="4. Negocio", padding=12)
     chain_box.pack(fill="x", pady=6)
     chain_mode = tk.StringVar(value="existing")
     chain_combo = ttk.Combobox(chain_box, state="readonly", width=42)
     chain_combo.grid(row=1, column=0, sticky="ew", pady=(5, 5))
     chain_password_var = tk.StringVar()
-    ttk.Radiobutton(chain_box, text="Añadir el negocio a una cadena existente",
+    ttk.Radiobutton(chain_box, text="Añadir el establecimiento a un negocio existente",
                     variable=chain_mode, value="existing").grid(row=0, column=0, sticky="w")
-    ttk.Radiobutton(chain_box, text="Crear una cadena nueva",
+    ttk.Radiobutton(chain_box, text="Crear un negocio nuevo",
                     variable=chain_mode, value="new").grid(row=0, column=1, sticky="w", padx=(16, 0))
-    ttk.Label(chain_box, text="Contraseña de la cadena").grid(row=2, column=0, sticky="w")
+    ttk.Label(chain_box, text="Contraseña del negocio").grid(row=2, column=0, sticky="w")
     ttk.Entry(chain_box, textvariable=chain_password_var, show="*").grid(row=3, column=0, sticky="ew", pady=(3, 0))
     chain_name_var = tk.StringVar()
-    ttk.Label(chain_box, text="Nombre de la nueva cadena").grid(row=2, column=1, sticky="w", padx=(16, 0))
+    ttk.Label(chain_box, text="Nombre del nuevo negocio").grid(row=2, column=1, sticky="w", padx=(16, 0))
     ttk.Entry(chain_box, textvariable=chain_name_var).grid(row=3, column=1, sticky="ew", padx=(16, 0), pady=(3, 0))
     chain_box.columnconfigure(0, weight=1)
     chain_box.columnconfigure(1, weight=1)
@@ -142,7 +142,7 @@ def run_setup_wizard(license_endpoint, activate_license):
     status = ttk.Label(outer, text="Primero verifica la licencia general.", style="Hint.TLabel",
                        wraplength=690)
     status.pack(anchor="w", pady=(12, 8))
-    finish_button = ttk.Button(outer, text="Vincular negocio y activar sincronización",
+    finish_button = ttk.Button(outer, text="Vincular establecimiento del negocio y activar sincronización",
                                style="Action.TButton", state="disabled")
     finish_button.pack(anchor="e")
 
@@ -160,7 +160,7 @@ def run_setup_wizard(license_endpoint, activate_license):
             data = _request("/api/desktop/provision/chains", token)
             state["chains"] = data.get("chains", [])
             chain_combo["values"] = [
-                f'{item.get("name", "Cadena")} — {item.get("business_count", 0)} negocios'
+                f'{item.get("name", "Negocio")} — {item.get("business_count", 0)} establecimientos del negocio'
                 for item in state["chains"]
             ]
             if state["chains"]:
@@ -169,7 +169,7 @@ def run_setup_wizard(license_endpoint, activate_license):
                 chain_mode.set("new")
             license_var.set("")
             license_status.configure(text="Licencia verificada. Conexión con Supabase establecida.")
-            status.configure(text="Completa los datos del negocio, prepara data.CAB y selecciona o crea una cadena.")
+            status.configure(text="Completa los datos del establecimiento del negocio, prepara data.CAB y selecciona o crea un negocio.")
             finish_button.configure(state="normal")
         except Exception as exc:
             license_status.configure(text="No se pudo verificar la licencia.")
@@ -184,7 +184,7 @@ def run_setup_wizard(license_endpoint, activate_license):
         name = business_var.get().strip()
         local_password = password_var.get()
         if len(name) < 2:
-            messagebox.showwarning("Negocio", "Escribe el nombre del negocio.", parent=root)
+            messagebox.showwarning("Establecimiento del negocio", "Escribe el nombre del establecimiento del negocio.", parent=root)
             return
         if len(local_password) < 8:
             messagebox.showwarning("Contraseña", "La contraseña local debe tener al menos 8 caracteres.", parent=root)
@@ -220,7 +220,7 @@ def run_setup_wizard(license_endpoint, activate_license):
             elif selected.name.lower() not in {"data.cab", "data.mdb", "data.accdb"}:
                 if not messagebox.askyesno(
                     "Confirmar archivo",
-                    "El archivo no se llama data.CAB. ¿Quieres usarlo como base local de este negocio?",
+                    "El archivo no se llama data.CAB. ¿Quieres usarlo como base local de este establecimiento del negocio?",
                     parent=root
                 ):
                     return
@@ -230,7 +230,7 @@ def run_setup_wizard(license_endpoint, activate_license):
                 chain_name = chain_name_var.get().strip()
                 chain_password = chain_password_var.get()
                 if len(chain_name) < 2 or len(chain_password) < 8:
-                    raise RuntimeError("La nueva cadena necesita un nombre y una contraseña de al menos 8 caracteres.")
+                    raise RuntimeError("El nuevo negocio necesita un nombre y una contraseña de al menos 8 caracteres.")
                 chain_data = _request(
                     "/api/desktop/provision/chains", activation, "POST",
                     {"name": chain_name, "password": chain_password}
@@ -239,16 +239,16 @@ def run_setup_wizard(license_endpoint, activate_license):
             else:
                 index = chain_combo.current()
                 if index < 0 or index >= len(state["chains"]):
-                    raise RuntimeError("Selecciona una cadena existente o crea una nueva.")
+                    raise RuntimeError("Selecciona un negocio existente o crea uno nuevo.")
                 chain = state["chains"][index]
                 if len(chain_password_var.get()) < 8:
-                    raise RuntimeError("Introduce la contraseña de la cadena.")
+                    raise RuntimeError("Introduce la contraseña del negocio.")
                 _request(
                     "/api/desktop/provision/chains/verify", activation, "POST",
                     {"chain_id": chain["id"], "password": chain_password_var.get()}
                 )
 
-            status.configure(text="Cadena verificada. Registrando el negocio y creando su espacio privado…")
+            status.configure(text="Negocio verificado. Registrando el establecimiento del negocio y creando su espacio privado…")
             root.update_idletasks()
             created = _request(
                 "/api/desktop/provision/business", activation, "POST",
@@ -256,7 +256,7 @@ def run_setup_wizard(license_endpoint, activate_license):
                  "local_password": local_password}
             )
             if not created.get("success") or not created.get("sync_token"):
-                raise RuntimeError("El servidor no confirmó el negocio ni emitió el token de sincronización.")
+                raise RuntimeError("El servidor no confirmó el establecimiento del negocio ni emitió el token de sincronización.")
             state["result"] = {
                 "cab": str(selected.resolve()),
                 "endpoint": "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync",
@@ -270,9 +270,9 @@ def run_setup_wizard(license_endpoint, activate_license):
             }
             messagebox.showinfo(
                 "Configuración completada",
-                "Negocio vinculado correctamente.\n\n"
-                f"Negocio: {state['result']['business_name']}\n"
-                f"Cadena: {state['result']['chain_name']}\n"
+                "Establecimiento del negocio vinculado correctamente.\n\n"
+                f"Establecimiento del negocio: {state['result']['business_name']}\n"
+                f"Negocio: {state['result']['chain_name']}\n"
                 f"Base local: {selected}\n"
                 f"Destino privado: businesses/{created['business_id']}/data.CAB\n\n"
                 "La sincronización automática se iniciará al finalizar la instalación.",
@@ -288,6 +288,6 @@ def run_setup_wizard(license_endpoint, activate_license):
     root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.mainloop()
     if not state["result"]:
-        messagebox.showwarning("Instalación cancelada", "No se creó ni vinculó ningún negocio. Vuelve a ejecutar el instalador para continuar.")
-        raise RuntimeError("La instalación fue cancelada antes de completar el alta del negocio.")
+        messagebox.showwarning("Instalación cancelada", "No se creó ni vinculó ningún establecimiento del negocio. Vuelve a ejecutar el instalador para continuar.")
+        raise RuntimeError("La instalación fue cancelada antes de completar el alta del establecimiento del negocio.")
     return state["result"]

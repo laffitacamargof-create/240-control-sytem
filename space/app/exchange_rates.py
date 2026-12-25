@@ -1,7 +1,7 @@
 """Tasas de cambio CUP/USD/EUR (+MLC si elTOQUE la cotiza) desde la página
 pública de elTOQUE, con caché durable y revisión diaria a las 06:00 de Cuba.
 
-El CUC ya no se cotiza en elTOQUE: su tasa la establece cada negocio a mano
+El CUC ya no se cotiza en elTOQUE: su tasa la establece cada establecimiento del negocio a mano
 en Ajustes (modo manual o campo CUC del modo automático).
 """
 import html

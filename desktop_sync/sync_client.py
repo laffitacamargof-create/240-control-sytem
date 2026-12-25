@@ -173,7 +173,7 @@ def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> 
     if not str(activation_token or "").strip():
         raise RuntimeError("Falta el token de activación. Ejecuta de nuevo la configuración --setup.")
     if not str(token or "").strip():
-        raise RuntimeError("Falta el token de sincronización del negocio.")
+        raise RuntimeError("Falta el token de sincronización del establecimiento del negocio.")
     expected_sha256 = sha256_file(snapshot)
     expected_size = snapshot.stat().st_size
     with snapshot.open("rb") as stream:
@@ -241,7 +241,7 @@ def setup(args) -> None:
         raise RuntimeError(f"No se encontró el archivo: {cab}")
     save_config(config)
     if sys.stdout is not None:
-        print("Alta de cadena y negocio completada. Token de sincronización guardado cifrado con DPAPI.")
+        print("Alta de negocio y establecimiento completada. Token de sincronización guardado cifrado con DPAPI.")
         print(f"Base vigilada: {cab}")
         print("La primera sincronización comenzará automáticamente al iniciar el agente.")
         print("OptimaVentas conserva el control de escritura de data.CAB.")
@@ -257,7 +257,7 @@ def change_cab(args) -> None:
     try:
         selected = filedialog.askopenfilename(
             parent=root,
-            title="Selecciona el data.CAB del negocio ya vinculado",
+            title="Selecciona el data.CAB del establecimiento del negocio ya vinculado",
             filetypes=[("Base Access", "*.CAB *.mdb"), ("Todos los archivos", "*.*")]
         )
         if not selected:
@@ -268,7 +268,7 @@ def change_cab(args) -> None:
         config["cab"] = str(path)
         config["last_sha256"] = ""
         save_config(config)
-        messagebox.showinfo("240 Control System", "Archivo local actualizado. El negocio y su token permanecen iguales; la sincronización automática detectará la base y la enviará.")
+        messagebox.showinfo("240 Control System", "Archivo local actualizado. El establecimiento del negocio y su token permanecen iguales; la sincronización automática detectará la base y la enviará.")
     finally:
         root.destroy()
 
@@ -314,8 +314,8 @@ def run(args) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincronizador seguro de data.CAB para Windows")
-    parser.add_argument("--setup", action="store_true", help="Abrir asistente de licencia, cadena y negocio")
-    parser.add_argument("--change-cab", action="store_true", help="Cambiar el archivo local del negocio ya vinculado")
+    parser.add_argument("--setup", action="store_true", help="Abrir asistente de licencia, negocio y establecimiento")
+    parser.add_argument("--change-cab", action="store_true", help="Cambiar el archivo local del establecimiento del negocio ya vinculado")
     parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
     parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")

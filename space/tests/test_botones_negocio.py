@@ -1,4 +1,4 @@
-"""Regresión: los botones del selector abren el negocio (web y app)."""
+"""Regresión: los botones del selector abren el establecimiento del negocio (web y app)."""
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
@@ -9,7 +9,7 @@ SW = (STATIC / "sw.js").read_text(encoding="utf-8")
 def test_declaraciones_no_quedan_en_comentario():
     # El comentario de acceso se tragaba loadSeq y demás declaraciones en la
     # misma línea; showHome() lanzaba ReferenceError y el botón no hacía nada.
-    assert "cadena.let loadSeq" not in HTML
+    assert "negocio.let loadSeq" not in HTML
     assert "\nlet loadSeq=0;let editorType=null;" in HTML
     assert HTML.index("let loadSeq=0") < HTML.index("function showHome()")
 

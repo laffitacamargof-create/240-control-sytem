@@ -71,7 +71,7 @@ def _download_business_cab(business_id: str):
     try:
         business_id = str(uuid.UUID(str(business_id)))
     except (ValueError, TypeError, AttributeError) as exc:
-        raise ValueError("Identificador de negocio no válido.") from exc
+        raise ValueError("Identificador de establecimiento del negocio no válido.") from exc
 
     repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
     token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
@@ -183,7 +183,7 @@ def supabase_rpc(function_name: str, payload: dict, session_token: str | None = 
 def restore_database_from_supabase(session_token: str) -> bool:
     """Disabled by design: tenant data may only enter through a complete desktop sync."""
     PERSISTENCE_STATUS["restored"] = False
-    PERSISTENCE_STATUS["restore_error"] = "La restauración desde Supabase está deshabilitada; use el sincronizador del negocio."
+    PERSISTENCE_STATUS["restore_error"] = "La restauración desde Supabase está deshabilitada; use el sincronizador del establecimiento del negocio."
     return False
 
 
@@ -636,7 +636,7 @@ async def require_original_user(request: Request, call_next):
         except Exception:
             return JSONResponse({"detail":"No se pudo validar la licencia y el token de escritorio."}, status_code=503)
         if not sync_access.get("success"):
-            return JSONResponse({"detail":"Token de escritorio o licencia inválidos, revocados o no vinculados a este negocio."}, status_code=401)
+            return JSONResponse({"detail":"Token de escritorio o licencia inválidos, revocados o no vinculados a este establecimiento del negocio."}, status_code=401)
         business_id = str(sync_access["business_id"])
         request.state.desktop_sync_token = bearer
         request.state.desktop_sync_activation_token = activation_token
@@ -680,7 +680,7 @@ async def require_original_user(request: Request, call_next):
                 tenant_ready = False
             if not tenant_ready:
                 return JSONResponse(
-                    {"detail": "Los datos de este negocio aún no están restaurados. Se seguirá intentando automáticamente."},
+                    {"detail": "Los datos de este establecimiento del negocio aún no están restaurados. Se seguirá intentando automáticamente."},
                     status_code=503,
                 )
             # ensure_* runs in a worker thread; pin the path again in this
@@ -736,11 +736,11 @@ async def require_original_user(request: Request, call_next):
                     try:
                         tenant_ready = await asyncio.to_thread(ensure_business_database_loaded, selected_business_id, token)
                         if not tenant_ready:
-                            return JSONResponse({"detail":"Los datos de este negocio aún no están restaurados. La aplicación seguirá intentando recuperarlos automáticamente."}, status_code=503)
+                            return JSONResponse({"detail":"Los datos de este establecimiento del negocio aún no están restaurados. La aplicación seguirá intentando recuperarlos automáticamente."}, status_code=503)
                     except Exception:
-                        return JSONResponse({"detail":"No se pudo restaurar automáticamente la base de datos de este negocio. Se reintentará al recuperar el servicio."}, status_code=503)
+                        return JSONResponse({"detail":"No se pudo restaurar automáticamente la base de datos de este establecimiento del negocio. Se reintentará al recuperar el servicio."}, status_code=503)
             elif request.url.path not in {"/api/auth/me", "/api/auth/businesses", "/api/auth/select-business", "/api/auth/logout"}:
-                return JSONResponse({"detail":"Seleccione un negocio para continuar."}, status_code=409)
+                return JSONResponse({"detail":"Seleccione un establecimiento del negocio para continuar."}, status_code=409)
     return await call_next(request)
 
 def _settings_session_token(request: Request) -> str:
@@ -782,17 +782,17 @@ def _validate_settings_config(config: dict) -> dict:
     if "interface" in config:
         interface = config["interface"]
         if not isinstance(interface, dict) or interface.get("mode") not in {"custom", "default"}:
-            raise HTTPException(400, "Configuración de interfaz de cadena no válida.")
+            raise HTTPException(400, "Configuración de interfaz de negocio no válida.")
         if interface.get("mode") == "custom":
             ui = interface.get("config")
             if not isinstance(ui, dict) or len(json.dumps(ui, ensure_ascii=False)) > 20000:
-                raise HTTPException(400, "La interfaz personalizada de cadena no es válida o excede el tamaño permitido.")
+                raise HTTPException(400, "La interfaz personalizada de negocio no es válida o excede el tamaño permitido.")
             try:
                 validated_ui = UIConfig(**ui)
                 if not re.fullmatch(r"[A-Za-z0-9._-]{1,30}", validated_ui.version):
                     raise ValueError("invalid version")
             except Exception as exc:
-                raise HTTPException(400, "La estructura de la interfaz personalizada de cadena no es válida.") from exc
+                raise HTTPException(400, "La estructura de la interfaz personalizada de negocio no es válida.") from exc
             interface = {**interface, "config": validated_ui.model_dump()}
     return config
 
@@ -803,11 +803,11 @@ def get_context_settings(request: Request):
     try:
         result = supabase_rpc("cs240_get_context_settings", {}, token)
     except Exception as exc:
-        raise HTTPException(503, "No se pudo cargar la configuración de cadena y negocio.") from exc
+        raise HTTPException(503, "No se pudo cargar la configuración de negocio y establecimiento.") from exc
     if result.get("error") == "unauthorized":
         raise HTTPException(401, "La sesión expiró.")
     if result.get("error"):
-        raise HTTPException(404, "No se encontró la cadena o el negocio activo.")
+        raise HTTPException(404, "No se encontró el negocio o el establecimiento del negocio activo.")
     return result
 
 
@@ -818,13 +818,13 @@ def save_business_settings(payload: SettingsPayload, request: Request):
     try:
         result = supabase_rpc("cs240_save_business_settings", {"p_config": config}, token)
     except Exception as exc:
-        raise HTTPException(503, "No se pudo guardar la configuración del negocio.") from exc
+        raise HTTPException(503, "No se pudo guardar la configuración del establecimiento del negocio.") from exc
     if result.get("error") == "unauthorized":
         raise HTTPException(401, "La sesión expiró.")
     if result.get("error") == "forbidden":
-        raise HTTPException(403, "Solo el administrador del negocio puede guardar esta configuración.")
+        raise HTTPException(403, "Solo el administrador del establecimiento del negocio puede guardar esta configuración.")
     if result.get("error"):
-        raise HTTPException(400, "Configuración de negocio no válida.")
+        raise HTTPException(400, "Configuración de establecimiento del negocio no válida.")
     return result
 
 
@@ -835,13 +835,13 @@ def save_chain_settings(payload: SettingsPayload, request: Request):
     try:
         result = supabase_rpc("cs240_save_chain_settings", {"p_config": config}, token)
     except Exception as exc:
-        raise HTTPException(503, "No se pudo guardar la configuración de la cadena.") from exc
+        raise HTTPException(503, "No se pudo guardar la configuración del negocio.") from exc
     if result.get("error") == "unauthorized":
         raise HTTPException(401, "La sesión expiró.")
     if result.get("error") == "forbidden":
-        raise HTTPException(403, "Solo el administrador principal de la cadena puede guardar la configuración compartida.")
+        raise HTTPException(403, "Solo el administrador principal del negocio puede guardar la configuración compartida.")
     if result.get("error"):
-        raise HTTPException(400, "Configuración de cadena no válida.")
+        raise HTTPException(400, "Configuración de negocio no válida.")
     return result
 
 
@@ -913,7 +913,7 @@ def login(credentials: LoginIn):
         if isinstance(businesses, dict) and businesses.get("error"):
             raise RuntimeError(businesses["error"])
     except Exception as exc:
-        raise HTTPException(503, "No se pudo cargar la lista de negocios de la cuenta.") from exc
+        raise HTTPException(503, "No se pudo cargar la lista de establecimientos del negocio de la cuenta.") from exc
     return {"access_token":token,"token_type":"bearer","user":user,"businesses":businesses,
             "business_required":True}
 
@@ -927,7 +927,7 @@ def list_account_businesses(request: Request):
         raise HTTPException(401, "Sesión no válida.")
     result = supabase_rpc("cs240_list_chain_businesses", {}, token)
     if isinstance(result, dict) and result.get("error"):
-        raise HTTPException(403, "No se pudieron consultar los negocios autorizados.")
+        raise HTTPException(403, "No se pudieron consultar los establecimientos del negocio autorizados.")
     return {"businesses":result}
 
 @app.post("/api/auth/select-business")
@@ -941,9 +941,9 @@ def select_business(payload: SelectBusinessIn, request: Request):
     try:
         selected = supabase_rpc("cs240_select_business", {"p_business_id":payload.business_id}, token)
     except Exception as exc:
-        raise HTTPException(503, "No se pudo seleccionar el negocio.") from exc
+        raise HTTPException(503, "No se pudo seleccionar el establecimiento del negocio.") from exc
     if not selected.get("success"):
-        raise HTTPException(403, "El negocio no pertenece a esta cuenta o está inactivo.")
+        raise HTTPException(403, "El establecimiento del negocio no pertenece a esta cuenta o está inactivo.")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     with control_db() as c:
         c.execute("UPDATE web_sessions SET selected_business_id=? WHERE token_hash=?", (payload.business_id, token_hash))
@@ -981,10 +981,10 @@ def _account_session_token(request: Request) -> str:
 
 
 def _account_call(request: Request, action: str, params: dict | None = None):
-    """Administrar cuenta: nombre de cadena/negocio y contraseña de cadena.
+    """Administrar cuenta: nombre de negocio/establecimiento y contraseña de negocio.
 
     La sesión web autoriza en Supabase (cs240_manage_account); solo el
-    dueño/admin, y para la cadena la cuenta principal, puede cambiar datos.
+    dueño/admin, y para el negocio la cuenta principal, puede cambiar datos.
     La data de ventas sigue siendo solo de consulta."""
     token = _account_session_token(request)
     try:
@@ -997,11 +997,11 @@ def _account_call(request: Request, action: str, params: dict | None = None):
     if error == "unauthorized":
         raise HTTPException(401, "La sesión expiró.")
     if error == "forbidden":
-        raise HTTPException(403, "Solo el dueño o administrador de la cadena puede hacer este cambio.")
+        raise HTTPException(403, "Solo el dueño o administrador del negocio puede hacer este cambio.")
     if error == "current_password_invalid":
-        raise HTTPException(403, "La contraseña actual de la cadena no es correcta.")
+        raise HTTPException(403, "La contraseña actual del negocio no es correcta.")
     if error in ("business_not_found", "chain_not_found"):
-        raise HTTPException(404, "No se encontró tu cadena o negocio activo.")
+        raise HTTPException(404, "No se encontró tu negocio o establecimiento del negocio activo.")
     if error == "invalid_name":
         raise HTTPException(400, "Escribe un nombre válido (2 a 120 caracteres).")
     if error == "password_policy":
@@ -1196,7 +1196,7 @@ def _delete_business_files(business_ids):
                 paths.append(path)
         for path in paths:
             api.delete_file(path_in_repo=path, repo_id=repo, repo_type="dataset",
-                            commit_message="Panel de control: borrar negocio/cadena")
+                            commit_message="Panel de control: borrar establecimiento/negocio")
             deleted_files += 1
     for b in ids:
         shutil.rmtree(DATA_DIR / "businesses" / b, ignore_errors=True)
@@ -1278,7 +1278,7 @@ def platform_delete_business(business_id: uuid.UUID, request: Request):
 def platform_delete_chain(chain_id: uuid.UUID, request: Request):
     overview = _platform_call(request, "cs240_platform_overview")
     if not any(str(c.get("id")) == str(chain_id) for c in overview.get("chains") or []):
-        raise HTTPException(404, "Cadena no encontrada.")
+        raise HTTPException(404, "Negocio no encontrado.")
     business_ids = [b["id"] for b in overview.get("businesses") or []
                     if str(b.get("chain_id")) == str(chain_id)]
     try:
@@ -1304,7 +1304,7 @@ def desktop_provision_list_chains(request: Request):
     activation = getattr(request.state, "desktop_install_activation", "")
     result = supabase_rpc("cs240_desktop_list_chains", {"p_activation_token": activation})
     if result.get("error"):
-        raise HTTPException(403, "La licencia no permite consultar cadenas.")
+        raise HTTPException(403, "La licencia no permite consultar negocios.")
     return result
 
 
@@ -1328,16 +1328,16 @@ def desktop_provision_verify_chain(payload: dict, request: Request):
     try:
         chain_id = str(uuid.UUID(str(payload.get("chain_id", ""))))
     except ValueError as exc:
-        raise HTTPException(400, "Selecciona una cadena válida.") from exc
+        raise HTTPException(400, "Selecciona un negocio válido.") from exc
     result = supabase_rpc("cs240_desktop_verify_chain", {
         "p_activation_token": activation,
         "p_chain_id": chain_id,
         "p_password": str(payload.get("password", "")),
     })
     if result.get("error"):
-        raise HTTPException(403, "La contraseña no corresponde a la cadena seleccionada.")
+        raise HTTPException(403, "La contraseña no corresponde a el negocio seleccionado.")
     if result.get("success") is not True:
-        raise HTTPException(403, "No se pudo verificar la cadena.")
+        raise HTTPException(403, "No se pudo verificar el negocio.")
     return result
 
 
@@ -1360,7 +1360,7 @@ def desktop_provision_create_business(payload: dict, request: Request):
     try:
         chain_id = str(uuid.UUID(str(payload.get("chain_id", ""))))
     except ValueError as exc:
-        raise HTTPException(400, "Selecciona una cadena válida.") from exc
+        raise HTTPException(400, "Selecciona un negocio válido.") from exc
     result = supabase_rpc("cs240_desktop_create_business", {
         "p_activation_token": activation,
         "p_chain_id": chain_id,
@@ -1374,7 +1374,7 @@ def desktop_provision_create_business(payload: dict, request: Request):
 
 @app.get("/api/desktop/onboard/chains")
 def desktop_onboard_chains(request: Request):
-    """Cadenas existentes para escoger en el alta; autoriza la licencia."""
+    """Negocios existentes para escoger en el alta; autoriza la licencia."""
     activation = getattr(request.state, "desktop_install_activation", "")
     result = supabase_rpc("cs240_desktop_list_chains", {"p_activation_token": activation})
     if result.get("error"):
@@ -1384,7 +1384,7 @@ def desktop_onboard_chains(request: Request):
 
 @app.post("/api/desktop/onboard")
 def desktop_onboard(payload: DesktopOnboardIn, request: Request):
-    """Alta automatica generica: crea el negocio en la cadena escogida o
+    """Alta automatica generica: crea el establecimiento en el negocio escogido o
     nueva y emite su token. Solo autoriza la licencia general; la cuenta
     local nunca llega al servidor. Reutilizable para cualquier alta futura
     sin migraciones por usuario."""
@@ -1392,9 +1392,9 @@ def desktop_onboard(payload: DesktopOnboardIn, request: Request):
     if payload.mode not in {"existing", "new"}:
         raise HTTPException(400, "Modo de alta no válido.")
     if payload.mode == "existing" and payload.chain_id is None:
-        raise HTTPException(400, "Escoge la cadena existente.")
+        raise HTTPException(400, "Escoge el negocio existente.")
     if payload.mode == "new" and len(payload.chain_name.strip()) < 2:
-        raise HTTPException(400, "Escribe el nombre de la cadena nueva.")
+        raise HTTPException(400, "Escribe el nombre del negocio nuevo.")
     try:
         result = supabase_rpc("cs240_desktop_onboard_license", {
             "p_activation_token": activation,
@@ -1409,7 +1409,7 @@ def desktop_onboard(payload: DesktopOnboardIn, request: Request):
     except Exception as exc:
         raise HTTPException(503, "No se pudo completar el alta en el servidor.") from exc
     if result.get("error"):
-        raise HTTPException(403, "No se pudo crear el negocio: " + str(result["error"]))
+        raise HTTPException(403, "No se pudo crear el establecimiento del negocio: " + str(result["error"]))
     return result
 
 
@@ -1417,7 +1417,7 @@ def desktop_onboard(payload: DesktopOnboardIn, request: Request):
 def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
     token = getattr(request.state, "supabase_token", None)
     if not token:
-        raise HTTPException(401, "Inicie sesión como propietario o administrador del negocio.")
+        raise HTTPException(401, "Inicie sesión como propietario o administrador del establecimiento del negocio.")
     result = supabase_rpc("cs240_issue_desktop_sync_token", {"p_label": payload.label}, token)
     if result.get("error"):
         raise HTTPException(403, "Solo el propietario o administrador puede emitir tokens de escritorio.")
@@ -1427,10 +1427,10 @@ def issue_desktop_sync_token(payload: DesktopSyncTokenIn, request: Request):
 def revoke_desktop_sync_token(token_id: uuid.UUID, request: Request):
     token = getattr(request.state, "supabase_token", None)
     if not token:
-        raise HTTPException(401, "Inicie sesión como propietario o administrador del negocio.")
+        raise HTTPException(401, "Inicie sesión como propietario o administrador del establecimiento del negocio.")
     result = supabase_rpc("cs240_revoke_desktop_sync_token", {"p_token_id": str(token_id)}, token)
     if result.get("error") or result.get("success") is False:
-        raise HTTPException(409, "No se pudo revocar el token: no existe, ya estaba revocado o pertenece a otro negocio.")
+        raise HTTPException(409, "No se pudo revocar el token: no existe, ya estaba revocado o pertenece a otro establecimiento del negocio.")
     return {**result, "success": True}
 
 @app.post("/api/desktop/sync")
@@ -1451,7 +1451,7 @@ async def desktop_sync(request: Request):
     hf_token = os.getenv("CS240_HF_DATA_TOKEN", "").strip()
     repo_id = os.getenv("CS240_DATA_REPO_ID", "").strip()
     if not hf_token or not repo_id:
-        raise HTTPException(503, "El almacenamiento privado de negocios no está configurado.")
+        raise HTTPException(503, "El almacenamiento privado de establecimientos del negocio no está configurado.")
 
     business_dir = DATA_DIR / "businesses" / business_id
     staging_dir = business_dir / "staging"
@@ -2788,7 +2788,7 @@ def _effective_exchange_settings(config: dict, eltoque: dict) -> dict:
 
     Automático: USD/EUR/MLC de elTOQUE si hay cotización fresca; si la
     fuente no responde, se conserva el último valor guardado en el
-    negocio. El CUC siempre es manual. Manual: valores guardados.
+    establecimiento del negocio. El CUC siempre es manual. Manual: valores guardados.
     """
     config = config if isinstance(config, dict) else {}
     saved = config.get("exchange_rates") if isinstance(config.get("exchange_rates"), dict) else {}
@@ -2807,11 +2807,11 @@ def _effective_exchange_settings(config: dict, eltoque: dict) -> dict:
 
 
 def _mcp_exchange_rates(request: Request | None = None):
-    """Tasas que ve el usuario: elTOQUE diario y configuración del negocio.
+    """Tasas que ve el usuario: elTOQUE diario y configuración del establecimiento del negocio.
 
     La IA con scope read:finance ve exactamente lo mismo que el usuario:
     una RPC acotada valida su token y devuelve solo modo y tasas del
-    negocio (cadena fusionada con negocio), sin resto de configuración.
+    establecimiento del negocio (negocio fusionado con establecimiento), sin resto de configuración.
     """
     eltoque = get_exchange_rates()
     result = {"eltoque": eltoque, "business_settings": None}
@@ -2864,7 +2864,7 @@ def _mcp_tools():
     return [
         {
             "name": "get_dashboard",
-            "description": "Obtiene los indicadores generales del negocio seleccionado.",
+            "description": "Obtiene los indicadores generales del establecimiento del negocio seleccionado.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}
         },
         {
@@ -2912,7 +2912,7 @@ def _mcp_tools():
         },
         {
             "name": "get_exchange_rates",
-            "description": "Obtiene las tasas de cambio CUP/USD/EUR/MLC de elTOQUE revisadas a diario a las 06:00 de Cuba y el modo, tasas guardadas y tasas efectivas del negocio, igual que ve el usuario (CUC siempre manual). Solo lectura.",
+            "description": "Obtiene las tasas de cambio CUP/USD/EUR/MLC de elTOQUE revisadas a diario a las 06:00 de Cuba y el modo, tasas guardadas y tasas efectivas del establecimiento del negocio, igual que ve el usuario (CUC siempre manual). Solo lectura.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}
         },
         {
@@ -2936,7 +2936,7 @@ def _mcp_tools():
         },
         {
             "name": "get_general_report",
-            "description": "Mini informe general del negocio calculado en servidor: ventas, compras, salidas, movimientos, existencias, stock mínimo y agotados. Solo lectura.",
+            "description": "Mini informe general del establecimiento del negocio calculado en servidor: ventas, compras, salidas, movimientos, existencias, stock mínimo y agotados. Solo lectura.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"date": {"type": "string"}},
@@ -3049,13 +3049,13 @@ class BusinessUiUpdateIn(BaseModel):
 def get_business_ui(request: Request):
     session_token = getattr(request.state, "supabase_token", None)
     if not session_token:
-        raise HTTPException(401, "Se requiere una sesión de negocio.")
+        raise HTTPException(401, "Se requiere una sesión de establecimiento del negocio.")
     try:
         result = supabase_rpc("cs240_get_business_ui", {}, session_token)
     except Exception as exc:
         raise HTTPException(503, "No se pudo consultar la configuración de interfaz.") from exc
     if result.get("error"):
-        raise HTTPException(401, "La sesión no tiene acceso a la configuración del negocio.")
+        raise HTTPException(401, "La sesión no tiene acceso a la configuración del establecimiento del negocio.")
     return result
 
 @app.put("/api/business/ui")
@@ -3077,7 +3077,7 @@ def set_business_ui(payload: BusinessUiUpdateIn, request: Request):
     except Exception as exc:
         raise HTTPException(503, "No se pudo guardar la configuración de interfaz.") from exc
     if result.get("error") == "admin_required":
-        raise HTTPException(403, "Solo el propietario o administrador del negocio puede personalizar su interfaz.")
+        raise HTTPException(403, "Solo el propietario o administrador del establecimiento del negocio puede personalizar su interfaz.")
     if result.get("error"):
         raise HTTPException(400, "La configuración de interfaz no es válida.")
     return result
@@ -3144,7 +3144,7 @@ def _revoke_ai_token(token_id: str, request: Request):
     if result.get("error"):
         raise HTTPException(403, "Se requieren permisos de propietario o administrador.")
     if result.get("success") is not True:
-        raise HTTPException(409, "La conexión no existe, ya estaba revocada o pertenece a otro negocio.")
+        raise HTTPException(409, "La conexión no existe, ya estaba revocada o pertenece a otro establecimiento del negocio.")
     return result
 
 @app.delete("/api/admin/ai-tokens/{token_id}")
@@ -3459,7 +3459,7 @@ async def mcp_endpoint(request: Request):
                         if not tenant_ready:
                             return JSONResponse({
                                 "jsonrpc": "2.0", "id": request_id,
-                                "error": {"code": -32001, "message": "Los datos de este negocio aún no están restaurados."}
+                                "error": {"code": -32001, "message": "Los datos de este establecimiento del negocio aún no están restaurados."}
                             }, status_code=503)
                         _REQUEST_DB_PATH.set(
                             DATA_DIR / "businesses" / str(validated.get("business_id")) / "controlsystem240.sqlite3"

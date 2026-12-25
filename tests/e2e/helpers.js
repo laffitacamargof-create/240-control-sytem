@@ -1,6 +1,6 @@
 // Mocks del gateway y acceso real por la pantalla de entrada.
 // Por diseño nada se abre con una sesión anterior: primero «Acceder al
-// sistema» con la contraseña de la cadena y después escoger negocio.
+// sistema» con la contraseña del negocio y después escoger establecimiento del negocio.
 // Sembrar un token en localStorage no autentica (authToken arranca vacío
 // y setAccessGranted(false) al cargar), así que los specs hacen el flujo
 // completo igual que un usuario.

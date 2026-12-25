@@ -211,4 +211,4 @@ def test_revoke_post_route_and_visible_confirmation(monkeypatch):
     assert "cs240AiRevokeStatus" in html
     assert "La confirmación no caduca" in html
     assert "},10000)" not in html.split("data-ai-revoke")[1].split("</script>")[0]
-    assert "Autorización revocada. Esa IA ya no puede consultar el negocio." in html
+    assert "Autorización revocada. Esa IA ya no puede consultar el establecimiento del negocio." in html

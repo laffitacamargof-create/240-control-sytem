@@ -62,6 +62,6 @@ def test_paginas_de_detalle():
     assert "por producto" in CAP and "familia" in CAP and "departamento" in CAP
     assert "MCP" in IA and "sin caducidad" in IA and "solo consulta" in IA
     assert "7, 30, 60" in IA and "90" in IA
-    assert "licencia general" in SYNC and "cadena" in SYNC and "automáticamente" in SYNC
+    assert "licencia general" in SYNC and "negocio" in SYNC and "establecimiento del negocio" in SYNC and "cadena" not in SYNC.lower() and "automáticamente" in SYNC
     for pagina in (CAP, IA, SYNC):
         assert 'href="./corporativa.html"' in pagina

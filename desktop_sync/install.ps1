@@ -5,7 +5,7 @@ if (-not (Test-Path $Exe)) { throw "No se encontró ControlSystem240.exe en $Ins
 # The guided wizard handles license validation, chain selection/creation,
 # business creation, local password, CAB selection and server-side token provisioning.
 & $Exe --setup
-if ($LASTEXITCODE -ne 0) { throw "No se pudo completar el alta del negocio y su sincronización." }
+if ($LASTEXITCODE -ne 0) { throw "No se pudo completar el alta del establecimiento del negocio y su sincronización." }
 $TaskName = "240 Control System - Desktop Sync"
 $Runner = Join-Path $InstallRoot "run-sync.ps1"
 $Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $Runner + '"' )

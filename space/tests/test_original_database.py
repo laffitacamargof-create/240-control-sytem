@@ -154,7 +154,7 @@ def test_startup_does_not_import_shared_cab_into_business_without_its_own_sync(m
 
     with TestClient(main.app):
         business_db = main.DATA_DIR / "businesses" / demo_id / "controlsystem240.sqlite3"
-        assert business_db.is_file(), "El arranque no creó el contenedor aislado del negocio."
+        assert business_db.is_file(), "El arranque no creó el contenedor aislado del establecimiento del negocio."
         with sqlite3.connect(business_db) as connection:
             tables = {
                 row[0] for row in connection.execute(

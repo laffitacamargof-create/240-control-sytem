@@ -16,7 +16,7 @@ Reconstrucción web del sistema comercial original OptimaVentas. El Space utiliz
 
 ## Conector de IA
 
-Los propietarios y administradores pueden crear conexiones MCP desde el botón **Conectar IA** de la interfaz. Cada autorización queda limitada al negocio activo, tiene permisos de solo lectura y fecha de expiración, y puede revocarse desde el mismo panel. El token se muestra una sola vez. Consulta \`MCP.md\` para el protocolo y los encabezados de conexión.
+Los propietarios y administradores pueden crear conexiones MCP desde el botón **Conectar IA** de la interfaz. Cada autorización queda limitada al establecimiento del negocio activo, tiene permisos de solo lectura y fecha de expiración, y puede revocarse desde el mismo panel. El token se muestra una sola vez. Consulta \`MCP.md\` para el protocolo y los encabezados de conexión.
 
 ## Datos y autenticación
 
