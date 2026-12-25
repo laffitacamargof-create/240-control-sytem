@@ -58,14 +58,21 @@ jobs:
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "com.laffitacamargof.create.controlsystem240.beta3"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | head -n 1
+          echo "$BADGING" | grep -q "com.laffitacamargof.create.controlsystem240.beta3"
+          echo "$BADGING" | grep -q "versionCode='12'"
+          echo "$BADGING" | grep -q "versionName='1.3.6-beta'"
+          (cd android/app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - name: Publish beta APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-beta-v1.0.3
-          name: 240 Control System Android Beta v1.0.3
+          tag_name: android-beta-v1.3.6
+          name: 240 Control System Android Beta v1.3.6-beta (versionCode 12)
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/SHA256SUMS.txt

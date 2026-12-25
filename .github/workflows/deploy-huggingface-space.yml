@@ -422,6 +422,11 @@ jobs:
                 assert(!initial.forbidden,size.name+': Aplicaciones, Inicio or PDF download remains');
                 assert(initial.helpBesideLogout,size.name+': Ayuda is not beside logout');
                 await page.locator('#loginVeil').evaluate(el=>el.style.display='none');
+                // Strict access order: without these classes the app shell and
+                // settings screen stay visibility:hidden + pointer-events:none
+                // (body:not(.cs240-access-granted) rules), so no click can land.
+                // The acceptance test simulates the post-login state only.
+                await page.evaluate(()=>document.body.classList.add('cs240-access-granted','cs240-business-open'));
                 await page.locator('#settingsButton').evaluate(el=>el.style.display='inline-flex');
               await page.locator('#settingsButton').click();
                 const panel = await page.locator('#settingsScreen').evaluate(el=>{
