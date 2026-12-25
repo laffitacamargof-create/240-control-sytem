@@ -1,9 +1,31 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="cs240-build" content="20261225-ayuda-directa"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta charset="utf-8"><meta name="cs240-build" content="20261225-android-todos"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#173b5b"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>240 Control System</title>
+<script>/* Compatibilidad Android/WebView recientes y no tan recientes: polyfills ES5, sin cambiar funciones. */
+(function(){function def(o,n,f){if(o&&!o[n]){try{Object.defineProperty(o,n,{value:f,writable:true,configurable:true})}catch(e){o[n]=f}}}
+def(Array.prototype,'includes',function(v){return this.indexOf(v)>-1});
+def(Array.prototype,'find',function(f){for(var i=0;i<this.length;i++)if(f(this[i],i,this))return this[i];return undefined});
+def(Array.prototype,'findIndex',function(f){for(var i=0;i<this.length;i++)if(f(this[i],i,this))return i;return -1});
+def(Array.prototype,'flatMap',function(f){var r=[];for(var i=0;i<this.length;i++){var v=f(this[i],i,this);if(Array.isArray(v))r=r.concat(v);else r.push(v)}return r});
+def(String.prototype,'includes',function(v){return this.indexOf(v)>-1});
+def(String.prototype,'padStart',function(n,s){s=String(s||' ');var t=String(this);while(t.length<n)t=s+t;return t.slice(-Math.max(n,t.length))});
+def(Object,'values',function(o){return Object.keys(o).map(function(k){return o[k]})});
+def(Object,'entries',function(o){return Object.keys(o).map(function(k){return[k,o[k]]})});
+def(Object,'fromEntries',function(a){var o={};for(var i=0;i<a.length;i++)o[a[i][0]]=a[i][1];return o});
+def(Object,'assign',function(t){for(var i=1;i<arguments.length;i++){var s=arguments[i]||{};for(var k in s)if(Object.prototype.hasOwnProperty.call(s,k))t[k]=s[k]}return t});
+def(Number,'isFinite',function(v){return typeof v==='number'&&isFinite(v)});
+def(Number,'isNaN',function(v){return v!==v});
+def(Math,'trunc',function(v){return v<0?Math.ceil(v):Math.floor(v)});
+if(window.Promise)def(Promise.prototype,'finally',function(f){var p=this.constructor;return this.then(function(v){return p.resolve(f()).then(function(){return v})},function(e){return p.resolve(f()).then(function(){throw e})})});
+if(window.Element){def(Element.prototype,'matches',Element.prototype.msMatchesSelector||Element.prototype.webkitMatchesSelector);def(Element.prototype,'closest',function(s){var e=this;while(e&&e.nodeType===1){if(e.matches(s))return e;e=e.parentElement}return null})}
+if(window.NodeList)def(NodeList.prototype,'forEach',Array.prototype.forEach);
+if(!window.CustomEvent){window.CustomEvent=function(t,p){p=p||{};var e=document.createEvent('CustomEvent');e.initCustomEvent(t,!!p.bubbles,!!p.cancelable,p.detail);return e}}
+if(!window.AbortController){window.AbortController=function(){var ls=[];this.signal={aborted:false,addEventListener:function(t,f){if(t==='abort')ls.push(f)},removeEventListener:function(t,f){var i=ls.indexOf(f);if(i>-1)ls.splice(i,1)}};this.abort=function(){if(this.signal.aborted)return;this.signal.aborted=true;ls.slice().forEach(function(f){try{f()}catch(e){}})}}}
+})();
+</script>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#202b39;background:#e9edf2;font-size:13px}
 *{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:flex;flex-direction:column}body:not(.cs240-business-open) .app,body:not(.cs240-access-granted) #cs240PlatformLauncher,body:not(.cs240-access-granted) #cs240PlatformConsole,body:not(.cs240-access-granted) #settingsScreen{visibility:hidden!important;pointer-events:none!important}
@@ -657,7 +679,7 @@ function helpHtml(){return `<div class="empty" style="text-align:left;line-heigh
     <p>Esta edición web es de <strong>solo consulta</strong>: sirve para ver los datos de tu establecimiento del negocio sin crear, editar ni borrar registros de ventas. Los datos vienen de la base <strong>data.CAB</strong> que el sincronizador sube desde la computadora del establecimiento del negocio; cada vez que la data local cambia, el sincronizador reemplaza la copia en la nube y aquí se ve la última actualización. La web y las aplicaciones de consulta nunca reescriben la base.</p>
     <h3>Entrar y salir</h3><p>Escribe el nombre de tu negocio o establecimiento del negocio y tu contraseña. Si tu cuenta tiene varios negocios o establecimientos del negocio, elige dónde quieres entrar. Nada se abre antes de pulsar <strong>Acceder al sistema</strong> con la contraseña de tu negocio: primero accedes, después escoges el establecimiento del negocio y solo entonces se abre. Dentro de esa sesión, para cambiar de establecimiento del negocio sin volver a escribir tu contraseña, pulsa <strong>Volver a tu negocio</strong> en la cabecera, junto a <strong>Cerrar sesión</strong>, y escoge otro establecimiento de tu negocio; también puedes quedarte en el establecimiento del negocio abierto. Para salir, pulsa <strong>Cerrar sesión</strong>. Nunca compartas tu contraseña.</p>
     <h3>Panel principal</h3><p>Al entrar ves el resumen: productos activos, ventas registradas, importe de ventas y unidades en existencia, además del estado de la base de datos y los módulos disponibles. La vista revisa si hay datos nuevos y se actualiza sola cada <strong>30 segundos</strong>, sin interrumpir lo que estés escribiendo. Para salir de tu cuenta, pulsa <strong>Cerrar sesión</strong> en la cabecera. El botón <strong>Ayuda</strong> abre directamente esta guía, sin pestaña ni menú previo.</p>
-    <h3>En el teléfono</h3><p>En pantallas de teléfono la distribución es la de una aplicación empresarial: arriba la barra con <strong>Ajustes</strong>, <strong>Volver a tu negocio</strong>, <strong>Ayuda</strong> junto a <strong>Cerrar sesión</strong>; debajo los accesos rápidos deslizables; el resumen en tarjetas con el importe a ancho completo; y abajo, al alcance del pulgar, la navegación con <strong>Nomencladores</strong>, <strong>Movimientos</strong>, <strong>Reportes</strong> y <strong>Caja</strong>, que están solo abajo, sin repetirse, sin repetirse en los accesos de arriba. En horizontal los grupos pasan a un riel lateral izquierdo. Al abrir un módulo, la tabla es la protagonista: ocupa toda la pantalla y se desplaza en horizontal y vertical, con la primera columna fija. Es la misma interfaz en la web y en la aplicación móvil, que se actualiza sola sin reinstalar.</p>
+    <h3>En el teléfono</h3><p>En pantallas de teléfono la distribución es la de una aplicación empresarial: arriba la barra con <strong>Ajustes</strong>, <strong>Volver a tu negocio</strong>, <strong>Ayuda</strong> junto a <strong>Cerrar sesión</strong>; debajo los accesos rápidos deslizables; el resumen en tarjetas con el importe a ancho completo; y abajo, al alcance del pulgar, la navegación con <strong>Nomencladores</strong>, <strong>Movimientos</strong>, <strong>Reportes</strong> y <strong>Caja</strong>, que están solo abajo, sin repetirse, sin repetirse en los accesos de arriba. En horizontal los grupos pasan a un riel lateral izquierdo. Al abrir un módulo, la tabla es la protagonista: ocupa toda la pantalla y se desplaza en horizontal y vertical, con la primera columna fija. Es la misma interfaz en la web y en la aplicación móvil, que se actualiza sola sin reinstalar. Funciona en teléfonos Android recientes, pantallas estrechas y en horizontal; si se cae la conexión conserva la última actualización visible y reintenta sola.</p>
     <h3>Página corporativa y aplicaciones</h3><p>En la <strong>página corporativa</strong> hay primero una introducción a qué es la plataforma, después los enlaces de todas las aplicaciones —la web, la móvil Android, el sincronizador de escritorio y las descargas— y debajo el detalle de capacidades, con páginas propias de <strong>capacidades</strong>, <strong>conector de IA</strong> y <strong>sincronizador</strong>. Cada aplicación nueva se añade a esa página.</p>
     <h3>Botones originales</h3><p>Abajo están <strong>Nomencladores</strong>, <strong>Movimientos</strong>, <strong>Reportes</strong> y <strong>Caja</strong>, que abren su menú de módulos sin repetirse arriba; la barra de accesos conserva los demás botones originales: <strong>Existencias</strong> abre las existencias por departamento y producto; <strong>Punto de venta</strong>, <strong>Recepciones</strong>, <strong>Transferencias</strong>, <strong>Ventas</strong> y <strong>Salidas</strong> abren directamente su módulo original. Los datos se revisan y actualizan automáticamente cada <strong>30 segundos</strong>.</p>
     <h3>Buscar y paginar</h3><p>En cada módulo la búsqueda es <strong>por producto</strong>: escribe el código exacto o varias palabras del nombre, en cualquier orden y sin preocuparte por los acentos —por ejemplo «blister agua» encuentra AGUA MINERAL 500ML BLISTER, también en Productos, Existencias y Recepciones aunque el nombre del producto diga SUELTA, porque se busca además por el nombre de su carta técnica o presentación— y pulsa <strong>Buscar</strong> (o Enter). En documentos como Ventas y Recepciones también encuentra los productos de su detalle. En <strong>Otros gastos</strong> el buscador es por razón de gasto. En esta guía, el buscador filtra los temas de la ayuda. Con <strong>Anterior</strong> y <strong>Siguiente</strong> cambias de página; la actualización automática cada <strong>30 segundos</strong> conserva tu búsqueda, tus filtros y la página que estás viendo, refresca también los catálogos de la gráfica sin perder la selección y, si se cae la conexión, el reintento conserva ese mismo estado. Donde aparezca <strong>Ver detalle</strong>, ábrelo para ver toda la información del documento: cabecera completa, líneas con código, nombre, familia, departamento y unidad, extracciones de Ventas —su valor monetario se muestra en la columna <strong>Importe</strong>, con el total bajo esa columna— y líneas de inventario de Cuentas casa/Mermas CT cuando existan, con el total bajo Cantidad e Importe (nunca bajo Precio); desplaza el detalle hacia abajo y la tabla a los lados en PC y móvil.</p>
@@ -1782,7 +1804,20 @@ $('resetBusinessSettings')?.addEventListener('click',()=>{
 try{setTheme(localStorage.getItem('cs240_theme')||'original')}catch(e){setTheme('original')}
 
 if('serviceWorker' in navigator){
- window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{}));
+ window.addEventListener('load',()=>{
+  const hadController=!!navigator.serviceWorker.controller;let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   const a=document.activeElement;
+   if(!hadController||reloading||(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)))return;
+   reloading=true;location.reload();
+  });
+  navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).then(reg=>{
+   const check=()=>{try{const p=reg.update();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+   check();setInterval(check,30*60*1000);
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+   window.addEventListener('online',check);
+  }).catch(()=>{});
+ });
 }
 
 let autoRestoreTimer=null,autoRestoreCheckRunning=false,lastAutoRestoreFingerprint=null;
@@ -2534,5 +2569,64 @@ startAutoRefresh();
  .menubar .dropdown{left:102px}
 }
 .detail-table tfoot td{position:sticky;bottom:0;background:#eef3f8;z-index:3}
+
+/* Compatibilidad teléfonos Android: pantallas estrechas, WebView sin dvh/env,
+   teclado, notch y gesto táctil. Solo presentación; botones intactos. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{max-width:100%;overflow-x:hidden}
+img,svg,canvas,video{max-width:100%}
+button,input,select,textarea,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.gridwrap,.detail-table,.toolbar,.dropdown,.editorbox,.loginbox,.settings-dropdown,.settings-screen-body{-webkit-overflow-scrolling:touch}
+.gridwrap,.toolbar,.dropdown,.settings-dropdown{overscroll-behavior:contain}
+.detail-table{overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y}
+.editorveil,.loginveil{top:0;right:0;bottom:0;left:0}
+.workspace,.panel,.panelbody,.editorbody,.settings-section{min-width:0}
+@supports not (height:100dvh){
+ .editorbox{max-height:calc(100vh - 28px)}
+ .detail-table{max-height:none}
+ .settings-screen{min-height:100vh}
+ @media(max-width:760px){
+  .app{min-height:100vh}
+  .menubar .dropdown,.toolbar .toolbar-menu .dropdown{max-height:62vh}
+  #modulePanel{height:auto}
+  .loginbox{max-height:94vh}
+  #salesChartPanel{max-height:42vh}
+  #modulePanel .gridwrap{height:calc(100vh - 448px)!important}
+ }
+ @media(max-width:420px){#modulePanel{height:auto}}
+ @media(orientation:landscape) and (max-height:540px){
+  #modulePanel{height:auto}
+  .loginbox{max-height:96vh}
+  #salesChartPanel{max-height:48vh}
+  #modulePanel .gridwrap{height:calc(100vh - 196px)!important}
+ }
+}
+@supports not (padding:env(safe-area-inset-bottom)){
+ @media(max-width:760px){
+  .workspace{padding-bottom:84px}
+  .menubar{padding-bottom:6px}
+  .menubar .dropdown,.toolbar .toolbar-menu .dropdown{bottom:72px}
+  .settings-screen-body{padding-bottom:30px}
+  #cs240AiConnectLink{bottom:84px}
+  .footer{padding-bottom:76px}
+ }
+}
+@media(max-width:360px){
+ .workspace{padding-left:6px;padding-right:6px}
+ .panelbody{padding:10px}
+ .cards{grid-template-columns:minmax(0,1fr)}
+ .card:nth-child(3){grid-column:auto}
+ .card{min-height:0}
+ #reportFilterBar{grid-template-columns:minmax(0,1fr)}
+ .toolbar2 input,.toolbar2 select{flex:1 1 100%;width:100%}
+ .menubar .menu summary{font-size:9px;padding-left:0;padding-right:0}
+ .loginveil,.editorveil{padding:6px}
+ .editorbody{grid-template-columns:minmax(0,1fr);padding:10px}
+ .detail-table th:first-child,.detail-table td:first-child{min-width:112px;max-width:150px}
+}
+@media(max-width:760px) and (max-height:520px){
+ .loginveil{align-items:flex-start;overflow-y:auto}
+ .loginbox{max-height:none}
+}
 </style>
 </body></html>

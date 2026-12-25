@@ -1,7 +1,7 @@
 const BASE = new URL("./", self.registration.scope).pathname;
 const FALLBACK_ORIGIN = "https://laffitacamargof-create.github.io";
 const FALLBACK_BASE = "https://laffitacamargof-create.github.io/240-control-sytem/";
-const CACHE = "240-control-system-shell-offline-v54";
+const CACHE = "240-control-system-shell-offline-v55";
 const SHELL = [BASE, BASE + "index.html", BASE + "manifest.webmanifest", BASE + "icon.svg", BASE + "corporativa.html", BASE + "capacidades.html", BASE + "conector-ia.html", BASE + "sincronizador.html"];
 
 function githubPagesFallback(requestUrl) {
@@ -11,8 +11,10 @@ function githubPagesFallback(requestUrl) {
 }
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.all(SHELL.map(path => cache.add(path).catch(() => null)))).then(() => self.skipWaiting()));
 });
+
+self.addEventListener("message", event => { if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting(); });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
@@ -46,7 +48,7 @@ self.addEventListener("fetch", event => {
         if (self.location.origin !== FALLBACK_ORIGIN) {
           return Response.redirect(githubPagesFallback(request.url), 302);
         }
-        return caches.match(BASE);
+        return caches.match(BASE).then(cached => cached || caches.match(BASE + "index.html")).then(cached => cached || new Response("<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>240 Control System</title><body style=\"font-family:Arial,sans-serif;padding:24px\"><h1>240 Control System</h1><p>Sin conexión. Vuelve a intentarlo cuando regrese la red; la aplicación conservará la última actualización guardada.</p></body></html>", {headers: {"Content-Type": "text/html; charset=utf-8"}}));
       })
     );
     return;
@@ -58,7 +60,7 @@ self.addEventListener("fetch", event => {
         if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
         return response;
       }).catch(() => cached);
-      return cached || network;
+      return cached || network.then(response => response || new Response("", {status: 504}));
     }));
   }
 });

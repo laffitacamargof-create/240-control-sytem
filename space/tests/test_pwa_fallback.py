@@ -8,7 +8,7 @@ def test_mobile_pwa_prefers_primary_host_and_redirects_to_github_pages_on_failur
     assert "fetch(request).then(response =>" in source
     assert "if (!response.ok) throw new Error" in source
     assert "Response.redirect(githubPagesFallback(request.url), 302)" in source
-    assert "return caches.match(BASE)" in source
+    assert "caches.match(BASE + \"index.html\")" in source
 
 
 def test_mobile_pwa_never_caches_business_api_responses():
