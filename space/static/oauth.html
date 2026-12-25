@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autorizar IA · 240 Control System</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh}
+main{background:#1e293b;max-width:480px;width:calc(100% - 32px);padding:28px;border-radius:16px;box-sizing:border-box}
+label{display:block;margin:16px 0 6px}input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;box-sizing:border-box}
+button{width:100%;padding:13px;margin-top:20px;border:0;border-radius:8px;background:#2563eb;color:white;font-weight:700;cursor:pointer}
+.muted{color:#94a3b8}.error{color:#fca5a5}
+</style>
+</head>
+<body>
+<main>
+<h1>Autorizar acceso IA</h1>
+<p class="muted">Acceso permanente de solo consulta, revocable en Ajustes. Entra con tu negocio y después escoge el establecimiento.</p>
+<p id="error" class="error"></p>
+<form id="oauth-form" method="post" action="https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-oauth/authorize">
+<input type="hidden" name="step" value="login">
+<label>Negocio</label>
+<input name="username" autocomplete="username" required>
+<label>Contraseña</label>
+<input name="password" type="password" autocomplete="current-password" required>
+<button type="submit">Continuar</button>
+</form>
+</main>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var form = document.getElementById('oauth-form');
+  var error = document.getElementById('error');
+  if (params.get('response_type') !== 'code' || (params.get('code_challenge_method') || 'S256') !== 'S256') {
+    error.textContent = 'Solicitud OAuth no válida.';
+    form.querySelector('button').disabled = true;
+    return;
+  }
+  ['client_id','redirect_uri','state','code_challenge','resource','scope'].forEach(function (name) {
+    var input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = params.get(name) || '';
+    form.appendChild(input);
+  });
+})();
+</script>
+</body>
+</html>
