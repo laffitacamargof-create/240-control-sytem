@@ -5,7 +5,66 @@ extracted from data.CAB. All quantities are calculated from inventory-posted
 transactions only (Inventariada=True), matching the original system.
 """
 from __future__ import annotations
+import unicodedata
 from typing import Any
+
+# --- Búsqueda de texto sin acentos (general) -------------------------------
+# SQLite lower()/LIKE solo pliegan ASCII: 'cafe' y 'café' no encontraban
+# 'CAFÉ', y %/_ del token actuaban como comodines. La búsqueda usa GLOB
+# con clases de caracteres: cada letra del token se expande a su grupo
+# sin acento (a = aAáÁàÀäÄ...), así cafe/café/CAFÉ coinciden entre sí,
+# mientras que %, _ y el resto de signos son literales. GLOB evita
+# anidar decenas de replace(), que desbordan el parser de SQLite.
+_SEARCH_ACCENT_GROUPS = {
+    "a": "áàäâãåāăą", "e": "éèëêēĕėęě", "i": "íìïîīĭįı",
+    "o": "óòöôõøōŏő", "u": "úùüûūŭůűų", "y": "ýÿŷ",
+    "n": "ñńņň", "c": "çćĉċč", "s": "śŝşš", "z": "źżž",
+    "r": "ŕř", "l": "ĺļľł", "d": "ďđ", "g": "ĝğġģ",
+    "h": "ĥħ", "j": "ĵ", "t": "ţťŧ",
+}
+_SEARCH_ACCENTS = {
+    char: base
+    for base, chars in _SEARCH_ACCENT_GROUPS.items()
+    for char in chars
+}
+# Ligaduras sin base de una letra: se buscan como sí mismas (ambas cajas).
+_SEARCH_LIGATURES = {"æ": "Æ", "œ": "Œ", "ß": "ẞ", "þ": "Þ"}
+
+def search_norm_text(value: Any) -> str:
+    """Minúsculas sin acentos, para comparar texto buscado en Python."""
+    decomposed = unicodedata.normalize("NFKD", str(value or ""))
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return "".join(_SEARCH_ACCENTS.get(ch, ch) for ch in plain.casefold())
+
+def _search_char_class(char: str) -> str:
+    base = _SEARCH_ACCENTS.get(char, char if char in _SEARCH_ACCENT_GROUPS else None)
+    if base is not None:
+        variants = {base, base.upper()}
+        for accented in _SEARCH_ACCENT_GROUPS[base]:
+            variants.add(accented)
+            upper = accented.upper()
+            if len(upper) == 1:
+                variants.add(upper)
+        if base == "i":
+            variants.add("İ")
+        return "[" + "".join(sorted(variants)) + "]"
+    if char in _SEARCH_LIGATURES:
+        return "[" + char + _SEARCH_LIGATURES[char] + "]"
+    if char.isalpha():
+        return "[" + char.lower() + char.upper() + "]"
+    if char in "*?[":
+        return "[" + char + "]"
+    return char
+
+def glob_contains_pattern(token: Any) -> str:
+    """Patrón GLOB '*token*' sin acentos ni comodines del usuario."""
+    decomposed = unicodedata.normalize("NFKD", str(token or ""))
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return "*" + "".join(_search_char_class(ch) for ch in plain.casefold()) + "*"
+
+def sql_search_text_expr(expr: str) -> str:
+    """Texto de una columna listo para comparar con GLOB."""
+    return f"COALESCE(CAST(({expr}) AS TEXT),'')"
 
 def _table(c, name: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", ("legacy__"+name,)).fetchone() is not None

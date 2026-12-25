@@ -1,7 +1,7 @@
 """Operational reports rebuilt from the original Access tables."""
 from __future__ import annotations
 from datetime import date, datetime
-from .original_logic import calculate_stock
+from .original_logic import calculate_stock, glob_contains_pattern, sql_search_text_expr
 
 def _normalize_legacy_date(value):
     if value is None: return None
@@ -98,23 +98,24 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
         detail_cols, product_cols = _cols(c,"CartasTecnicas_Detalle"), _cols(c,"Productos")
         can_detail = bool(_col(detail_cols,"IdCartaTecnica") and _col(detail_cols,"Codigo"))
         can_product = bool(can_detail and _col(product_cols,"Codigo") and _col(product_cols,"Nombre"))
-        for token in query.lower().split():
+        for token in query.split():
+            pattern = glob_contains_pattern(token)
             if can_product:
-                product_filter += (f" AND (lower(COALESCE(r.{_q(recipe_name)},'')) LIKE ? OR EXISTS ("
+                product_filter += (f" AND ({sql_search_text_expr(f'r.{_q(recipe_name)}')} GLOB ? OR EXISTS ("
                     "SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
                     "LEFT JOIN legacy__Productos pp ON CAST(pp.Codigo AS INTEGER)=CAST(cd.Codigo AS INTEGER) "
                     f"WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.{_q(x_recipe)} AS INTEGER) "
-                    "AND (lower(COALESCE(pp.Nombre,'')) LIKE ? OR CAST(cd.Codigo AS TEXT)=?)))")
-                params += [f"%{token}%", f"%{token}%", token]
+                    f"AND ({sql_search_text_expr('pp.Nombre')} GLOB ? OR CAST(cd.Codigo AS TEXT)=?)))")
+                params += [pattern, pattern, token]
             elif can_detail:
-                product_filter += (f" AND (lower(COALESCE(r.{_q(recipe_name)},'')) LIKE ? OR EXISTS ("
+                product_filter += (f" AND ({sql_search_text_expr(f'r.{_q(recipe_name)}')} GLOB ? OR EXISTS ("
                     "SELECT 1 FROM legacy__CartasTecnicas_Detalle cd "
                     f"WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.{_q(x_recipe)} AS INTEGER) "
                     "AND CAST(cd.Codigo AS TEXT)=?))")
-                params += [f"%{token}%", token]
+                params += [pattern, token]
             else:
-                product_filter += f" AND lower(COALESCE(r.{_q(recipe_name)},'')) LIKE ?"
-                params += [f"%{token}%"]
+                product_filter += f" AND {sql_search_text_expr(f'r.{_q(recipe_name)}')} GLOB ?"
+                params += [pattern]
     dept_col = _col(vcols,"Departamento","IdDpto","IdDepartamento")
     dept_cols = _cols(c,"Departamentos")
     dept_id, dept_name = _col(dept_cols,"IdDpto","IdDepartamento"), _col(dept_cols,"Departamento","Nombre")
@@ -134,6 +135,11 @@ def sales_period(c, year=None, month=None, department_id=None, product_id=None, 
         ext_expr = "0.0"
     where = [_inventariada("v", vcols)]
     where_params = []
+    if query and not query.isdigit():
+        # Con texto buscado, Documentos cuenta solo las ventas con
+        # alguna línea coincidente (sale_amounts ya viene filtrado);
+        # sin filtro se mantiene el conteo total del período.
+        where.append("a.IdVenta IS NOT NULL")
     if department_id is not None:
         if not dept_col:
             return []
@@ -210,10 +216,10 @@ def purchases_period(c, year=None, month=None, department_id=None, code=None, da
     elif query:
         if not x_code and not product_join:
             return []
-        for token in query.lower().split():
+        for token in query.split():
             if product_join:
-                where.append(f"(lower(COALESCE(p.{_q(product_name)},'')) LIKE ? OR CAST(x.{_q(x_code)} AS TEXT)=?)")
-                params += [f"%{token}%", token]
+                where.append(f"({sql_search_text_expr(f'p.{_q(product_name)}')} GLOB ? OR CAST(x.{_q(x_code)} AS TEXT)=?)")
+                params += [glob_contains_pattern(token), token]
             else:
                 where.append(f"CAST(x.{_q(x_code)} AS TEXT)=?"); params.append(token)
     dept_cols = _cols(c,"Departamentos")
@@ -269,10 +275,10 @@ def outputs_period(c, year=None, month=None, department_id=None, code=None, date
         where.append(f"CAST(x.{_q(x_code)} AS INTEGER)=?"); params.append(int(query))
     elif query:
         if not x_code and not product_join: return []
-        for token in query.lower().split():
+        for token in query.split():
             if product_join:
-                where.append(f"(lower(COALESCE(p.{_q(product_name)},'')) LIKE ? OR CAST(x.{_q(x_code)} AS TEXT)=?)")
-                params += [f"%{token}%",token]
+                where.append(f"({sql_search_text_expr(f'p.{_q(product_name)}')} GLOB ? OR CAST(x.{_q(x_code)} AS TEXT)=?)")
+                params += [glob_contains_pattern(token),token]
             else:
                 where.append(f"CAST(x.{_q(x_code)} AS TEXT)=?"); params.append(token)
     dept_cols=_cols(c,"Departamentos"); dept_id,dept_name=_col(dept_cols,"IdDpto","IdDepartamento"),_col(dept_cols,"Departamento","Nombre")
@@ -390,7 +396,8 @@ def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, cod
     rows = c.execute(sql, params).fetchall()
     grouped={}
     for row in rows:
-        if (date_from or date_to) and not _date_in_range(row["FechaRaw"],date_from,date_to): continue
+        # Fecha vacía o inválida nunca entra, haya o no filtro de fechas.
+        if not _date_in_range(row["FechaRaw"],date_from,date_to): continue
         key=(row["Departamento"],row["Familia"],row["Codigo"],row["Nombre"])
         item=grouped.setdefault(key,{"Nombre":row["Nombre"],"Familia":row["Familia"],"Codigo":row["Codigo"],"CodigosProducto":row["CodigosProducto"],"Departamento":row["Departamento"],"Cantidad":0.0,"Importe":0.0,"Ventas":0,"PrecioMaximo":0.0})
         item["Cantidad"]+=float(row["Cantidad"] or 0); item["Importe"]+=float(row["Importe"] or 0); item["Ventas"]+=int(row["Ventas"] or 0)
@@ -717,12 +724,29 @@ def inventory_value(c, department_id=None, code=None):
         seen[key] = clean
     return sorted(seen.values(), key=lambda r: (int(r.get("department_id") or 0), int(r.get("code") or 0)))
 
+def _safe_float(value):
+    """float tolerante: texto no numérico o vacío aporta 0, no explota."""
+    try:
+        return float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        return 0.0
+
+def _safe_int(value):
+    """int tolerante: None si el valor no es numérico."""
+    try:
+        return int(float(str(value).replace(",", ".")))
+    except (TypeError, ValueError):
+        return None
+
 def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=None):
+    code, department_id = _safe_int(code), _safe_int(department_id)
+    if code is None or department_id is None:
+        return []
     events=[]
     product_cost = 0.0
     try:
         row = c.execute("SELECT PCosto FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?", (code,)).fetchone()
-        if row: product_cost = float(row[0] or 0)
+        if row: product_cost = _safe_float(row[0])
     except Exception:
         product_cost = 0.0
     def append(table, header_id, detail_table, detail_fk, dept_col, sign, label, cost_col="PCosto"):
@@ -737,9 +761,9 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         except Exception:
             return
         for r in found:
-            if int(float(r["Departamento"] or 0))==department_id:
+            if _safe_int(r["Departamento"])==department_id:
                 events.append({"Fecha":r["Fecha"],"Documento":r["Documento"],"Tipo":label,
-                    "Cantidad":sign*float(r["Cantidad"] or 0),"Costo unitario":float(r["Costo"] or 0)})
+                    "Cantidad":sign*_safe_float(r["Cantidad"] or 0),"Costo unitario":_safe_float(r["Costo"] or 0)})
     append("Recepciones","IdRecepcion","Recepciones_Detalle","IdRecepcion","Departamento",1,"Recepción")
     append("Salidas","IdSalida","Salidas_Detalle","IdSalida","Departamento",-1,"Salida")
     append("Mermas","IdMerma","Mermas_Detalle","IdMerma","Departamento",-1,"Merma")
@@ -750,10 +774,10 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
           ON CAST(d.IdTransferencia AS INTEGER)=CAST(h.IdTransferencia AS INTEGER)
           WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí')
             AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
-            if int(float(r["Origen"] or 0))==department_id:
-                events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia enviada","Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":float(r["PCosto"] or 0)})
-            if int(float(r["Departamento"] or 0))==department_id:
-                events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia recibida","Cantidad":float(r["Cantidad"] or 0),"Costo unitario":float(r["PCosto"] or 0)})
+            if _safe_int(r["Origen"])==department_id:
+                events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia enviada","Cantidad":-_safe_float(r["Cantidad"] or 0),"Costo unitario":_safe_float(r["PCosto"] or 0)})
+            if _safe_int(r["Departamento"])==department_id:
+                events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia recibida","Cantidad":_safe_float(r["Cantidad"] or 0),"Costo unitario":_safe_float(r["PCosto"] or 0)})
       except Exception:
         pass
     def recipe_events(header_table, header_id, detail_table, detail_fk, code_table, dept_field, label):
@@ -770,9 +794,9 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         except Exception:
             return
         for r in found:
-            if int(float(r["Departamento"] or 0))==department_id:
+            if _safe_int(r["Departamento"])==department_id:
                 events.append({"Fecha":r["Fecha"],"Documento":r["Documento"],"Tipo":label,
-                    "Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":product_cost})
+                    "Cantidad":-_safe_float(r["Cantidad"] or 0),"Costo unitario":product_cost})
     recipe_events("Ventas","IdVenta","Ventas_Detalle","IdVenta","Ventas_Detalle_Codigos","Departamento","Venta")
     recipe_events("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","IdCuentaCasa","CuentasCasa_Detalle_Codigos","Departamento","Cuenta casa")
     recipe_events("MermasCT","IdMermaCT","MermasCT_Detalle","IdMermaCT","MermasCT_Detalle_Codigos","Departamento","Merma carta técnica")
@@ -782,19 +806,19 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
           FROM legacy__Elaboraciones_Hechas h JOIN legacy__Elaboraciones_Hechas_Detalle d
           ON CAST(d.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)
           WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí') AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
-            if int(float(r["Departamento"] or 0))==department_id:
-                events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Consumo elaboración","Cantidad":-float(r["Cantidad"] or 0),"Costo unitario":product_cost})
+            if _safe_int(r["Departamento"])==department_id:
+                events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Consumo elaboración","Cantidad":-_safe_float(r["Cantidad"] or 0),"Costo unitario":product_cost})
       except Exception:
         pass
     if _has(c,"Elaboraciones_Hechas"):
       try:
         for r in c.execute('''SELECT Fecha,IdEH,Cantidad FROM legacy__Elaboraciones_Hechas
           WHERE lower(trim(COALESCE(Inventariada,''))) IN ('true','1','-1','yes','si','sí') AND CAST(Codigo AS INTEGER)=? AND CAST(Departamento AS INTEGER)=?''',(code,department_id)):
-            events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Producto elaborado","Cantidad":float(r["Cantidad"] or 0),"Costo unitario":product_cost})
+            events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Producto elaborado","Cantidad":_safe_float(r["Cantidad"] or 0),"Costo unitario":product_cost})
       except Exception:
         pass
     for e in events: e["Fecha"]=_normalize_legacy_date(e["Fecha"]) or e["Fecha"]
-    events.sort(key=lambda e:(str(e["Fecha"] or ""),int(e["Documento"] or 0),e["Tipo"]))
+    events.sort(key=lambda e:(str(e["Fecha"] or ""),_safe_int(e["Documento"]) or 0,e["Tipo"]))
     opening = 0.0
     if date_from:
         opening = sum(e["Cantidad"] for e in events if str(e["Fecha"] or "") < str(date_from)[:10])
