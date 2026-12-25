@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 import httpx
 from .legacy_access import inspect_access, import_access, read_legacy_tables
 from .module_catalog import get_modules, get_module
-from .original_logic import calculate_stock, list_original_products
+from .original_logic import calculate_stock, glob_contains_pattern, list_original_products, sql_search_text_expr
 from .original_reports import sales_period, purchases_period, outputs_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger, general_report
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
 from .platform_audit import write_platform_audit, list_platform_audit
@@ -31,17 +31,19 @@ def _multiword_match(text, q):
     return all(token in haystack for token in _search_tokens(q))
 
 def _like_token_params(columns, q):
-    """SQL fragment: every word must match some column (any order)."""
+    """SQL fragment: every word must match some column (any order).
+
+    Sin acentos (cafe/café encuentran CAFÉ) y con %, _ y demás signos
+    literales: GLOB con clases por letra, no LIKE con comodines."""
     tokens = str(q or "").split()
     if not tokens or not columns:
         return "", []
     groups, params = [], []
     for token in tokens:
-        bs = chr(92)
-        escaped = token.replace(bs, bs+bs).replace("%", bs+"%").replace("_", bs+"_")
         groups.append("(" + " OR ".join(
-            'CAST("' + str(col).replace('"', '""') + '" AS TEXT) LIKE ? ESCAPE ' + chr(39) + chr(92) + chr(39) for col in columns) + ")")
-        params.extend([f"%{escaped}%"] * len(columns))
+            sql_search_text_expr('"' + str(col).replace('"', '""') + '"') + " GLOB ?"
+            for col in columns) + ")")
+        params.extend([glob_contains_pattern(token)] * len(columns))
     return " AND ".join(groups), params
 
 DATA_DIR = Path(os.getenv("CS240_DATA_DIR", "/tmp/cs240-data"))
@@ -2571,7 +2573,7 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
         total = c.execute(f"SELECT COUNT(*) FROM {quoted}{where}", params).fetchone()[0]
         safe_limit = max(1, min(limit, 100000))
         safe_offset = max(0, offset)
-        rows = c.execute(f"SELECT * FROM {quoted}{where} LIMIT ? OFFSET ?",
+        rows = c.execute(f"SELECT * FROM {quoted}{where} ORDER BY rowid LIMIT ? OFFSET ?",
                          params + [safe_limit, safe_offset]).fetchall()
         return {"table": table_name, "columns": cols, "rows": [dict(r) for r in rows],
                 "total": total, "offset": safe_offset, "limit": safe_limit,
@@ -2603,7 +2605,7 @@ def global_business_search(q: str, limit: int = 40):
             remaining = min(5, safe_limit - len(results))
             try:
                 rows = connection.execute(
-                    f"SELECT * FROM {quoted_table} WHERE {where} LIMIT ?",
+                    f"SELECT * FROM {quoted_table} WHERE {where} ORDER BY rowid LIMIT ?",
                     params + [remaining]
                 ).fetchall()
             except sqlite3.OperationalError:
@@ -2661,7 +2663,7 @@ def _mcp_query_table(table_name: str, q: str = "", offset: int = 0, limit: int =
         safe_limit = max(1, min(int(limit), 1000))
         safe_offset = max(0, int(offset))
         rows = connection.execute(
-            f"SELECT * FROM {quoted}{where} LIMIT ? OFFSET ?",
+            f"SELECT * FROM {quoted}{where} ORDER BY rowid LIMIT ? OFFSET ?",
             params + [safe_limit, safe_offset]
         ).fetchall()
         return {
@@ -3105,6 +3107,8 @@ def _original_report_page(report_type: str, year: int | None = None,
                          code: int | None = None, offset: int = 0, limit: int = 100,
                          date_from: str | None = None, date_to: str | None = None,
                          q: str = ""):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(400, "El inicio del período no puede ser posterior al final.")
     safe_offset = max(0, int(offset))
     safe_limit = max(1, min(int(limit), 10000))
     if report_type == "ventas-periodo-detallado":
