@@ -58,3 +58,7 @@ El workflow de despliegue copia esos valores directamente a los secretos del Hug
 ## Protección de escritura y uso simultáneo
 
 Antes de crear una copia, el agente comprueba que OptimaVentas/Sistema de Ventas no esté ejecutándose, que no existan bloqueos Jet/ACE y que no haya otro escritor coordinado mediante el mutex de Windows. Si no puede comprobarlo, se detiene de forma conservadora. La sincronización actual es de solo lectura y no escribe de vuelta en data.CAB.
+
+## Release desktop-v0.3.3
+
+Publicación oficial del instalador x64 del sincronizador y del portable x64, con `SHA256SUMS.txt`.
