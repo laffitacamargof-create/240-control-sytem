@@ -2370,8 +2370,16 @@ def original_sale_detail(sale_id: int):
           WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
         extractions=[]
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone():
-            extractions=c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)).fetchall()
-        return {"header":dict(header),"items":[dict(x) for x in items],"extractions":[dict(x) for x in extractions]}
+            for row in c.execute("SELECT * FROM legacy__Ventas_Extracciones WHERE CAST(IdVenta AS INTEGER)=?",(sale_id,)):
+                extraction=dict(row)
+                # En Ventas_Extracciones, Cantidad es el importe monetario
+                # extraído, no una cantidad de unidades.
+                if extraction.get("Cantidad") is not None:
+                    extraction["Importe"]=float(extraction["Cantidad"] or 0)
+                elif extraction.get("Importe") is not None:
+                    extraction["Importe"]=float(extraction["Importe"] or 0)
+                extractions.append(extraction)
+        return {"header":dict(header),"items":[dict(x) for x in items],"extractions":extractions}
 
 @app.post("/api/original/sales", status_code=201)
 def original_sale_create(payload: SaleCreateOriginalIn, request: Request):

@@ -197,3 +197,16 @@ def test_revoke_post_route_and_visible_confirmation(monkeypatch):
     assert "La confirmación no caduca" in html
     assert "},10000)" not in html.split("data-ai-revoke")[1].split("</script>")[0]
     assert "Autorización revocada. Esa IA ya no puede consultar el establecimiento del negocio." in html
+
+
+def test_ai_connector_durations_and_help_match():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+    for days in (7, 30, 60, 90):
+        assert f'value="{days}">{days} días' in html
+    assert 'value="permanent">Sin caducidad (permanente, revocable manualmente)' in html
+    assert "puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong>" in html
+    assert "365 días" not in html
+    assert main.AiTokenCreateIn(label="IA", scopes=["read:dashboard"], expires_days=90).expires_days == 90
+    assert main.AiTokenCreateIn(label="IA", scopes=["read:dashboard"], permanent=True).permanent is True

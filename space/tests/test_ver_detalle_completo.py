@@ -89,6 +89,7 @@ def test_detail_endpoints_return_complete_information(tmp_path, monkeypatch):
     with _client(tmp_path, monkeypatch) as client:
         venta = client.get("/api/original/sales/1").json()
         assert venta["extractions"][0]["Cantidad"] == 30
+        assert venta["extractions"][0]["Importe"] == 30
         assert venta["items"][0]["Unidad"] == "carta técnica"
         assert venta["items"][0]["PrecioCarta"] == 50
         assert venta["items"][0]["DepartamentoNombre"] == "PISO DE VENTA 1"
@@ -112,3 +113,12 @@ def test_detail_endpoints_return_complete_information(tmp_path, monkeypatch):
         assert cuenta["items"][0]["Unidad"] == "carta técnica"
         assert cuenta["items"][0]["PrecioCarta"] == 50
         assert cuenta["items"][0]["CartaTecnicaNombre"] == "Cerveza"
+
+
+def test_extracciones_importe_y_placeholder_otros_gastos_en_interfaz():
+    assert "normalizedExtractionRows" in HTML
+    assert "Importe:Number(Cantidad??rest.Importe" in HTML
+    assert "k==='extractions'?normalizedExtractionRows:v" in HTML
+    assert "'otros-gastos':'Buscar por razón de gasto…'" in HTML
+    assert "En <strong>Otros gastos</strong> el buscador es por razón de gasto" in HTML
+    assert "columna <strong>Importe</strong>, con el total bajo esa columna" in HTML
