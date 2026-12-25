@@ -219,7 +219,8 @@ def test_ai_connector_durations_and_help_match():
 
     html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
     for days in (7, 30, 60, 90):
-        assert f'value="{days}">{days} días' in html
+        assert (f'value="{days}">{days} días' in html
+                or f'value="{days}" selected>{days} días' in html)
     assert 'value="permanent">Sin caducidad (permanente, revocable manualmente)' in html
     assert "puede vencer a los 7, 30, 60 o 90 días, o quedarse <strong>sin caducidad</strong>" in html
     assert "365 días" not in html
