@@ -112,14 +112,27 @@ class MainActivity : Activity() {
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.settings.setSupportMultipleWindows(false)
         // Exactamente la web: mismo viewport, zoom y escala de texto.
-        webView.settings.useWideViewPort = true
-        webView.settings.loadWithOverviewMode = true
+        webView.settings.useWideViewPort = false
+        webView.settings.loadWithOverviewMode = false
         webView.settings.setSupportZoom(true)
         webView.settings.builtInZoomControls = true
         webView.settings.displayZoomControls = false
-        webView.settings.textZoom = 100
+        webView.settings.textZoom = (resources.configuration.fontScale * 100).toInt().coerceIn(85, 130)
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
+        webView.settings.allowUniversalAccessFromFileURLs = false
+        webView.settings.allowFileAccessFromFileURLs = false
+        webView.settings.mediaPlaybackRequiresUserGesture = true
+        webView.settings.setGeolocationEnabled(false)
+        webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            webView.settings.mixedContentMode =
+                android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
+        webView.overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        webView.isVerticalScrollBarEnabled = true
+        webView.isHorizontalScrollBarEnabled = true
+        webView.scrollBarStyle = android.view.View.SCROLLBARS_INSIDE_OVERLAY
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             webView.settings.safeBrowsingEnabled = true
         }
@@ -156,6 +169,16 @@ class MainActivity : Activity() {
                 if (uri.scheme == "https" || uri.scheme == "http") {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     return true
+                }
+                return true
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                val uri = Uri.parse(url)
+                if (uri.host == "appassets.androidplatform.net") return false
+                if (uri.scheme == "https" || uri.scheme == "http") {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
                 }
                 return true
             }
@@ -206,8 +229,14 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        if (this::webView.isInitialized) webView.onPause()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (this::webView.isInitialized) webView.onResume()
         if (pendingInterfaceUpdate) applyPendingInterfaceUpdate()
         checkInterfaceUpdate(force = false)
     }

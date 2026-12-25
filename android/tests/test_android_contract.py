@@ -67,8 +67,11 @@ def test_universal_recent_android_and_exact_web():
     assert 'android.hardware.touchscreen" android:required="false"' in MANIFEST
     assert "resizeableActivity" in MANIFEST
     # Exactamente la web: mismo HTML, viewport, copiar y atrás.
-    assert "useWideViewPort = true" in MAIN
-    assert "textZoom = 100" in MAIN
+    assert "useWideViewPort = false" in MAIN
+    assert "loadWithOverviewMode = false" in MAIN
+    assert "fontScale" in MAIN
+    assert "adjustResize" in MANIFEST
+    assert "MIXED_CONTENT_NEVER_ALLOW" in MAIN
     assert "copyText" in MAIN and "onShowFileChooser" in MAIN
     web = (ROOT / "space/static/index.html").read_bytes()
     asset = (ROOT / "android/app/src/main/assets/index.html").read_bytes()

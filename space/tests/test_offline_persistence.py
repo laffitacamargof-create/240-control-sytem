@@ -48,9 +48,9 @@ def test_no_session_or_screen_loss_on_network_failure():
 
 
 def test_service_worker_shell_survives_hanging_network():
-    assert "240-control-system-shell-offline-v54" in SW
+    assert "240-control-system-shell-offline-v55" in SW
     assert "setTimeout(() => controller.abort(), 5000)" in SW
-    assert "return caches.match(BASE)" in SW
+    assert "caches.match(BASE + \"index.html\")" in SW
     # Business API responses are still never cached by the service worker.
     assert 'url.pathname.includes("/api/")' in SW
     assert 'url.pathname.includes("/functions/v1/")' in SW
