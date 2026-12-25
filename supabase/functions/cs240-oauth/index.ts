@@ -164,7 +164,14 @@ Deno.serve(async (req: Request) => {
       const p = authParams(url.searchParams);
       const invalid = await validateAuth(p);
       if (invalid) return oauthError(invalid);
-      return loginPage(p);
+      // Supabase rewrites GET text/html to text/plain on the project hostname,
+      // so the login form lives on GitHub Pages and posts back here.
+      const login = new URL("https://laffitacamargof-create.github.io/240-control-sytem/oauth.html");
+      login.search = url.search;
+      return new Response(null, {
+        status: 302,
+        headers: { Location: login.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+      });
     }
 
     if (route === "authorize" && req.method === "POST") {
