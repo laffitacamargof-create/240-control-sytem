@@ -13,7 +13,7 @@ SW = (STATIC / "sw.js").read_text(encoding="utf-8")
 
 def test_enlaces_de_todas_las_aplicaciones():
     assert "https://laffitacamargof-create.github.io/240-control-sytem/" in CORP
-    assert "releases/download/android-beta-v1.0.3/app-debug.apk" in CORP
+    assert "releases/download/android-beta-v1.3.6/app-debug.apk" in CORP
     assert "Sincronizador de escritorio" in CORP
     assert "windows-web" not in CORP  # consulta Windows: proyecto en desarrollo, no descarga publica
     assert "Consulta en la computadora" not in CORP
