@@ -41,7 +41,7 @@ def test_todos_los_handlers_definidos():
 
 
 def test_cache_actualizada():
-    assert "v54" in SW
+    assert "v55" in SW
 
 
 def test_sin_boton_actualizar_y_autoactualizacion_30_segundos():
