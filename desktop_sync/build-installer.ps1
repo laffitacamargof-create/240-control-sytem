@@ -44,7 +44,7 @@ $installerC = Join-Path $PSScriptRoot "installer.c"
 $setupExe = Join-Path $SetupDir "ControlSystem240-Setup.exe"
 $build = "call `"$vcvars`" && rc /nologo /fo `"$Dist\payload.res`" `"$rcFile`" && " +
   "cl /nologo /O2 /utf-8 /DCS240_VERSION=L\`"$Version\`" /Fe:`"$setupExe`" `"$installerC`" `"$Dist\payload.res`" " +
-  "/link /SUBSYSTEM:WINDOWS /MACHINE:X64 user32.lib shell32.lib ole32.lib advapi32.lib uuid.lib"
+  "/link /SUBSYSTEM:WINDOWS /ENTRY:wWinMainCRTStartup /MACHINE:X64 user32.lib shell32.lib ole32.lib advapi32.lib uuid.lib"
 cmd /c $build
 if ($LASTEXITCODE -ne 0) { throw "La compilacion del instalador x64 fallo" }
 
