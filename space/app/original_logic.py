@@ -69,6 +69,11 @@ def sql_search_text_expr(expr: str) -> str:
 def _table(c, name: str) -> bool:
     return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", ("legacy__"+name,)).fetchone() is not None
 
+def _cols(c, name: str) -> set[str]:
+    if not _table(c, name):
+        return set()
+    return {row[1] for row in c.execute(f'PRAGMA table_info("legacy__{name}")')}
+
 def _num(value: Any) -> float:
     try:
         return float(str(value).replace(",", "."))
@@ -172,12 +177,18 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
 
     aliases = _product_aliases(c)
     result = []
-    sql = '''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,p.IdFamilia,
+    # Bases Access de otra variante pueden no traer IdFamilia en Productos
+    # (p. ej. salva gastronomica): familia queda vacia, no error 500.
+    fam_expr = "p.IdFamilia" if "IdFamilia" in _cols(c, "Productos") else "NULL"
+    fam_join = ("LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)"
+                if fam_expr != "NULL" and _table(c, "Familias") else
+                "LEFT JOIN (SELECT NULL AS IdFamilia, NULL AS Familia) f ON 1=0")
+    sql = f'''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,{fam_expr} AS IdFamilia,
                     d.IdDpto,d.Departamento,u.UM AS Unidad,f.Familia
              FROM legacy__Productos p
              CROSS JOIN legacy__Departamentos d
              LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
-             LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
+             {fam_join}
              ORDER BY CAST(d.IdDpto AS INTEGER),CAST(p.Codigo AS INTEGER)'''
     for row in c.execute(sql):
         product_code = int(_num(row["Codigo"]))
@@ -216,15 +227,18 @@ def list_original_products(c) -> list[dict[str, Any]]:
         departments_by_code.setdefault(item["code"], []).append(
             {"department": item["department"], "stock": round(item["stock"],4)})
     rows = []
-    for r in c.execute('''SELECT p.*,f.Familia,u.UM AS Unidad
+    fam_join = ("LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)"
+                if "IdFamilia" in _cols(c, "Productos") and _table(c, "Familias") else
+                "LEFT JOIN (SELECT NULL AS Familia) f ON 1=0")
+    for r in c.execute(f'''SELECT p.*,f.Familia,u.UM AS Unidad
       FROM legacy__Productos p
-      LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)
+      {fam_join}
       LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
       ORDER BY CAST(p.Codigo AS INTEGER)'''):
         code=int(_num(r["Codigo"]))
         item=dict(r)  # retain every field present in the original Access Productos table
         item.update({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
-                     "family_id":r["IdFamilia"],"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
+                     "family_id":(r["IdFamilia"] if "IdFamilia" in r.keys() else None),"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
                      "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
                      "stock_total":round(stock_by_code.get(code,0.0),6),"stock_value":round(value_by_code.get(code,0.0),2),"sale_price": next((_num(r[k]) for k in ("PVenta","PrecioVenta","Precio") if k in r.keys() and r[k] not in (None,"")), None),
                      "department_stock":departments_by_code.get(code, []),
