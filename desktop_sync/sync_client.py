@@ -154,7 +154,7 @@ def clear_pending_activation() -> None:
 def load_config() -> dict:
     path = config_path()
     if not path.exists():
-        raise RuntimeError("No existe configuración. Ejecuta primero con --setup.")
+        raise RuntimeError("No existe configuración. Abre el asistente del sincronizador para configurarlo.")
     return json.loads(unprotect(path.read_bytes()).decode("utf-8"))
 
 
