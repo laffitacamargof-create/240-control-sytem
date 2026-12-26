@@ -17,11 +17,11 @@ def test_enlaces_de_todas_las_aplicaciones():
     assert "Sincronizador de escritorio" in CORP
     assert "windows-web" not in CORP  # consulta Windows: proyecto en desarrollo, no descarga publica
     assert "Consulta en la computadora" not in CORP
-    assert "releases/download/desktop-v0.3.2/ControlSystem240-Setup.exe" in CORP
-    assert "releases/download/desktop-v0.3.2/SHA256SUMS.txt" in CORP
+    assert "releases/download/desktop-v0.3.3/ControlSystem240-Setup.exe" in CORP
+    assert "releases/download/desktop-v0.3.3/SHA256SUMS.txt" in CORP
     assert "https://github.com/laffitacamargof-create/240-control-sytem/releases\"" not in CORP
     assert "releases/tag/" not in CORP
-    assert "releases/download/desktop-v0.3.2/ControlSystem240-Setup.exe" in SYNC
+    assert "releases/download/desktop-v0.3.3/ControlSystem240-Setup.exe" in SYNC
     assert "https://github.com/laffitacamargof-create/240-control-sytem/releases\"" not in SYNC
 
 
