@@ -28,7 +28,8 @@ def test_sin_cadena_generica_visible():
     for nombre in ("index.html", "corporativa.html", "capacidades.html",
                    "conector-ia.html", "sincronizador.html"):
         texto = (STATIC / nombre).read_text(encoding="utf-8")
-        assert not CADENA.search(texto), nombre
+        visible = re.sub(r"<!--.*?-->", "", texto, flags=re.S)
+        assert not CADENA.search(visible), nombre
     raiz = (ROOT / "index.html").read_text(encoding="utf-8")
     assert not CADENA.search(raiz)
 
