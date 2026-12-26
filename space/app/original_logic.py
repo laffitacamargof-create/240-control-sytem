@@ -248,3 +248,5 @@ def list_original_products(c) -> list[dict[str, Any]]:
                      "aliases":aliases.get(code, "")})
         rows.append(item)
     return rows
+
+# redeploy 20261226 productos sin IdFamilia
