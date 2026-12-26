@@ -34,6 +34,6 @@ def test_alias_in_existencias_and_recepciones_rows():
 
 def test_mobile_sticky_first_column_and_help():
     assert '.gridwrap table th:first-child,.gridwrap table td:first-child{position:sticky;left:0' in HTML
-    assert 'la primera columna queda fija' in HTML
+    assert 'ninguna columna tapa a otra' in HTML
     assert 'también en Productos, Existencias y Recepciones' in HTML
     assert 'carta técnica o presentación' in HTML

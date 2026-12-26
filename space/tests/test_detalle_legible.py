@@ -1,7 +1,7 @@
 from pathlib import Path
 HTML=(Path(__file__).resolve().parents[1]/"static"/"index.html").read_text(encoding="utf-8")
 def test_detalle_legible():
-    assert "20261225-android-todos" in HTML
+    assert "cs240-build" in HTML
     assert "priority=['Nombre','Producto'" in HTML
     assert "'Cantidad','Importe'" in HTML
     assert "cantidad|importe|extraccion|extracciones|total|valor" in HTML
