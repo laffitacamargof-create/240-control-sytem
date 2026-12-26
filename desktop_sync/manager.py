@@ -46,7 +46,11 @@ class DesktopManager:
         salt = str(self.old_config.get("manager_password_salt") or "")
         expected = str(self.old_config.get("manager_password_hash") or "")
         if not salt or not expected:
-            messagebox.showerror("240 Control System", "Este equipo no tiene contraseña local configurada. Reinstala o contacta al administrador.")
+            onboarding = Path(__file__).resolve().parent / "ControlSystem240Onboarding.exe"
+            if onboarding.is_file():
+                subprocess.Popen([str(onboarding)], cwd=str(onboarding.parent))
+            else:
+                messagebox.showerror("240 Control System", "Este equipo no está configurado. Ejecuta el instalador para completar licencia, establecimiento y negocio.")
             return False
         # Cuenta local creada en el alta: solo existe en este equipo y
         # nunca se valida en el servidor. Configuraciones antiguas sin

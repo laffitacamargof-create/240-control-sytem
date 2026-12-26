@@ -509,8 +509,10 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         WCHAR text[512];
         _snwprintf(text, 512,
             L"Instalador del sincronizador de escritorio (versión %s, 64 bits).\n\n"
-            L"Primero se abrirá el asistente de configuración: licencia general, "
-            L"negocio, establecimiento del negocio y archivo data.CAB. Después se instalará el programa "
+            L"Al pulsar Instalar se abrirá el asistente en 3 pantallas:\n"
+            L"1) Licencia general.  2) Establecimiento del negocio, cuenta local y data.CAB.\n"
+            L"3) Escoger un negocio existente o crear uno nuevo y relacionarlo.\n"
+            L"Después se instalará el programa "
             L"en tu perfil de usuario, sin permisos de administrador.\n\n"
             L"El sincronizador nunca modifica ni sustituye tu data.CAB original.",
             CS240_VERSION);

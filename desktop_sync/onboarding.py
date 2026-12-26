@@ -196,7 +196,9 @@ class Onboarding:
         box2.pack(fill="x", padx=(22, 0))
         self.chain_name_entry = self._entry(
             box2, "Nombre del nuevo negocio", self.chain_name, 0)
-        self._entry(frame, "Contraseña del negocio", self.chain_password, 0, secret=True)
+        box3 = ttk.Frame(frame)
+        box3.pack(fill="x", pady=(14, 0))
+        self._entry(box3, "Contraseña del negocio", self.chain_password, 0, secret=True)
         ttk.Label(frame, text="Rama del sistema: nombre y contraseña del negocio. "
                   "Si escoges uno existente, escribe su contraseña; si lo creas, "
                   "esta será su contraseña de acceso.", wraplength=620).pack(anchor="w", pady=6)

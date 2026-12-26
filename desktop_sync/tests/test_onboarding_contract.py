@@ -185,3 +185,9 @@ def test_backend_onboard_endpoints_authorize_by_license_only():
     assert "cs240_desktop_onboard_license" in migration
     assert "platform_admin" not in migration
     assert "p_business_code := 'B-'" in migration
+
+
+def test_chain_password_uses_own_grid_frame():
+    source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    assert "box3 = ttk.Frame(frame)" in source
+    assert 'self._entry(frame, "Contraseña del negocio"' not in source
