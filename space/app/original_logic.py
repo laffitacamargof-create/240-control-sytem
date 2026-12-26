@@ -249,4 +249,4 @@ def list_original_products(c) -> list[dict[str, Any]]:
         rows.append(item)
     return rows
 
-# redeploy 20261226 productos sin IdFamilia
+# redeploy 20261226 productos sin IdFamilia v2 test corporativa 0.3.3
