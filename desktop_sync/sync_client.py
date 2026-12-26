@@ -100,7 +100,7 @@ def save_config(config: dict) -> None:
 def load_config() -> dict:
     path = config_path()
     if not path.exists():
-        raise RuntimeError("No existe configuración. Ejecuta primero con --setup.")
+        raise RuntimeError("No existe configuración. Abre el asistente del sincronizador para configurarlo.")
     config = json.loads(unprotect(path.read_bytes()).decode("utf-8"))
     if not config.get("activation_token"):
         raise RuntimeError("Esta instalación no tiene una licencia en la nube. Ejecuta --setup para activarla.")
