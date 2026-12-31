@@ -120,3 +120,36 @@ def test_parse_mirror3_mediana_informal():
     from app.exchange_rates import parse_mirror3_rates
     page = "mercado informal 1 USD = 970,00 CUP 1 EUR 1005,00 CUP"
     assert parse_mirror3_rates(page) == (970.0, 1005.0, None)
+
+
+def test_source_cut_date_formatos_espejos():
+    from app.exchange_rates import source_cut_date
+    assert source_cut_date(
+        "Último corte publicado: 28-dic, 8:00 p.m. (hora de La Habana)"
+    ).endswith("-12-28")
+    assert source_cut_date(
+        "Mercado informal · jueves 31 de diciembre de 2026 Dólar 1 USD 970 CUP"
+    ) == "2026-12-31"
+    assert source_cut_date("sin fecha declarada") is None
+
+
+def test_parse_mirror3_formato_en_vivo():
+    from app.exchange_rates import parse_mirror3_rates
+    page = ("1 USD = 970,00 CUP · mediana del mercado informal "
+             "EUR · euro 1000,00 CUP")
+    assert parse_mirror3_rates(page) == (970.0, 1000.0, None)
+
+
+def test_daily_due_con_corte_viejo_reintenta(monkeypatch):
+    monkeypatch.setitem(exchange_rates._state, "status", "ok")
+    monkeypatch.setitem(exchange_rates._state, "source",
+                        "https://www.puente90.com/tasa-de-cambio/")
+    monkeypatch.setitem(exchange_rates._state, "source_cut", "2026-12-28")
+    # Consultado hoy 16:00 Cuba (21:00 UTC): corte viejo, no fresco.
+    monkeypatch.setitem(exchange_rates._state, "checked_at",
+                        "2026-12-31T21:00:00+00:00")
+    cuba = ZoneInfo("America/Havana")
+    assert daily_due(datetime(2026, 12, 31, 16, 30, tzinfo=cuba)) is False
+    assert daily_due(datetime(2026, 12, 31, 17, 5, tzinfo=cuba)) is True
+    monkeypatch.setitem(exchange_rates._state, "source_cut", "2026-12-31")
+    assert daily_due(datetime(2026, 12, 31, 17, 5, tzinfo=cuba)) is False
