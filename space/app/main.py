@@ -2856,6 +2856,15 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
         tables = [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
         match = next((t for t in tables if t["name"] == table_name), None)
         if not match:
+            # Tabla conocida de un modulo pero ausente en esta base valida
+            # (p. ej. Arqueo CUP sin Ventas_BilletesMonedas en la variante
+            # gastronomica): vista vacia con total 0, no error.
+            known = {t for group in get_modules() for item in group["items"]
+                     for t in item.get("tables", [])}
+            if table_name in known:
+                return {"table": table_name, "columns": [], "rows": [],
+                        "total": 0, "offset": max(0, offset),
+                        "limit": max(1, min(limit, 100000)), "totals": {}}
             raise HTTPException(404, "Tabla original no encontrada.")
         actual = "legacy__" + table_name
         quoted = '"' + actual.replace('"', '""') + '"'
