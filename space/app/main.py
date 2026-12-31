@@ -55,13 +55,8 @@ def _prod_ref(c, table):
         return "IdProducto", "Codigo"
     return None, None
 
-def _prod_cost_expr(c, alias="p"):
-    """Expresion SQL del costo unitario en Productos, o 0 si la variante
-    no trae columna de costo (p. ej. Productos solo Codigo/Nombre)."""
-    prod_cols = _legacy_cols(c, "Productos")
-    col = next((x for x in ("PCosto", "PrecioCosto", "Costo", "PVenta")
-                if x in prod_cols), None)
-    return f"{alias}.{col}" if col else "0"
+def _prod_cost(c, alias="p"):
+    return f"{alias}.PCosto" if "PCosto" in _legacy_cols(c, "Productos") else "0"
 
 def _prod_fam_um(c):
     prod_cols = _legacy_cols(c, "Productos")
@@ -1715,7 +1710,7 @@ def original_products(q: str = "", active: bool | None = None):
         rows = list_original_products(c)
     if q:
         term=str(q).strip()
-        rows=[r for r in rows if ((str(r["code"]).strip()==term or int(term)==r["code"]) if term.isdigit() else _multiword_match(" ".join(str(r.get(k) or "") for k in ("name","code","Codigo","family","departments","unit","aliases")), term))]
+        rows=[r for r in rows if (str(r["code"]).strip()==term if term.isdigit() else _multiword_match(" ".join(str(r.get(k) or "") for k in ("name","code","Codigo","family","departments","unit","aliases")), term)) or (term.isdigit() and int(term)==r["code"])]
     if active is not None:
         rows=[r for r in rows if r["active"] is active]
     return rows
@@ -2039,7 +2034,7 @@ def original_recipe_detail(recipe_id: int):
             um_expr = "u.UM" if um_join else "NULL"
             components=[dict(x) for x in c.execute(f'''SELECT NULL AS department_id,
               CAST(d.{ref} AS INTEGER) AS code,p.Nombre AS name,d.Cantidad AS quantity,
-              {um_expr} AS unit,NULL AS department_name,p.PCosto AS unit_cost
+              {um_expr} AS unit,NULL AS department_name,{_prod_cost(c)} AS unit_cost
               FROM legacy__Elaboraciones e
               JOIN legacy__Elaboraciones_Detalle d ON CAST(d.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER)
               LEFT JOIN legacy__Productos p ON CAST(p.{pref} AS TEXT)=CAST(d.{ref} AS TEXT)
@@ -2129,11 +2124,10 @@ def original_elaborations(limit: int = 100):
         if not _legacy_has(c, "Elaboraciones_Hechas"):
             return []
         head_ref, head_pref = _prod_ref(c, "Elaboraciones_Hechas")
-        cost_pp = _prod_cost_expr(c, "pp")
         if _legacy_has(c, "Elaboraciones_Hechas_Detalle"):
             det_ref, det_pref = _prod_ref(c, "Elaboraciones_Hechas_Detalle")
             lines_expr = "(SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER))"
-            importe_expr = f"COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST({cost_pp} AS REAL)) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)),0)"
+            importe_expr = f"COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c,'pp')} AS REAL)) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)),0)"
             productos_expr = f"(SELECT GROUP_CONCAT(DISTINCT pp.Nombre) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER))"
             codigos_expr = f"(SELECT GROUP_CONCAT(DISTINCT CAST(x.{det_ref} AS INTEGER)) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER))"
         elif _legacy_has(c, "Elaboraciones") and _legacy_has(c, "Elaboraciones_Detalle"):
@@ -2142,7 +2136,7 @@ def original_elaborations(limit: int = 100):
             det_ref, det_pref = _prod_ref(c, "Elaboraciones_Detalle")
             join_e = "JOIN legacy__Elaboraciones e ON CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER) JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER)"
             lines_expr = f"(SELECT COUNT(*) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER))"
-            importe_expr = f"COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST({cost_pp} AS REAL)) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER)),0)*CAST(h.Cantidad AS REAL)"
+            importe_expr = f"COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c,'pp')} AS REAL)) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER)),0)*CAST(h.Cantidad AS REAL)"
             productos_expr = f"(SELECT GROUP_CONCAT(DISTINCT pp.Nombre) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER))"
             codigos_expr = f"(SELECT GROUP_CONCAT(DISTINCT CAST(x.{det_ref} AS INTEGER)) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER))"
         else:
@@ -2166,7 +2160,6 @@ def original_elaboration_detail(elaboration_id: int):
         if not header: raise HTTPException(404,"Elaboración no encontrada.")
         header=dict(header)
         fam, um = _prod_fam_um(c)
-        cost_p = _prod_cost_expr(c)
         fam_join = f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{fam} AS TEXT)" if fam and _legacy_has(c,"Familias") else ""
         fam_expr = "f.Familia" if fam_join else "NULL AS Familia"
         um_join = f"LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.{um} AS TEXT)" if um and _legacy_has(c,"UM") else ""
@@ -2176,7 +2169,7 @@ def original_elaboration_detail(elaboration_id: int):
             det_cols=_legacy_cols(c,"Elaboraciones_Hechas_Detalle")
             dept_expr = "d.Departamento AS DepartamentoNombre" if "Departamento" in det_cols else "NULL AS DepartamentoNombre"
             dept_join = "LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(x.Departamento AS TEXT)" if "Departamento" in det_cols else ""
-            items=c.execute(f'''SELECT x.*,p.Nombre,{fam_expr},CAST(x.{det_ref} AS INTEGER) AS CodigosProducto,{cost_p} AS PCosto,{um_expr},{dept_expr},CAST(x.Cantidad AS REAL)*CAST({cost_p} AS REAL) AS Importe
+            items=c.execute(f'''SELECT x.*,p.Nombre,{fam_expr},CAST(x.{det_ref} AS INTEGER) AS CodigosProducto,{_prod_cost(c)} AS PCosto,{um_expr},{dept_expr},CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c)} AS REAL) AS Importe
               FROM legacy__Elaboraciones_Hechas_Detalle x
               LEFT JOIN legacy__Productos p ON CAST(p.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT)
               {um_join} {fam_join} {dept_join}
@@ -2186,9 +2179,9 @@ def original_elaboration_detail(elaboration_id: int):
             det_ref, det_pref = _prod_ref(c, "Elaboraciones_Detalle")
             qty=float(header.get("Cantidad") or 0)
             items=[]
-            for x in c.execute(f'''SELECT x.*,p.Nombre,{fam_expr},CAST(x.{det_ref} AS INTEGER) AS CodigosProducto,{cost_p} AS PCosto,{um_expr},
+            for x in c.execute(f'''SELECT x.*,p.Nombre,{fam_expr},CAST(x.{det_ref} AS INTEGER) AS CodigosProducto,{_prod_cost(c)} AS PCosto,{um_expr},
                 CAST(x.Cantidad AS REAL)*? AS CantidadTotal,
-                CAST(x.Cantidad AS REAL)*?*CAST({cost_p} AS REAL) AS Importe
+                CAST(x.Cantidad AS REAL)*?*CAST({_prod_cost(c)} AS REAL) AS Importe
               FROM legacy__Elaboraciones e
               JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER)
               LEFT JOIN legacy__Productos p ON CAST(p.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT)
@@ -2371,7 +2364,7 @@ def original_stock_doc_detail(doc_type: str, doc_id: int):
             um_expr = "u.UM AS Unidad" if um_join else "NULL AS Unidad"
             det_cols=_legacy_cols(c, detail_table)
             price_col = next((x for x in ("PCosto","PVenta","Costo","Precio") if x in det_cols), None)
-            cost_expr = f"x.{price_col}" if price_col else _prod_cost_expr(c)
+            cost_expr = f"x.{price_col}" if price_col else _prod_cost(c)
             header_cols=_legacy_cols(c, table)
             org_expr="org.Departamento AS OrigenNombre" if "Origen" in header_cols else "NULL AS OrigenNombre"
             org_join="LEFT JOIN legacy__Departamentos org ON CAST(org.IdDpto AS TEXT)=CAST(h.Origen AS TEXT)" if "Origen" in header_cols else ""
@@ -2596,6 +2589,7 @@ def original_receipts(limit: int = 100):
         if not _legacy_has(c, "Recepciones"):
             return []
         det_ref, det_pref = _prod_ref(c, "Recepciones_Detalle")
+        det_cost = "PCosto" if "PCosto" in _legacy_cols(c, "Recepciones_Detalle") else "Cantidad*0"
         alias_expr = ("(SELECT GROUP_CONCAT(DISTINCT ct.Nombre) FROM legacy__Recepciones_Detalle x "
              "JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.Codigo AS INTEGER)=CAST(x.Codigo AS INTEGER) "
              "JOIN legacy__CartasTecnicas ct ON CAST(ct.IdCartaTecnica AS INTEGER)=CAST(cd.IdCartaTecnica AS INTEGER) "
@@ -2607,7 +2601,7 @@ def original_receipts(limit: int = 100):
         rows=c.execute(f'''SELECT r.*,d.Departamento AS DepartamentoNombre,
           (SELECT COUNT(*) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Lineas,
           (SELECT COALESCE(SUM(CAST(x.Cantidad AS REAL)),0) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Cantidad,
-          (SELECT COALESCE(SUM(CAST(x.Cantidad AS REAL)*CAST(x.PCosto AS REAL)),0) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Importe,
+          (SELECT COALESCE(SUM(CAST(x.Cantidad AS REAL)*CAST(x.{det_cost} AS REAL)),0) FROM legacy__Recepciones_Detalle x WHERE x.IdRecepcion=r.IdRecepcion) AS Importe,
           {productos_expr} AS Productos,
           {codigos_expr} AS CodigosProducto,
           {alias_expr} AS ProductosAlias
@@ -2623,6 +2617,7 @@ def original_receipt_detail(receipt_id: int):
         if not header:
             raise HTTPException(404,"Recepción no encontrada.")
         det_ref, det_pref = _prod_ref(c, "Recepciones_Detalle")
+        det_cost = "PCosto" if "PCosto" in _legacy_cols(c, "Recepciones_Detalle") else "Cantidad*0"
         fam, um = _prod_fam_um(c)
         fam_join = f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{fam} AS TEXT)" if fam and _legacy_has(c,"Familias") else ""
         fam_expr = "f.Familia" if fam_join else "NULL AS Familia"
@@ -2630,7 +2625,7 @@ def original_receipt_detail(receipt_id: int):
         um_expr = "u.UM AS Unidad" if um_join else "NULL AS Unidad"
         details=c.execute(f'''SELECT d.*,p.Nombre,{fam_expr},CAST(d.{det_ref} AS INTEGER) AS CodigosProducto,{um_expr},
           h.Departamento AS Departamento,dep.Departamento AS DepartamentoNombre,
-          CAST(d.Cantidad AS REAL)*CAST(d.PCosto AS REAL) AS Importe
+          CAST(d.Cantidad AS REAL)*CAST(d.{det_cost} AS REAL) AS Importe
           FROM legacy__Recepciones_Detalle d LEFT JOIN legacy__Productos p
           ON CAST(p.{det_pref} AS TEXT)=CAST(d.{det_ref} AS TEXT)
           LEFT JOIN legacy__Recepciones h ON CAST(h.IdRecepcion AS INTEGER)=CAST(d.IdRecepcion AS INTEGER)
@@ -2725,6 +2720,15 @@ def legacy_table_rows(table_name: str, q: str = "", offset: int = 0, limit: int 
         tables = [t for t in read_legacy_tables(c) if t["name"] not in {"Usuarios", "Config"}]
         match = next((t for t in tables if t["name"] == table_name), None)
         if not match:
+            # Tabla conocida de un modulo pero ausente en esta base valida
+            # (p. ej. Arqueo CUP sin Ventas_BilletesMonedas en la variante
+            # gastronomica): vista vacia con total 0, no error.
+            known = {t for group in get_modules() for item in group["items"]
+                     for t in item.get("tables", [])}
+            if table_name in known:
+                return {"table": table_name, "columns": [], "rows": [],
+                        "total": 0, "offset": max(0, offset),
+                        "limit": max(1, min(limit, 100000)), "totals": {}}
             raise HTTPException(404, "Tabla original no encontrada.")
         actual = "legacy__" + table_name
         quoted = '"' + actual.replace('"', '""') + '"'
