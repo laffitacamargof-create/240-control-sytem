@@ -122,7 +122,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @contextmanager
 def db():
-    con = sqlite3.connect(active_db_path(), timeout=5)
+    _path = active_db_path(); _path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(_path, timeout=5)
     con.row_factory = sqlite3.Row
     try:
         yield con
@@ -1621,6 +1622,8 @@ def dashboard():
             return {"products":sum(1 for p in products if p["active"]), "sales_count":sales_count,
                     "sales_total":round(float(sales_total or 0),2), "stock_units":round(stock_units,3),
                     "source":"data.CAB"}
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='products'").fetchone():
+            return {"products":0,"sales_count":0,"sales_total":0,"stock_units":0,"source":"demo"}
         pc=c.execute("SELECT COUNT(*) n FROM products WHERE active=1").fetchone()["n"]
         s=c.execute("SELECT COUNT(*) n,COALESCE(SUM(total),0) total FROM sales").fetchone()
         stock=c.execute("SELECT COALESCE(SUM(stock),0) n FROM products WHERE active=1").fetchone()["n"]
