@@ -491,7 +491,8 @@ class PlatformBusinessCreateIn(BaseModel):
     chain_id: uuid.UUID
     name: str = Field(min_length=2, max_length=120)
     code: str = Field(min_length=3, max_length=40)
-    owner_username: str = Field(min_length=3, max_length=80)
+    # El panel no pide usuario al crear establecimiento: manda "" y el negocio aporta el suyo.
+    owner_username: str = Field(default="", max_length=80)
     owner_password: str = Field(min_length=12, max_length=128)
 
 
