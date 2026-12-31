@@ -9,7 +9,7 @@ def test_revoke_inline_confirm():
 def test_usuarios_always_in_nomencladores():
     assert "nomGroup.items.push({id:'usuarios'" in HTML
 def test_product_code_exact():
-    assert 'str(r["code"]).strip()==term if term.isdigit()' in MAIN
+    assert 'str(r["code"]).strip()==term or int(term)==r["code"]' in MAIN
 def test_receipts_include_product_names():
     assert 'GROUP_CONCAT(DISTINCT p.Nombre)' in MAIN and 'AS Productos' in MAIN
 def test_top_sales_capped_20():
