@@ -113,7 +113,24 @@ def post_receipt(c, receipt_id: int) -> None:
 
 def list_recipes(c, department_id: int | None = None) -> list[dict]:
     if not exists(c,"CartasTecnicas"):
-        return []
+        # Variante gastronomica: no hay cartas tecnicas; lo que se vende es
+        # el producto (Ventas_Detalle.IdProducto), asi que el catalogo de
+        # venta/grafica son los productos con la misma forma de carta.
+        if not exists(c,"Productos"):
+            return []
+        cols={r[1] for r in c.execute('PRAGMA table_info("legacy__Productos")')}
+        id_col="IdProducto" if "IdProducto" in cols else "Codigo"
+        fam_col="IdFamilia" if "IdFamilia" in cols else ("Familia" if "Familia" in cols else None)
+        fam_join=(f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{fam_col} AS TEXT)"
+                  if fam_col and exists(c,"Familias") else "")
+        fam_expr="f.Familia" if fam_join else "NULL"
+        rows=[dict(x) for x in c.execute(f'''SELECT p.*,
+          CAST(p.{id_col} AS INTEGER) AS IdCartaTecnica,
+          p.Activo AS Activa, {fam_expr} AS FamiliaNombre,
+          NULL AS Departamento, NULL AS DepartamentoNombre
+          FROM legacy__Productos p {fam_join}
+          ORDER BY CAST(p.{id_col} AS INTEGER)''')]
+        return rows
     sql='''SELECT r.*,d.Departamento AS DepartamentoNombre,
       f.Familia AS FamiliaNombre
       FROM legacy__CartasTecnicas r
