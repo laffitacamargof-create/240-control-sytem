@@ -1086,7 +1086,17 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         raise HTTPException(401, "Sesión administrativa requerida.")
     result = supabase_rpc(function_name, {"p_token": token, **(params or {})})
     if result.get("error"):
-        raise HTTPException(403, "Operación administrativa no autorizada.")
+        known = {
+            "platform_admin_required": (401, "Sesión administrativa caducada: vuelve a entrar en el panel de control."),
+            "password_policy": (400, "La contraseña no cumple la longitud permitida."),
+            "chain_not_found": (404, "Negocio no encontrado."),
+            "business_not_found": (404, "Establecimiento del negocio no encontrado."),
+            "login_username_missing": (400, "El negocio no tiene usuario de acceso."),
+            "username_already_exists": (409, "Ese nombre ya lo usa otro negocio."),
+            "invalid_name": (400, "Nombre no válido."),
+        }
+        status, detail = known.get(str(result.get("error")), (403, "Operación administrativa no autorizada."))
+        raise HTTPException(status, detail)
     admin = getattr(request.state, "platform_admin", {}) or {}
     action_map = {
         "cs240_platform_create_chain": "chain.create",
