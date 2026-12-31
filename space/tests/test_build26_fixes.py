@@ -45,7 +45,7 @@ def test_product_search_exact_code_and_document_products():
     assert "codes.some(v=>v===tokens[0])" in html
     assert "'Productos'" in html
     src = MAIN.read_text(encoding="utf-8")
-    assert 'str(r["code"]).strip()==term if term.isdigit()' in src
+    assert 'str(r["code"]).strip()==term or int(term)==r["code"]' in src
     assert src.count("AS Productos") >= 1
 
 
