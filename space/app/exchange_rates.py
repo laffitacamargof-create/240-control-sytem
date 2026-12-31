@@ -49,7 +49,8 @@ _state = {
     "source": SOURCE_URL, "usd_cup": None, "eur_cup": None, "mlc_cup": None,
     "cuc_cup": None,
     "cuc_note": "elTOQUE ya no cotiza el CUC: su tasa se establece a mano en Ajustes.",
-    "updated_at": None, "checked_at": None, "status": "starting",
+    "updated_at": None, "checked_at": None, "source_cut": None,
+    "status": "starting",
     "message": "Esperando la primera consulta.",
     "schedule": {"timezone": "America/Havana", "hour": DAILY_HOUR,
                  "description": "Revisión diaria a las 06:00 hora de Cuba."},
@@ -175,9 +176,55 @@ def parse_mirror3_rates(page: str):
         raise ValueError("El respaldo no declara mercado informal.")
     usd = _rate_from_currency_row(text, "USD")
     eur = _rate_from_currency_row(text, "EUR")
+    if eur is None:
+        # Formato en vivo: «EUR · euro 1000,00 CUP» (primera aparición,
+        # antes de la tabla oficial de bancos).
+        match = re.search(r"\bEUR\b[^0-9]{0,30}([0-9][0-9.,]*)\s*CUP\b",
+                          text, flags=re.IGNORECASE)
+        eur = _spanish_number(match.group(1)) if match else None
     if usd is None or eur is None:
         raise ValueError("El respaldo no trae ambas tasas USD y EUR.")
     return usd, eur, None
+
+
+_MONTHS_ES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5,
+              "junio": 6, "julio": 7, "agosto": 8, "septiembre": 9,
+              "octubre": 10, "noviembre": 11, "diciembre": 12,
+              "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
+              "jul": 7, "ago": 8, "sep": 9, "oct": 9, "nov": 11, "dic": 12}
+
+
+def source_cut_date(page: str):
+    """Fecha del corte que declara la página (ISO), o None si no la trae.
+
+    Puente 90: «Último corte publicado: 28-dic, 8:00 p.m.»; Échale Cuba y
+    CubaDivisas: «31 de diciembre de 2026». Sin esta fecha, un espejo con
+    el corte viejo parecería fresco solo por haberse consultado hoy.
+    """
+    text = _plain_text(page)
+    match = re.search(r"[ÚU]ltimo corte publicado:\s*(\d{1,2})-([a-záéí]{3})",
+                      text, flags=re.IGNORECASE)
+    if match and match.group(2).lower() in _MONTHS_ES:
+        today = datetime.now(CUBA_TZ).date()
+        try:
+            cut = today.replace(month=_MONTHS_ES[match.group(2).lower()],
+                                day=int(match.group(1)))
+        except ValueError:
+            return None
+        if (cut - today).days > 1:  # corte de diciembre leído en enero
+            cut = cut.replace(year=cut.year - 1)
+        return cut.isoformat()
+    match = re.search(r"(\d{1,2}) de (" + "|".join(
+        m for m in _MONTHS_ES if len(m) > 3) + r") de (\d{4})",
+        text, flags=re.IGNORECASE)
+    if match:
+        try:
+            return datetime(int(match.group(3)),
+                            _MONTHS_ES[match.group(2).lower()],
+                            int(match.group(1))).date().isoformat()
+        except ValueError:
+            return None
+    return None
 
 
 def _api_token() -> str:
@@ -272,7 +319,7 @@ def _refresh_once_locked():
             usd, eur, mlc = _fetch_official_api()
             _state.update({
                 "source": API_URL, "usd_cup": usd, "eur_cup": eur,
-                "mlc_cup": mlc, "cuc_cup": None,
+                "mlc_cup": mlc, "cuc_cup": None, "source_cut": None,
                 "updated_at": now, "checked_at": now, "status": "ok",
                 "message": "Tasas de referencia obtenidas de la API oficial TRMI de elTOQUE (fuente: elTOQUE)."
             })
@@ -297,6 +344,7 @@ def _refresh_once_locked():
             _state.update({
                 "source": source_url, "usd_cup": usd, "eur_cup": eur,
                 "mlc_cup": mlc, "cuc_cup": None,
+                "source_cut": source_cut_date(response.text),
                 "updated_at": now, "checked_at": now, "status": "ok",
                 "message": "Tasas de referencia obtenidas de la página pública de elTOQUE; no requiere token API."
             })
@@ -305,13 +353,19 @@ def _refresh_once_locked():
             return dict(_state)
         except Exception as exc:
             errors.append(f"{source_url}: {type(exc).__name__}: {str(exc)[:120]}")
-    for mirror_url, parser, note in (
-        (MIRROR_URL, parse_mirror_rates,
-         "Tasas de elTOQUE obtenidas del corte público republicado por Puente 90 (fuente: elTOQUE), sin clave; elTOQUE directo bloqueó al servidor."),
+    # Respaldos sin clave: se consultan todos y gana el corte más
+    # fresco que cada página declara (Puente 90 puede traer el corte de
+    # hace días aunque se consulte hoy). A igual fecha gana Échale Cuba
+    # (cita elTOQUE y trae MLC), después Puente 90 y por último la
+    # mediana informal de CubaDivisas.
+    candidates = []
+    for mirror_url, parser, note, preference in (
         (MIRROR2_URL, parse_mirror2_rates,
-         "Tasas de elTOQUE obtenidas del corte público republicado por Échale Cuba (fuente: elTOQUE), sin clave; elTOQUE directo bloqueó al servidor."),
+         "Tasas de elTOQUE obtenidas del corte público republicado por Échale Cuba (fuente: elTOQUE), sin clave; elTOQUE directo bloqueó al servidor.", 3),
+        (MIRROR_URL, parse_mirror_rates,
+         "Tasas de elTOQUE obtenidas del corte público republicado por Puente 90 (fuente: elTOQUE), sin clave; elTOQUE directo bloqueó al servidor.", 2),
         (MIRROR3_URL, parse_mirror3_rates,
-         "Tasas de la mediana informal republicada por CubaDivisas, sin clave; elTOQUE directo bloqueó al servidor."),
+         "Tasas de la mediana informal republicada por CubaDivisas, sin clave; elTOQUE directo bloqueó al servidor.", 1),
     ):
         try:
             response = httpx.get(
@@ -325,17 +379,23 @@ def _refresh_once_locked():
             )
             response.raise_for_status()
             usd, eur, mlc = parser(response.text)
-            _state.update({
-                "source": mirror_url, "usd_cup": usd, "eur_cup": eur,
-                "mlc_cup": mlc, "cuc_cup": None,
-                "updated_at": now, "checked_at": now, "status": "ok",
-                "message": note
-            })
-            _state.pop("last_error", None)
-            _save_state()
-            return dict(_state)
+            cut = source_cut_date(response.text)
+            candidates.append((cut or "", preference, mirror_url,
+                               usd, eur, mlc, cut, note))
         except Exception as exc:
             errors.append(f"{mirror_url}: {type(exc).__name__}: {str(exc)[:120]}")
+    if candidates:
+        candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+        _, _, mirror_url, usd, eur, mlc, cut, note = candidates[0]
+        _state.update({
+            "source": mirror_url, "usd_cup": usd, "eur_cup": eur,
+            "mlc_cup": mlc, "cuc_cup": None, "source_cut": cut,
+            "updated_at": now, "checked_at": now, "status": "ok",
+            "message": note + (f" Corte de la fuente: {cut}." if cut else "")
+        })
+        _state.pop("last_error", None)
+        _save_state()
+        return dict(_state)
     _state["checked_at"] = now
     _state["status"] = "stale" if _state.get("usd_cup") and _state.get("eur_cup") else "unavailable"
     _state["message"] = "No se pudo actualizar elTOQUE; se conserva el último valor válido."
@@ -377,6 +437,19 @@ def daily_due(now_cuba: datetime | None = None) -> bool:
     if now_cuba.hour < DAILY_HOUR:
         return False
     if _state.get("status") == "ok" and _checked_cuba_date() == now_cuba.date():
+        cut = _state.get("source_cut")
+        if cut and str(cut) < now_cuba.date().isoformat():
+            # El valor guardado es de un corte anterior a hoy: no es
+            # fresco aunque se haya consultado hoy. Se reintenta como
+            # máximo una vez por hora hasta recoger un corte de hoy.
+            try:
+                checked = datetime.fromisoformat(
+                    str(_state.get("checked_at")).replace("Z", "+00:00"))
+                if checked.tzinfo is None:
+                    checked = checked.replace(tzinfo=timezone.utc)
+                return (now_cuba - checked.astimezone(CUBA_TZ)).total_seconds() >= 3600
+            except (TypeError, ValueError):
+                return True
         # El espejo público corta a las 08:00/20:00: la revisión de las
         # 06:00 toma el último corte y a las 08:10 se repite una vez
         # para recoger el corte nuevo de la mañana.
