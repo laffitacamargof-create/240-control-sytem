@@ -37,7 +37,7 @@ def test_platform_admin_create_chain_and_business_routes(monkeypatch):
             "chain_id": "11111111-1111-4111-8111-111111111111",
             "name": "Segundo negocio",
             "code": "B002",
-            "owner_username": "owner_second",
+            "owner_username": "",  # payload exacto del boton Crear establecimiento del panel
             "owner_password": "Another-password-12"
         })
         assert created_business.status_code == 200, created_business.text
