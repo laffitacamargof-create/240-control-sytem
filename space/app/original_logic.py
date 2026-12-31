@@ -76,7 +76,7 @@ def _cols(c, name: str) -> set[str]:
 
 def _num(value: Any) -> float:
     try:
-        return float(str(value).replace(",", "."))
+        return float(str(value).replace("$","").replace(",","").strip())
     except (TypeError, ValueError):
         return 0.0
 
@@ -95,6 +95,10 @@ def _sum_or_empty(c, sql: str) -> dict[tuple[int,int], float]:
         return _sum(c, sql)
     except Exception:
         return {}
+
+def _pick(c, table: str, *candidates: str) -> str | None:
+    cols=_cols(c,table)
+    return next((x for x in candidates if x in cols), None)
 
 def _posted(table_alias: str) -> str:
     return f"lower(CAST({table_alias}.Inventariada AS TEXT)) IN ('true','1','-1','yes','si','sí')"
@@ -125,25 +129,34 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
     required = ["Departamentos","Productos","UM","Familias"]
     if not all(_table(c, t) for t in required):
         return []
-    # The component queries in the original Access database:
-    receipts = _sum_or_empty(c, f'''SELECT r.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+    # Variante gastronomica: detalles referencian IdProducto en vez de Codigo.
+    def pc(table):
+        return _pick(c, table, "Codigo", "IdProducto") or "Codigo"
+    receipts = _sum_or_empty(c, f'''SELECT r.Departamento,d.{pc("Recepciones_Detalle")},SUM(CAST(d.Cantidad AS REAL))
       FROM legacy__Recepciones r JOIN legacy__Recepciones_Detalle d ON d.IdRecepcion=r.IdRecepcion
-      WHERE {_posted("r")} GROUP BY r.Departamento,d.Codigo''') if _table(c,"Recepciones") else {}
-    transfer_out = _sum_or_empty(c, f'''SELECT t.Origen,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      WHERE {_posted("r")} GROUP BY r.Departamento,d.{pc("Recepciones_Detalle")}''') if _table(c,"Recepciones") else {}
+    transfer_out = _sum_or_empty(c, f'''SELECT t.Origen,d.{pc("Transferencias_Detalle")},SUM(CAST(d.Cantidad AS REAL))
       FROM legacy__Transferencias t JOIN legacy__Transferencias_Detalle d ON d.IdTransferencia=t.IdTransferencia
-      WHERE {_posted("t")} GROUP BY t.Origen,d.Codigo''') if _table(c,"Transferencias") else {}
-    transfer_in = _sum_or_empty(c, f'''SELECT t.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      WHERE {_posted("t")} GROUP BY t.Origen,d.{pc("Transferencias_Detalle")}''') if _table(c,"Transferencias") else {}
+    transfer_in = _sum_or_empty(c, f'''SELECT t.Departamento,d.{pc("Transferencias_Detalle")},SUM(CAST(d.Cantidad AS REAL))
       FROM legacy__Transferencias t JOIN legacy__Transferencias_Detalle d ON d.IdTransferencia=t.IdTransferencia
-      WHERE {_posted("t")} GROUP BY t.Departamento,d.Codigo''') if _table(c,"Transferencias") else {}
-    waste = _sum_or_empty(c, f'''SELECT m.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      WHERE {_posted("t")} GROUP BY t.Departamento,d.{pc("Transferencias_Detalle")}''') if _table(c,"Transferencias") else {}
+    waste = _sum_or_empty(c, f'''SELECT m.Departamento,d.{pc("Mermas_Detalle")},SUM(CAST(d.Cantidad AS REAL))
       FROM legacy__Mermas m JOIN legacy__Mermas_Detalle d ON d.IdMerma=m.IdMerma
-      WHERE {_posted("m")} GROUP BY m.Departamento,d.Codigo''') if _table(c,"Mermas") else {}
-    sales = _sum_or_empty(c, f'''SELECT x.Departamento,x.Codigo,
-      SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))
-      FROM legacy__Ventas v
-      JOIN legacy__Ventas_Detalle vd ON vd.IdVenta=v.IdVenta
-      JOIN legacy__Ventas_Detalle_Codigos x ON x.IdVenta=vd.IdVenta AND x.IdCartaTecnica=vd.IdCartaTecnica
-      WHERE {_posted("v")} GROUP BY x.Departamento,x.Codigo''') if _table(c,"Ventas") else {}
+      WHERE {_posted("m")} GROUP BY m.Departamento,d.{pc("Mermas_Detalle")}''') if _table(c,"Mermas") else {}
+    if _table(c,"Ventas_Detalle_Codigos"):
+        sales = _sum_or_empty(c, f'''SELECT x.Departamento,x.Codigo,
+          SUM(CAST(vd.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))
+          FROM legacy__Ventas v
+          JOIN legacy__Ventas_Detalle vd ON vd.IdVenta=v.IdVenta
+          JOIN legacy__Ventas_Detalle_Codigos x ON x.IdVenta=vd.IdVenta AND x.IdCartaTecnica=vd.IdCartaTecnica
+          WHERE {_posted("v")} GROUP BY x.Departamento,x.Codigo''') if _table(c,"Ventas") else {}
+    else:
+        # Venta directa de productos (sin cartas tecnicas)
+        sales = _sum_or_empty(c, f'''SELECT v.Departamento,vd.{pc("Ventas_Detalle")},
+          SUM(CAST(vd.Cantidad AS REAL))
+          FROM legacy__Ventas v JOIN legacy__Ventas_Detalle vd ON vd.IdVenta=v.IdVenta
+          WHERE {_posted("v")} GROUP BY v.Departamento,vd.{pc("Ventas_Detalle")}''') if _table(c,"Ventas") else {}
     waste_recipe = _sum_or_empty(c, f'''SELECT x.Departamento,x.Codigo,
       SUM(CAST(md.Cantidad AS REAL)*CAST(x.Cantidad AS REAL))
       FROM legacy__MermasCT m
@@ -156,38 +169,43 @@ def calculate_stock(c, department: int | None = None, code: int | None = None) -
       JOIN legacy__CuentasCasa_Detalle d ON d.IdCuentaCasa=h.IdCuentaCasa
       JOIN legacy__CuentasCasa_Detalle_Codigos x ON x.IdCuentaCasa=d.IdCuentaCasa AND x.IdCartaTecnica=d.IdCartaTecnica
       WHERE {_posted("h")} GROUP BY x.Departamento,x.Codigo''') if _table(c,"CuentasCasa") else {}
-    made = _sum_or_empty(c, f'''SELECT h.Departamento,h.Codigo,SUM(CAST(h.Cantidad AS REAL))
-      FROM legacy__Elaboraciones_Hechas h WHERE {_posted("h")} GROUP BY h.Departamento,h.Codigo''') if _table(c,"Elaboraciones_Hechas") else {}
-    used = _sum_or_empty(c, f'''SELECT d.Departamento,d.Codigo,
+    made = _sum_or_empty(c, f'''SELECT h.Departamento,h.{pc("Elaboraciones_Hechas")},SUM(CAST(h.Cantidad AS REAL))
+      FROM legacy__Elaboraciones_Hechas h WHERE {_posted("h")} GROUP BY h.Departamento,h.{pc("Elaboraciones_Hechas")}''') if _table(c,"Elaboraciones_Hechas") else {}
+    used = _sum_or_empty(c, f'''SELECT d.Departamento,d.{pc("Elaboraciones_Hechas_Detalle")},
       SUM(CAST(h.Cantidad AS REAL)*CAST(d.Cantidad AS REAL))
       FROM legacy__Elaboraciones_Hechas h
       JOIN legacy__Elaboraciones_Hechas_Detalle d ON d.IdEH=h.IdEH
-      WHERE {_posted("h")} GROUP BY d.Departamento,d.Codigo''') if _table(c,"Elaboraciones_Hechas") else {}
-    exits = _sum_or_empty(c, f'''SELECT h.Departamento,d.Codigo,SUM(CAST(d.Cantidad AS REAL))
+      WHERE {_posted("h")} GROUP BY d.Departamento,d.{pc("Elaboraciones_Hechas_Detalle")}''') if _table(c,"Elaboraciones_Hechas") else {}
+    exits = _sum_or_empty(c, f'''SELECT h.Departamento,d.{pc("Salidas_Detalle")},SUM(CAST(d.Cantidad AS REAL))
       FROM legacy__Salidas h JOIN legacy__Salidas_Detalle d ON d.IdSalida=h.IdSalida
-      WHERE {_posted("h")} GROUP BY h.Departamento,d.Codigo''') if _table(c,"Salidas") else {}
+      WHERE {_posted("h")} GROUP BY h.Departamento,d.{pc("Salidas_Detalle")}''') if _table(c,"Salidas") else {}
     # Weighted acquisition cost from PreciosPonderados.
     weighted = {}
     if _table(c,"Recepciones"):
-        for row in c.execute(f'''SELECT d.Codigo,
-          SUM(CAST(d.PCosto AS REAL)*CAST(d.Cantidad AS REAL))/NULLIF(SUM(CAST(d.Cantidad AS REAL)),0)
-          FROM legacy__Recepciones h JOIN legacy__Recepciones_Detalle d ON d.IdRecepcion=h.IdRecepcion
-          WHERE {_posted("h")} GROUP BY d.Codigo'''):
-            weighted[int(_num(row[0]))] = _num(row[1])
+        try:
+            for row in c.execute(f'''SELECT d.{pc("Recepciones_Detalle")},
+              SUM(CAST(d.PCosto AS REAL)*CAST(d.Cantidad AS REAL))/NULLIF(SUM(CAST(d.Cantidad AS REAL)),0)
+              FROM legacy__Recepciones h JOIN legacy__Recepciones_Detalle d ON d.IdRecepcion=h.IdRecepcion
+              WHERE {_posted("h")} GROUP BY d.{pc("Recepciones_Detalle")}'''):
+                weighted[int(_num(row[0]))] = _num(row[1])
+        except Exception:
+            weighted = {}
 
     aliases = _product_aliases(c)
     result = []
     # Bases Access de otra variante pueden no traer IdFamilia en Productos
     # (p. ej. salva gastronomica): familia queda vacia, no error 500.
-    fam_expr = "p.IdFamilia" if "IdFamilia" in _cols(c, "Productos") else "NULL"
-    fam_join = ("LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)"
-                if fam_expr != "NULL" and _table(c, "Familias") else
+    _fam_col = _pick(c, "Productos", "IdFamilia", "Familia")
+    fam_expr = f"p.{_fam_col}" if _fam_col else "NULL"
+    fam_join = (f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{_fam_col} AS TEXT)"
+                if _fam_col and _table(c, "Familias") else
                 "LEFT JOIN (SELECT NULL AS IdFamilia, NULL AS Familia) f ON 1=0")
-    sql = f'''SELECT p.Codigo,p.Nombre,p.UM,p.PCosto,p.StockMin,p.Activo,{fam_expr} AS IdFamilia,
+    _um_col = _pick(c, "Productos", "UM", "IdUM") or "UM"
+    sql = f'''SELECT p.Codigo,p.Nombre,p.{_um_col} AS UM,p.PCosto,p.StockMin,p.Activo,{fam_expr} AS IdFamilia,
                     d.IdDpto,d.Departamento,u.UM AS Unidad,f.Familia
              FROM legacy__Productos p
              CROSS JOIN legacy__Departamentos d
-             LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+             LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.{_um_col} AS TEXT)
              {fam_join}
              ORDER BY CAST(d.IdDpto AS INTEGER),CAST(p.Codigo AS INTEGER)'''
     for row in c.execute(sql):
@@ -227,18 +245,20 @@ def list_original_products(c) -> list[dict[str, Any]]:
         departments_by_code.setdefault(item["code"], []).append(
             {"department": item["department"], "stock": round(item["stock"],4)})
     rows = []
-    fam_join = ("LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT)"
-                if "IdFamilia" in _cols(c, "Productos") and _table(c, "Familias") else
+    _fam_col = _pick(c, "Productos", "IdFamilia", "Familia")
+    _um_col = _pick(c, "Productos", "UM", "IdUM") or "UM"
+    fam_join = (f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{_fam_col} AS TEXT)"
+                if _fam_col and _table(c, "Familias") else
                 "LEFT JOIN (SELECT NULL AS Familia) f ON 1=0")
-    for r in c.execute(f'''SELECT p.*,f.Familia,u.UM AS Unidad
+    for r in c.execute(f'''SELECT p.*,f.Familia AS FamiliaNombre,u.UM AS Unidad
       FROM legacy__Productos p
       {fam_join}
-      LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.UM AS TEXT)
+      LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(p.{_um_col} AS TEXT)
       ORDER BY CAST(p.Codigo AS INTEGER)'''):
         code=int(_num(r["Codigo"]))
         item=dict(r)  # retain every field present in the original Access Productos table
-        item.update({"code":code,"name":r["Nombre"],"unit_id":r["UM"],"unit":r["Unidad"],
-                     "family_id":(r["IdFamilia"] if "IdFamilia" in r.keys() else None),"family":r["Familia"],"unit_cost":_num(r["PCosto"]),
+        item.update({"code":code,"name":r["Nombre"],"unit_id":r[_um_col],"unit":r["Unidad"],
+                     "family_id":(r[_fam_col] if _fam_col else None),"family":r["FamiliaNombre"],"unit_cost":_num(r["PCosto"]),
                      "stock_min":_num(r["StockMin"]),"active":_true(r["Activo"]),
                      "stock_total":round(stock_by_code.get(code,0.0),6),"stock_value":round(value_by_code.get(code,0.0),2),"sale_price": next((_num(r[k]) for k in ("PVenta","PrecioVenta","Precio") if k in r.keys() and r[k] not in (None,"")), None),
                      "department_stock":departments_by_code.get(code, []),

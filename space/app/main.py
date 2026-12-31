@@ -2329,15 +2329,16 @@ def original_sales(year: int | None = None, month: int | None = None, limit: int
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
         extracciones_expr = ("COALESCE((SELECT SUM(CAST(e.Cantidad AS REAL)) FROM legacy__Ventas_Extracciones e WHERE CAST(e.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0)"
             if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__Ventas_Extracciones'").fetchone() else "0")
+        _has_ct = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas'").fetchone()
+        productos_expr = ("(SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__Ventas_Detalle x LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER))" if _has_ct else
+            "(SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__Ventas_Detalle x LEFT JOIN legacy__Productos r ON CAST(r.IdProducto AS INTEGER)=CAST(x.IdProducto AS INTEGER) WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER))")
         rows=c.execute(f'''SELECT v.*,d.Departamento AS DepartamentoNombre,
           COALESCE((SELECT SUM(CAST(x.PVenta AS REAL)*CAST(x.Cantidad AS REAL))
             FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Importe,
           {extracciones_expr} AS Extracciones,
           (SELECT COUNT(*) FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Lineas,
           COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__Ventas_Detalle x WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)),0) AS Cantidad,
-          (SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__Ventas_Detalle x
-             LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-             WHERE CAST(x.IdVenta AS INTEGER)=CAST(v.IdVenta AS INTEGER)) AS Productos,
+          {productos_expr} AS Productos,
           {codes_expr} AS CodigosProducto
           FROM legacy__Ventas v LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
@@ -2366,6 +2367,20 @@ def original_sale_detail(sale_id: int):
         _salario_unidad="r.SalarioUnidad" if "SalarioUnidad" in _ct_cols else "NULL AS SalarioUnidad"
         _salario_porciento="r.SalarioPorciento" if "SalarioPorciento" in _ct_cols else "NULL AS SalarioPorciento"
         codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas'").fetchone():
+            _fam_col = "IdFamilia" if "IdFamilia" in {row[1] for row in c.execute("PRAGMA table_info(legacy__Productos)")} else "Familia"
+            _um_col = "UM" if "UM" in {row[1] for row in c.execute("PRAGMA table_info(legacy__Productos)")} else "IdUM"
+            items=c.execute(f'''SELECT x.*,r.Codigo,r.Nombre,f.Familia,d.Departamento AS DepartamentoNombre,
+              CAST(r.Codigo AS INTEGER) AS CodigosProducto,
+              CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,NULL AS SalarioUnidad,NULL AS SalarioPorciento,u.UM AS Unidad,CAST(x.PVenta AS REAL) AS PrecioCarta
+              FROM legacy__Ventas_Detalle x LEFT JOIN legacy__Productos r
+              ON CAST(r.IdProducto AS INTEGER)=CAST(x.IdProducto AS INTEGER)
+              LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{_fam_col} AS TEXT)
+              LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(r.{_um_col} AS TEXT)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
+              JOIN legacy__Ventas v ON CAST(v.IdVenta AS INTEGER)=CAST(x.IdVenta AS INTEGER)
+              WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
+            return {"header":dict(header),"items":[dict(x) for x in items],"extractions":[]}
         items=c.execute(f'''SELECT x.*,r.Codigo,r.Nombre,f.Familia,d.Departamento AS DepartamentoNombre,
           {codes_expr} AS CodigosProducto,
           CAST(x.Cantidad AS REAL)*CAST(x.PVenta AS REAL) AS Importe,{_salario_unidad},{_salario_porciento},'carta técnica' AS Unidad,{_precio_carta} AS PrecioCarta
