@@ -2020,7 +2020,7 @@ startAutoRefresh();
   if(!active.some(x=>x.id===chainId.trim())){msg('ID de negocio no válido.');return}
   const name=prompt('Nombre del nuevo establecimiento del negocio:');if(!name)return;
   const code=prompt('Código único del establecimiento del negocio:');if(!code)return;
-  const username='';
+  const username=((active.find(x=>x.id===chainId.trim())||{}).name||'panel de control').trim().toLowerCase();
   const password=prompt('Contraseña inicial (mínimo 12 caracteres):');if(!password)return;
   try{
    const created=await call('businesses',{method:'POST',body:JSON.stringify({chain_id:chainId.trim(),name,code,owner_username:username,owner_password:password})});
