@@ -2460,8 +2460,8 @@ def original_sale_detail(sale_id: int):
               ON CAST(r.IdProducto AS INTEGER)=CAST(x.IdProducto AS INTEGER)
               LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{_fam_col} AS TEXT)
               LEFT JOIN legacy__UM u ON CAST(u.IdUM AS TEXT)=CAST(r.{_um_col} AS TEXT)
-              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
               JOIN legacy__Ventas v ON CAST(v.IdVenta AS INTEGER)=CAST(x.IdVenta AS INTEGER)
+              LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)
               WHERE CAST(x.IdVenta AS INTEGER)=?''',(sale_id,)).fetchall()
             return {"header":dict(header),"items":[dict(x) for x in items],"extractions":[]}
         items=c.execute(f'''SELECT x.*,r.Codigo,r.Nombre,f.Familia,d.Departamento AS DepartamentoNombre,
