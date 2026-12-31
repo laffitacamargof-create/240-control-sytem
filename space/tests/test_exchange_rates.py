@@ -107,3 +107,16 @@ def test_parse_mirror_rates_exige_fuente_eltoque():
     from app.exchange_rates import parse_mirror_rates
     with pytest.raises(ValueError):
         parse_mirror_rates("<p>USD en efectivo 970 CUP EUR en efectivo 1010 CUP</p>")
+
+
+def test_parse_mirror2_echale_eltoque_sin_clave():
+    from app.exchange_rates import parse_mirror2_rates
+    page = ("HOY Dólar 1 USD 970 CUP Euro 1 EUR 1.010 CUP "
+            "MLC 1 MLC 554,00 CUP Fuente: elTOQUE")
+    assert parse_mirror2_rates(page) == (970.0, 1010.0, 554.0)
+
+
+def test_parse_mirror3_mediana_informal():
+    from app.exchange_rates import parse_mirror3_rates
+    page = "mercado informal 1 USD = 970,00 CUP 1 EUR 1005,00 CUP"
+    assert parse_mirror3_rates(page) == (970.0, 1005.0, None)
