@@ -36,6 +36,7 @@ def test_parse_eltoque_rejects_incomplete_page(page):
 def test_daily_check_due_at_6am_cuba(monkeypatch):
     monkeypatch.setitem(exchange_rates._state, "status", "stale")
     monkeypatch.setitem(exchange_rates._state, "checked_at", None)
+    monkeypatch.setitem(exchange_rates._state, "source_cut", None)
     cuba = ZoneInfo("America/Havana")
     assert daily_due(datetime(2026, 12, 15, 5, 59, tzinfo=cuba)) is False
     assert daily_due(datetime(2026, 12, 15, 6, 0, tzinfo=cuba)) is True
@@ -44,6 +45,11 @@ def test_daily_check_due_at_6am_cuba(monkeypatch):
 
 def test_daily_check_not_repeated_after_ok_today(monkeypatch):
     monkeypatch.setitem(exchange_rates._state, "status", "ok")
+    # Aislar de una recogida real en segundo plano: con fuente espejo
+    # a las 09:00 sí toca reintento del corte de las 08:00.
+    monkeypatch.setitem(exchange_rates._state, "source",
+                        exchange_rates.SOURCE_URL)
+    monkeypatch.setitem(exchange_rates._state, "source_cut", None)
     # 11:05 UTC = 06:05 en Cuba (UTC-5 en diciembre).
     monkeypatch.setitem(exchange_rates._state, "checked_at", "2026-12-15T11:05:00+00:00")
     cuba = ZoneInfo("America/Havana")
