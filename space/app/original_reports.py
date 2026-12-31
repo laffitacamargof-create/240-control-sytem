@@ -189,7 +189,7 @@ def purchases_period(c, year=None, month=None, department_id=None, code=None, da
         return []
     hcols, xcols = _cols(c,"Recepciones"), _cols(c,"Recepciones_Detalle")
     h_id, h_date = _col(hcols,"IdRecepcion"), _col(hcols,"Fecha")
-    x_id, x_code, x_qty, x_cost = (_col(xcols,"IdRecepcion"), _col(xcols,"Codigo"),
+    x_id, x_code, x_qty, x_cost = (_col(xcols,"IdRecepcion"), _col(xcols,"Codigo","IdProducto"),
         _col(xcols,"Cantidad"), _col(xcols,"PCosto","Costo"))
     if not all((h_id, h_date, x_id, x_qty, x_cost)):
         return []
@@ -206,7 +206,8 @@ def purchases_period(c, year=None, month=None, department_id=None, code=None, da
         where.append(f"CAST(x.{_q(x_code)} AS INTEGER)=?"); params.append(int(code))
     query = str(q or "").strip()
     product_cols = _cols(c,"Productos")
-    product_code, product_name = _col(product_cols,"Codigo"), _col(product_cols,"Nombre")
+    product_code = _col(product_cols,"IdProducto") if x_code == "IdProducto" else _col(product_cols,"Codigo")
+    product_name = _col(product_cols,"Nombre")
     product_join = (f"LEFT JOIN legacy__Productos p ON CAST(p.{_q(product_code)} AS TEXT)=CAST(x.{_q(x_code)} AS TEXT)"
                     if x_code and product_code and product_name else "")
     if query.isdigit() and code in (None,0):
@@ -253,8 +254,8 @@ def outputs_period(c, year=None, month=None, department_id=None, code=None, date
         return []
     hcols, xcols = _cols(c,"Salidas"), _cols(c,"Salidas_Detalle")
     h_id, h_date = _col(hcols,"IdSalida"), _col(hcols,"Fecha")
-    x_id, x_code, x_qty, x_cost = (_col(xcols,"IdSalida"), _col(xcols,"Codigo"),
-        _col(xcols,"Cantidad"), _col(xcols,"PCosto","Costo"))
+    x_id, x_code, x_qty, x_cost = (_col(xcols,"IdSalida"), _col(xcols,"Codigo","IdProducto"),
+        _col(xcols,"Cantidad"), _col(xcols,"PCosto","Costo","PVenta","Precio"))
     if not all((h_id, h_date, x_id, x_qty, x_cost)):
         return []
     if code not in (None,0) and not x_code:
@@ -267,7 +268,9 @@ def outputs_period(c, year=None, month=None, department_id=None, code=None, date
     if code is not None:
         where.append(f"CAST(x.{_q(x_code)} AS INTEGER)=?"); params.append(int(code))
     query=str(q or "").strip()
-    product_cols=_cols(c,"Productos"); product_code,product_name=_col(product_cols,"Codigo"),_col(product_cols,"Nombre")
+    product_cols=_cols(c,"Productos")
+    product_code=_col(product_cols,"IdProducto") if x_code=="IdProducto" else _col(product_cols,"Codigo")
+    product_name=_col(product_cols,"Nombre")
     product_join=(f"LEFT JOIN legacy__Productos p ON CAST(p.{_q(product_code)} AS TEXT)=CAST(x.{_q(x_code)} AS TEXT)"
                   if x_code and product_code and product_name else "")
     if query.isdigit() and code is None:
@@ -316,8 +319,83 @@ def _column(columns: set[str], *names: str) -> str | None:
 def _quoted(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
+
+def _product_sales_rows(c, date_from=None, date_to=None, department_id=None, code=None):
+    """Ventas por producto cuando la base no tiene cartas tecnicas.
+
+    Variante gastronomica: Ventas_Detalle referencia IdProducto y el
+    producto es lo vendido. Devuelve filas agregadas por fecha,
+    departamento, familia y producto, o None si no aplica."""
+    if _has(c, "CartasTecnicas"):
+        return None
+    if not all(_has(c, t) for t in ("Ventas", "Ventas_Detalle", "Productos")):
+        return None
+    xcols, vcols, pcols = _cols(c,"Ventas_Detalle"), _cols(c,"Ventas"), _cols(c,"Productos")
+    x_ref = _col(xcols, "IdProducto", "Codigo")
+    p_ref = _col(pcols, "IdProducto") if x_ref == "IdProducto" else _col(pcols, "Codigo")
+    x_qty, x_price = _col(xcols,"Cantidad"), _col(xcols,"PVenta","PrecioVenta","Precio")
+    if not all((x_ref, p_ref, x_qty, x_price)):
+        return None
+    fam_col = _col(pcols, "IdFamilia", "Familia")
+    fam_join = (f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{_q(fam_col)} AS TEXT)"
+                if fam_col and _has(c,"Familias") else "")
+    fam_expr = "f.Familia" if fam_join else "NULL"
+    dept_join = ("LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(v.Departamento AS TEXT)"
+                 if _has(c,"Departamentos") and _col(vcols,"Departamento") else "")
+    dept_expr = "d.Departamento" if dept_join else "CAST(v.Departamento AS TEXT)"
+    where = [_inventariada("v", vcols)]
+    params = []
+    if department_id is not None:
+        where.append("CAST(v.Departamento AS INTEGER)=?"); params.append(int(department_id))
+    if code is not None:
+        where.append(f"CAST(x.{_q(x_ref)} AS INTEGER)=?"); params.append(int(code))
+    rows = c.execute(f"""SELECT v.Fecha AS FechaRaw, {dept_expr} AS Departamento,
+      CAST(v.Departamento AS INTEGER) AS DepartamentoId,
+      {fam_expr} AS Familia, CAST(p.{_q(fam_col)} AS TEXT) AS FamiliaId,
+      CAST(x.{_q(x_ref)} AS INTEGER) AS ProductoId,
+      p.Codigo AS Codigo, p.Nombre AS Nombre,
+      SUM(CAST(x.{_q(x_qty)} AS REAL)) AS Cantidad,
+      SUM(CAST(x.{_q(x_qty)} AS REAL)*CAST(x.{_q(x_price)} AS REAL)) AS Importe,
+      COUNT(DISTINCT x.IdVenta) AS Ventas,
+      MAX(CAST(x.{_q(x_price)} AS REAL)) AS PrecioMaximo
+      FROM legacy__Ventas_Detalle x
+      JOIN legacy__Ventas v ON CAST(v.IdVenta AS INTEGER)=CAST(x.IdVenta AS INTEGER)
+      LEFT JOIN legacy__Productos p ON CAST(p.{_q(p_ref)} AS TEXT)=CAST(x.{_q(x_ref)} AS TEXT)
+      {fam_join} {dept_join}
+      WHERE {' AND '.join(where)}
+      GROUP BY v.Fecha, {dept_expr}, v.Departamento, {fam_expr},
+        p.{_q(fam_col) if fam_col else 'Codigo'}, x.{_q(x_ref)}, p.Codigo, p.Nombre""", params).fetchall()
+    out = []
+    for row in rows:
+        iso = _normalize_legacy_date(row["FechaRaw"])
+        if not iso or not _date_in_range(iso, date_from, date_to):
+            continue
+        item = dict(row)
+        item["Periodo"] = iso
+        out.append(item)
+    return out
+
 def top_sales(c, limit=20, date_from=None, date_to=None, department_id=None, code=None):
     """Top-selling technical cards, preserving department and family dimensions."""
+    product_rows = _product_sales_rows(c, date_from, date_to, department_id, code)
+    if product_rows is not None:
+        grouped = {}
+        for row in product_rows:
+            key = (row["Departamento"], row["Familia"], row["Codigo"], row["Nombre"])
+            item = grouped.setdefault(key, {"Nombre": row["Nombre"], "Familia": row["Familia"],
+                "Codigo": row["Codigo"], "CodigosProducto": row["ProductoId"],
+                "Departamento": row["Departamento"], "Cantidad": 0.0, "Importe": 0.0,
+                "Ventas": 0, "PrecioMaximo": 0.0})
+            item["Cantidad"] += float(row["Cantidad"] or 0)
+            item["Importe"] += float(row["Importe"] or 0)
+            item["Ventas"] += int(row["Ventas"] or 0)
+            item["PrecioMaximo"] = max(item["PrecioMaximo"], float(row["PrecioMaximo"] or 0))
+        out = list(grouped.values())
+        for item in out:
+            item["PrecioPromedio"] = item["Importe"] / item["Cantidad"] if item["Cantidad"] else 0.0
+        out.sort(key=lambda x: (-x["Importe"], -x["Cantidad"], str(x["Departamento"] or ""),
+                                str(x["Familia"] or ""), str(x["Nombre"] or "").casefold()))
+        return out[:max(1, min(int(limit), 100000))]
     if not all(_has(c, table) for table in ("Ventas", "Ventas_Detalle", "CartasTecnicas")):
         return []
     recipe_cols = _columns(c, "CartasTecnicas")
@@ -438,6 +516,41 @@ def sales_quantity_timeseries(c, group_by="product", date_from=None, date_to=Non
     """Daily quantities sold over time, normalized from original Access dates."""
     if group_by not in {"product", "family", "department"}:
         raise ValueError("Agrupación no válida.")
+    if not _has(c, "CartasTecnicas"):
+        # Venta directa de productos: la serie se agrupa por producto,
+        # familia del producto o departamento de la venta.
+        first = _normalize_legacy_date(date_from) if date_from else None
+        last = _normalize_legacy_date(date_to) if date_to else None
+        if date_from and not first:
+            raise ValueError("La fecha inicial no tiene un formato válido.")
+        if date_to and not last:
+            raise ValueError("La fecha final no tiene un formato válido.")
+        if first and last and first > last:
+            raise ValueError("El inicio del período no puede ser posterior al final.")
+        rows = _product_sales_rows(c, first, last) or []
+        wanted_products = {int(x) for x in (recipe_ids or codes or [])}
+        wanted_families = {str(x) for x in (family_ids or [])}
+        wanted_departments = {int(x) for x in (department_ids or [])}
+        grouped = {}
+        for row in rows:
+            if group_by == "product":
+                if wanted_products and row["ProductoId"] not in wanted_products:
+                    continue
+                key_id, label = row["ProductoId"], f"{row['Codigo']} · {row['Nombre']}"
+            elif group_by == "family":
+                if wanted_families and str(row["FamiliaId"]) not in wanted_families:
+                    continue
+                key_id, label = row["FamiliaId"], row["Familia"] or "Sin familia"
+            else:
+                if wanted_departments and row["DepartamentoId"] not in wanted_departments:
+                    continue
+                key_id, label = row["DepartamentoId"], row["Departamento"]
+            key = (row["Periodo"], str(key_id))
+            item = grouped.setdefault(key, {"Periodo": row["Periodo"], "SerieId": key_id,
+                                            "Serie": label, "Cantidad": 0.0})
+            item["Cantidad"] += float(row["Cantidad"] or 0)
+        out = sorted(grouped.values(), key=lambda x: (x["Periodo"], str(x["Serie"] or "")))
+        return out[:max(1, min(int(limit), 100000))]
     if not all(_has(c, table) for table in ("Ventas", "Ventas_Detalle", "CartasTecnicas")):
         return []
 
