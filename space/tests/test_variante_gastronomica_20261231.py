@@ -81,12 +81,16 @@ def test_reportes_variante_gastronomica():
 def test_documentos_y_buscador_variante_gastronomica(tmp_path, monkeypatch):
     db_path = tmp_path / "gastro.sqlite3"
     monkeypatch.setenv("CS240_AUTH_REQUIRED", "0")
+    # Hermetico en CI: sin CAB demo el arranque no siembra tablas legacy
+    # en la base temporal y la fixture gastronomica manda.
+    monkeypatch.delenv("CS240_ACCESS_DB", raising=False)
+    monkeypatch.setattr(main, "ACCESS_DB_PATH", tmp_path / "sin-demo.cab")
     monkeypatch.setattr(main, "DB_PATH", db_path)
+    seed = sqlite3.connect(db_path)
+    seed.executescript(SCHEMA)
+    seed.commit()
+    seed.close()
     with TestClient(main.app) as client:
-        seed = sqlite3.connect(db_path)
-        seed.executescript(SCHEMA)
-        seed.commit()
-        seed.close()
 
         receipts = client.get("/api/original/receipts?limit=10")
         assert receipts.status_code == 200 and receipts.json()[0]["Importe"] == 67 * 30
