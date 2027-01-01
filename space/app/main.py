@@ -1130,6 +1130,10 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_logout": "platform.logout",
         "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
         "cs240_platform_desktop_onboard": "desktop_sync.onboard",
+        "cs240_platform_issue_ai_token": "ai_token.issue",
+        "cs240_platform_revoke_ai_token": "ai_token.revoke",
+        "cs240_platform_issue_desktop_token": "desktop_sync.token_issue",
+        "cs240_platform_revoke_desktop_token": "desktop_sync.token_revoke",
     }
     action = action_map.get(function_name)
     audit_result = {"persisted": False}
@@ -1352,6 +1356,70 @@ def platform_desktop_onboard(payload: PlatformDesktopOnboardIn, request: Request
         "p_activation_token": payload.activation_token,
         "p_label": payload.label
     })
+
+class PlatformAiTokenCreateIn(BaseModel):
+    label: str = Field(min_length=2, max_length=80)
+    scopes: list[str] = Field(min_length=1)
+    expires_days: int = Field(default=30, ge=1, le=90)
+    permanent: bool = False
+
+class PlatformDesktopTokenCreateIn(BaseModel):
+    label: str = Field(default="240Sync desktop", min_length=1, max_length=80)
+
+@app.get("/api/platform/businesses/{business_id}/ai-tokens")
+def platform_list_ai_tokens(business_id: uuid.UUID, request: Request):
+    """Conector de IA gestionado desde el panel de control (no Ajustes)."""
+    result = _platform_call(request, "cs240_platform_list_ai_tokens",
+                            {"p_business_id": str(business_id)})
+    for key in ("tokens", "items", "ai_tokens"):
+        rows = result.get(key)
+        if isinstance(rows, list):
+            result[key] = [row for row in rows if not _ai_token_inactive(row)]
+    return result
+
+@app.post("/api/platform/businesses/{business_id}/ai-tokens")
+def platform_issue_ai_token(business_id: uuid.UUID, payload: PlatformAiTokenCreateIn, request: Request):
+    allowed = {"read:dashboard", "read:catalog", "read:inventory", "read:sales",
+               "read:purchases", "read:finance", "read:operations"}
+    if not set(payload.scopes).issubset(allowed):
+        raise HTTPException(400, "Uno o más permisos no están permitidos.")
+    raw_token = secrets.token_urlsafe(48)
+    expires_at = None if payload.permanent else (
+        datetime.now(timezone.utc) + timedelta(days=payload.expires_days)).isoformat()
+    result = _platform_call(request, "cs240_platform_issue_ai_token", {
+        "p_business_id": str(business_id),
+        "p_token_hash": hashlib.sha256(raw_token.encode()).hexdigest(),
+        "p_label": payload.label, "p_scopes": payload.scopes,
+        "p_expires_at": expires_at})
+    if not result.get("success"):
+        raise HTTPException(403, "No se pudo emitir la autorización de IA.")
+    return {**result, "token": raw_token,
+            "warning": "Guarde este token ahora. No volverá a mostrarse."}
+
+@app.post("/api/platform/ai-tokens/{token_id}/revoke")
+def platform_revoke_ai_token(token_id: uuid.UUID, request: Request):
+    result = _platform_call(request, "cs240_platform_revoke_ai_token",
+                            {"p_token_id": str(token_id)})
+    if result.get("success") is not True:
+        raise HTTPException(409, "La conexión no existe, ya estaba revocada o pertenece a otro establecimiento del negocio.")
+    return result
+
+@app.post("/api/platform/businesses/{business_id}/desktop-sync-token")
+def platform_issue_desktop_token(business_id: uuid.UUID, payload: PlatformDesktopTokenCreateIn, request: Request):
+    """Token del sincronizador de escritorio desde el panel de control."""
+    result = _platform_call(request, "cs240_platform_issue_desktop_token", {
+        "p_business_id": str(business_id), "p_label": payload.label})
+    if not result.get("success") or not result.get("sync_token"):
+        raise HTTPException(403, "No se pudo emitir el token del sincronizador.")
+    return result
+
+@app.post("/api/platform/desktop-sync-token/{token_id}/revoke")
+def platform_revoke_desktop_token(token_id: uuid.UUID, request: Request):
+    result = _platform_call(request, "cs240_platform_revoke_desktop_token",
+                            {"p_token_id": str(token_id)})
+    if result.get("success") is not True:
+        raise HTTPException(409, "No se pudo revocar el token: no existe o ya estaba revocado.")
+    return result
 
 @app.post("/api/platform/password")
 def platform_change_password(payload: PlatformPasswordIn, request: Request):

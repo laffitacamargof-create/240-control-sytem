@@ -192,7 +192,7 @@ def test_revoke_post_route_and_visible_confirmation(monkeypatch):
     from pathlib import Path
 
     html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
-    assert "admin/ai-tokens/'+encodeURIComponent(id)+'/revoke',{method:'POST'" in html
+    assert "ai-tokens/'+encodeURIComponent(id)+'/revoke',{method:'POST'}" in html  # panel de control (2027-01-01)
     assert "cs240AiRevokeStatus" in html
     assert "La confirmación no caduca" in html
     assert "},10000)" not in html.split("data-ai-revoke")[1].split("</script>")[0]
