@@ -23,3 +23,5 @@ npm run dist:win
 - La aplicación es de consulta: las operaciones de escritura y sincronización de `data.CAB` corresponden al cliente Windows Desktop Sync.
 
 El instalador generado por GitHub Actions se publica como artefacto de la compilación. No se debe distribuir como versión estable hasta completar la prueba en Windows real.
+
+Verificado 2027-01-02: compilacion Windows Actions y pestana corporativa restaurada.
