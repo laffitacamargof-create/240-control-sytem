@@ -11,6 +11,13 @@ $Trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAM
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 2) -ExecutionTimeLimit ([TimeSpan]::Zero)
 $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "Sincroniza una copia estable de data.CAB sin modificar el original." -Force | Out-Null
+# Primera sincronizacion verificada antes de arrancar el residente (sin
+# carrera entre --once y el residente por la misma configuracion).
+$FirstSyncOk = $true
+try {
+    & $Exe --once
+    if ($LASTEXITCODE -ne 0) { $FirstSyncOk = $false }
+} catch { $FirstSyncOk = $false }
 Start-ScheduledTask -TaskName $TaskName
 $Updater = Join-Path $InstallRoot "update.ps1"
 $UpdateAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $Updater + '"')
@@ -21,3 +28,5 @@ Register-ScheduledTask -TaskName "240 Control System - Actualizaciones" -Action 
 Start-ScheduledTask -TaskName "240 Control System - Actualizaciones"
 Write-Host "Instalación completada. Alta remota y configuración local verificadas antes de instalar."
 Write-Host "El sincronizador no escribe, elimina ni reemplaza el data.CAB original."
+if (-not $FirstSyncOk) { Write-Warning "Primera sincronizacion pendiente; el residente reintentara solo."; exit 2 }
+Write-Host "Primera sincronizacion verificada."

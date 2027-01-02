@@ -262,7 +262,7 @@ def run(args) -> None:
     logging.info("Vigilando %s", cab)
     last_update_check = None
     while True:
-        if last_update_check is None or time.monotonic() - last_update_check >= UPDATE_CHECK_SECONDS:
+        if not args.once and (last_update_check is None or time.monotonic() - last_update_check >= UPDATE_CHECK_SECONDS):
             last_update_check = time.monotonic()
             maybe_launch_updater()
         snapshot = None
@@ -290,6 +290,10 @@ def run(args) -> None:
             if snapshot is not None:
                 snapshot.unlink(missing_ok=True)
         if args.once:
+            if failed:
+                raise RuntimeError("La primera sincronización no se confirmó; el residente reintentará.")
+            if snapshot is None:
+                raise RuntimeError("data.CAB abierto o cambiando; el residente reintentará.")
             return
         retry_delay = next_retry_delay(retry_delay, base_interval) if failed else base_interval
         time.sleep(retry_delay)

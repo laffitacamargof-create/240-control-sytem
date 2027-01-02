@@ -191,3 +191,30 @@ def test_chain_password_uses_own_grid_frame():
     source = (ROOT / "onboarding.py").read_text(encoding="utf-8")
     assert "box3 = ttk.Frame(frame)" in source
     assert 'self._entry(frame, "Contraseña del negocio"' not in source
+
+
+def test_installer_stops_resident_before_onboarding_and_retries_write():
+    installer = (ROOT / "installer.c").read_text(encoding="utf-8")
+    assert "stop_sync_tasks" in installer
+    assert 'schtasks.exe /End /TN \\"240 Control System - Desktop Sync\\"' in installer
+    # Parar residente antes del alta y siempre, tambien interactivo.
+    assert installer.index("stop_sync_tasks();") < installer.index("RES_ONBOARD, onboarding")
+    assert "if (g_close_apps || g_silent) close_running_apps" not in installer
+    assert "extract_with_retry" in installer
+    assert "MoveFileW(dest, old_path)" in installer
+    assert "restart_sync_tasks" in installer
+
+
+def test_first_sync_verified_and_once_is_honest():
+    install = (ROOT / "install.ps1").read_text(encoding="utf-8")
+    assert "& $Exe --once" in install
+    assert install.index("& $Exe --once") < install.index("Start-ScheduledTask -TaskName $TaskName")
+    assert "exit 2" in install
+    client = (ROOT / "sync_client.py").read_text(encoding="utf-8")
+    assert "La primera sincronización no se confirmó" in client
+
+
+def test_onboard_migration_is_idempotent():
+    migration = (REPO / "supabase/migrations/20270102050000_cs240_desktop_onboard_idempotent.sql").read_text(encoding="utf-8")
+    assert "mismo establecimiento dentro del mismo negocio" in migration
+    assert "order by created_at limit 1" in migration
