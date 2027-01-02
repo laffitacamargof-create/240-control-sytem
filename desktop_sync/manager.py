@@ -6,7 +6,7 @@ import threading
 import webbrowser
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import sync_client
 from brand_icon import apply_brand_icon
@@ -42,9 +42,27 @@ class DesktopManager:
         )
 
     def _authorize_local_admin(self):
-        # 0.3.8: sin cuenta ni contraseña local. Si el equipo no esta
-        # vinculado, se abre el alta; si lo esta, el administrador abre directo.
+        # Contrasena local del negocio: primero se recoge la vigente del
+        # servidor (si el panel la cambio por olvido, entra la nueva);
+        # sin conexion se usa la cacheada en este equipo.
         if self.old_config.get("token") and self.old_config.get("activation_token"):
+            try:
+                if sync_client.refresh_local_password(self.old_config):
+                    sync_client.save_config(self.old_config)
+            except Exception:
+                pass
+            fields = sync_client.local_password_fields(self.old_config)
+            if fields["local_password_hash"]:
+                password = simpledialog.askstring(
+                    "240 Control System",
+                    "Contraseña local del negocio:",
+                    show="*", parent=self.root)
+                if password is None or not sync_client.verify_local_password(password, self.old_config):
+                    messagebox.showerror(
+                        "240 Control System",
+                        "Contraseña local incorrecta. Si la olvidaste, cámbiala "
+                        "desde el panel de control y vuelve a abrir el administrador.")
+                    return False
             return True
         onboarding = Path(__file__).resolve().parent / "ControlSystem240Onboarding.exe"
         if onboarding.is_file():
@@ -110,17 +128,8 @@ class DesktopManager:
             messagebox.showerror("240 Control System", "Selecciona un archivo data.CAB válido.")
             return
         endpoint = self.endpoint.get().strip() or sync_client.DEFAULT_ENDPOINT
-        config = {
-            "cab": str(cab.resolve()),
-            "endpoint": endpoint,
-            "token": self.old_config.get("token"),
-            "activation_token": self.old_config.get("activation_token"),
-            "business_name": self.old_config.get("business_name"),
-            "chain_name": self.old_config.get("chain_name"),
-            "business_id": self.old_config.get("business_id"),
-            "chain_id": self.old_config.get("chain_id"),
-            "last_sha256": self.old_config.get("last_sha256", ""),
-        }
+        # Preservar todo lo demas (tokens, contrasena local y su version).
+        config = {**self.old_config, "cab": str(cab.resolve()), "endpoint": endpoint}
         try:
             sync_client.save_config(config)
             self.old_config = config

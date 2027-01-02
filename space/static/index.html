@@ -1960,7 +1960,7 @@ startAutoRefresh();
     const middle=(isChain?('<td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt))+'<td>'+esc(fmtBytes(x.supabase_bytes))+'</td><td>'+esc(fmtBytes(x.huggingface_bytes))+'</td>';
     return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+(x.active?'Activo':'Inactivo')+'</td>'+middle+'<td><div class="pc-actions">'+
      '<button data-pc-action="rename" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Renombrar</button>'+
-     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de negocio</button>':'')+
+     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de negocio</button><button data-pc-action="local-reset" data-id="'+esc(x.id)+'">Cambiar contraseña local</button>':'')+
      '<button class="danger" data-pc-action="delete" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Borrar</button>'+
     '</div></td></tr>';
    }).join('')+'</tbody></table>';
@@ -2060,6 +2060,15 @@ startAutoRefresh();
     if(p.length<3)throw new Error('La contraseña debe tener al menos 3 caracteres.');
     await call('chains/'+id+'/password',{method:'POST',body:JSON.stringify({new_password:p})});
     done='Contraseña del negocio actualizada. La anterior ya no entra.';
+   }else if(action==='local-reset'){
+    const p=prompt('Nueva contraseña local del negocio (mínimo 8 caracteres). Protege el administrador de escritorio; el sincronizador la recogerá solo:');if(p===null)return;
+    if(p.length<8)throw new Error('La contraseña local debe tener al menos 8 caracteres.');
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:210000},key,256);
+    const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+    await call('chains/'+id+'/local-password',{method:'POST',body:JSON.stringify({salt:hex(salt),hash:hex(bits),iterations:210000})});
+    done='Contraseña local actualizada; el sincronizador la recogerá en su próximo chequeo.';
    }else if(action==='delete'){
     if(!confirm('¿Borrar definitivamente '+(kind==='chain'?'el negocio ':'el establecimiento del negocio ')+b.dataset.name+'? Se eliminan sus datos, sesiones y tokens. No se puede deshacer.'))return;
     await call((kind==='chain'?'chains/':'businesses/')+id,{method:'DELETE'});

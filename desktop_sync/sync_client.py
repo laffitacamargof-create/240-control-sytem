@@ -65,6 +65,77 @@ def maybe_launch_updater() -> None:
         logging.exception("No se pudo lanzar la comprobacion de actualizaciones.")
 
 
+
+LOCAL_PASSWORD_ITERATIONS = 210000
+LOCAL_PASSWORD_API = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path="
+
+def make_local_password(password: str) -> dict:
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, LOCAL_PASSWORD_ITERATIONS)
+    return {"local_password_salt": salt.hex(), "local_password_hash": digest.hex(),
+            "local_password_iterations": LOCAL_PASSWORD_ITERATIONS, "local_password_version": 0}
+
+def local_password_fields(config: dict) -> dict:
+    # Configs antiguas guardaban manager_password_*; se aceptan como local v0.
+    return {
+        "local_password_salt": str(config.get("local_password_salt") or config.get("manager_password_salt") or ""),
+        "local_password_hash": str(config.get("local_password_hash") or config.get("manager_password_hash") or ""),
+        "local_password_iterations": int(config.get("local_password_iterations") or LOCAL_PASSWORD_ITERATIONS),
+        "local_password_version": int(config.get("local_password_version") or 0),
+    }
+
+def verify_local_password(password: str, config: dict) -> bool:
+    fields = local_password_fields(config)
+    if not fields["local_password_salt"] or not fields["local_password_hash"]:
+        return True
+    try:
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"),
+            bytes.fromhex(fields["local_password_salt"]), fields["local_password_iterations"])
+    except Exception:
+        return False
+    import hmac
+    return hmac.compare_digest(digest.hex(), fields["local_password_hash"])
+
+def _local_password_api(config: dict, path: str, payload: dict | None = None) -> dict:
+    response = requests.post(LOCAL_PASSWORD_API + path, json=payload or {}, headers={
+        "Authorization": "Bearer " + str(config.get("token") or ""),
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "X-CS240-Install-Activation": str(config.get("activation_token") or ""),
+    }, timeout=(15, 45))
+    if not response.ok:
+        raise RuntimeError(f"Servidor HTTP {response.status_code}: {response.text[:200]}")
+    return response.json()
+
+def refresh_local_password(config: dict) -> bool:
+    """Recoge la contrasena local del negocio desde el servidor.
+
+    Si el panel la cambio, la version mayor reemplaza la cacheada; si el
+    servidor aun no tiene y este equipo si (alta nueva o config antigua),
+    se sube como version 1. Devuelve True si la config cambio.
+    """
+    fields = local_password_fields(config)
+    remote = _local_password_api(config, "/api/desktop/local-password/get")
+    if remote.get("error"):
+        raise RuntimeError(str(remote["error"]))
+    remote_version = int(remote.get("local_password_version") or 0)
+    if remote_version == 0 and fields["local_password_hash"]:
+        _local_password_api(config, "/api/desktop/local-password/set-if-missing", {
+            "salt": fields["local_password_salt"], "hash": fields["local_password_hash"],
+            "iterations": fields["local_password_iterations"]})
+        remote = _local_password_api(config, "/api/desktop/local-password/get")
+        remote_version = int(remote.get("local_password_version") or 0)
+    if remote_version > fields["local_password_version"] and remote.get("local_password_hash"):
+        config.update({
+            "local_password_salt": remote["local_password_salt"],
+            "local_password_hash": remote["local_password_hash"],
+            "local_password_iterations": int(remote["local_password_iterations"]),
+            "local_password_version": remote_version,
+        })
+        config.pop("manager_password_salt", None)
+        config.pop("manager_password_hash", None)
+        return True
+    return False
+
 DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
 POLL_SECONDS = 30
 STABLE_SECONDS = 15
@@ -267,6 +338,12 @@ def run(args) -> None:
             maybe_launch_updater()
         snapshot = None
         failed = False
+        try:
+            if refresh_local_password(config):
+                save_config(config)
+                logging.info("Contrasena local actualizada desde el panel de control.")
+        except Exception:
+            logging.exception("No se pudo recoger la contrasena local; se usa la cacheada.")
         try:
             snapshot = stable_closed_snapshot(cab)
             if snapshot is None:

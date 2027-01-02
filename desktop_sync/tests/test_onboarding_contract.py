@@ -29,14 +29,14 @@ def test_screen1_asks_only_general_license():
     assert "platform" not in source.lower().replace("plataforma", "")
 
 
-def test_screen2_business_and_cab_no_local_password():
-    # 0.3.8: sin cuenta ni contrasena local; unica contrasena, la del negocio.
+def test_screen2_business_cab_and_local_password():
+    # Contrasena local por negocio, cambiable desde el panel de control.
     source = _source()
     screen = source[source.index("def _screen_business"):source.index("def _screen_chain")]
-    for label in ('"Nombre del establecimiento del negocio"', '"Archivo data.CAB"'):
+    for label in ('"Nombre del establecimiento del negocio"', '"Archivo data.CAB"',
+                  '"Contraseña local del negocio"', '"Confirmar contraseña local"'):
         assert label in screen
-    for gone in ("cuenta local", "Contraseña local", "local_password", "manager_password"):
-        assert gone not in source
+    assert "cuenta local" not in source
     assert "Código del establecimiento del negocio" not in source
 
 
@@ -161,12 +161,12 @@ def test_installer_is_native_x64_and_keeps_silent_flags():
     assert "ControlSystem240-Portable-x64.zip" in workflow
 
 
-def test_manager_no_local_password_no_optima_no_log_automatic_sync_only():
-    # 0.3.8: fuera contrasena local, Abrir OptimaVentas y Ver registro.
+def test_manager_local_password_no_optima_no_log_automatic_sync_only():
     manager = _source("manager.py")
-    for gone in ("manager_account_name", "manager_password", "cuenta local",
+    for gone in ("manager_account_name", "cuenta local",
                  "Abrir OptimaVentas", "Ver registro", "OptimaVentas.exe (opcional)"):
         assert gone not in manager
+    assert "Contraseña local del negocio" in manager
     assert "Sincronizar ahora" not in manager
     assert "La sincronización es automática" in manager
     assert "apply_brand_icon" in manager  # candado, no pluma
@@ -228,3 +228,55 @@ def test_038_persistence_and_silent_autoupdate():
     assert "SkipUpdateCheckStart" in install
     update = _source("update.ps1")
     assert "ControlSystem240-Setup-panel-$Latest.exe" in update
+
+
+def test_local_password_per_chain_panel_changeable():
+    source = _source()
+    screen = source[source.index("def _screen_business"):source.index("def _screen_chain")]
+    assert '"Contraseña local del negocio"' in screen
+    assert '"Confirmar contraseña local"' in screen
+    assert "panel de control" in screen
+    assert "make_local_password(local_password)" in source
+    assert "refresh_local_password(config)" in source
+    manager = _source("manager.py")
+    assert "verify_local_password" in manager
+    assert "refresh_local_password(self.old_config)" in manager
+    assert "Abrir OptimaVentas" not in manager
+    assert "Ver registro" not in manager
+    client = _source("sync_client.py")
+    assert "pbkdf2_hmac" in client
+    assert "/api/desktop/local-password/get" in client
+    assert "/api/desktop/local-password/set-if-missing" in client
+    main = (REPO / "space/app/main.py").read_text(encoding="utf-8")
+    assert "/api/platform/chains/{chain_id}/local-password" in main
+    assert "cs240_platform_set_local_password" in main
+    panel = (REPO / "space/static/index.html").read_text(encoding="utf-8")
+    assert "Cambiar contraseña local" in panel
+    assert "local-password" in panel
+    assert "PBKDF2" in panel
+    migration = (REPO / "supabase/migrations/20270102110000_cs240_local_password_panel.sql").read_text(encoding="utf-8")
+    assert "local_password_version" in migration
+    assert "cs240_desktop_get_local_password" in migration
+
+
+def test_local_password_roundtrip_and_panel_refresh(monkeypatch):
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import sync_client
+    config = {"token": "a" * 64, "activation_token": "b" * 64,
+              **sync_client.make_local_password("vieja-clave")}
+    assert sync_client.verify_local_password("vieja-clave", config)
+    assert not sync_client.verify_local_password("otra-clave", config)
+    # Panel cambia la local: version 2 con otro hash; el residente recoge.
+    nueva = sync_client.make_local_password("nueva-clave")
+    def fake_api(cfg, path, payload=None):
+        assert path == "/api/desktop/local-password/get"
+        return {"success": True, "local_password_version": 2,
+                "local_password_salt": nueva["local_password_salt"],
+                "local_password_hash": nueva["local_password_hash"],
+                "local_password_iterations": nueva["local_password_iterations"]}
+    monkeypatch.setattr(sync_client, "_local_password_api", fake_api)
+    assert sync_client.refresh_local_password(config) is True
+    assert config["local_password_version"] == 2
+    assert sync_client.verify_local_password("nueva-clave", config)
+    assert not sync_client.verify_local_password("vieja-clave", config)

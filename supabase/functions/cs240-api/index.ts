@@ -148,6 +148,41 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Contrasena local del negocio: el residente (token de sincronizacion
+  // + activacion de licencia) recoge la version vigente o sube la suya si
+  // el negocio aun no tiene. Solo viajan salt/hash PBKDF2, nunca texto.
+  const isLocalPassword = ["/api/desktop/local-password/get", "/api/desktop/local-password/set-if-missing"].includes(cleanPath) && method === "POST";
+  if (isLocalPassword) {
+    const activation = req.headers.get("X-CS240-Install-Activation") ?? "";
+    const syncToken = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (activation.length < 32 || syncToken.length < 32) return json({ detail: "Falta la activación o el token de sincronización." }, 401);
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (!serviceRoleKey || !supabaseUrl) return json({ detail: "El servicio no está configurado." }, 503);
+    let payload: Record<string, unknown> = {};
+    try { payload = await req.json(); } catch { payload = {}; }
+    const rpcName = cleanPath.endsWith("get") ? "cs240_desktop_get_local_password" : "cs240_desktop_set_local_password_if_missing";
+    const rpcBody: Record<string, unknown> = { p_token: syncToken, p_activation_token: activation };
+    if (rpcName.endsWith("if_missing")) {
+      rpcBody.p_salt = String(payload?.salt ?? "");
+      rpcBody.p_hash = String(payload?.hash ?? "");
+      rpcBody.p_iterations = Number(payload?.iterations ?? 0);
+    }
+    try {
+      const rpc = await fetch(supabaseUrl + "/rest/v1/rpc/" + rpcName, {
+        method: "POST",
+        headers: { "apikey": serviceRoleKey, "Authorization": "Bearer " + serviceRoleKey, "Content-Type": "application/json" },
+        body: JSON.stringify(rpcBody),
+      });
+      if (!rpc.ok) return json({ detail: "No se pudo consultar la contraseña local." }, 502);
+      const result = await rpc.json();
+      if (result?.error) return json({ detail: "Token o activación no válidos.", error: String(result.error) }, 403);
+      return json(result, 200);
+    } catch {
+      return json({ detail: "No se pudo conectar con el servicio." }, 502);
+    }
+  }
+
   const hfToken = Deno.env.get("HF_SPACE_TOKEN");
   if (!hfToken) return json({ detail: "Falta configurar el secreto HF_SPACE_TOKEN en Supabase." }, 503);
 

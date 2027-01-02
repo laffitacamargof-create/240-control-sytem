@@ -1126,6 +1126,7 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         "cs240_platform_delete_chain": "chain.delete",
         "cs240_platform_delete_business": "business.delete",
         "cs240_platform_reset_chain_password": "chain.password_reset",
+        "cs240_platform_set_local_password": "chain.local_password_reset",
         "cs240_platform_change_password": "platform.password_change",
         "cs240_platform_logout": "platform.logout",
         "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
@@ -1302,6 +1303,18 @@ def platform_rename_chain(chain_id: uuid.UUID, payload: PlatformNameIn, request:
 def platform_reset_chain_password(chain_id: uuid.UUID, payload: PlatformPasswordIn, request: Request):
     return _platform_call(request, "cs240_platform_reset_chain_password",
                           {"p_chain_id": str(chain_id), "p_new_password": payload.new_password})
+
+class PlatformLocalPasswordIn(BaseModel):
+    salt: str = Field(pattern=r"^[0-9a-f]{32}$")
+    hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    iterations: int = Field(ge=100000, le=1000000)
+
+@app.post("/api/platform/chains/{chain_id}/local-password")
+def platform_set_local_password(chain_id: uuid.UUID, payload: PlatformLocalPasswordIn, request: Request):
+    """Contrasena local del negocio: el panel envia solo salt+hash PBKDF2."""
+    return _platform_call(request, "cs240_platform_set_local_password",
+                          {"p_chain_id": str(chain_id), "p_salt": payload.salt,
+                           "p_hash": payload.hash, "p_iterations": payload.iterations})
 
 @app.patch("/api/platform/businesses/{business_id}")
 def platform_rename_business(business_id: uuid.UUID, payload: PlatformNameIn, request: Request):
