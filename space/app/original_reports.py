@@ -858,17 +858,21 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     events=[]
     product_cost = 0.0
     try:
-        row = c.execute("SELECT PCosto FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=?", (code,)).fetchone()
+        row = c.execute("SELECT PCosto FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=? OR CAST(IdProducto AS INTEGER)=?", (code,code)).fetchone()
         if row: product_cost = _safe_float(row[0])
     except Exception:
         product_cost = 0.0
     def append(table, header_id, detail_table, detail_fk, dept_col, sign, label, cost_col="PCosto"):
         if not _has(c,table) or not _has(c,detail_table): return
-        sql=f'''SELECT h.Fecha,h.{header_id} AS Documento,d.Codigo,d.Cantidad,d.{cost_col} AS Costo,
+        det_cols=_cols(c,detail_table)
+        ref="Codigo" if "Codigo" in det_cols else ("IdProducto" if "IdProducto" in det_cols else None)
+        if not ref: return
+        cost_expr=f"d.{cost_col}" if cost_col in det_cols else "0"
+        sql=f'''SELECT h.Fecha,h.{header_id} AS Documento,d.{ref} AS Codigo,d.Cantidad,{cost_expr} AS Costo,
           h.{dept_col} AS Departamento FROM legacy__{table} h
           JOIN legacy__{detail_table} d ON CAST(d.{detail_fk} AS INTEGER)=CAST(h.{header_id} AS INTEGER)
           WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí')
-            AND CAST(d.Codigo AS INTEGER)=?'''
+            AND CAST(d.{ref} AS INTEGER)=?'''
         try:
             found=list(c.execute(sql,(code,)))
         except Exception:
@@ -882,11 +886,12 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     append("Mermas","IdMerma","Mermas_Detalle","IdMerma","Departamento",-1,"Merma")
     if _has(c,"Transferencias") and _has(c,"Transferencias_Detalle"):
       try:
-        for r in c.execute('''SELECT h.Fecha,h.IdTransferencia,d.Codigo,d.Cantidad,d.PCosto,h.Origen,h.Departamento
+        _tcols=_cols(c,"Transferencias_Detalle");_tref="Codigo" if "Codigo" in _tcols else "IdProducto";_tcost="d.PCosto" if "PCosto" in _tcols else "0"
+        for r in c.execute(f'''SELECT h.Fecha,h.IdTransferencia,d.{_tref} AS Codigo,d.Cantidad,{_tcost} AS PCosto,h.Origen,h.Departamento
           FROM legacy__Transferencias h JOIN legacy__Transferencias_Detalle d
           ON CAST(d.IdTransferencia AS INTEGER)=CAST(h.IdTransferencia AS INTEGER)
           WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí')
-            AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
+            AND CAST(d.{_tref} AS INTEGER)=?''',(code,)):
             if _safe_int(r["Origen"])==department_id:
                 events.append({"Fecha":r["Fecha"],"Documento":r["IdTransferencia"],"Tipo":"Transferencia enviada","Cantidad":-_safe_float(r["Cantidad"] or 0),"Costo unitario":_safe_float(r["PCosto"] or 0)})
             if _safe_int(r["Departamento"])==department_id:
@@ -913,12 +918,17 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     recipe_events("Ventas","IdVenta","Ventas_Detalle","IdVenta","Ventas_Detalle_Codigos","Departamento","Venta")
     recipe_events("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","IdCuentaCasa","CuentasCasa_Detalle_Codigos","Departamento","Cuenta casa")
     recipe_events("MermasCT","IdMermaCT","MermasCT_Detalle","IdMermaCT","MermasCT_Detalle_Codigos","Departamento","Merma carta técnica")
+    # Venta directa / documentos por producto: sin tablas _Codigos ni cartas.
+    append("Ventas","IdVenta","Ventas_Detalle","IdVenta","Departamento",-1,"Venta",cost_col="PVenta")
+    append("CuentasCasa","IdCuentaCasa","CuentasCasa_Detalle","IdCuentaCasa","Departamento",-1,"Cuenta casa",cost_col="PVenta")
+    append("MermasCT","IdMermaCT","MermasCT_Detalle","IdMermaCT","Departamento",-1,"Merma carta técnica",cost_col="PVenta")
     if _has(c,"Elaboraciones_Hechas") and _has(c,"Elaboraciones_Hechas_Detalle"):
       try:
-        for r in c.execute('''SELECT h.Fecha,h.IdEH,d.Codigo,d.Cantidad,d.Departamento
+        _ecols=_cols(c,"Elaboraciones_Hechas_Detalle");_eref="Codigo" if "Codigo" in _ecols else "IdProducto"
+        for r in c.execute(f'''SELECT h.Fecha,h.IdEH,d.{_eref} AS Codigo,d.Cantidad,d.Departamento
           FROM legacy__Elaboraciones_Hechas h JOIN legacy__Elaboraciones_Hechas_Detalle d
           ON CAST(d.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)
-          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí') AND CAST(d.Codigo AS INTEGER)=?''',(code,)):
+          WHERE lower(trim(COALESCE(h.Inventariada,''))) IN ('true','1','-1','yes','si','sí') AND CAST(d.{_eref} AS INTEGER)=?''',(code,)):
             if _safe_int(r["Departamento"])==department_id:
                 events.append({"Fecha":r["Fecha"],"Documento":r["IdEH"],"Tipo":"Consumo elaboración","Cantidad":-_safe_float(r["Cantidad"] or 0),"Costo unitario":product_cost})
       except Exception:
@@ -950,7 +960,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         row = c.execute(
             "SELECT p.Nombre, f.Familia FROM legacy__Productos p "
             "LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT) "
-            "WHERE CAST(p.Codigo AS INTEGER)=?", (code,)).fetchone()
+            "WHERE CAST(p.Codigo AS INTEGER)=? OR CAST(p.IdProducto AS INTEGER)=?", (code,code)).fetchone()
         if row:
             product_name, family_name = row[0] or "", row[1] or ""
     except Exception:

@@ -2170,9 +2170,13 @@ def original_expenses(limit: int=200):
     with db() as c:
         if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__OtrosGastos'").fetchone():
             return []
-        rows=c.execute('''SELECT g.*,r.Razon AS RazonNombre FROM legacy__OtrosGastos g
-          LEFT JOIN legacy__RazonGastos r ON CAST(r.IdRazon AS TEXT)=CAST(g.Razon AS TEXT)
-          ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__RazonGastos'").fetchone():
+            rows=c.execute('''SELECT g.*,r.Razon AS RazonNombre FROM legacy__OtrosGastos g
+              LEFT JOIN legacy__RazonGastos r ON CAST(r.IdRazon AS TEXT)=CAST(g.Razon AS TEXT)
+              ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
+        else:
+            rows=c.execute('''SELECT g.*,NULL AS RazonNombre FROM legacy__OtrosGastos g
+              ORDER BY CAST(g.IdGastos AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
         return [dict(x) for x in rows]
 
 @app.post("/api/original/expenses",status_code=201)
@@ -2192,29 +2196,45 @@ def original_elaborations(limit: int = 100):
         if not _legacy_has(c, "Elaboraciones_Hechas"):
             return []
         head_ref, head_pref = _prod_ref(c, "Elaboraciones_Hechas")
+        # Agregacion unica por documento/producto: las subconsultas
+        # correlacionadas por fila agotaban el worker (546) en Club Habana.
         if _legacy_has(c, "Elaboraciones_Hechas_Detalle"):
             det_ref, det_pref = _prod_ref(c, "Elaboraciones_Hechas_Detalle")
-            lines_expr = "(SELECT COUNT(*) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER))"
-            importe_expr = f"COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c,'pp')} AS REAL)) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER)),0)"
-            productos_expr = f"(SELECT GROUP_CONCAT(DISTINCT pp.Nombre) FROM legacy__Elaboraciones_Hechas_Detalle x LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER))"
-            codigos_expr = f"(SELECT GROUP_CONCAT(DISTINCT CAST(x.{det_ref} AS INTEGER)) FROM legacy__Elaboraciones_Hechas_Detalle x WHERE CAST(x.IdEH AS INTEGER)=CAST(h.IdEH AS INTEGER))"
+            agg=f'''WITH agg AS (
+              SELECT CAST(x.IdEH AS INTEGER) AS k, COUNT(*) AS Lineas,
+                COALESCE(SUM(CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c,'pp')} AS REAL)),0) AS Importe,
+                GROUP_CONCAT(DISTINCT pp.Nombre) AS Productos,
+                GROUP_CONCAT(DISTINCT CAST(x.{det_ref} AS INTEGER)) AS CodigosProducto
+              FROM legacy__Elaboraciones_Hechas_Detalle x
+              LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT)
+              GROUP BY CAST(x.IdEH AS INTEGER))'''
+            join_agg="LEFT JOIN agg ON agg.k=CAST(h.IdEH AS INTEGER)"
+            importe="COALESCE(agg.Importe,0)"
         elif _legacy_has(c, "Elaboraciones") and _legacy_has(c, "Elaboraciones_Detalle"):
-            # Gastronomica: las lineas son los componentes de la elaboracion
-            # del producto hecho; el importe escala por la cantidad hecha.
             det_ref, det_pref = _prod_ref(c, "Elaboraciones_Detalle")
-            join_e = "JOIN legacy__Elaboraciones e ON CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER) JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER)"
-            lines_expr = f"(SELECT COUNT(*) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER))"
-            importe_expr = f"COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c,'pp')} AS REAL)) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER)),0)*CAST(h.Cantidad AS REAL)"
-            productos_expr = f"(SELECT GROUP_CONCAT(DISTINCT pp.Nombre) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER))"
-            codigos_expr = f"(SELECT GROUP_CONCAT(DISTINCT CAST(x.{det_ref} AS INTEGER)) FROM legacy__Elaboraciones e JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER) WHERE CAST(e.IdProducto AS INTEGER)=CAST(h.IdProducto AS INTEGER))"
+            agg=f'''WITH agg AS (
+              SELECT CAST(e.IdProducto AS INTEGER) AS k, COUNT(*) AS Lineas,
+                COALESCE(SUM(CAST(x.Cantidad AS REAL)*CAST({_prod_cost(c,'pp')} AS REAL)),0) AS Importe,
+                GROUP_CONCAT(DISTINCT pp.Nombre) AS Productos,
+                GROUP_CONCAT(DISTINCT CAST(x.{det_ref} AS INTEGER)) AS CodigosProducto
+              FROM legacy__Elaboraciones e
+              JOIN legacy__Elaboraciones_Detalle x ON CAST(x.IdElaboracion AS INTEGER)=CAST(e.IdElaboracion AS INTEGER)
+              LEFT JOIN legacy__Productos pp ON CAST(pp.{det_pref} AS TEXT)=CAST(x.{det_ref} AS TEXT)
+              GROUP BY CAST(e.IdProducto AS INTEGER))'''
+            join_agg="LEFT JOIN agg ON agg.k=CAST(h.IdProducto AS INTEGER)"
+            importe="COALESCE(agg.Importe,0)*CAST(h.Cantidad AS REAL)"
         else:
-            lines_expr, importe_expr, productos_expr, codigos_expr = "0", "0", "NULL", "NULL"
-        rows=c.execute(f'''SELECT h.*,p.Nombre AS Producto,d.Departamento AS DepartamentoNombre,
-          {lines_expr} AS Lineas,
-          {importe_expr} AS Importe,
-          {productos_expr} AS Productos,
-          {codigos_expr} AS CodigosProducto
+            agg="WITH agg AS (SELECT NULL AS k,0 AS Lineas,0 AS Importe,NULL AS Productos,NULL AS CodigosProducto WHERE 0)"
+            join_agg="LEFT JOIN agg ON agg.k=CAST(h.IdEH AS INTEGER)"
+            importe="0"
+        rows=c.execute(f'''{agg}
+          SELECT h.*,p.Nombre AS Producto,d.Departamento AS DepartamentoNombre,
+          COALESCE(agg.Lineas,0) AS Lineas,
+          {importe} AS Importe,
+          agg.Productos AS Productos,
+          agg.CodigosProducto AS CodigosProducto
           FROM legacy__Elaboraciones_Hechas h
+          {join_agg}
           LEFT JOIN legacy__Productos p ON CAST(p.{head_pref} AS TEXT)=CAST(h.{head_ref} AS TEXT)
           LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
           ORDER BY CAST(h.IdEH AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2293,15 +2313,36 @@ def original_recipe_docs(doc_type: str, limit: int = 100):
         raise HTTPException(404,"Tipo de documento no encontrado.")
     table,id_col,detail_table=config[doc_type]
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+        if not _legacy_has(c,table):
             return []
-        price_expr="COALESCE(NULLIF(CAST(x.PVenta AS REAL),0),CAST(r.PVenta AS REAL))" if doc_type=="cuentas-casa" else "CAST(r.PVenta AS REAL)"
+        if not _legacy_has(c,detail_table):
+            rows=c.execute(f"SELECT h.*,d.Departamento AS DepartamentoNombre,0 AS Lineas,0 AS Cantidad,0 AS Importe,NULL AS Productos,NULL AS CodigosProducto FROM legacy__{table} h LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT) ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?",(max(1,min(limit,100000)),)).fetchall()
+            return [dict(x) for x in rows]
+        det_cols=_legacy_cols(c,detail_table)
+        if "IdCartaTecnica" in det_cols and _legacy_has(c,"CartasTecnicas"):
+            ref_table,ref_col,ref_key="CartasTecnicas","IdCartaTecnica","IdCartaTecnica"
+        else:
+            det_ref,det_pref=_prod_ref(c,detail_table)
+            ref_table,ref_col,ref_key="Productos",det_ref,det_pref
+        if ref_col and _legacy_has(c,ref_table):
+            join_ref=f"LEFT JOIN legacy__{ref_table} r ON CAST(r.{ref_key} AS TEXT)=CAST(x.{ref_col} AS TEXT)"
+            name_expr="r.Nombre"
+            ref_price="CAST(r.PVenta AS REAL)" if "PVenta" in _legacy_cols(c,ref_table) else "0"
+        else:
+            join_ref="";name_expr="NULL";ref_price="0"
+        price_expr=(f"COALESCE(NULLIF(CAST(x.PVenta AS REAL),0),{ref_price})" if "PVenta" in det_cols else ref_price) if doc_type=="cuentas-casa" else ref_price
+        if _legacy_has(c,"CartasTecnicas_Detalle") and "IdCartaTecnica" in det_cols:
+            codes_expr=f"(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER))"
+        elif ref_col:
+            codes_expr=f"(SELECT GROUP_CONCAT(DISTINCT CAST(x.{ref_col} AS INTEGER)) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER))"
+        else:
+            codes_expr="NULL"
         rows=c.execute(f'''SELECT h.*,d.Departamento AS DepartamentoNombre,
           (SELECT COUNT(*) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Lineas,
           COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)) FROM legacy__{detail_table} x WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)),0) AS Cantidad,
-          COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*({price_expr})) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)),0) AS Importe,
-          (SELECT GROUP_CONCAT(DISTINCT r.Nombre) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Productos,
-          (SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__{detail_table} x LEFT JOIN legacy__CartasTecnicas_Detalle cd ON CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER) WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS CodigosProducto
+          COALESCE((SELECT SUM(CAST(x.Cantidad AS REAL)*({price_expr})) FROM legacy__{detail_table} x {join_ref} WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)),0) AS Importe,
+          (SELECT GROUP_CONCAT(DISTINCT {name_expr}) FROM legacy__{detail_table} x {join_ref} WHERE CAST(x.{id_col} AS INTEGER)=CAST(h.{id_col} AS INTEGER)) AS Productos,
+          {codes_expr} AS CodigosProducto
           FROM legacy__{table} h LEFT JOIN legacy__Departamentos d
           ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT)
           ORDER BY CAST(h.{id_col} AS INTEGER) DESC LIMIT ?''',(max(1,min(limit,100000)),)).fetchall()
@@ -2315,32 +2356,48 @@ def original_recipe_doc_detail(doc_type: str, doc_id: int):
         raise HTTPException(404,"Tipo de documento no encontrado.")
     table,id_col,detail_table,codes_table=config[doc_type]
     with db() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+table,)).fetchone():
+        if not _legacy_has(c,table):
             raise HTTPException(404,"Documento no encontrado.")
         header=c.execute(f"SELECT h.*,d.Departamento AS DepartamentoNombre FROM legacy__{table} h LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(h.Departamento AS TEXT) WHERE CAST(h.{id_col} AS INTEGER)=?",(doc_id,)).fetchone()
         if not header: raise HTTPException(404,"Documento no encontrado.")
         items=[]
-        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+detail_table,)).fetchone():
-            codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy__CartasTecnicas_Detalle'").fetchone() else "NULL"
-            _detail_cols={r[1] for r in c.execute(f'PRAGMA table_info("legacy__{detail_table}")')}
-            _recipe_cols={r[1] for r in c.execute('PRAGMA table_info("legacy__CartasTecnicas")')}
-            _tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            _fam_expr="f.Familia" if "legacy__Familias" in _tables and "Familia" in _recipe_cols else "NULL AS Familia"
-            _dept_expr="d.Departamento AS DepartamentoNombre" if "legacy__Departamentos" in _tables and "Departamento" in _recipe_cols else "NULL AS DepartamentoNombre"
-            _fam_join="LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.Familia AS TEXT)" if "legacy__Familias" in _tables and "Familia" in _recipe_cols else ""
-            _dept_join="LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)" if "legacy__Departamentos" in _tables and "Departamento" in _recipe_cols else ""
-            _recipe_price="CAST(r.PVenta AS REAL)" if "PVenta" in _recipe_cols else "0"
-            price_expr=(f"COALESCE(NULLIF(CAST(x.PVenta AS REAL),0),{_recipe_price})" if "PVenta" in _detail_cols else _recipe_price) if doc_type=="cuentas-casa" else _recipe_price
-            items=c.execute(f"""SELECT x.*,r.Codigo,r.Nombre,r.Nombre AS CartaTecnicaNombre,r.Codigo AS CartaTecnicaCodigo,{_recipe_price} AS PVenta,{price_expr} AS PrecioCarta,'carta técnica' AS Unidad,{_fam_expr},{_dept_expr},
+        if _legacy_has(c,detail_table):
+            det_cols=_legacy_cols(c,detail_table)
+            if "IdCartaTecnica" in det_cols and _legacy_has(c,"CartasTecnicas"):
+                ref_table,ref_col,ref_key,unit="CartasTecnicas","IdCartaTecnica","IdCartaTecnica","carta técnica"
+            else:
+                det_ref,det_pref=_prod_ref(c,detail_table)
+                ref_table,ref_col,ref_key,unit="Productos",det_ref,det_pref,"producto"
+            ref_cols=_legacy_cols(c,ref_table) if _legacy_has(c,ref_table) else set()
+            if ref_col and ref_cols:
+                join_ref=f"LEFT JOIN legacy__{ref_table} r ON CAST(r.{ref_key} AS TEXT)=CAST(x.{ref_col} AS TEXT)"
+                code_expr="r.Codigo" if "Codigo" in ref_cols else f"x.{ref_col}"
+                name_expr="r.Nombre" if "Nombre" in ref_cols else "NULL"
+                ref_price="CAST(r.PVenta AS REAL)" if "PVenta" in ref_cols else "0"
+            else:
+                join_ref="";code_expr="NULL";name_expr="NULL";ref_price="0"
+            fam_col="Familia" if "Familia" in ref_cols else ("IdFamilia" if "IdFamilia" in ref_cols else None)
+            fam_join=f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(r.{fam_col} AS TEXT)" if fam_col and _legacy_has(c,"Familias") else ""
+            fam_expr="f.Familia" if fam_join else "NULL AS Familia"
+            dept_join="LEFT JOIN legacy__Departamentos d ON CAST(d.IdDpto AS TEXT)=CAST(r.Departamento AS TEXT)" if "Departamento" in ref_cols and _legacy_has(c,"Departamentos") else ""
+            dept_expr="d.Departamento AS DepartamentoNombre" if dept_join else "NULL AS DepartamentoNombre"
+            if _legacy_has(c,"CartasTecnicas_Detalle") and "IdCartaTecnica" in det_cols:
+                codes_expr="(SELECT GROUP_CONCAT(DISTINCT CAST(cd.Codigo AS INTEGER)) FROM legacy__CartasTecnicas_Detalle cd WHERE CAST(cd.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER))"
+            elif ref_col:
+                codes_expr=f"CAST(x.{ref_col} AS INTEGER)"
+            else:
+                codes_expr="NULL"
+            price_expr=(f"COALESCE(NULLIF(CAST(x.PVenta AS REAL),0),{ref_price})" if "PVenta" in det_cols else ref_price) if doc_type=="cuentas-casa" else ref_price
+            items=c.execute(f"""SELECT x.*,{code_expr} AS Codigo,{name_expr} AS Nombre,{name_expr} AS CartaTecnicaNombre,{code_expr} AS CartaTecnicaCodigo,{ref_price} AS PVenta,{price_expr} AS PrecioCarta,'{unit}' AS Unidad,{fam_expr},{dept_expr},
               {codes_expr} AS CodigosProducto,
               CAST(x.Cantidad AS REAL)*({price_expr}) AS Importe
               FROM legacy__{detail_table} x
-              LEFT JOIN legacy__CartasTecnicas r ON CAST(r.IdCartaTecnica AS INTEGER)=CAST(x.IdCartaTecnica AS INTEGER)
-              {_fam_join}
-              {_dept_join}
+              {join_ref}
+              {fam_join}
+              {dept_join}
               WHERE CAST(x.{id_col} AS INTEGER)=?""",(doc_id,)).fetchall()
         codes=[]
-        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",("legacy__"+codes_table,)).fetchone():
+        if _legacy_has(c,codes_table):
             codes=[dict(x) for x in c.execute(f'SELECT * FROM legacy__{codes_table} WHERE CAST({id_col} AS INTEGER)=?',(doc_id,)).fetchall()]
         return {"header":dict(header),"items":[dict(x) for x in items],"inventory_lines":codes,"type":doc_type}
 
