@@ -23,7 +23,6 @@ MODULE_GROUPS = [
   {"id":"cuentas-casa","name":"Cuentas casa","form":"CuentasCasa","tables":["CuentasCasa","CuentasCasa_Detalle"]},
   {"id":"salidas","name":"Salidas","form":"Salidas","tables":["Salidas","Salidas_Detalle"]},
   {"id":"mermas","name":"Mermas","form":"Mermas","tables":["Mermas","Mermas_Detalle"]},
-  {"id":"ajustes","name":"Ajustes","form":"Ajustes","tables":["CuentasCasa","CuentasCasa_Detalle"]},
   {"id":"otros-gastos","name":"Otros gastos","form":"OtrosGastos","tables":["OtrosGastos","RazonGastos"]},
   {"id":"mermas-ct","name":"Mermas de cartas técnicas","form":"MermasCT","tables":["MermasCT","MermasCT_Detalle"]},
   {"id":"punto-venta","name":"Punto de venta","form":"POS","tables":["POS","POS_Detalle","POS_Devolucion"]}
