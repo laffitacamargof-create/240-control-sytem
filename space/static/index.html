@@ -1926,7 +1926,7 @@ startAutoRefresh();
     <p class="pc-muted">Escoge el establecimiento del negocio y gestiona aquí su conector de IA de solo consulta y el token de su sincronizador de escritorio. Ya no están en Ajustes.</p>
     <div class="pc-actions"><select id="cs240PcToolBusiness" aria-label="Establecimiento del negocio" style="flex:1;min-width:220px;padding:9px;border:1px solid #cbd5e1;border-radius:8px"></select><button id="cs240PcOpenAi" type="button">Abrir conector de IA</button><button id="cs240PcOpenDesktop" type="button">Abrir sincronizador de escritorio</button></div>
     <h3>Negocios</h3><div id="cs240PcChains"></div>
-    <h3>Establecimientos del negocio</h3><div id="cs240PcBusinesses"></div><h3>Auditoría global</h3><div id="cs240PcAuditOutput" class="pc-muted">Consulta el historial de acciones administrativas.</div>
+    <h3>Establecimientos del negocio</h3><div id="cs240PcBusinesses"></div><h3>Historial global</h3><div id="cs240PcAuditOutput" class="pc-muted">Cargando historial…</div>
    </div>
    <div id="cs240PcMessage" class="pc-error" role="status"></div>
   </div>
@@ -1960,7 +1960,7 @@ startAutoRefresh();
     const middle=(isChain?('<td>'+esc(x.business_count??0)+'</td>'):('<td>'+esc(x.chain_name||'')+'</td>'+syncVersion+syncedAt))+'<td>'+esc(fmtBytes(x.supabase_bytes))+'</td><td>'+esc(fmtBytes(x.huggingface_bytes))+'</td>';
     return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+(x.active?'Activo':'Inactivo')+'</td>'+middle+'<td><div class="pc-actions">'+
      '<button data-pc-action="rename" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Renombrar</button>'+
-     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de negocio</button>':'')+
+     (isChain?'<button data-pc-action="reset" data-id="'+esc(x.id)+'">Restablecer contraseña de negocio</button><button data-pc-action="local-reset" data-id="'+esc(x.id)+'">Cambiar contraseña local</button>':'')+
      '<button class="danger" data-pc-action="delete" data-kind="'+kind+'" data-id="'+esc(x.id)+'" data-name="'+esc(x.name)+'">Borrar</button>'+
     '</div></td></tr>';
    }).join('')+'</tbody></table>';
@@ -1968,25 +1968,35 @@ startAutoRefresh();
  const fmtBytes=n=>{n=Number(n||0);if(!isFinite(n))return '—';const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return n.toLocaleString('es-ES',{maximumFractionDigits:i?2:0})+' '+u[i]};
  const renderStorage=st=>{const sb=st?.supabase||{},hf=st?.huggingface||{};$('cs240PcStorage').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:12px 0">'+
   '<div style="border:1px solid #dbe4ef;border-radius:10px;padding:12px"><strong>Supabase</strong><br>Base de datos: '+esc(fmtBytes(sb.database_bytes))+' de '+esc(fmtBytes(sb.database_limit_bytes))+'<br><strong>Disponible: '+esc(fmtBytes(sb.database_available_bytes))+'</strong><br>Archivos: '+esc(fmtBytes(sb.file_storage_bytes))+' de '+esc(fmtBytes(sb.file_storage_limit_bytes))+' · disponible '+esc(fmtBytes(sb.file_storage_available_bytes))+'<br><span class="pc-muted">'+esc(sb.limit_basis||'')+'</span></div>'+
-  '<div style="border:1px solid #dbe4ef;border-radius:10px;padding:12px"><strong>Hugging Face</strong><br>Dataset privado: '+esc(fmtBytes(hf.dataset_bytes))+' de '+esc(fmtBytes(hf.private_storage_limit_bytes))+'<br><strong>Disponible: '+esc(fmtBytes(hf.private_storage_available_bytes))+'</strong><br>Disco del Space: libre '+esc(fmtBytes(hf.space_disk_free_bytes))+' de '+esc(fmtBytes(hf.space_disk_total_bytes))+' (asignado '+esc(fmtBytes(hf.space_disk_allocated_bytes))+')<br><span class="pc-muted">'+esc(hf.limit_basis||'')+'. '+esc(hf.space_disk_note||'')+(hf.error?' '+esc(hf.error):'')+'</span></div></div>'};
+  '<div style="border:1px solid #dbe4ef;border-radius:10px;padding:12px"><strong>Hugging Face</strong><br>Dataset privado: '+esc(fmtBytes(hf.dataset_bytes))+' de '+esc(fmtBytes(hf.private_storage_limit_bytes))+'<br><strong>Disponible: '+esc(fmtBytes(hf.private_storage_available_bytes))+'</strong><br>Disco temporal del servidor compartido (no es tu cuota): libre '+esc(fmtBytes(hf.space_disk_free_bytes))+' de '+esc(fmtBytes(hf.space_disk_total_bytes))+' · Space temporal aprox. '+esc(fmtBytes(hf.space_disk_allocated_bytes))<br><span class="pc-muted">'+esc(hf.limit_basis||'')+'. '+esc(hf.space_disk_note||'')+(hf.error?' '+esc(hf.error):'')+'</span></div></div>'};
  async function load(){
   msg('Cargando datos…');
   try{
    const d=await call('overview');
    renderStorage(d.storage||{});const toolSel=$('cs240PcToolBusiness');if(toolSel){const prev=toolSel.value;toolSel.innerHTML=(d.businesses||[]).filter(x=>x.active).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.chain_name||'')+' · '+esc(x.name)+'</option>').join('');if(prev)toolSel.value=prev;}$('cs240PcChains').innerHTML=table(d.chains||[],'chain');
    $('cs240PcBusinesses').innerHTML=table(d.businesses||[],'business');
-   msg('Datos actualizados.');
+   msg('Datos actualizados.');loadAudit();
   }catch(e){msg(e.message);if(/sesión|session|401/i.test(e.message))logout(false)}
  }
  async function loadAudit(){
   const host=$('cs240PcAuditOutput');host.textContent='Cargando historial…';
+  const labels={'database.sync':'Base de datos actualizada','chain.create':'Negocio creado','chain.delete':'Negocio borrado','chain.rename':'Negocio renombrado','chain.password_reset':'Contraseña de negocio cambiada','chain.local_password_reset':'Contraseña local cambiada','chain.active_change':'Negocio activado/desactivado','business.create':'Establecimiento creado','business.delete':'Establecimiento borrado','business.rename':'Establecimiento renombrado','business.active_change':'Establecimiento activado/desactivado','business.user_create':'Usuario de establecimiento creado','business.user_delete':'Usuario de establecimiento borrado','business.password_reset':'Contraseña de establecimiento cambiada','business.user_update':'Usuario de establecimiento actualizado','platform.login':'Entrada al panel de control','platform.password_change':'Contraseña admin cambiada','ai_token.token_issue':'Conector de IA creado','ai_token.token_revoke':'Conector de IA revocado','desktop_sync.token_issue':'Token sincronizador creado','desktop_sync.token_revoke':'Token sincronizador revocado','desktop_sync.onboard':'Sincronizador vinculado','settings.update':'Ajustes actualizados'};
+  const detail=x=>{const d=x.details||{},parts=[];
+   if(d.sync_version)parts.push('versión '+d.sync_version);
+   if(d.size_bytes)parts.push(fmtBytes(d.size_bytes));
+   if(d.local_password_version)parts.push('versión local '+d.local_password_version);
+   if(d.old_name)parts.push('antes: '+d.old_name);
+   if(d.username)parts.push('usuario: '+d.username);
+   if(d.label)parts.push(d.label);
+   if(d.code)parts.push(d.code);
+   return parts.join(' · ')};
   try{
-   const d=await call('audit?limit=100'),rows=d.items||[];
-   if(!rows.length){host.textContent='No hay acciones registradas.';return}
-   host.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Fecha UTC</th><th>Administrador</th><th>Acción</th><th>Detalles no sensibles</th></tr></thead><tbody>'+
-    rows.map(x=>'<tr><td>'+esc(x.created_at||'')+'</td><td>'+esc(x.actor_name||'')+'</td><td>'+esc(x.action||'')+'</td><td>'+esc(JSON.stringify(x.details||{}))+'</td></tr>').join('')+
+   const d=await call('audit?limit=200'),rows=d.items||[];
+   if(!rows.length){host.textContent='No hay actualizaciones registradas todavía.';return}
+   host.innerHTML='<p class="pc-muted">'+esc(d.total??rows.length)+' actualizaciones registradas (bases de datos, contraseñas y cambios). Últimas '+rows.length+':</p><div style="overflow:auto;max-height:520px"><table><thead><tr><th>Fecha</th><th>Qué pasó</th><th>Negocio</th><th>Establecimiento</th><th>Detalle</th></tr></thead><tbody>'+
+    rows.map(x=>'<tr><td>'+esc(x.created_at?new Date(x.created_at).toLocaleString():'')+'</td><td>'+esc(labels[x.action]||x.action||'')+'</td><td>'+esc(x.chain_name||'')+'</td><td>'+esc(x.business_name||'')+'</td><td>'+esc(detail(x))+'</td></tr>').join('')+
     '</tbody></table></div>';
-  }catch(e){host.textContent='No se pudo cargar la auditoría: '+e.message}
+  }catch(e){host.textContent='No se pudo cargar el historial global: '+e.message}
  }
  $('cs240PcAudit').addEventListener('click',loadAudit);
  function logout(notify=true){
@@ -2060,6 +2070,15 @@ startAutoRefresh();
     if(p.length<3)throw new Error('La contraseña debe tener al menos 3 caracteres.');
     await call('chains/'+id+'/password',{method:'POST',body:JSON.stringify({new_password:p})});
     done='Contraseña del negocio actualizada. La anterior ya no entra.';
+   }else if(action==='local-reset'){
+    const p=prompt('Nueva contraseña local del negocio (mínimo 8 caracteres). Protege el administrador de escritorio; el sincronizador la recogerá solo:');if(p===null)return;
+    if(p.length<8)throw new Error('La contraseña local debe tener al menos 8 caracteres.');
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:210000},key,256);
+    const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+    await call('chains/'+id+'/local-password',{method:'POST',body:JSON.stringify({salt:hex(salt),hash:hex(bits),iterations:210000})});
+    done='Contraseña local actualizada; el sincronizador la recogerá en su próximo chequeo.';
    }else if(action==='delete'){
     if(!confirm('¿Borrar definitivamente '+(kind==='chain'?'el negocio ':'el establecimiento del negocio ')+b.dataset.name+'? Se eliminan sus datos, sesiones y tokens. No se puede deshacer.'))return;
     await call((kind==='chain'?'chains/':'businesses/')+id,{method:'DELETE'});
