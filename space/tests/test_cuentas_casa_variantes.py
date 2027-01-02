@@ -59,3 +59,5 @@ def test_variante_directa(tmp_path, monkeypatch):
 def test_sin_ajustes_en_movimientos():
     mov = [g for g in get_modules() if g["name"] == "Movimientos"][0]
     assert "ajustes" not in [i["id"] for i in mov["items"]]
+
+# despliegue 2027-01-02
