@@ -14,6 +14,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import requests
 import sync_client
+from brand_icon import apply_brand_icon
 
 API_BASE = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path="
 SUPABASE_URL = "https://mpejkdzuofwsbdjitonr.supabase.co"
@@ -64,6 +65,7 @@ class Onboarding:
     def __init__(self, root):
         self.root = root
         root.title("240 Control System — Alta del sincronizador")
+        apply_brand_icon(root)
         root.geometry("720x620")
         root.minsize(660, 560)
         root.configure(bg="#f2f5f8")

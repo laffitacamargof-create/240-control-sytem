@@ -12,6 +12,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, simpledialog
 
 import sync_client
+from brand_icon import apply_brand_icon
 
 WEB_URL = "https://laffitacamargof-create.github.io/240-control-sytem/"
 
@@ -20,6 +21,7 @@ class DesktopManager:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("240 Control System — Administrador de escritorio")
+        apply_brand_icon(self.root)
         self.root.geometry("760x590")
         self.root.minsize(680, 520)
         self.root.configure(bg="#eef3f8")
