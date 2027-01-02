@@ -120,7 +120,28 @@ Deno.serve(async (req: Request) => {
       });
       if (!rpc.ok) return json({ detail: "No se pudo completar el alta en el servidor." }, 502);
       const result = await rpc.json();
-      if (result?.error) return json({ detail: "Licencia o activación no válida." }, 403);
+      if (result?.error) {
+        // No enmascarar todo como licencia: la licencia ya se verifico en la
+        // pantalla 1; un error aqui suele ser la contrasena del negocio o un
+        // nombre ya creado, y decir "licencia no valida" hace reintentar mal.
+        const errors: Record<string, [string, number]> = {
+          desktop_install_license_invalid: ["Licencia o activación no válida. Vuelve a la pantalla 1 y verifica la licencia general.", 403],
+          chain_password_invalid: ["Contraseña del negocio incorrecta. La licencia sí es válida: escribe la contraseña con la que se creó ese negocio existente.", 403],
+          chain_name_already_exists: ["Ese negocio ya existe y la contraseña no coincide con la suya. Escógelo en «Escoger un negocio existente» con su contraseña original, o crea el negocio con otro nombre.", 409],
+          invalid_chain_password: ["La contraseña del negocio debe tener al menos 8 caracteres.", 400],
+          invalid_chain_name: ["Escribe el nombre del negocio nuevo.", 400],
+          invalid_business_fields: ["Revisa el nombre del establecimiento del negocio.", 400],
+          chain_required: ["Escoge el negocio existente de la lista.", 400],
+          chain_not_found: ["El negocio escogido ya no existe. Actualiza la lista y escoge otro.", 404],
+          invalid_onboarding_mode: ["Modo de alta no válido.", 400],
+          duplicate_chain_or_business_identifier: ["Ya existe un negocio o establecimiento con ese identificador. Prueba con otro nombre.", 409],
+          desktop_activation_business_missing: ["La activación anterior quedó incompleta. Vuelve a verificar la licencia en la pantalla 1.", 409],
+          desktop_activation_chain_missing: ["La activación anterior quedó incompleta. Vuelve a verificar la licencia en la pantalla 1.", 409],
+        };
+        const [detail, status] = errors[String(result.error)] ??
+          ["No se pudo completar el alta en el servidor (" + String(result.error) + ").", 400];
+        return json({ detail, error: String(result.error) }, status);
+      }
       return json(result, 200);
     } catch {
       return json({ detail: "No se pudo conectar con el servicio de alta." }, 502);
