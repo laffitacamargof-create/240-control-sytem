@@ -15,13 +15,13 @@ def test_enlaces_de_todas_las_aplicaciones():
     assert "https://laffitacamargof-create.github.io/240-control-sytem/" in CORP
     assert "releases/download/android-beta-v1.3.6/app-debug.apk" in CORP
     assert "Sincronizador de escritorio" in CORP
-    assert "windows-web" not in CORP  # consulta Windows: proyecto en desarrollo, no descarga publica
+    assert "releases/download/windows-web-beta-v1.0.0/240.Control.System.Setup.1.0.0.exe" in CORP  # consulta Windows restaurada por orden de Franci 2027-01-02
     assert "Consulta en la computadora" not in CORP
-    assert "releases/download/desktop-v0.3.4/ControlSystem240-Setup.exe" in CORP
-    assert "releases/download/desktop-v0.3.4/SHA256SUMS.txt" in CORP
+    assert "releases/download/desktop-v0.3.9/ControlSystem240-Setup.exe" in CORP
+    assert "releases/download/desktop-v0.3.9/SHA256SUMS.txt" in CORP
     assert "https://github.com/laffitacamargof-create/240-control-sytem/releases\"" not in CORP
     assert "releases/tag/" not in CORP
-    assert "releases/download/desktop-v0.3.4/ControlSystem240-Setup.exe" in SYNC
+    assert "releases/download/desktop-v0.3.9/ControlSystem240-Setup.exe" in SYNC
     assert "https://github.com/laffitacamargof-create/240-control-sytem/releases\"" not in SYNC
 
 

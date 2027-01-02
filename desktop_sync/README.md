@@ -1,6 +1,6 @@
 # 240 Control System — Instalador de escritorio para Windows
 
-**Versión del paquete de escritorio: 0.3.5 (beta).** Instalador nativo Windows de 64 bits de principio a fin (`installer.c`, compilado con MSVC en Windows CI y con MinGW para probarlo en Wine 64), desinstalador y comprobación de actualizador validados automáticamente en Windows CI. El instalador Inno Setup anterior se retiró porque su cargador es siempre de 32 bits. También se publica `ControlSystem240-Portable-x64.zip`. La publicación oficial se adjunta como Release de GitHub.
+**Versión del paquete de escritorio: 0.3.4 (beta).** Instalador nativo Windows de 64 bits de principio a fin (`installer.c`, compilado con MSVC en Windows CI y con MinGW para probarlo en Wine 64), desinstalador y comprobación de actualizador validados automáticamente en Windows CI. El instalador Inno Setup anterior se retiró porque su cargador es siempre de 32 bits. También se publica `ControlSystem240-Portable-x64.zip`. La publicación oficial se adjunta como Release de GitHub.
 
 El instalador incluye dos componentes: un sincronizador en segundo plano y **ControlSystem240Manager**, una interfaz Windows para configurar la base, guardar credenciales cifradas, ejecutar sincronizaciones manuales, consultar el registro y abrir OptimaVentas. El sincronizador complementa OptimaVentas. No reemplaza la aplicación original, no abre Access para escritura y nunca descarga ni sustituye el archivo local `data.CAB`.
 
@@ -59,6 +59,8 @@ El workflow de despliegue copia esos valores directamente a los secretos del Hug
 
 Antes de crear una copia, el agente comprueba que OptimaVentas/Sistema de Ventas no esté ejecutándose, que no existan bloqueos Jet/ACE y que no haya otro escritor coordinado mediante el mutex de Windows. Si no puede comprobarlo, se detiene de forma conservadora. La sincronización actual es de solo lectura y no escribe de vuelta en data.CAB.
 
-## Release desktop-v0.3.5
+## Release desktop-v0.3.4
 
 Publicación oficial del instalador x64 del sincronizador y del portable x64, con `SHA256SUMS.txt`.
+
+Version 0.3.9: candado, contrasena local por negocio cambiable desde panel, persistencia y autoactualizacion.

@@ -76,7 +76,7 @@ try {
 
     $Stage = "descarga"
     # Instalador con panel: nombre que el bot no sobrescribe; si no esta,
-    # el oficial de la release (desde 0.3.8 es el mismo instalador nativo).
+    # el oficial de la release (desde 0.3.9 es el mismo instalador nativo).
     $Asset = $Best.Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup-panel-$Latest.exe" } | Select-Object -First 1
     if (-not $Asset) { $Asset = $Best.Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup.exe" } | Select-Object -First 1 }
     if (-not $Asset) { throw "La version $Latest no contiene el instalador oficial." }
