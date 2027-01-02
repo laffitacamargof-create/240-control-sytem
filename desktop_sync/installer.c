@@ -489,6 +489,28 @@ static int do_install(void)
 
 /* ---------- desinstalacion ---------- */
 
+/* Borrar con reintentos: si el residente relanzado por la tarea aun
+   bloquea el exe, renombrarlo (Windows lo permite en marcha) para que
+   la ruta instalada desaparezca ya; el .old se limpia diferido. */
+static void delete_with_retry(const WCHAR *dest)
+{
+    for (int attempt = 0; attempt < 10; attempt++) {
+        if (DeleteFileW(dest) || GetLastError() == ERROR_FILE_NOT_FOUND)
+            return;
+        stop_sync_tasks();
+        close_running_apps();
+        WCHAR old_path[MAX_PATH];
+        _snwprintf(old_path, MAX_PATH, L"%s.old-%lu", dest,
+                   (unsigned long)GetCurrentProcessId());
+        DeleteFileW(old_path);
+        if (MoveFileW(dest, old_path)) {
+            DeleteFileW(old_path);
+            return;
+        }
+        Sleep(500);
+    }
+}
+
 static int do_uninstall(void)
 {
     WCHAR root[MAX_PATH], config[MAX_PATH], cmd[2048];
@@ -501,12 +523,18 @@ static int do_uninstall(void)
                         APP_NAME, MB_YESNO | MB_ICONQUESTION) != IDYES)
             return 1;
     }
+    /* Parar las tareas ANTES de cerrar el residente: si no, la tarea
+       (RestartCount) lo relanza, bloquea ControlSystem240.exe y el
+       desinstalador lo deja atras (fallo del smoke en Actions). */
+    stop_sync_tasks();
     close_running_apps();
     _snwprintf(cmd, 2048,
         L"powershell.exe -NoProfile -Command \""
         L"Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; "
         L"Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue\"");
     run_wait(cmd, 1);
+    stop_sync_tasks();
+    close_running_apps();
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     remove_shortcuts();
     CoUninitialize();
@@ -520,7 +548,7 @@ static int do_uninstall(void)
     for (size_t i = 0; i < sizeof(PAYLOAD) / sizeof(PAYLOAD[0]); i++) {
         WCHAR dest[MAX_PATH];
         join_path(dest, MAX_PATH, root, PAYLOAD[i].name);
-        DeleteFileW(dest);
+        delete_with_retry(dest);
     }
     WCHAR unins[MAX_PATH];
     join_path(unins, MAX_PATH, root, L"unins000.exe");
@@ -533,8 +561,8 @@ static int do_uninstall(void)
         DeleteFileW(old_path);
         MoveFileW(unins, old_path);
         _snwprintf(cmd, 2048,
-                   L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /q \"%s\" & del /q \"%s\\unins000.old\" & rmdir \"%s\"",
-                   unins, root, root);
+                   L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /q \"%s\" & del /q \"%s\\unins000.old\" & del /q \"%s\\*.old-*\" & rmdir \"%s\"",
+                   unins, root, root, root);
         STARTUPINFOW si;
         PROCESS_INFORMATION pi;
         memset(&si, 0, sizeof(si));
