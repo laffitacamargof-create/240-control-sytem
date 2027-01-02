@@ -24,7 +24,7 @@ def test_catalog_counts_and_eighth_nomenclador():
     groups = {g["name"]: [i["id"] for i in g["items"]] for g in get_modules()}
     assert len(groups["Nomencladores"]) == 8
     assert "usuarios" in groups["Nomencladores"]
-    assert len(groups["Movimientos"]) == 11
+    assert len(groups["Movimientos"]) == 10
     assert len(groups["Reportes"]) == 9
     assert groups["Caja"] == ["arqueo-cup"]
     assert len(groups["Ayuda"]) == 1

@@ -858,7 +858,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     events=[]
     product_cost = 0.0
     try:
-        row = c.execute("SELECT PCosto FROM legacy__Productos WHERE CAST(Codigo AS INTEGER)=? OR CAST(IdProducto AS INTEGER)=?", (code,code)).fetchone()
+        _pcols=_cols(c,"Productos");_pwhere="CAST(Codigo AS INTEGER)=?" + (" OR CAST(IdProducto AS INTEGER)=?" if "IdProducto" in _pcols else "");row = c.execute(f"SELECT PCosto FROM legacy__Productos WHERE {_pwhere}", (code,code) if "IdProducto" in _pcols else (code,)).fetchone()
         if row: product_cost = _safe_float(row[0])
     except Exception:
         product_cost = 0.0
@@ -960,7 +960,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
         row = c.execute(
             "SELECT p.Nombre, f.Familia FROM legacy__Productos p "
             "LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT) "
-            "WHERE CAST(p.Codigo AS INTEGER)=? OR CAST(p.IdProducto AS INTEGER)=?", (code,code)).fetchone()
+            f"WHERE CAST(p.Codigo AS INTEGER)=?{' OR CAST(p.IdProducto AS INTEGER)=?' if 'IdProducto' in _cols(c,'Productos') else '' }", (code,code) if "IdProducto" in _cols(c,"Productos") else (code,)).fetchone()
         if row:
             product_name, family_name = row[0] or "", row[1] or ""
     except Exception:
