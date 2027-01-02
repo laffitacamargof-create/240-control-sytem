@@ -38,7 +38,7 @@
 #include <wchar.h>
 
 #ifndef CS240_VERSION
-#define CS240_VERSION L"0.3.3"
+#define CS240_VERSION L"0.3.4"
 #endif
 
 #define RES_AGENT     101
@@ -213,6 +213,47 @@ static void close_running_apps(void)
     Sleep(300);
 }
 
+/* El residente lo lanza la tarea programada (powershell -> exe --interval).
+   Si solo se mata el exe, la tarea lo relanza (RestartCount) y vuelve a
+   bloquear el archivo a reemplazar: hay que parar la tarea primero. */
+static void stop_sync_tasks(void)
+{
+    WCHAR cmd[1024];
+    _snwprintf(cmd, 1024, L"schtasks.exe /End /TN \"240 Control System - Desktop Sync\"");
+    run_wait(cmd, 1);
+    _snwprintf(cmd, 1024, L"schtasks.exe /End /TN \"240 Control System - Actualizaciones\"");
+    run_wait(cmd, 1);
+}
+
+static void restart_sync_tasks(void)
+{
+    WCHAR cmd[1024];
+    _snwprintf(cmd, 1024, L"schtasks.exe /Run /TN \"240 Control System - Desktop Sync\"");
+    run_wait(cmd, 1);
+}
+
+/* Extraer con reintentos: parar tarea, cerrar residente y, si el destino
+   sigue bloqueado, renombrar el ejecutable en marcha (Windows lo permite)
+   y escribir el nuevo en su sitio. */
+static int extract_with_retry(int id, const WCHAR *dest)
+{
+    for (int attempt = 0; attempt < 10; attempt++) {
+        if (extract_resource(id, dest)) return 1;
+        stop_sync_tasks();
+        close_running_apps();
+        WCHAR old_path[MAX_PATH];
+        _snwprintf(old_path, MAX_PATH, L"%s.old-%lu", dest,
+                   (unsigned long)GetCurrentProcessId());
+        DeleteFileW(old_path);
+        if (MoveFileW(dest, old_path) && extract_resource(id, dest)) {
+            DeleteFileW(old_path);
+            return 1;
+        }
+        Sleep(500);
+    }
+    return 0;
+}
+
 static void status(const WCHAR *text)
 {
     if (g_hwnd && g_status)
@@ -352,10 +393,18 @@ static int do_install(void)
     _snwprintf(onboarding, MAX_PATH, L"%scs240-onboarding-%lu.exe",
                temp, (unsigned long)GetCurrentProcessId());
 
+    /* 0. Parar residente/tarea ANTES del alta: si la escritura fuera a
+       fallar por archivo bloqueado, no se crea negocio/establecimiento
+       en el servidor para una instalacion que no termina. */
+    status(L"Cerrando el sincronizador anterior…");
+    stop_sync_tasks();
+    close_running_apps();
+
     /* 1. Alta previa / validacion de configuracion (como InitializeSetup). */
     status(g_silent ? L"Validando la configuración existente…"
                     : L"Completa la configuración previa para continuar…");
     if (!extract_resource(RES_ONBOARD, onboarding)) {
+        restart_sync_tasks();
         fail_msg(L"No se pudo extraer el asistente de configuración.");
         return 1;
     }
@@ -366,14 +415,18 @@ static int do_install(void)
     int code = run_wait(cmd, g_silent);
     DeleteFileW(onboarding);
     if (code != 0) {
+        restart_sync_tasks();
         fail_msg(g_silent
             ? L"La instalación silenciosa requiere una configuración DPAPI válida, con tokens y contraseña local."
             : L"No se completó la verificación del servidor. No se instalará el programa.");
         return 1;
     }
 
-    /* 2. Cerrar aplicaciones en ejecucion si se pidio o es silencioso. */
-    if (g_close_apps || g_silent) close_running_apps();
+    /* 2. Cerrar aplicaciones en ejecucion siempre (tambien interactivo:
+       el residente anterior bloqueaba ControlSystem240.exe). */
+    (void)g_close_apps;
+    stop_sync_tasks();
+    close_running_apps();
 
     /* 3. Extraer la carga util. */
     status(L"Instalando archivos…");
@@ -384,9 +437,10 @@ static int do_install(void)
     for (size_t i = 0; i < sizeof(PAYLOAD) / sizeof(PAYLOAD[0]); i++) {
         WCHAR dest[MAX_PATH];
         join_path(dest, MAX_PATH, root, PAYLOAD[i].name);
-        if (!extract_resource(PAYLOAD[i].id, dest)) {
-            fail_msg(L"No se pudo escribir un archivo de la instalación. "
-                     L"Cierra el sincronizador y vuelve a intentarlo.");
+        if (!extract_with_retry(PAYLOAD[i].id, dest)) {
+            restart_sync_tasks();
+            fail_msg(L"No se pudo escribir un archivo de la instalación "
+                     L"tras cerrar el sincronizador y reintentar.");
             return 1;
         }
     }
@@ -410,11 +464,18 @@ static int do_install(void)
                    L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s\\install.ps1\"",
                    root);
         code = run_wait(cmd, 0);
+        if (code == 2) {
+            /* Instalado y residente arrancado; la primera sincronizacion
+               aun no confirmo (conexion/base abierta): reintentara solo. */
+            status(L"Instalado. Primera sincronización pendiente: el residente reintentará solo.");
+            return 0;
+        }
         if (code != 0) {
             fail_msg(L"El programa se instaló, pero no se pudieron registrar "
                      L"las tareas programadas de sincronización.");
             return 1;
         }
+        status(L"Instalación completada y primera sincronización verificada.");
     }
     status(L"Instalación completada.");
     return 0;

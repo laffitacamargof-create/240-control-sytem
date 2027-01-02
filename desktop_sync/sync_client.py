@@ -14,17 +14,16 @@ import os
 import subprocess
 import sys
 import time
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
-
-try:
-    from .writer_guard import legacy_process_running, new_writer_active
-except ImportError:
-    from writer_guard import legacy_process_running, new_writer_active
+from writer_guard import access_lock_present, legacy_process_running, new_writer_active
 
 APP_NAME = "ControlSystem240"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.1.0"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d"
 
 
 def app_version() -> str:
@@ -67,7 +66,6 @@ def maybe_launch_updater() -> None:
 
 
 DEFAULT_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Fsync"
-DEFAULT_LICENSE_ENDPOINT = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path=%2Fapi%2Fdesktop%2Flicense%2Factivate"
 POLL_SECONDS = 30
 STABLE_SECONDS = 15
 MAX_BYTES = 100 * 1024 * 1024
@@ -92,19 +90,72 @@ def unprotect(data: bytes) -> bytes:
     return win32crypt.CryptUnprotectData(data, None, None, None, 0)[1]
 
 
+def _atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, path)
+    finally:
+        try:
+            Path(temporary_name).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def save_config(config: dict) -> None:
     raw = json.dumps(config, ensure_ascii=False).encode("utf-8")
-    config_path().write_bytes(protect(raw))
+    _atomic_write(config_path(), protect(raw))
+
+
+def pending_activation_path() -> Path:
+    return config_path().with_name("pending-activation.dpapi")
+
+
+def save_pending_activation(token: str, expires_at: str | None = None) -> None:
+    if len(str(token or "")) < 32:
+        raise ValueError("Invalid pending activation token.")
+    payload = json.dumps({
+        "activation_token": token,
+        "expires_at": expires_at,
+    }).encode("utf-8")
+    _atomic_write(pending_activation_path(), protect(payload))
+
+
+def load_pending_activation() -> str | None:
+    path = pending_activation_path()
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(unprotect(path.read_bytes()).decode("utf-8"))
+        token = str(payload.get("activation_token") or "")
+        if len(token) < 32:
+            return None
+        expires_at = payload.get("expires_at")
+        if expires_at:
+            expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            if expiry <= datetime.now(timezone.utc):
+                clear_pending_activation()
+                return None
+        return token
+    except Exception:
+        return None
+
+
+def clear_pending_activation() -> None:
+    pending_activation_path().unlink(missing_ok=True)
 
 
 def load_config() -> dict:
     path = config_path()
     if not path.exists():
         raise RuntimeError("No existe configuración. Abre el asistente del sincronizador para configurarlo.")
-    config = json.loads(unprotect(path.read_bytes()).decode("utf-8"))
-    if not config.get("activation_token"):
-        raise RuntimeError("Esta instalación no tiene una licencia en la nube. Ejecuta --setup para activarla.")
-    return config
+    return json.loads(unprotect(path.read_bytes()).decode("utf-8"))
 
 
 def sha256_file(path: Path) -> str:
@@ -135,11 +186,6 @@ def is_exclusively_available(path: Path) -> bool:
     return True
 
 
-def access_lock_present(path: Path) -> bool:
-    # Jet/ACE lock files are a second conservative signal that the app is open.
-    return path.with_suffix(".ldb").exists() or path.with_suffix(".laccdb").exists()
-
-
 def stable_closed_snapshot(path: Path) -> Path | None:
     if not path.is_file() or path.stat().st_size < 1024 or path.stat().st_size > MAX_BYTES:
         return None
@@ -152,39 +198,36 @@ def stable_closed_snapshot(path: Path) -> Path | None:
     second = path.stat()
     if (first.st_size, first.st_mtime_ns) != (second.st_size, second.st_mtime_ns):
         return None
-    if legacy_process_running() or new_writer_active():
-        return None
     if access_lock_present(path) or not is_exclusively_available(path):
         return None
     snapshot = path.with_name(path.name + ".sync-snapshot")
     # Copy only after exclusive availability and a stable metadata interval.
     import shutil
-    shutil.copy2(path, snapshot)
-    if snapshot.stat().st_size != second.st_size:
+    try:
+        shutil.copy2(path, snapshot)
+        if snapshot.stat().st_size != second.st_size:
+            snapshot.unlink(missing_ok=True)
+            return None
+        if sha256_file(path) != sha256_file(snapshot):
+            snapshot.unlink(missing_ok=True)
+            return None
+        return snapshot
+    except Exception:
         snapshot.unlink(missing_ok=True)
-        return None
-    if sha256_file(path) != sha256_file(snapshot):
-        snapshot.unlink(missing_ok=True)
-        return None
-    return snapshot
+        raise
 
 
-def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> dict:
-    if not str(activation_token or "").strip():
-        raise RuntimeError("Falta el token de activación. Ejecuta de nuevo la configuración --setup.")
-    if not str(token or "").strip():
-        raise RuntimeError("Falta el token de sincronización del establecimiento del negocio.")
-    expected_sha256 = sha256_file(snapshot)
-    expected_size = snapshot.stat().st_size
+def upload(endpoint: str, token: str, snapshot: Path, activation_token: str) -> dict:
     with snapshot.open("rb") as stream:
         response = requests.post(
             endpoint,
             data=stream,
             headers={
                 "Authorization": "Bearer " + token,
-                "X-CS240-Install-Activation": activation_token,
+                "apikey": SUPABASE_PUBLISHABLE_KEY,
                 "Content-Type": "application/octet-stream",
-                "X-Content-SHA256": expected_sha256,
+                "X-Content-SHA256": sha256_file(snapshot),
+                "X-CS240-Install-Activation": activation_token,
             },
             timeout=(20, 900),
         )
@@ -196,96 +239,34 @@ def upload(endpoint: str, token: str, activation_token: str, snapshot: Path) -> 
         raise RuntimeError("El servidor no devolvió una confirmación JSON válida.") from exc
     if not result.get("success"):
         raise RuntimeError("El servidor no confirmó el registro de la versión.")
-    if result.get("sha256") != expected_sha256:
-        raise RuntimeError("El servidor confirmó un SHA-256 distinto al archivo enviado; se reintentará.")
-    if result.get("size_bytes") != expected_size:
-        raise RuntimeError("El servidor confirmó un tamaño distinto al archivo enviado; se reintentará.")
     return result
 
 
-def activate_license(license_value: str, endpoint: str = DEFAULT_LICENSE_ENDPOINT) -> str:
-    response = requests.post(
-        endpoint,
-        json={"license": license_value},
-        headers={"Content-Type": "application/json"},
-        timeout=(10, 30),
-    )
-    if not response.ok:
-        if response.status_code == 429:
-            raise RuntimeError("Demasiados intentos de activación. Espera 15 minutos y vuelve a intentarlo.")
-        raise RuntimeError("La licencia no pudo verificarse en la nube.")
-    try:
-        result = response.json()
-    except ValueError as exc:
-        raise RuntimeError("El servicio de licencias no devolvió una respuesta válida.") from exc
-    activation_token = str(result.get("activation_token") or "").strip()
-    if not result.get("success") or len(activation_token) < 32:
-        raise RuntimeError("La nube no autorizó esta instalación.")
-    return activation_token
-
-
-def setup(args) -> None:
-    # The wizard asks only for the general cloud license, then guides chain
-    # selection/creation and business creation. Sync credentials are provisioned
-    # by the server and never copied or typed by the installer user.
-    try:
-        from .setup_wizard import run_setup_wizard
-    except ImportError:
-        from setup_wizard import run_setup_wizard
-    license_endpoint = getattr(args, "license_endpoint", None) or DEFAULT_LICENSE_ENDPOINT
-    config = run_setup_wizard(license_endpoint, activate_license)
-    if args.endpoint:
-        config["endpoint"] = args.endpoint
-    cab = Path(config["cab"]).expanduser().resolve()
-    if not cab.is_file():
-        raise RuntimeError(f"No se encontró el archivo: {cab}")
-    save_config(config)
-    if sys.stdout is not None:
-        print("Alta de negocio y establecimiento completada. Token de sincronización guardado cifrado con DPAPI.")
-        print(f"Base vigilada: {cab}")
-        print("La primera sincronización comenzará automáticamente al iniciar el agente.")
-        print("OptimaVentas conserva el control de escritura de data.CAB.")
-
-
-def change_cab(args) -> None:
-    """Change only the local source path; never create another cloud business."""
-    config = load_config()
-    import tkinter as tk
-    from tkinter import filedialog, messagebox
-    root = tk.Tk()
-    root.withdraw()
-    try:
-        selected = filedialog.askopenfilename(
-            parent=root,
-            title="Selecciona el data.CAB del establecimiento del negocio ya vinculado",
-            filetypes=[("Base Access", "*.CAB *.mdb"), ("Todos los archivos", "*.*")]
-        )
-        if not selected:
-            return
-        path = Path(selected).expanduser().resolve()
-        if not path.is_file():
-            raise RuntimeError("No se encontró el archivo seleccionado.")
-        config["cab"] = str(path)
-        config["last_sha256"] = ""
-        save_config(config)
-        messagebox.showinfo("240 Control System", "Archivo local actualizado. El establecimiento del negocio y su token permanecen iguales; la sincronización automática detectará la base y la enviará.")
-    finally:
-        root.destroy()
+def next_retry_delay(current_delay: int, base_delay: int, max_delay: int = 900) -> int:
+    """Exponential retry delay, bounded between the poll interval and 15 minutes."""
+    base = max(10, min(max_delay, int(base_delay)))
+    return min(max_delay, max(base, int(current_delay) * 2))
 
 
 def run(args) -> None:
     config = load_config()
     cab = Path(config["cab"])
     endpoint = config["endpoint"]
+    activation_token = str(config.get("activation_token") or "")
+    if len(activation_token) < 32:
+        raise RuntimeError("Falta el comprobante de activación. Reconfigura este equipo.")
     if not cab.is_file():
         raise RuntimeError(f"No se encontró el archivo vigilado: {cab}")
+    base_interval = max(10, min(900, int(args.interval)))
+    retry_delay = base_interval
     logging.info("Vigilando %s", cab)
     last_update_check = None
     while True:
-        if last_update_check is None or time.monotonic() - last_update_check >= UPDATE_CHECK_SECONDS:
+        if not args.once and (last_update_check is None or time.monotonic() - last_update_check >= UPDATE_CHECK_SECONDS):
             last_update_check = time.monotonic()
             maybe_launch_updater()
         snapshot = None
+        failed = False
         try:
             snapshot = stable_closed_snapshot(cab)
             if snapshot is None:
@@ -295,7 +276,7 @@ def run(args) -> None:
                 if digest == config.get("last_sha256"):
                     logging.info("Sin cambios en data.CAB.")
                 else:
-                    result = upload(endpoint, config["token"], config["activation_token"], snapshot)
+                    result = upload(endpoint, config["token"], snapshot, activation_token)
                     config["last_sha256"] = digest
                     save_config(config)
                     logging.info(
@@ -303,39 +284,34 @@ def run(args) -> None:
                         result.get("sync_version", "?"), digest
                     )
         except Exception:
+            failed = True
             logging.exception("Falló la sincronización; se reintentará sin borrar datos.")
         finally:
             if snapshot is not None:
                 snapshot.unlink(missing_ok=True)
         if args.once:
+            if failed:
+                raise RuntimeError("La primera sincronización no se confirmó; el residente reintentará.")
+            if snapshot is None:
+                raise RuntimeError("data.CAB abierto o cambiando; el residente reintentará.")
             return
-        time.sleep(max(10, args.interval))
+        retry_delay = next_retry_delay(retry_delay, base_interval) if failed else base_interval
+        time.sleep(retry_delay)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincronizador seguro de data.CAB para Windows")
-    parser.add_argument("--setup", action="store_true", help="Abrir asistente de licencia, negocio y establecimiento")
-    parser.add_argument("--change-cab", action="store_true", help="Cambiar el archivo local del establecimiento del negocio ya vinculado")
     parser.add_argument("--version", action="store_true", help="Mostrar versión instalada")
-    parser.add_argument("--cab", default="C:\\OptimaVentas\\data.CAB", help="Ruta del data.CAB local")
-    parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Endpoint HTTPS de sincronización")
-    parser.add_argument("--license-endpoint", default=DEFAULT_LICENSE_ENDPOINT, help="Endpoint HTTPS de activación de licencia")
     parser.add_argument("--once", action="store_true", help="Ejecutar una comprobación y salir")
     parser.add_argument("--interval", type=int, default=POLL_SECONDS, help="Intervalo entre comprobaciones")
     args = parser.parse_args()
     if args.version:
-        if sys.stdout is not None:
-            print(app_version())
+        print(app_version())
         return 0
     log_path = config_path().parent / "sync.log"
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.FileHandler(log_path, encoding="utf-8")])
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[logging.StreamHandler(), logging.FileHandler(log_path, encoding="utf-8")])
     try:
-        if args.setup:
-            setup(args)
-        elif args.change_cab:
-            change_cab(args)
-        else:
-            run(args)
+        run(args)
         return 0
     except KeyboardInterrupt:
         return 130
