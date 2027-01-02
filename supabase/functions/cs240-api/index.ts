@@ -183,6 +183,42 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Continuidad por token (0.3.9): pegar el token del establecimiento ya
+  // creado en otra computadora, sin crear negocio/establecimiento nuevos.
+  if (cleanPath === "/api/desktop/adopt-token" && method === "POST") {
+    const activation = req.headers.get("X-CS240-Install-Activation") ?? "";
+    if (activation.length < 32) return json({ detail: "Falta la activación de la licencia general." }, 401);
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (!serviceRoleKey || !supabaseUrl) return json({ detail: "El servicio no está configurado." }, 503);
+    let payload: Record<string, unknown>;
+    try { payload = await req.json(); }
+    catch { return json({ detail: "Solicitud no válida." }, 400); }
+    try {
+      const rpc = await fetch(supabaseUrl + "/rest/v1/rpc/cs240_desktop_adopt_token", {
+        method: "POST",
+        headers: { "apikey": serviceRoleKey, "Authorization": "Bearer " + serviceRoleKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_activation_token: activation, p_sync_token: String(payload?.sync_token ?? "").trim() }),
+      });
+      if (!rpc.ok) return json({ detail: "No se pudo verificar el token en el servidor." }, 502);
+      const result = await rpc.json();
+      if (result?.error) {
+        const errors: Record<string, [string, number]> = {
+          desktop_sync_token_invalid: ["Ese token no es válido o fue revocado. Cópialo completo desde el administrador de escritorio (debajo de la dirección) o genera uno en el panel de control.", 403],
+          desktop_install_license_invalid: ["Licencia o activación no válida. Vuelve a la pantalla 1 y verifica la licencia general.", 403],
+          desktop_install_license_wrong_business: ["Esta activación ya quedó vinculada a otro establecimiento. Verifica la licencia otra vez en la pantalla 1.", 409],
+          business_inactive: ["Ese establecimiento está desactivado en el panel de control.", 409],
+          chain_inactive: ["Ese negocio está desactivado en el panel de control.", 409],
+        };
+        const [detail, status] = errors[String(result.error)] ?? ["No se pudo continuar con ese token.", 400];
+        return json({ detail, error: String(result.error) }, status);
+      }
+      return json(result, 200);
+    } catch {
+      return json({ detail: "No se pudo conectar con el servicio." }, 502);
+    }
+  }
+
   const hfToken = Deno.env.get("HF_SPACE_TOKEN");
   if (!hfToken) return json({ detail: "Falta configurar el secreto HF_SPACE_TOKEN en Supabase." }, 503);
 

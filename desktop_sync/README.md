@@ -63,4 +63,4 @@ Antes de crear una copia, el agente comprueba que OptimaVentas/Sistema de Ventas
 
 Publicación oficial del instalador x64 del sincronizador y del portable x64, con `SHA256SUMS.txt`.
 
-Version 0.3.8: candado, contrasena local por negocio cambiable desde panel, persistencia y autoactualizacion.
+Version 0.3.9: candado, contrasena local por negocio cambiable desde panel, persistencia y autoactualizacion.

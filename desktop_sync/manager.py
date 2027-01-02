@@ -87,7 +87,12 @@ class DesktopManager:
         self.endpoint = tk.StringVar(value=sync_client.DEFAULT_ENDPOINT)
         self._field(box, "Archivo data.CAB", self.cab, 0, browse=True)
         self._field(box, "Endpoint HTTPS", self.endpoint, 1)
-        ttk.Label(box, text="Las credenciales de sincronización permanecen cifradas y no se muestran. Para cambiarlas, utiliza el proceso de re-vinculación del servidor.", foreground="#526579", wraplength=690).grid(row=2, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        self.sync_token = tk.StringVar(value=str(self.old_config.get("token") or ""))
+        ttk.Label(box, text="Token de sincronización").grid(row=2, column=0, sticky="w", pady=5)
+        token_entry = ttk.Entry(box, textvariable=self.sync_token, state="readonly")
+        token_entry.grid(row=2, column=1, sticky="ew", padx=8, pady=5)
+        ttk.Button(box, text="Copiar token", command=self.copy_token).grid(row=2, column=2, pady=5)
+        ttk.Label(box, text="Este token da continuidad a este establecimiento en otra computadora: en el instalador escoge «Continuar con un establecimiento ya creado» y pégalo. Guárdalo como una contraseña; para cambiarlo o revocarlo usa el panel de control.", foreground="#526579", wraplength=690).grid(row=3, column=0, columnspan=3, sticky="w", pady=(8, 2))
 
         actions = ttk.LabelFrame(outer, text="Operaciones", padding=12)
         actions.pack(fill="x", pady=10)
@@ -116,6 +121,16 @@ class DesktopManager:
         self.endpoint.set(self.old_config.get("endpoint", sync_client.DEFAULT_ENDPOINT))
         configured = bool(self.old_config.get("token") and self.old_config.get("activation_token"))
         self.status.set("Equipo vinculado y configuración cifrada." if configured else "Este equipo no tiene una vinculación válida.")
+
+    def copy_token(self):
+        token = self.sync_token.get().strip()
+        if not token:
+            messagebox.showerror("240 Control System", "Este equipo no tiene token de sincronización.")
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(token)
+        self.root.update()
+        self.status.set("Token copiado. Guárdalo como una contraseña.")
 
     def browse_cab(self):
         path = filedialog.askopenfilename(title="Seleccionar data.CAB", filetypes=[("Base de datos Access", "*.CAB *.mdb"), ("Todos los archivos", "*.*")])

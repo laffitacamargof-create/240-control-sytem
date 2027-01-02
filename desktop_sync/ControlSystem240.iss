@@ -79,4 +79,4 @@ end;
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
 
-; 0.3.8 persistencia: la configuracion/token NO se borra al actualizar.
+; 0.3.9 persistencia: la configuracion/token NO se borra al actualizar.

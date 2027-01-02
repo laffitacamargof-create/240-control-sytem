@@ -219,7 +219,7 @@ def test_onboard_migration_is_idempotent():
 
 def test_038_persistence_and_silent_autoupdate():
     installer = _source("installer.c")
-    assert 'CS240_VERSION L"0.3.8"' in installer
+    assert 'CS240_VERSION L"0.3.9"' in installer
     # Instalacion silenciosa (autoactualizacion) tambien registra tareas
     # y rearranca el residente, sin repetir el alta.
     assert "-SkipUpdateCheckStart" in installer
@@ -280,3 +280,13 @@ def test_local_password_roundtrip_and_panel_refresh(monkeypatch):
     assert config["local_password_version"] == 2
     assert sync_client.verify_local_password("nueva-clave", config)
     assert not sync_client.verify_local_password("vieja-clave", config)
+
+
+def test_token_visible_y_continuidad_039():
+    manager = (ROOT / "manager.py").read_text(encoding="utf-8")
+    onboarding = (ROOT / "onboarding.py").read_text(encoding="utf-8")
+    assert "Token de sincronización" in manager
+    assert "Copiar token" in manager
+    assert "no se muestran" not in manager
+    assert "Continuar con un establecimiento ya creado" in onboarding
+    assert "/api/desktop/adopt-token" in onboarding
