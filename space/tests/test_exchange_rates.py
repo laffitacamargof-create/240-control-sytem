@@ -151,10 +151,13 @@ def test_daily_due_con_corte_viejo_reintenta(monkeypatch):
     monkeypatch.setitem(exchange_rates._state, "source",
                         "https://www.puente90.com/tasa-de-cambio/")
     monkeypatch.setitem(exchange_rates._state, "source_cut", "2026-12-28")
-    # Consultado hoy 16:00 Cuba (21:00 UTC): corte viejo, no fresco.
-    monkeypatch.setitem(exchange_rates._state, "checked_at",
-                        "2026-12-31T21:00:00+00:00")
+    # Consultado hoy 16:00 Cuba: corte viejo, no fresco. La hora UTC se
+    # deriva de la zona para no depender del tzdata del runner.
     cuba = ZoneInfo("America/Havana")
+    from datetime import timezone as _tz
+    monkeypatch.setitem(
+        exchange_rates._state, "checked_at",
+        datetime(2026, 12, 31, 16, 0, tzinfo=cuba).astimezone(_tz.utc).isoformat())
     assert daily_due(datetime(2026, 12, 31, 16, 30, tzinfo=cuba)) is False
     assert daily_due(datetime(2026, 12, 31, 17, 5, tzinfo=cuba)) is True
     monkeypatch.setitem(exchange_rates._state, "source_cut", "2026-12-31")
