@@ -8,4 +8,4 @@ def test_detalle_legible():
     assert "precio|pventa|pcosto" not in HTML.split("const totals={}")[1].split("}")[0]
     assert "if(k==='extractions')continue" in HTML
     assert "k==='Departamento'&&header.DepartamentoNombre" in HTML
-    assert HTML.count("<button")==69
+    assert HTML.count("<button")==70

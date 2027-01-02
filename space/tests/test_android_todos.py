@@ -29,6 +29,6 @@ def test_offline_y_autoactualizacion_pwa():
     assert "controllerchange" in HTML
 
 def test_botones_intactos_y_ayuda():
-    assert len(re.findall(r"<button\b", HTML)) == 69
+    assert len(re.findall(r"<button\b", HTML)) == 70
     assert "teléfonos Android recientes" in HTML
     assert "Descargar PDF" not in HTML

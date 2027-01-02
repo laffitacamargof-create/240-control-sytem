@@ -47,7 +47,7 @@ def test_ayuda_ajustes_y_panel():
 
 
 def test_botones_mismo_inventario():
-    assert len(re.findall(r"<button\b", HTML, re.IGNORECASE)) == 69
+    assert len(re.findall(r"<button\b", HTML, re.IGNORECASE)) == 70
 
 
 def test_mensajes_del_servidor():

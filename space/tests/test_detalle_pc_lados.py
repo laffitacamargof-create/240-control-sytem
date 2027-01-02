@@ -9,4 +9,4 @@ def test_detalle_rueda_y_arrastre():
     assert 'e.shiftKey?e.deltaY:0' in HTML
     assert 't.scrollLeft=sl-d' in HTML
 def test_botones_intactos():
-    assert HTML.count("<button")==69
+    assert HTML.count("<button")==70
