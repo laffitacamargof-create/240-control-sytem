@@ -15,7 +15,6 @@ from .module_catalog import get_modules, get_module
 from .original_logic import calculate_stock, glob_contains_pattern, list_original_products, sql_search_text_expr
 from .original_reports import sales_period, purchases_period, outputs_period, top_sales, sales_detail, sales_quantity_timeseries, inventory_value, inventory_ledger, general_report
 from .original_operations import create_product as create_original_product, update_product as update_original_product, delete_product as delete_original_product, create_receipt, post_receipt, create_sale, post_sale, list_recipes, create_stock_doc, post_stock_doc, create_recipe_consumption_doc, post_recipe_consumption_doc, create_elaboration, post_elaboration, create_expense, create_expense_reason, create_pos_sale, return_pos_sale, list_pos_sales, pos_sale_detail, create_recipe, update_recipe, delete_recipe, as_true
-from .platform_audit import write_platform_audit, list_platform_audit
 from .enterprise_extensions import UIConfig
 from .exchange_rates import get_rates as get_exchange_rates, load_cache as load_exchange_rate_cache, refresh_once as refresh_exchange_rates, start_daily_scheduler as start_exchange_rate_scheduler
 
@@ -1094,8 +1093,9 @@ def platform_login(credentials: LoginIn):
     if result.get("error") or not result.get("access_token"):
         raise HTTPException(401, "Credenciales administrativas incorrectas.")
     try:
-        write_platform_audit(str(result.get("admin_id", "")), str(result.get("username", "")),
-                             "platform.login", {})
+        supabase_rpc("cs240_record_platform_audit", {
+            "p_token": result.get("access_token"), "p_action": "platform.login",
+            "p_details": {}})
     except Exception as audit_error:
         print("Platform audit persistence failed:", str(audit_error)[:240])
     return result
@@ -1117,49 +1117,27 @@ def _platform_call(request: Request, function_name: str, params: dict | None = N
         }
         status, detail = known.get(str(result.get("error")), (403, "Operación administrativa no autorizada."))
         raise HTTPException(status, detail)
-    admin = getattr(request.state, "platform_admin", {}) or {}
-    action_map = {
-        "cs240_platform_create_chain": "chain.create",
-        "cs240_platform_create_business": "business.create",
-        "cs240_platform_rename_chain": "chain.rename",
-        "cs240_platform_rename_business": "business.rename",
-        "cs240_platform_delete_chain": "chain.delete",
-        "cs240_platform_delete_business": "business.delete",
-        "cs240_platform_reset_chain_password": "chain.password_reset",
-        "cs240_platform_set_local_password": "chain.local_password_reset",
-        "cs240_platform_change_password": "platform.password_change",
-        "cs240_platform_logout": "platform.logout",
-        "cs240_platform_issue_desktop_sync_token": "desktop_sync.token_issue",
-        "cs240_platform_desktop_onboard": "desktop_sync.onboard",
-        "cs240_platform_issue_ai_token": "ai_token.issue",
-        "cs240_platform_revoke_ai_token": "ai_token.revoke",
-        "cs240_platform_issue_desktop_token": "desktop_sync.token_issue",
-        "cs240_platform_revoke_desktop_token": "desktop_sync.token_revoke",
-    }
-    action = action_map.get(function_name)
-    audit_result = {"persisted": False}
-    if action:
-        try:
-            audit_params = {
-                key: ("[redacted]" if "token" in key.lower() or "password" in key.lower() else value)
-                for key, value in (params or {}).items()
-            }
-            audit_result = write_platform_audit(
-                str(admin.get("admin_id", "")), str(admin.get("username", "")),
-                action, audit_params
-            )
-        except Exception as audit_error:
-            print("Platform audit persistence failed:", str(audit_error)[:240])
+    # Historial global: los triggers de Supabase registran cada cambio
+    # (negocio, establecimiento, contrasenas, tokens, ajustes) y las
+    # subidas de base de datos salen de business_sync_events.
     if isinstance(result, dict):
-        result = {**result, "audit_persisted": bool(audit_result.get("persisted"))}
+        result = {**result, "audit_persisted": True}
     return result
 
 @app.get("/api/platform/audit")
-def platform_audit_history(request: Request, limit: int = 100, offset: int = 0):
+def platform_audit_history(request: Request, limit: int = 200, offset: int = 0):
+    """Historial global: actualizaciones de bases de datos de cada negocio
+    y todos los cambios (contrasenas local/de negocio/de establecimiento,
+    altas, bajas, renombres, tokens, ajustes)."""
+    token = getattr(request.state, "platform_token", "")
     try:
-        return list_platform_audit(limit=limit, offset=offset)
+        result = supabase_rpc("cs240_platform_audit_history", {
+            "p_token": token, "p_limit": limit, "p_offset": offset})
     except Exception as exc:
-        raise HTTPException(503, "No se pudo consultar el historial global de auditoría.") from exc
+        raise HTTPException(503, "No se pudo consultar el historial global.") from exc
+    if result.get("error"):
+        raise HTTPException(401, "Sesión administrativa caducada: vuelve a entrar en el panel de control.")
+    return result
 
 
 def _dir_size(path: Path) -> int:
@@ -1219,12 +1197,12 @@ def _huggingface_storage(business_ids):
         "dataset_bytes": dataset_bytes,
         "private_storage_limit_bytes": quota,
         "private_storage_available_bytes": max(quota - dataset_bytes, 0),
-        "limit_basis": "Cuota configurada del almacenamiento privado; 100 GB por defecto",
+        "limit_basis": "Cuota privada de la cuenta Hugging Face gratuita: 100 GB para todos los repositorios privados juntos",
         "space_data_bytes": _dir_size(DATA_DIR),
         "space_disk_total_bytes": disk_total,
         "space_disk_free_bytes": disk_free,
         "space_disk_allocated_bytes": int(allocated_gb * 1000000000),
-        "space_disk_note": "Disco del Space no persistente; los datos duraderos están en el dataset privado",
+        "space_disk_note": "Ese total es el disco del servidor compartido de Hugging Face, no tu cuota; el disco del Space es temporal (unos 50 GB) y se borra al reiniciar. Los datos duraderos están en el dataset privado de 100 GB",
         "error": dataset_error,
     }
 

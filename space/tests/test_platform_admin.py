@@ -90,6 +90,15 @@ def test_panel_control_login_overview_storage_and_hard_delete(monkeypatch, tmp_p
                                 "supabase_bytes": 1859584}],
                     "businesses": [{"id": business_id, "chain_id": chain_id,
                                     "name": "Negocio", "supabase_bytes": 1859584}]}
+        if name == "cs240_record_platform_audit":
+            return {"success": True, "persisted": True}
+        if name == "cs240_platform_audit_history":
+            assert payload["p_token"] == "panel-token"
+            return {"items": [{"created_at": "2027-01-02T10:04:42+00:00",
+                               "action": "database.sync", "chain_name": "osniel2",
+                               "business_name": "osniel 3",
+                               "details": {"sync_version": 1, "size_bytes": 1859584}}],
+                    "total": 1, "limit": 200, "offset": 0}
         if name == "cs240_platform_delete_chain":
             return {"success": True, "deleted": True, "businesses_deleted": 1}
         if name == "cs240_platform_reset_chain_password":
@@ -97,7 +106,6 @@ def test_panel_control_login_overview_storage_and_hard_delete(monkeypatch, tmp_p
             return {"success": True, "updated_credentials": 4}
         raise AssertionError(name)
     monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
-    monkeypatch.setattr(main, "write_platform_audit", lambda *a, **k: {"persisted": True})
     with TestClient(main.app) as client:
         login = client.post("/api/auth/login", json={"username": "panel de control", "password": "franci1027"})
         assert login.status_code == 200, login.text
@@ -110,6 +118,10 @@ def test_panel_control_login_overview_storage_and_hard_delete(monkeypatch, tmp_p
         assert data["storage"]["huggingface"]["private_storage_available_bytes"] >= 0
         assert data["chains"][0]["supabase_bytes"] == 1859584
         assert "huggingface_bytes" in data["chains"][0]
+        history = client.get("/api/platform/audit?limit=200", headers=headers)
+        assert history.status_code == 200, history.text
+        assert history.json()["items"][0]["action"] == "database.sync"
+        assert history.json()["items"][0]["chain_name"] == "osniel2"
         reset = client.post(f"/api/platform/chains/{chain_id}/password",
                             headers=headers, json={"new_password": "123"})
         assert reset.status_code == 200, reset.text
@@ -120,6 +132,8 @@ def test_panel_control_login_overview_storage_and_hard_delete(monkeypatch, tmp_p
     assert "Panel de control" in html
     assert "Espacio Supabase" in html and "Espacio Hugging Face" in html
     assert "data-pc-action=\"delete\"" in html
+    assert "Historial global" in html and "Base de datos actualizada" in html
+    assert "Contraseña local cambiada" in html and "loadAudit();" in html
 
 
 def test_panel_control_login_accepts_mobile_typing_variants(monkeypatch):
@@ -128,6 +142,8 @@ def test_panel_control_login_accepts_mobile_typing_variants(monkeypatch):
     attempts = []
 
     def fake_rpc(name, payload, session_token=None):
+        if name == "cs240_record_platform_audit":
+            return {"success": True, "persisted": True}
         assert name == "cs240_platform_admin_login"
         attempts.append((payload["p_username"], payload["p_password"]))
         if payload["p_password"] == "clave-exacta":
@@ -136,7 +152,6 @@ def test_panel_control_login_accepts_mobile_typing_variants(monkeypatch):
         return {"error": "invalid"}
 
     monkeypatch.setattr(main, "supabase_rpc", fake_rpc)
-    monkeypatch.setattr(main, "write_platform_audit", lambda *a, **k: {"persisted": True})
     with TestClient(main.app) as client:
         response = client.post("/api/auth/login", json={
             "username": "  Panel   de   Control ",
