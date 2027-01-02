@@ -959,7 +959,7 @@ def inventory_ledger(c, code: int, department_id: int, date_from=None, date_to=N
     try:
         row = c.execute(
             "SELECT p.Nombre, f.Familia FROM legacy__Productos p "
-            "LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.IdFamilia AS TEXT) "
+            f"LEFT JOIN legacy__Familias f ON CAST(f.IdFamilia AS TEXT)=CAST(p.{'IdFamilia' if 'IdFamilia' in _cols(c,'Productos') else 'Familia'} AS TEXT) "
             f"WHERE CAST(p.Codigo AS INTEGER)=?{' OR CAST(p.IdProducto AS INTEGER)=?' if 'IdProducto' in _cols(c,'Productos') else '' }", (code,code) if "IdProducto" in _cols(c,"Productos") else (code,)).fetchone()
         if row:
             product_name, family_name = row[0] or "", row[1] or ""
