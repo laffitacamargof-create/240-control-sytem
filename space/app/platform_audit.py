@@ -1,4 +1,7 @@
-"""Immutable global platform-administrator audit records in the private HF dataset.
+"""LEGACY: el historial global vive en Supabase (triggers + sync events,
+20270102130000). Este modulo HF ya no se usa en el panel.
+
+Immutable global platform-administrator audit records in the private HF dataset.
 
 Only non-secret metadata is accepted. Each event is a separate immutable JSON
 object so concurrent administrators do not overwrite a shared append-only file.
