@@ -1,14 +1,14 @@
 """Alta del sincronizador por pantallas separadas.
 
 1. SOLO licencia general (sin usuario ni contrasena de plataforma).
-2. Crear establecimiento del negocio: nombre, cuenta local, contrasena local + confirmar y
-   seleccion de data.CAB. La cuenta local se queda en este equipo.
+2. Crear establecimiento del negocio: nombre y seleccion de data.CAB.
+   Sin cuenta ni contrasena local (0.3.8): la unica contrasena es la del negocio.
 3. Negocio: escoger uno existente o crearlo. El servidor crea el establecimiento del negocio
    dentro de ese negocio y emite su token automaticamente.
 La sincronizacion posterior es automatica (tarea programada), no manual.
 """
 from __future__ import annotations
-import hashlib, os, secrets, threading, uuid, sys
+import hashlib, os, threading, uuid, sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -20,12 +20,6 @@ API_BASE = "https://mpejkdzuofwsbdjitonr.supabase.co/functions/v1/cs240-api?path
 SUPABASE_URL = "https://mpejkdzuofwsbdjitonr.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aDCI79qJNnOcMXd9fSXBbg_rYAKYV9d"
 EDGE_ACTIVATE = SUPABASE_URL + "/functions/v1/cs240-desktop-activate"
-
-
-def password_hash(value: str, salt: bytes | None = None):
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), salt, 310000)
-    return salt.hex(), digest.hex()
 
 
 def api(path, method="GET", activation_token=None, payload=None):
@@ -75,9 +69,6 @@ class Onboarding:
         self.chain_options = {}
         self.license = tk.StringVar()
         self.business_name = tk.StringVar()
-        self.local_account = tk.StringVar()
-        self.local_password = tk.StringVar()
-        self.local_confirm = tk.StringVar()
         self.cab = tk.StringVar()
         self.mode = tk.StringVar(value="existing")
         self.chain_search = tk.StringVar()
@@ -152,18 +143,15 @@ class Onboarding:
         ttk.Label(frame, text="Crear establecimiento del negocio",
                   font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 8))
         ttk.Label(frame, wraplength=680, text=(
-            "La cuenta local solo sirve para abrir el sincronizador en este "
-            "Windows si hay que cambiar algo. Se queda en este equipo: no se "
-            "envía ni se valida en el servidor.")
+            "Solo el nombre del establecimiento y su base data.CAB. "
+            "No hay cuenta ni contraseña local: la única contraseña es "
+            "la del negocio, en la pantalla siguiente.")
         ).pack(anchor="w", pady=(0, 14))
         box = ttk.Frame(frame)
         box.pack(fill="x")
         self._entry(box, "Nombre del establecimiento del negocio", self.business_name, 0)
-        self._entry(box, "Nombre de la cuenta local", self.local_account, 1)
-        self._entry(box, "Contraseña local", self.local_password, 2, secret=True)
-        self._entry(box, "Confirmar contraseña local", self.local_confirm, 3, secret=True)
-        self._entry(box, "Archivo data.CAB", self.cab, 4)
-        ttk.Button(box, text="Examinar…", command=self.browse).grid(row=4, column=2, padx=5)
+        self._entry(box, "Archivo data.CAB", self.cab, 1)
+        ttk.Button(box, text="Examinar…", command=self.browse).grid(row=1, column=2, padx=5)
         ttk.Label(frame, wraplength=680, foreground="#17466f", text=(
             "Al terminar el alta, la sincronización de esta base será "
             "automática: no hay que pulsar ningún botón para sincronizar.")
@@ -306,13 +294,6 @@ class Onboarding:
         try:
             if len(self.business_name.get().strip()) < 2:
                 raise RuntimeError("Escribe el nombre del establecimiento del negocio.")
-            if len(self.local_account.get().strip()) < 2:
-                raise RuntimeError("Escribe el nombre de la cuenta local.")
-            local_password = self.local_password.get()
-            if len(local_password) < 10 or local_password != self.local_confirm.get():
-                raise RuntimeError(
-                    "La contraseña local debe tener al menos 10 caracteres "
-                    "y ambas entradas deben coincidir.")
             cab = Path(self.cab.get().strip()).expanduser()
             if not cab.is_file() or cab.suffix.lower() not in {".cab", ".mdb"}:
                 raise RuntimeError("Selecciona un archivo data.CAB válido.")
@@ -323,8 +304,6 @@ class Onboarding:
 
     def complete(self):
         business_name = self.business_name.get().strip()
-        local_account = self.local_account.get().strip()
-        local_password = self.local_password.get()
         cab = Path(self.cab.get().strip()).expanduser().resolve()
         mode = self.mode.get()
         chain_id = self.chain_id.get().strip()
@@ -350,7 +329,6 @@ class Onboarding:
         summary = (
             "Revisa los datos antes de crear el establecimiento del negocio.\n\n"
             f"Establecimiento del negocio: {business_name}\n"
-            f"Cuenta local: {local_account} (solo en este equipo)\n"
             f"Archivo data.CAB: {cab}\n"
             f"Negocio: {chain_summary if mode == 'existing' else chain_name + ' (nuevo)'}\n\n"
             "Al continuar, el servidor creará el establecimiento dentro de ese negocio, "
@@ -374,16 +352,12 @@ class Onboarding:
                 })
                 if result.get("error") or not result.get("business_id") or not result.get("sync_token"):
                     raise RuntimeError("El servidor no confirmó el alta completa.")
-                salt, digest = password_hash(local_password)
                 sync_client.save_config({
                     "cab": str(cab),
                     "endpoint": sync_client.DEFAULT_ENDPOINT,
                     "token": result["sync_token"],
                     "activation_token": activation,
                     "last_sha256": "",
-                    "manager_account_name": local_account,
-                    "manager_password_salt": salt,
-                    "manager_password_hash": digest,
                     "business_id": str(result["business_id"]),
                     "business_name": str(result.get("business_name") or business_name),
                     "chain_id": str(result["chain_id"]),
@@ -394,14 +368,12 @@ class Onboarding:
                 def done():
                     self.license.set("")
                     self.chain_password.set("")
-                    self.local_password.set("")
-                    self.local_confirm.set("")
                     self.completed = True
                     messagebox.showinfo(
                         "240 Control System",
                         "Establecimiento creado en su negocio y token emitido automáticamente.\n\n"
-                        "La cuenta local quedó solo en este equipo. Al terminar la "
-                        "instalación, la sincronización de tu data.CAB empezará sola.")
+                        "Al terminar la instalación, la sincronización de tu "
+                        "data.CAB empezará sola.")
                     self.root.destroy()
 
                 self.root.after(0, done)
@@ -425,8 +397,7 @@ def validate_existing_configuration():
         raise RuntimeError("La configuración no apunta a un archivo data.CAB válido.")
     if len(str(config.get("token") or "")) < 32 or len(str(config.get("activation_token") or "")) < 32:
         raise RuntimeError("Faltan los tokens protegidos de sincronización y activación.")
-    if len(str(config.get("manager_password_salt") or "")) != 32 or len(str(config.get("manager_password_hash") or "")) != 64:
-        raise RuntimeError("Falta la contraseña local del administrador.")
+    # 0.3.8: sin contraseña local; configs antiguas con salt/hash se aceptan.
     uuid.UUID(str(config.get("business_id") or ""))
     uuid.UUID(str(config.get("chain_id") or ""))
     return True

@@ -75,7 +75,10 @@ try {
     }
 
     $Stage = "descarga"
-    $Asset = $Best.Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup.exe" } | Select-Object -First 1
+    # Instalador con panel: nombre que el bot no sobrescribe; si no esta,
+    # el oficial de la release (desde 0.3.8 es el mismo instalador nativo).
+    $Asset = $Best.Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup-panel-$Latest.exe" } | Select-Object -First 1
+    if (-not $Asset) { $Asset = $Best.Release.assets | Where-Object { $_.name -eq "ControlSystem240-Setup.exe" } | Select-Object -First 1 }
     if (-not $Asset) { throw "La version $Latest no contiene el instalador oficial." }
     $TempInstaller = Join-Path $env:TEMP "ControlSystem240-Setup-$Latest.exe"
     Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $TempInstaller -Headers $Headers -TimeoutSec 900
@@ -84,11 +87,12 @@ try {
     # Verificacion obligatoria: sin SHA-256 del servidor no se instala nada.
     $Stage = "verificacion"
     $Expected = $null
-    $ChecksumAsset = $Best.Release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+    $ChecksumAsset = $Best.Release.assets | Where-Object { $_.name -eq "SHA256SUMS-panel-$Latest.txt" } | Select-Object -First 1
+    if (-not $ChecksumAsset) { $ChecksumAsset = $Best.Release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1 }
     if ($ChecksumAsset) {
         $ChecksumFile = Join-Path $env:TEMP "ControlSystem240-SHA256SUMS.txt"
         Invoke-WebRequest -Uri $ChecksumAsset.browser_download_url -OutFile $ChecksumFile -Headers $Headers -TimeoutSec 60
-        $Line = Get-Content $ChecksumFile | Where-Object { $_ -match 'ControlSystem240-Setup\.exe\s*$' } | Select-Object -First 1
+        $Line = Get-Content $ChecksumFile | Where-Object { $_ -match [regex]::Escape($Asset.name) + '\s*$' } | Select-Object -First 1
         if ($Line) { $Expected = ($Line -split '\s+')[0].ToLowerInvariant() }
     }
     if (-not $Expected -and $Asset.digest -match '^sha256:([0-9a-fA-F]{64})$') {

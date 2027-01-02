@@ -38,7 +38,7 @@
 #include <wchar.h>
 
 #ifndef CS240_VERSION
-#define CS240_VERSION L"0.3.4"
+#define CS240_VERSION L"0.3.8"
 #endif
 
 #define RES_AGENT     101
@@ -417,7 +417,7 @@ static int do_install(void)
     if (code != 0) {
         restart_sync_tasks();
         fail_msg(g_silent
-            ? L"La instalación silenciosa requiere una configuración DPAPI válida, con tokens y contraseña local."
+            ? L"La instalación silenciosa requiere una configuración DPAPI válida, con tokens de sincronización."
             : L"No se completó la verificación del servidor. No se instalará el programa.");
         return 1;
     }
@@ -457,13 +457,19 @@ static int do_install(void)
     create_shortcuts(root);
     CoUninitialize();
 
-    /* 5. Tareas programadas (solo interactivo, como skipifsilent). */
-    if (!g_silent) {
+    /* 5. Tareas programadas siempre, tambien en autoactualizacion
+       silenciosa: registra/actualiza tareas, primera sincronizacion y
+       residente rearrancado sin repetir el alta (persistencia). En
+       silencio no se arranca el chequeo de actualizaciones (lo esta
+       haciendo el actualizador que nos lanzo). */
+    {
         status(L"Configurando sincronización segura…");
         _snwprintf(cmd, 2048,
-                   L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s\\install.ps1\"",
+                   g_silent
+                     ? L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s\\install.ps1\" -SkipUpdateCheckStart"
+                     : L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s\\install.ps1\"",
                    root);
-        code = run_wait(cmd, 0);
+        code = run_wait(cmd, g_silent);
         if (code == 2) {
             /* Instalado y residente arrancado; la primera sincronizacion
                aun no confirmo (conexion/base abierta): reintentara solo. */
@@ -571,7 +577,7 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         _snwprintf(text, 512,
             L"Instalador del sincronizador de escritorio (versión %s, 64 bits).\n\n"
             L"Al pulsar Instalar se abrirá el asistente en 3 pantallas:\n"
-            L"1) Licencia general.  2) Establecimiento del negocio, cuenta local y data.CAB.\n"
+            L"1) Licencia general.  2) Establecimiento del negocio, data.CAB (sin contraseña local).\n"
             L"3) Escoger un negocio existente o crear uno nuevo y relacionarlo.\n"
             L"Después se instalará el programa "
             L"en tu perfil de usuario, sin permisos de administrador.\n\n"

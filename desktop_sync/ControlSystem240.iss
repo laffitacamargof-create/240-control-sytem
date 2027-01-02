@@ -41,7 +41,7 @@ Name: "{userprograms}\240 Control System\Sincronizar ahora"; Filename: "{app}\{#
 Name: "{userprograms}\240 Control System\Buscar actualizaciones"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"""; Flags: postinstall waituntilterminated; Description: "Configurar data.CAB y sincronización automática"; StatusMsg: "Configurando sincronización segura..."
 
 [Code]
 function InitializeSetup(): Boolean;
@@ -60,7 +60,7 @@ begin
       Result := False;
     end;
     if not Result then
-      MsgBox('La instalación silenciosa requiere una configuración DPAPI válida, con tokens y contraseña local.', mbError, MB_OK);
+      MsgBox('La instalación silenciosa requiere una configuración DPAPI válida, con tokens de sincronización.', mbError, MB_OK);
     Exit;
   end;
   try
@@ -79,5 +79,4 @@ end;
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName '240 Control System - Desktop Sync' -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '240 Control System - Actualizaciones' -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\ControlSystem240"
+; 0.3.8 persistencia: la configuracion/token NO se borra al actualizar.

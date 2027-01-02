@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import logging
-import hashlib
-import hmac
-import os
 import subprocess
 import threading
 import webbrowser
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk, simpledialog
+from tkinter import filedialog, messagebox, ttk
 
 import sync_client
 from brand_icon import apply_brand_icon
@@ -45,33 +42,16 @@ class DesktopManager:
         )
 
     def _authorize_local_admin(self):
-        salt = str(self.old_config.get("manager_password_salt") or "")
-        expected = str(self.old_config.get("manager_password_hash") or "")
-        if not salt or not expected:
-            onboarding = Path(__file__).resolve().parent / "ControlSystem240Onboarding.exe"
-            if onboarding.is_file():
-                subprocess.Popen([str(onboarding)], cwd=str(onboarding.parent))
-            else:
-                messagebox.showerror("240 Control System", "Este equipo no está configurado. Ejecuta el instalador para completar licencia, establecimiento y negocio.")
-            return False
-        # Cuenta local creada en el alta: solo existe en este equipo y
-        # nunca se valida en el servidor. Configuraciones antiguas sin
-        # nombre de cuenta siguen entrando solo con la contraseña.
-        account = str(self.old_config.get("manager_account_name") or "").strip()
-        if account:
-            entered = simpledialog.askstring(
-                "Acceso protegido", "Nombre de la cuenta local:", parent=self.root)
-            if entered is None or entered.strip().casefold() != account.casefold():
-                messagebox.showerror("240 Control System", "Cuenta local incorrecta.")
-                return False
-        value = simpledialog.askstring("Acceso protegido", "Contraseña local:", show="*", parent=self.root)
-        if value is None:
-            return False
-        actual = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), bytes.fromhex(salt), 310000).hex()
-        if not hmac.compare_digest(actual, expected):
-            messagebox.showerror("240 Control System", "Contraseña local incorrecta.")
-            return False
-        return True
+        # 0.3.8: sin cuenta ni contraseña local. Si el equipo no esta
+        # vinculado, se abre el alta; si lo esta, el administrador abre directo.
+        if self.old_config.get("token") and self.old_config.get("activation_token"):
+            return True
+        onboarding = Path(__file__).resolve().parent / "ControlSystem240Onboarding.exe"
+        if onboarding.is_file():
+            subprocess.Popen([str(onboarding)], cwd=str(onboarding.parent))
+        else:
+            messagebox.showerror("240 Control System", "Este equipo no está configurado. Ejecuta el instalador para completar licencia, establecimiento y negocio.")
+        return False
 
     def _build(self):
         outer = ttk.Frame(self.root, padding=18)
@@ -79,7 +59,7 @@ class DesktopManager:
         header = ttk.Frame(outer)
         header.pack(fill="x", pady=(0, 12))
         ttk.Label(header, text="240 CONTROL SYSTEM", font=("Segoe UI", 17, "bold")).pack(anchor="w")
-        ttk.Label(header, text="Administrador local · sincronización segura de OptimaVentas", foreground="#526579").pack(anchor="w")
+        ttk.Label(header, text="Administrador local · sincronización segura de data.CAB", foreground="#526579").pack(anchor="w")
         self.status = tk.StringVar(value="Comprueba la configuración del equipo.")
         ttk.Label(outer, textvariable=self.status, foreground="#17466f", wraplength=700).pack(fill="x", pady=(0, 12))
 
@@ -87,11 +67,9 @@ class DesktopManager:
         box.pack(fill="x", pady=5)
         self.cab = tk.StringVar()
         self.endpoint = tk.StringVar(value=sync_client.DEFAULT_ENDPOINT)
-        self.optima = tk.StringVar()
         self._field(box, "Archivo data.CAB", self.cab, 0, browse=True)
         self._field(box, "Endpoint HTTPS", self.endpoint, 1)
-        self._field(box, "OptimaVentas.exe (opcional)", self.optima, 2, browse_exe=True)
-        ttk.Label(box, text="Las credenciales de sincronización permanecen cifradas y no se muestran. Para cambiarlas, utiliza el proceso de re-vinculación del servidor.", foreground="#526579", wraplength=690).grid(row=3, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        ttk.Label(box, text="Las credenciales de sincronización permanecen cifradas y no se muestran. Para cambiarlas, utiliza el proceso de re-vinculación del servidor.", foreground="#526579", wraplength=690).grid(row=2, column=0, columnspan=3, sticky="w", pady=(8, 2))
 
         actions = ttk.LabelFrame(outer, text="Operaciones", padding=12)
         actions.pack(fill="x", pady=10)
@@ -101,12 +79,10 @@ class DesktopManager:
         self.save_button.pack(side="left", padx=(0, 8))
         ttk.Label(row, text="La sincronización es automática.").pack(side="left", padx=8)
         ttk.Button(row, text="Abrir plataforma web", command=lambda: webbrowser.open(WEB_URL)).pack(side="left", padx=8)
-        ttk.Button(row, text="Abrir OptimaVentas", command=self.open_original).pack(side="left", padx=8)
-        ttk.Button(row, text="Ver registro", command=self.show_log).pack(side="left", padx=8)
 
         info = ttk.LabelFrame(outer, text="Protección de datos", padding=12)
         info.pack(fill="both", expand=True)
-        ttk.Label(info, text="• El sincronizador solo lee y transmite una copia estable de data.CAB.\n• No modifica, reemplaza ni elimina el archivo original.\n• Si Access mantiene el archivo abierto, la sincronización espera.\n• La aplicación OptimaVentas conserva la lógica empresarial original.\n• La web y las aplicaciones de consulta muestran los datos publicados por el servidor.", justify="left").pack(anchor="w")
+        ttk.Label(info, text="• El sincronizador solo lee y transmite una copia estable de data.CAB.\n• No modifica, reemplaza ni elimina el archivo original.\n• Si Access mantiene el archivo abierto, la sincronización espera.\n• La web y las aplicaciones de consulta muestran los datos publicados por el servidor.", justify="left").pack(anchor="w")
         ttk.Label(outer, text="240 Control System · Windows Desktop Manager", foreground="#60758a").pack(anchor="e", pady=(8, 0))
 
     def _field(self, parent, label, variable, row, secret=False, browse=False, browse_exe=False):
@@ -120,7 +96,6 @@ class DesktopManager:
     def _load_fields(self):
         self.cab.set(self.old_config.get("cab", ""))
         self.endpoint.set(self.old_config.get("endpoint", sync_client.DEFAULT_ENDPOINT))
-        self.optima.set(self.old_config.get("optima_exe", ""))
         configured = bool(self.old_config.get("token") and self.old_config.get("activation_token"))
         self.status.set("Equipo vinculado y configuración cifrada." if configured else "Este equipo no tiene una vinculación válida.")
 
@@ -129,34 +104,21 @@ class DesktopManager:
         if path:
             self.cab.set(path)
 
-    def browse_exe(self):
-        path = filedialog.askopenfilename(title="Seleccionar OptimaVentas.exe", filetypes=[("Aplicación Windows", "*.exe"), ("Todos los archivos", "*.*")])
-        if path:
-            self.optima.set(path)
-
     def save(self):
         cab = Path(self.cab.get().strip()).expanduser()
         if not cab.is_file():
             messagebox.showerror("240 Control System", "Selecciona un archivo data.CAB válido.")
             return
         endpoint = self.endpoint.get().strip() or sync_client.DEFAULT_ENDPOINT
-        original = self.optima.get().strip()
-        if original and not Path(original).is_file():
-            messagebox.showerror("240 Control System", "La ruta de OptimaVentas.exe no existe.")
-            return
         config = {
             "cab": str(cab.resolve()),
             "endpoint": endpoint,
             "token": self.old_config.get("token"),
             "activation_token": self.old_config.get("activation_token"),
-            "manager_account_name": self.old_config.get("manager_account_name"),
             "business_name": self.old_config.get("business_name"),
             "chain_name": self.old_config.get("chain_name"),
-            "manager_password_salt": self.old_config.get("manager_password_salt"),
-            "manager_password_hash": self.old_config.get("manager_password_hash"),
             "business_id": self.old_config.get("business_id"),
             "chain_id": self.old_config.get("chain_id"),
-            "optima_exe": original,
             "last_sha256": self.old_config.get("last_sha256", ""),
         }
         try:
@@ -167,27 +129,6 @@ class DesktopManager:
         except Exception as exc:
             messagebox.showerror("240 Control System", str(exc))
 
-    def show_log(self):
-        path = sync_client.config_path().parent / "sync.log"
-        content = path.read_text(encoding="utf-8", errors="replace") if path.exists() else "Todavía no hay registros."
-        window = tk.Toplevel(self.root)
-        window.title("Registro de sincronización")
-        window.geometry("720x380")
-        text = tk.Text(window, wrap="word")
-        text.pack(fill="both", expand=True)
-        text.insert("1.0", content[-30000:])
-        text.configure(state="disabled")
-
-    def open_original(self):
-        path = self.optima.get().strip() or self.old_config.get("optima_exe", "")
-        if not path or not Path(path).is_file():
-            messagebox.showinfo("240 Control System", "Selecciona la ruta de OptimaVentas.exe en la configuración.")
-            return
-        try:
-            env = os.environ.copy()
-            subprocess.Popen([path], cwd=str(Path(path).parent), env=env)
-        except Exception as exc:
-            messagebox.showerror("240 Control System", str(exc))
 
 
 def main():

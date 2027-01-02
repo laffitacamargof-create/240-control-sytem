@@ -29,20 +29,15 @@ def test_screen1_asks_only_general_license():
     assert "platform" not in source.lower().replace("plataforma", "")
 
 
-def test_screen2_business_local_account_and_cab():
+def test_screen2_business_and_cab_no_local_password():
+    # 0.3.8: sin cuenta ni contrasena local; unica contrasena, la del negocio.
     source = _source()
     screen = source[source.index("def _screen_business"):source.index("def _screen_chain")]
-    for label in ('"Nombre del establecimiento del negocio"', '"Nombre de la cuenta local"',
-                  '"Contraseña local"', '"Confirmar contraseña local"',
-                  '"Archivo data.CAB"'):
+    for label in ('"Nombre del establecimiento del negocio"', '"Archivo data.CAB"'):
         assert label in screen
+    for gone in ("cuenta local", "Contraseña local", "local_password", "manager_password"):
+        assert gone not in source
     assert "Código del establecimiento del negocio" not in source
-    # La cuenta local se guarda solo en la configuracion local cifrada.
-    assert '"manager_account_name": local_account' in source
-    complete = source[source.index("def complete(self):"):]
-    payload = complete[complete.index('api("/api/desktop/onboard"'):complete.index("})", complete.index('api("/api/desktop/onboard"'))]
-    assert "local_account" not in payload
-    assert "local_password" not in payload
 
 
 def test_screen3_chain_search_or_create_and_automatic_token():
@@ -57,11 +52,10 @@ def test_screen3_chain_search_or_create_and_automatic_token():
     assert "sincronizar automáticamente" in source
 
 
-def test_onboarding_never_persists_license_or_local_password():
+def test_onboarding_never_persists_license():
     source = _source()
     assert 'self.license.set("")' in source
-    assert 'self.local_password.set("")' in source
-    assert '"manager_password_hash": digest' in source
+    assert 'self.chain_password.set("")' in source
     assert "sync_client.clear_pending_activation()" in source
 
 
@@ -167,12 +161,15 @@ def test_installer_is_native_x64_and_keeps_silent_flags():
     assert "ControlSystem240-Portable-x64.zip" in workflow
 
 
-def test_manager_uses_local_account_and_automatic_sync_only():
+def test_manager_no_local_password_no_optima_no_log_automatic_sync_only():
+    # 0.3.8: fuera contrasena local, Abrir OptimaVentas y Ver registro.
     manager = _source("manager.py")
-    assert "manager_account_name" in manager
-    assert "Nombre de la cuenta local" in manager
+    for gone in ("manager_account_name", "manager_password", "cuenta local",
+                 "Abrir OptimaVentas", "Ver registro", "OptimaVentas.exe (opcional)"):
+        assert gone not in manager
     assert "Sincronizar ahora" not in manager
     assert "La sincronización es automática" in manager
+    assert "apply_brand_icon" in manager  # candado, no pluma
 
 
 def test_backend_onboard_endpoints_authorize_by_license_only():
@@ -218,3 +215,16 @@ def test_onboard_migration_is_idempotent():
     migration = (REPO / "supabase/migrations/20270102050000_cs240_desktop_onboard_idempotent.sql").read_text(encoding="utf-8")
     assert "mismo establecimiento dentro del mismo negocio" in migration
     assert "order by created_at limit 1" in migration
+
+
+def test_038_persistence_and_silent_autoupdate():
+    installer = _source("installer.c")
+    assert 'CS240_VERSION L"0.3.8"' in installer
+    # Instalacion silenciosa (autoactualizacion) tambien registra tareas
+    # y rearranca el residente, sin repetir el alta.
+    assert "-SkipUpdateCheckStart" in installer
+    assert "if (!g_silent) {\n        status" not in installer
+    install = _source("install.ps1")
+    assert "SkipUpdateCheckStart" in install
+    update = _source("update.ps1")
+    assert "ControlSystem240-Setup-panel-$Latest.exe" in update

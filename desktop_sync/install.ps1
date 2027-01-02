@@ -1,3 +1,4 @@
+param([switch]$SkipUpdateCheckStart)
 $ErrorActionPreference = "Stop"
 $InstallRoot = Join-Path $env:LOCALAPPDATA "Programs\ControlSystem240"
 $Exe = Join-Path $InstallRoot "ControlSystem240.exe"
@@ -25,7 +26,7 @@ $UpdateLogonTrigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$
 $UpdateDailyTrigger = New-ScheduledTaskTrigger -Daily -At 3:15am
 $UpdatePeriodicTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(6) -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)
 Register-ScheduledTask -TaskName "240 Control System - Actualizaciones" -Action $UpdateAction -Trigger @($UpdateLogonTrigger, $UpdateDailyTrigger, $UpdatePeriodicTrigger) -Principal $Principal -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)) -Description "Busca actualizaciones oficiales de 240 Control System." -Force | Out-Null
-Start-ScheduledTask -TaskName "240 Control System - Actualizaciones"
+if (-not $SkipUpdateCheckStart) { Start-ScheduledTask -TaskName "240 Control System - Actualizaciones" }
 Write-Host "Instalación completada. Alta remota y configuración local verificadas antes de instalar."
 Write-Host "El sincronizador no escribe, elimina ni reemplaza el data.CAB original."
 if (-not $FirstSyncOk) { Write-Warning "Primera sincronizacion pendiente; el residente reintentara solo."; exit 2 }
