@@ -1,19 +1,12 @@
-import os, sys
-def _ann(msg):
-    line = "::error::" + msg.replace("\n", " ")[:900]
-    try:
-        sys.__stdout__.write(line + "\n"); sys.__stdout__.flush()
-    except Exception:
-        pass
-    summary = os.getenv("GITHUB_STEP_SUMMARY")
-    if summary:
-        with open(summary, "a", encoding="utf-8") as f:
-            f.write(line + "\n\n")
+_failures = []
+def _record(report):
+    if report.failed:
+        _failures.append(f"{report.nodeid} :: {report.longreprtext[-700:]}")
 def pytest_runtest_logreport(report):
-    if report.failed:
-        _ann(f"{report.nodeid} :: {report.longreprtext[-500:]}")
+    _record(report)
 def pytest_collectreport(report):
-    if report.failed:
-        _ann(f"COLLECT {report.nodeid} :: {report.longreprtext[-500:]}")
-def pytest_sessionfinish(session, exitstatus):
-    _ann(f"SESSION exit={exitstatus} collected={session.testscollected} failed={session.testsfailed}")
+    _record(report)
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    for failure in _failures[:10]:
+        terminalreporter.write_line("::error::" + failure.replace("\n", " ")[:900])
+    terminalreporter.write_line(f"::error::SESSION exit={exitstatus} failures={len(_failures)}")
