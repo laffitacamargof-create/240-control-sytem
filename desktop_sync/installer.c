@@ -38,7 +38,7 @@
 #include <wchar.h>
 
 #ifndef CS240_VERSION
-#define CS240_VERSION L"0.3.4"
+#define CS240_VERSION L"0.3.5"
 #endif
 
 #define RES_AGENT     101
