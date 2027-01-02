@@ -1,3 +1,4 @@
+# Panel de control e historial global (bases de datos y contrasenas).
 import pytest
 from fastapi.testclient import TestClient
 from app import main
